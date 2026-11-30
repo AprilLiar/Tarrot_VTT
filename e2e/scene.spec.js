@@ -1,3 +1,4 @@
+/* global document */
 import { test, expect } from '@playwright/test';
 import { addPicturesOnSheet, art } from './helpers.js';
 
@@ -374,6 +375,13 @@ test('scene notes: a note and a card are made from the row; hovering a note show
   await expect(bubble).toBeHidden();
   await g.getByTestId('scene-note').first().hover();
   await expect(bubble).toBeVisible();
+  // Centred under its note from the very first frame (it once started off to the left and then snapped into place).
+  const centres = await g.evaluate(() => {
+    const b = document.querySelector('[data-testid="note-bubble"]').getBoundingClientRect();
+    const n = document.querySelector('[data-testid="scene-note"]').getBoundingClientRect();
+    return [b.left + b.width / 2, n.left + n.width / 2];
+  });
+  expect(Math.abs(centres[0] - centres[1])).toBeLessThan(2);
   await expect(bubble).toContainText('The innkeeper lies.');
   await expect(bubble).toContainText('He hides the key.');
   const note = await g.getByTestId('scene-note').first().boundingBox();

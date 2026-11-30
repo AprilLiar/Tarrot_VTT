@@ -1475,7 +1475,8 @@ Added in 0.2.0 (Features from Custom-VTT):
   Crop editor); `battle_tokens` gains `excluded` (left out of combat).
 - `scene_notes(id, scene_id, position 1-9, kind 'note' | 'card', title, body)`. With a mouse over a note's round button its whole text
   (a Card: its title and second line) shows in a small comic-style speech bubble under it, so it is read without opening it; a touch
-  screen has no hover (a tap opens it).
+  screen has no hover (a tap opens it). The bubble appears centred under its note from the first frame (it fades in and slides down
+  4 px; it never starts off to one side).
 - `counters(id, character_id, name, pips 2-20, value, gates JSON [{ pip, name, text, secret }])`.
 - `event_lanes(id, name, position, visibility 'all' | 'gm')` and `event_notes(id, lane_id, position, text, color, author_role,
   author_character_id, author_name)`.
