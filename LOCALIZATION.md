@@ -465,7 +465,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A combat card on a double-click of a token or a combat row, scene notes readable in a bubble on hover, spell items that show the spell and its tree of stones, and Body Movement moved between Stamina and Speed. | Боевая карточка по двойному щелчку на жетоне или строке боя, заметки сцены читаются в облачке при наведении, предметы-заклинания показывают заклинание и его дерево камней, а «Движение тела» стоит между «Выносливостью» и «Скоростью». |
+| The speech bubble of a scene note now appears straight under its note instead of first popping up to the left. | Облачко заметки сцены теперь сразу появляется под своей заметкой, а не сначала слева. |
 
 ## Characters and roster (GM)
 
