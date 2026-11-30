@@ -334,8 +334,12 @@ test('counters: the GM adds one with Gates, the player fills it, a Gate reached 
   await expect(gm.page.getByTestId('counter')).toHaveAttribute('data-value', '1');
   await p.page.getByTestId('chat-toggle').click();
   await expect(p.page.getByTestId('chat-text').last()).toContainText(`${name} reached Candles lit on Ritual: The room grows cold.`);
+  // The chat panel covers the lower right of the page: close it before pressing + again.
+  await p.page.getByTestId('chat-panel').getByRole('button', { name: 'Close' }).click();
   await p.page.getByTestId('counter-plus').click();
+  await expect(counter).toHaveAttribute('data-value', '2');
   await expect(gm.page.getByRole('status').filter({ hasText: 'reached the secret Gate Ambush' })).toBeVisible();
+  await p.page.getByTestId('chat-toggle').click();
   await expect(p.page.getByTestId('chat-text').filter({ hasText: 'Ambush' })).toHaveCount(0);
 
   await p.context.close();
