@@ -1,3 +1,4 @@
+import { BodySection } from '../body/BodySection.jsx';
 import { useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../AppContext.jsx';
@@ -118,6 +119,7 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
               <NumField label={t('Current HP')} testId="card-hp-current" value={sheet.hp.current} min={-99} max={9999} onCommit={(n) => set('hp.current', n)} />
             </div>
             <span className="opacity-70">/ {maxHp}</span>
+            {(sheet.body?.heldHp ?? 0) > 0 && <span className="text-[10px] text-amber-300" data-testid="card-held-hp">{t('+{n} held by wounds', { n: sheet.body.heldHp })}</span>}
           </div>
         </div>
         <div className="relative flex h-8 items-center justify-center gap-1 rounded-md bg-sky-950/50 px-1">
@@ -128,6 +130,8 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
         </div>
       </div>
       <RestBar s={s} />
+      {/* The body, tinted by damage: a tap on a part shows its armor, damage and wounds. */}
+      {s.sheet.body && <BodySection s={s} compact />}
       <OxBar s={s} />
 
       <div className="grid grid-cols-5 gap-1 text-center">

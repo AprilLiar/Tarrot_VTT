@@ -140,6 +140,12 @@ export default function SheetPage({ characterId }) {
                       {t('With Effects: {n}', { n: maxHp })}
                     </span>
                   )}
+                  {/* HP a max-HP wound pushed out: it comes back when the wound is healed (see the README, "the held-HP rule"). */}
+                  {(sheet.body?.heldHp ?? 0) > 0 && (
+                    <span className="absolute bottom-0 left-1 text-[10px] text-amber-300" data-testid="held-hp" data-held={sheet.body.heldHp}>
+                      {t('+{n} held by wounds', { n: sheet.body.heldHp })}
+                    </span>
+                  )}
                 </div>
                 <div className="relative h-11 overflow-hidden rounded-lg bg-sky-950/40" data-testid="temp-bar" data-active={sheet.hp.temp > 0 ? 'true' : 'false'} title={t('Temp HP: takes damage before HP. It does not stack.')}>
                   {sheet.hp.temp > 0 && <div className="absolute inset-0 bg-sky-400/30" />}

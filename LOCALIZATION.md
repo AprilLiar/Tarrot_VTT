@@ -394,6 +394,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | No | Нет |
 | Attack anyway | Всё равно атаковать |
 | Body | Тело |
+| {n} healing to place | {n} лечения распределить |
 | P {p} / M {m} | Ф {p} / М {m} |
 | Physical armor {n} | Физическая броня {n} |
 | Mental armor {n} | Ментальная броня {n} |
@@ -422,6 +423,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Mental Armor Score | Ментальная броня |
 | Added to the Defence of that kind when a part it is equipped to is attacked (from {min}; -2 makes it easier to hit). | Прибавляется к защите того же вида, когда атакуют часть тела, на которую это надето (от {min}; -2 облегчает попадание). |
 | Effects while equipped | Эффекты, пока надето |
+| Healing to place on {name} | Лечение для распределения: {name} |
+| Tap a hurt part to place 1 point of healing there. A wound closes when all its damage is healed. | Нажмите на раненую часть тела, чтобы направить туда 1 очко лечения. Рана закрывается, когда весь её урон вылечен. |
+| Which wound? Tap its part of the bar. | Какую рану? Нажмите на её часть полосы. |
+| Plain damage | Обычный урон |
 | Wounds | Раны |
 | A Heavy Hit or better opens a wound on the part it hits: 1-5 come from the part, 6-10 from the damage type (True damage uses Bludgeoning). A wound lasts until its damage is healed. | Сильное попадание или лучше открывает рану на поражённой части тела: 1-5 зависят от части тела, 6-10 от типа урона (чистый урон считается дробящим). Рана держится, пока её урон не вылечен. |
 | Wound list | Список ран |
@@ -441,7 +446,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Part to add | Какую часть добавить |
 | Add part | Добавить часть |
 | No damage | Нет урона |
-| Plain damage | Обычный урон |
 | healed {n} of {need} | вылечено {n} из {need} |
 | Effects | Эффекты |
 | No Effects running. | Действующих эффектов нет. |
@@ -516,7 +520,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Called shots and wounds: one target lets you pick a body part or attack generically for +2, armor on the part adds to its Defence, damage is recorded on body parts, Heavy Hits open wounds, and the GM can edit the Wounds library. | Прицельные удары и раны: при одной цели можно выбрать часть тела или провести обычную атаку с +2, броня на части тела добавляется к её защите, урон записывается на части тела, сильные попадания открывают раны, а мастер может менять библиотеку ран. |
+| Healing on the body: healed points are placed on hurt parts from a popup, wounds close when their damage is healed, HP held by max-HP wounds flows back, and the combat card shows the body. | Лечение тела: вылеченные очки распределяются по раненым частям во всплывающем окне, раны закрываются, когда их урон вылечен, ОЗ, удержанные ранами, уменьшающими максимум ОЗ, возвращаются, а боевая карточка показывает тело. |
 
 ## Characters and roster (GM)
 
@@ -589,6 +593,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Loading sheet... | Загрузка листа... |
 | Full sheet | Полный лист |
 | Current HP | Текущие ОЗ |
+| +{n} held by wounds | +{n} удержано ранами |
 | Temp | Врем. |
 | Phys. Def. | Физ. защ. |
 | Ment. Def. | Мент. защ. |
@@ -1462,6 +1467,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {name} dissolves in acid: Blood Oxidization is over double the limit. | {name} растворяется в кислоте: окисление крови сверх двойного предела. |
 | {name} wakes from the coma. | {name} выходит из комы. |
 | {name} lets blood: {hp} HP for 1 Blood Oxidization ({ox} left). | {name} пускает кровь: {hp} ОЗ за 1 окисление крови (осталось {ox}). |
+| Healing | Лечение |
+| {name}: the wound {wound} is healed. | {name}: рана {wound} вылечена. |
 | {name} takes a Long Rest: {n} Rest Points spent for {n} HP, and 1 Rest Point back at the end ({rp} left). | {name} отдыхает долго: {n} очков отдыха потрачено на {n} ОЗ, и 1 очко отдыха вернулось в конце (осталось {rp}). |
 | {name} takes a Short Rest: {n} Rest Points spent for {n} HP ({rp} left). | {name} отдыхает коротко: {n} очков отдыха потрачено на {n} ОЗ (осталось {rp}). |
 | {name} reached {gate} on {counter}: {text} | {name} достигает Врат «{gate}» на счётчике «{counter}»: {text} |
@@ -1485,6 +1492,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | There is no Blood Oxidization to let out. | Нет окисления крови, которое можно выпустить. |
 | Letting blood would take HP to 0 or below. | Кровопускание опустит ОЗ до 0 или ниже. |
 | Letting blood in combat costs {n} AP. | Кровопускание в бою стоит {n} ОД. |
+| Unknown body part. | Неизвестная часть тела. |
+| There is no healing to place. | Нет лечения для распределения. |
+| Choose which wound to heal. | Выберите, какую рану лечить. |
+| Nothing to heal there. | Там нечего лечить. |
 | Choose a Short Rest or a Long Rest. | Выберите короткий или долгий отдых. |
 | You can spend from 0 to {n} Rest Points now. | Сейчас можно потратить от 0 до {n} очков отдыха. |
 | Choose a picture to crop. | Выберите картинку для кадрирования. |
@@ -1920,6 +1931,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Called shots and wounds: one target lets you pick a body part or attack generically for +2, armor on the part adds to its Defence, damage is recorded on body parts, Heavy Hits open wounds, and the GM can edit the Wounds library. | Прицельные удары и раны: при одной цели можно выбрать часть тела или провести обычную атаку с +2, броня на части тела добавляется к её защите, урон записывается на части тела, сильные попадания открывают раны, а мастер может менять библиотеку ран. |
 | A new body figure in a bold, flat style, the same for every character. | Новая фигура тела в чётком плоском стиле, одна для всех персонажей. |
 | Figure | Фигура |
 | Male | Мужская |

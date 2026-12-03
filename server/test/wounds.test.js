@@ -6,8 +6,9 @@ import { normalizeSheet } from '../sheet.js';
 import { sheetDelta, revertDelta } from '../journal.js';
 import { startOfTurn } from '../combat.js';
 import { woundIndex, woundSlot, WOUND_DEFAULTS, WOUND_SLOTS } from '../../shared/wounds.js';
-import { bodyDice, openWound, recordUnplaced, partDamage, handWoundMods } from '../../shared/body.js';
+import { bodyDice, openWound, recordUnplaced, partDamage, handWoundMods, settleHealing, placeHeal, healTarget } from '../../shared/body.js';
 import { effectiveMaxHp, rollMods } from '../../shared/effects.js';
+import { totalDamage as PARTS_TOTAL } from '../../shared/body.js';
 
 const seq = (...xs) => {
   let i = 0;
@@ -89,6 +90,80 @@ describe('damage on the body', () => {
     expect(sheet.body.damage).toEqual({ left_leg: 2 });
   });
 });
+
+describe('healing', () => {
+  const fresh = (hp = 20) => normalizeSheet({ hp: { current: hp, max: hp } });
+  // A change the way the server makes it: healing is settled, an unplaced loss recorded.
+  const change = (prev, fn) => {
+    const next = structuredClone(prev);
+    fn(next);
+    return normalizeSheet(recordUnplaced(prev, settleHealing(prev, normalizeSheet(next))));
+  };
+  const maxHpWound = (r) => ({ ...WOUND_DEFAULTS['fire:10'], parts: [{ type: 'stats', movement: 0, maxAp: 0, maxHp: -r }], starts: [] });
+
+  it('held HP from a wound: HP 20, a hit for 1 opens max HP -5; healing 1 is held, and placing it closes the wound: 20 again', () => {
+    let s = fresh();
+    s = change(s, (n) => {
+      n.hp.current = 19;
+      openWound(n, maxHpWound(5), { id: 'w', part: 'chest', kind: 'fire', index: 10, damage: 1 });
+    });
+    expect([s.hp.current, effectiveMaxHp(s), s.body.heldHp, s.body.heal]).toEqual([15, 15, 4, 0]);
+    s = change(s, (n) => (n.hp.current = 16)); // healed 1
+    expect([s.hp.current, s.body.heldHp, s.body.heal]).toEqual([15, 5, 1]);
+    s = change(s, (n) => expect(placeHeal(n, 'chest').closed.id).toBe('w'));
+    expect([s.hp.current, effectiveMaxHp(s), s.body.heldHp, s.body.heal, s.body.wounds.length]).toEqual([20, 20, 0, 0, 0]);
+  });
+
+  it('held HP from healing: HP 12 / 18 (Charred Flesh -2, wound damage 6), healed 8: 18 and 2 held; placing all 8 gives 20', () => {
+    let s = fresh();
+    s.hp.current = 14;
+    openWound(s, maxHpWound(2), { id: 'w', part: 'chest', kind: 'fire', index: 8, damage: 6 });
+    s = normalizeSheet(s);
+    s.body.damage = { head: 2 };
+    s.hp.current = 12;
+    s = normalizeSheet(s);
+    s = change(s, (n) => (n.hp.current = 20)); // healed 8
+    expect([s.hp.current, s.body.heldHp, s.body.heal]).toEqual([18, 2, 8]);
+    for (let i = 0; i < 6; i++) s = change(s, (n) => placeHeal(n, 'chest'));
+    for (let i = 0; i < 2; i++) s = change(s, (n) => placeHeal(n, 'head'));
+    expect([s.hp.current, effectiveMaxHp(s), s.body.heldHp, s.body.heal, totalOf(s)]).toEqual([20, 20, 0, 0, 0]);
+  });
+
+  it('where a point goes: plain only or one wound at once, plain and one wound the wound first, two wounds ask', () => {
+    const s = fresh();
+    s.body.damage = { head: 3 };
+    expect(healTarget(s.body, 'head')).toEqual({ plain: true });
+    openWound(s, WOUND_DEFAULTS['head:1'], { id: 'a', part: 'head', kind: 'fire', index: 1, damage: 2 });
+    expect(healTarget(s.body, 'head')).toEqual({ woundId: 'a' });
+    openWound(s, WOUND_DEFAULTS['head:2'], { id: 'b', part: 'head', kind: 'fire', index: 2, damage: 2 });
+    expect(healTarget(s.body, 'head')).toEqual({ problem: 'choose' });
+    expect(healTarget(s.body, 'head', 'b')).toEqual({ woundId: 'b' });
+    expect(healTarget(s.body, 'head', 'plain')).toEqual({ plain: true });
+    expect(healTarget(s.body, 'chest')).toEqual({ problem: 'nothing' });
+  });
+
+  it('healing that undoes recorded damage (a Revert) adds nothing to place; a wound needing twice its damage takes twice the points', () => {
+    const before = fresh();
+    const hurt = change(before, (n) => {
+      n.hp.current = 15;
+      n.body.damage = { head: 5 };
+    });
+    const back = change(hurt, (n) => {
+      n.hp.current = 20;
+      n.body.damage = {};
+    });
+    expect(back.body.heal).toBe(0);
+    let s = change(fresh(), (n) => {
+      n.hp.current = 17;
+      openWound(n, WOUND_DEFAULTS['decay:8'], { id: 'd', part: 'chest', kind: 'decay', index: 8, damage: 3 });
+    });
+    expect(s.body.wounds[0].need).toBe(6);
+    s = change(s, (n) => (n.hp.current += 10));
+    expect([s.hp.current, s.body.heldHp, s.body.heal]).toEqual([18, 2, 3]); // 1 HP up to the maximum, 2 held; past that it is lost
+  });
+});
+
+const totalOf = (s) => PARTS_TOTAL(s.body);
 
 // ---- sockets ------------------------------------------------------------------------------------
 
@@ -203,6 +278,25 @@ describe('called shots, armor and wounds', () => {
     expect(ogre.hp.current).toBe(26);
     expect(ogre.body.damage).toEqual({ head: 4 });
     expect(ogre.body.wounds).toEqual([]);
+  });
+
+  it('a rest heals; the points wait to be placed (the GM is told for an NPC), and body:heal places them by the smart rule', async () => {
+    const ctx = await setup();
+    const g = ctx.g;
+    await g.call('sheet:set', { characterId: ctx.o.id, path: 'stats.strength', value: 5 });
+    await g.call('sheet:set', { characterId: ctx.o.id, path: 'hp.current', value: 24 }); // 6 damage on a random part: the Head
+    let ogre = await sheetOf(g, ctx.o.id);
+    expect(ogre.body.damage).toEqual({ head: 6 });
+    const told = new Promise((resolve) => g.once('body:heal_pending', resolve));
+    await g.call('sheet:set', { characterId: ctx.o.id, path: 'rest.current', value: 5 });
+    expect((await g.call('rest:take', { characterId: ctx.o.id, kind: 'short', spend: 4 })).ok).toBe(true);
+    expect(await told).toMatchObject({ characterId: ctx.o.id, heal: 4 });
+    expect((await ctx.p.call('body:heal', { characterId: ctx.o.id, part: 'head' })).ok).toBe(false); // not the player's
+    expect((await g.call('body:heal', { characterId: ctx.o.id, part: 'chest' })).code).toBe('nothing_to_heal');
+    for (let i = 0; i < 4; i++) expect((await g.call('body:heal', { characterId: ctx.o.id, part: 'head' })).ok).toBe(true);
+    ogre = await sheetOf(g, ctx.o.id);
+    expect([ogre.hp.current, ogre.body.heal, ogre.body.damage.head]).toEqual([28, 0, 2]);
+    expect((await g.call('body:heal', { characterId: ctx.o.id, part: 'head' })).code).toBe('no_heal');
   });
 
   it('the GM edits a wound slot and can reset it; players cannot', async () => {

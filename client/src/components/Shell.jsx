@@ -6,6 +6,7 @@ import ChatPanel from './ChatPanel.jsx';
 import { TarotInfo } from './TarotStar.jsx';
 import { AttackInbox } from './AttackCard.jsx';
 import { SaveInbox } from './SavePrompt.jsx';
+import { HealInbox } from './body/HealDialog.jsx';
 import MusicBar from '../music/MusicBar.jsx';
 import Dialog, { btn, btnPrimary } from './Dialog.jsx';
 import { useT } from '../i18n.jsx';
@@ -107,6 +108,7 @@ export default function Shell({ children }) {
       <TarotInfo />
       {isGm && <AttackInbox />}
       <SaveInbox />
+      <HealInbox />
 
       <div className="pointer-events-none fixed inset-x-0 top-16 z-50 flex flex-col items-center gap-2 px-4">
         {toasts.map((t) => (

@@ -249,7 +249,9 @@ export function recordUnplaced(prev, next, rng = bodyDice.rng) {
   const recorded = totalDamage(next.body) - totalDamage(prev.body);
   const held = (next.body.heldHp ?? 0) - (prev.body?.heldHp ?? 0);
   const capped = Math.max(0, prev.hp.current - effectiveMaxHp(next) - Math.max(0, held));
-  const rest = loss - Math.max(0, recorded) - Math.max(0, held) - capped;
+  // Healing taken back (a Revert of a heal) shrinks the points to place: that HP was not damage.
+  const unhealed = Math.max(0, (prev.body?.heal ?? 0) - (next.body.heal ?? 0));
+  const rest = loss - Math.max(0, recorded) - Math.max(0, held) - capped - unhealed;
   if (rest > 0) recordDamage(next, randomPart(rng), rest);
   return next;
 }
@@ -286,4 +288,70 @@ export function handWoundMods(sheet, itemId) {
     if (w.hand.adv) out.levels.push({ label: w.name, levels: w.hand.adv });
   }
   return out;
+}
+
+// ---- Healing ------------------------------------------------------------------------------------------------------------------
+// HP comes back at once; the points healed (never more than is recorded on the body) wait in `body.heal` to be placed on parts, one at
+// a time (placeHeal). A wound closes when all it needs is healed; a max-HP wound that closes lets the HP it held flow back.
+
+// How many heal points the body can still take: plain damage, and what each wound still needs.
+export const healCapacity = (body) => PARTS.reduce((n, p) => n + (body?.damage?.[p] ?? 0), 0) + (body?.wounds ?? []).reduce((n, w) => n + Math.max(0, w.need - w.healed), 0);
+
+// How much HP healing can still add: up to the maximum, and then into the held HP while max-HP wounds are open.
+export const healRoom = (sheet) => Math.max(0, effectiveMaxHp(sheet) - (sheet.hp?.current ?? 0)) + Math.max(0, woundsMaxHp(sheet.body) - (sheet.body?.heldHp ?? 0));
+
+// After a change (`next`, changed in place): HP raised past the maximum goes into the held HP while max-HP wounds are open (the rest is
+// lost, as past any maximum), and what was healed joins the points to place. Healing that only undoes recorded damage (a Revert) adds
+// nothing. -> next
+export function settleHealing(prev, next) {
+  if (!next?.body || !prev?.hp) return next;
+  const body = next.body;
+  const max = effectiveMaxHp(next);
+  if (next.hp.current > max && next.hp.current > prev.hp.current) {
+    const take = Math.min(next.hp.current - Math.max(max, prev.hp.current), Math.max(0, woundsMaxHp(body) - body.heldHp));
+    body.heldHp += Math.max(0, take);
+    next.hp.current = Math.max(max, prev.hp.current);
+  }
+  const gain = next.hp.current - prev.hp.current + (body.heldHp - (prev.body?.heldHp ?? 0));
+  const removed = Math.max(0, totalDamage(prev.body) - totalDamage(body));
+  if (gain - removed > 0) body.heal = (body.heal ?? 0) + gain - removed;
+  body.heal = Math.min(body.heal ?? 0, healCapacity(body));
+  return next;
+}
+
+// Where 1 point placed on `part` goes: a wound (`choice` its id), plain damage (`choice` 'plain'), or by itself when it is clear (only
+// plain damage or one wound; plain damage and one wound: the wound first). -> { woundId } | { plain: true } | { problem }
+export function healTarget(body, part, choice = null) {
+  const d = partDamage(body, part);
+  if (choice === 'plain') return d.plain > 0 ? { plain: true } : { problem: 'nothing' };
+  if (choice) return d.wounds.some((w) => w.id === choice) ? { woundId: choice } : { problem: 'nothing' };
+  if (d.wounds.length > 1) return { problem: 'choose' };
+  if (d.wounds.length === 1) return { woundId: d.wounds[0].id };
+  return d.plain > 0 ? { plain: true } : { problem: 'nothing' };
+}
+
+// Places 1 heal point (mutates the sheet). -> { problem } | { closed: wound | null }
+export function placeHeal(sheet, part, choice = null) {
+  const body = sheet.body;
+  if (!body || !(body.heal > 0)) return { problem: 'no_heal' };
+  const target = healTarget(body, part, choice);
+  if (target.problem) return target;
+  body.heal -= 1;
+  if (target.plain) {
+    body.damage = { ...body.damage, [part]: body.damage[part] - 1 };
+    if (!body.damage[part]) delete body.damage[part];
+    return { closed: null };
+  }
+  const w = body.wounds.find((x) => x.id === target.woundId);
+  w.healed += 1;
+  if (w.healed < w.need) return { closed: null };
+  // It closes: the maximum rises again, and up to what the wound took flows back from the held HP.
+  const r = woundMaxHp(w);
+  body.wounds = body.wounds.filter((x) => x.id !== w.id);
+  const flow = Math.min(body.heldHp ?? 0, r);
+  if (flow > 0) {
+    body.heldHp -= flow;
+    sheet.hp.current += flow;
+  }
+  return { closed: w };
 }

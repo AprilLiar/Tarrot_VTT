@@ -1,4 +1,5 @@
 import { takeRest, restSpendMax } from '../shared/rest.js';
+import { placeHeal, PARTS } from '../shared/body.js';
 import { oxState, oxOf, bleedProblem, BLEED_HP, BLEED_AP, OX_STATUS } from '../shared/oxidization.js';
 import { cleanCrop } from '../shared/crop.js';
 import { randomUUID, randomInt } from 'node:crypto';
@@ -124,6 +125,14 @@ export function registerHandlers(io, socket, db, shared) {
     const was = seen.get(characterId) ?? '[[],[],false,false]';
     seen.set(characterId, sig);
     if (sig !== was) await stage.broadcast();
+    // New healing to place on the body: the healing popup opens on the player's devices (a PC) or the GM's screen (an NPC).
+    const heals = (shared.healSeen ??= new Map());
+    const pool = sheet.body?.heal ?? 0;
+    if (pool > (heals.get(characterId) ?? 0)) {
+      const c = await roster.getCharacter(db, characterId);
+      if (c) io.to(c.type === 'pc' ? charRoom(characterId) : GM_ROOM).emit('body:heal_pending', { characterId, name: c.name, heal: pool });
+    }
+    heals.set(characterId, pool);
   };
 
   const effects = createEffects({ io, db, shared, emitSheet, chatRoom: CHAT_ROOM });
@@ -516,6 +525,30 @@ export function registerHandlers(io, socket, db, shared) {
       ...chatLine({ key: T('{name} lets blood: {hp} HP for 1 Blood Oxidization ({ox} left).'), params: { name: c.name, hp: BLEED_HP, ox: oxOf(sheet) } }),
     });
     io.to(CHAT_ROOM).emit('chat:message', message);
+    return { sheet };
+  });
+
+  // ---- Healing placed on the body (shared/body.js) -------------------------------------------
+  // p: { characterId, part, wound?: wound id | 'plain' }: 1 point of the healing to place goes to that part (with two or more wounds
+  // there, the client asks which). The owner or the GM.
+  on('body:heal', { needsIdentity: true }, async ({ characterId, part, wound = null }) => {
+    const c = await requireControl(characterId);
+    if (!PARTS.includes(part)) throw new AppError('bad_value', 'Unknown body part.');
+    let closed = null;
+    const sheet = await sheets.updateSheet(db, c.id, (s) => {
+      const next = structuredClone(s);
+      const r = placeHeal(next, part, typeof wound === 'string' ? wound : null);
+      if (r.problem === 'no_heal') throw new AppError('no_heal', 'There is no healing to place.');
+      if (r.problem === 'choose') throw new AppError('choose_wound', 'Choose which wound to heal.');
+      if (r.problem) throw new AppError('nothing_to_heal', 'Nothing to heal there.');
+      closed = r.closed;
+      return sheets.normalizeSheet(next);
+    });
+    await emitSheet(c.id, sheet);
+    if (closed) {
+      const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Healing') }, ...chatLine({ key: T('{name}: the wound {wound} is healed.'), params: { name: c.name, wound: { t: closed.name, c: 'status' } } }) });
+      io.to(CHAT_ROOM).emit('chat:message', message);
+    }
     return { sheet };
   });
 

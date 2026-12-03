@@ -615,7 +615,7 @@ Implemented behaviour (Phase 3):
   nothing. Pending offers are held in server memory and are lost on restart. The GM's Send moves
   an item between any two characters at once, with no confirmation.
 
-### Body, equipment and armor (decided; equipment and armor in 0.2.4, called shots, part damage and wounds in 0.2.6, healing to be built)
+### Body, equipment and armor (implemented: equipment and armor in 0.2.4, called shots, part damage and wounds in 0.2.6, healing in 0.2.7)
 A character's body has six parts: **Head, Chest, Left Hand, Right Hand, Left Leg, Right Leg** (`shared/body.js`). It is drawn on the
 sheet as a **body figure** in a bold flat style, after a reference picture the user gave (`client/src/components/body/BodyFigure.jsx`;
 changed in 0.2.5 from the earlier vitruvian drawings):
@@ -688,7 +688,7 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
 - **Hand wounds** weigh on attacks with the item held in that hand (their bonus is a roll term, their Disadvantage a roll level, both
   labelled with the wound's name). Unarmed and spells are not tied to a hand.
 
-**Damage, wounds and healing (part damage and wounds implemented in 0.2.6; healing to be built):**
+**Damage, wounds and healing (part damage and wounds implemented in 0.2.6, healing in 0.2.7):**
 - Only HP damage is recorded (what Temp HP absorbs leaves no mark). Every HP loss lands on a part:
   - an attack: its part;
   - Bleeding and Burning: the part of the attack that gave the status;
@@ -712,11 +712,19 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
   (decided), and carry the wound's part.
 - A wound that disables a hand (Shattered Arm) makes it let go of what it holds; the hand holds nothing until the wound closes. Broken
   Fingers stops the hand helping to hold a two-handed item (`body.disabledHands`, `body.noTwoHands`, worked out from the open wounds).
-- **Healing:** HP rises at once, and the healed points open a **healing popup** with the figure (for a PC on the player's devices, for an
-  NPC on the GM's screen; the GM can always place points). Unplaced points stay as a badge.
-  - Tapping a part places 1 point: only plain damage or one wound heals at once; plain damage and one wound heals the wound first.
-  - With two or more wounds, a small menu shows the part's bar split by wound: hovering shows a wound's details, and a tap places the
-    point there.
+- **Healing (implemented in 0.2.7):** HP rises at once, and the healed points wait in `body.heal` ("N healing to place") and open a
+  **healing popup** with the figure: for a PC on the player's devices, for an NPC on the GM's screen (the server's `body:heal_pending`).
+  The sheet's Body section shows the green badge "N healing to place", which reopens it; the owner or the GM can place points, and
+  "Later" closes it. The points never exceed what is recorded on the body (plain damage plus what each wound still needs).
+  - Any HP rise counts (a rest, a GM typing a higher HP, Consumption), except healing that only undoes recorded damage (a Revert of an
+    attack card): every change goes through `settleHealing` in `shared/body.js`.
+  - Tapping a part places 1 point (`body:heal`): only plain damage or one wound heals at once; plain damage and one wound heals the
+    wound first.
+  - With two or more wounds, a small menu shows the part's bar split by wound and the list of its wounds (and plain damage): hovering
+    one shows what it does, a tap places the point there.
+  - A wound closes when all it needs is healed; the chat says "X: the wound Y is healed." A hurt part is tinted red; an unhurt one is dimmed
+    in the popup.
+  - The combat card shows the same Body section, smaller, with the figure tinted by damage.
 - The **Wounds library** (implemented) is on the GM's Arcane page under the Effects for everyone: **80 fixed slots** (decided), a list
   picker (Head, Chest, Hand, Leg 1-5; each damage type 6-10) and 5 cards per list. The GM edits a slot's name, text, penalties (the Effect
   parts), statuses it starts with, the hand levers (Hand slots) and "needs twice its damage healed"; an edited slot is marked and has
@@ -776,7 +784,9 @@ The rules:
 3. **A wound closes** (its damage fully healed): E rises by r, and up to r of **H** flows back into HP (never past the new E). H can
    never be larger than the reductions still open.
 4. **Revert** of the card that opened the wound reverses steps 1 and 3 exactly; the journal records H.
-5. The sheet shows "HP 15 / 15 (+5 held by wounds)", so the held part is visible.
+5. The sheet shows "+5 held by wounds" in the HP bar (and the combat card next to its HP), so the held part is visible.
+6. A rest can spend Rest Points up to the maximum and on into the held HP (`healRoom`). Healing that clamps at the maximum by itself
+   (Consumption, Burning on a Fire-consuming character) is not carried into the held HP (implemented: 0.2.7).
 
 Two worked examples:
 - **Held HP from a wound:** HP 20/20. A hit for 1 opens "max HP -5": HP 19 drops to the new max 15, and 4 is held. The character is
@@ -1880,6 +1890,10 @@ Added in 0.2.0 (all with the usual ack):
   `rel:arrow_delete` (the PC's player or the GM); `rel:changed` `{ pcId }` to those two.
 - `search` `{ q }` -> `{ results: [{ kind, id, name, characterId?, owner?, library? }] }`.
 - Settings gain `accent` (`#rrggbb`).
+
+Added in 0.2.7: `body:heal` `{ characterId, part, wound?: id | 'plain' }` places 1 point of healing (owner or GM; refused with
+`no_heal`, `choose_wound` when the part has two or more wounds and none is named, `nothing_to_heal`); `body:heal_pending`
+`{ characterId, name, heal }` is sent to the PC's player (or to the GM for an NPC) when new healing waits.
 
 Added in 0.2.6: `body:aim` `{ characterId }` -> `{ aim: null }` or `{ aim: { tokenId, name, armored: [part], armor } }` (`armor` the
 P/M per part, GM only; only with exactly one target that has a body). `attack:roll` takes `calledShot: { part } | null`; a pending attack

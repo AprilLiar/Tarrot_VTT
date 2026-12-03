@@ -1481,6 +1481,19 @@ test('called shots and wounds: one target opens the popup, the GM card shows the
   await expect(gm.getByTestId('part-wound')).toHaveCount(1);
   await expect(gm.getByTestId('active-effect-wound')).toHaveCount(1);
 
+  // Healing the NPC 2 HP: the healing popup opens on the GM's screen; the Head has one wound, so a tap places a point on it.
+  const hp = Number(await gm.getByTestId('hp-current').inputValue());
+  await gm.getByTestId('hp-current').fill(String(hp + 2));
+  await gm.getByTestId('hp-current').press('Enter');
+  const heal = gm.getByTestId('heal-dialog');
+  await expect(heal).toBeVisible();
+  await expect(heal).toHaveAttribute('data-pool', '2');
+  await heal.locator('[data-testid="body-part"][data-part="head"]').click();
+  await expect(heal).toHaveAttribute('data-pool', '1');
+  await heal.locator('[data-testid="body-part"][data-part="head"]').click();
+  await expect(heal).toHaveCount(0);
+  await expect(gm.getByTestId('part-wound')).toContainText('healed 2 of'); // the Head is still picked on the sheet
+
   // The GM finds the Wounds library on the Arcane page.
   await gm.getByTestId('nav-arcane').click();
   await expect(gm.getByTestId('wound-library')).toBeVisible();

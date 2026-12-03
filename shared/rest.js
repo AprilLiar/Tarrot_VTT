@@ -1,4 +1,4 @@
-import { effectiveMaxHp } from './effects.js';
+import { healRoom } from './body.js';
 
 // Rests and Rest Points (see the README, "Rests"): a character has Rest Points (RP) up to its Strength score (at least 1). A Short Rest
 // or a Long Rest spends RP to heal, 1 RP for 1 HP (never past the maximum HP); a Long Rest then gives back 1 RP at its end. Rests are
@@ -7,8 +7,8 @@ export const REST_KINDS = ['short', 'long'];
 
 export const restMax = (sheet) => Math.max(1, sheet?.stats?.strength ?? 0);
 
-// The most RP a rest can spend now (each heals 1 HP, up to the maximum HP).
-export const restSpendMax = (sheet) => Math.max(0, Math.min(sheet.rest?.current ?? 0, effectiveMaxHp(sheet) - (sheet.hp?.current ?? 0)));
+// The most RP a rest can spend now (each heals 1 HP, up to the maximum HP, and on into the HP held by max-HP wounds; see shared/body.js).
+export const restSpendMax = (sheet) => Math.max(0, Math.min(sheet.rest?.current ?? 0, healRoom(sheet)));
 
 // -> { hp, rp } after the rest, or a problem: 'bad_kind' | 'bad_spend'.
 export function takeRest(sheet, kind, spend) {

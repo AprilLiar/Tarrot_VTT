@@ -3,23 +3,34 @@ import { useT } from '../../i18n.jsx';
 import { BodyFigure } from './BodyFigure.jsx';
 import { PARTS, PART_LABELS, armorOn, partContents, equippedItems, partDamage } from '../../../../shared/body.js';
 import { DamageBar, WoundList } from './Wounds.jsx';
+import { HealDialog } from './HealDialog.jsx';
 
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // The Body on the sheet (see the README, "Body, equipment and armor"): the body figure beside the details of the part that is
 // hovered or picked: what is worn and held there, its armor, its damage (a bar split into its wounds and plain damage) and its
 // wounds. With nothing picked, everything equipped is listed. Parts are tinted red by how hurt they are.
-export function BodySection({ s }) {
+export function BodySection({ s, compact = false }) {
   const t = useT();
   const [part, setPart] = useState(null);
+  const [healing, setHealing] = useState(false);
+  const pool = s.sheet.body?.heal ?? 0;
   const max = Math.max(1, s.sheet.hp?.max ?? 1);
   const states = Object.fromEntries(PARTS.map((p) => [p, { armored: armorOn(s.sheet, p).length > 0, tint: Math.min(1, (partDamage(s.sheet.body, p).total * 2) / max) }]));
   return (
     <section aria-label={t('Body')} data-testid="body-section">
-      <h2 className={heading}>{t('Body')}</h2>
+      <div className="mb-2 flex items-center gap-2">
+        <h2 className={`${heading} mb-0 flex-1`}>{t('Body')}</h2>
+        {pool > 0 && (
+          <button className="rounded-full bg-emerald-600/80 px-3 py-1 text-xs font-semibold" data-testid="heal-badge" onClick={() => setHealing(true)}>
+            {t('{n} healing to place', { n: pool })}
+          </button>
+        )}
+      </div>
+      {healing && <HealDialog characterId={s.characterId} onClose={() => setHealing(false)} />}
       <div className="flex gap-3 rounded-xl border border-white/10 bg-white/5 p-2">
         <div className="shrink-0">
-          <BodyFigure states={states} selected={part} onPart={(p) => setPart(part === p ? null : p)} size="h-64" />
+          <BodyFigure states={states} selected={part} onPart={(p) => setPart(part === p ? null : p)} size={compact ? 'h-44' : 'h-64'} testId={compact ? 'card-body-figure' : 'body-figure'} />
         </div>
         <div className="min-w-0 flex-1 text-sm" data-testid="body-details">
           {part ? <PartDetails sheet={s.sheet} part={part} onClose={() => setPart(null)} /> : <Equipped sheet={s.sheet} />}

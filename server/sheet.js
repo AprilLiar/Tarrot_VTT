@@ -6,7 +6,7 @@ import { normalizeWeapon, normalizeEnhancement, normalizeEffectRefs, defaultUnar
 import { normalizeTarot, normalizeManifestation, MAX_MANIFESTATIONS } from '../shared/manifest.js';
 import { normalizeHelp, HELP_SIDES, MAX_HELP } from '../shared/help.js';
 import { oxStatuses } from '../shared/oxidization.js';
-import { normalizeEquip, normalizeEquipped, normalizeArmor, normalizeEquipEffects, planEquip, cleanEquipment, normalizeBody, woundEffect, recordUnplaced, PARTS } from '../shared/body.js';
+import { normalizeEquip, normalizeEquipped, normalizeArmor, normalizeEquipEffects, planEquip, cleanEquipment, normalizeBody, woundEffect, recordUnplaced, settleHealing, PARTS } from '../shared/body.js';
 import { restMax } from '../shared/rest.js';
 import { reconcileGroups, DURATIONS, MINUTE_ROUNDS, statusInfo } from '../shared/statuses.js';
 import { normalizeInstances, normalizeDefinition, statMods, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
@@ -621,8 +621,9 @@ export function updateSheet(db, id, fn) {
   return withLock(id, async () => {
     const prev = await getSheet(db, id);
     beforeChange?.(id, prev);
-    // An HP loss the change did not put on a body part itself lands on a random one (shared/body.js).
-    const next = recordUnplaced(prev, await fn(prev));
+    // Healing joins the points to place on the body; an HP loss the change did not put on a body part itself lands on a random one
+    // (shared/body.js).
+    const next = recordUnplaced(prev, settleHealing(prev, await fn(prev)));
     await saveSheet(db, id, next);
     return next;
   });
