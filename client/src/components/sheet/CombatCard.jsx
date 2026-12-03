@@ -15,6 +15,8 @@ import { HelpTrack } from '../HelpDice.jsx';
 import { AddStatusDialog, describeResistance } from './SheetDefences.jsx';
 import { StatusIcon } from '../scene/StatusIcon.jsx';
 import { Avatar } from '../Avatar.jsx';
+import { AttackPresets } from '../arcane/AttackPresets.jsx';
+import { BasicActions } from '../effects/BasicActions.jsx';
 
 // The combat card (see the README, "Combat card"): a double-click on a character's battle token or its row in the combat order opens a
 // small window with everything about it that matters in a fight, editable as on the full sheet: AP, HP and Temp HP, Rest Points, Blood
@@ -24,6 +26,8 @@ import { Avatar } from '../Avatar.jsx';
 let openId = null;
 const listeners = new Set();
 export function openCombatCard(characterId) {
+  // Whatever a double click may have selected on the way is let go.
+  if (characterId != null) window.getSelection?.()?.removeAllRanges();
   openId = characterId;
   listeners.forEach((fn) => fn());
 }
@@ -57,15 +61,29 @@ function CombatCard({ characterId, onClose }) {
   const { identity } = useApp();
   const { data, error, set, list, roll, helpPrompt } = useSheet(characterId);
   const [adding, setAdding] = useState(false);
+  const [actions, setActions] = useState(false); // the Basic Actions side panel
   const gm = identity?.role === 'gm';
+  const s = data ? { sheet: data.sheet, character: data.character, set, list, roll, characterId } : null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
+      {/* The card, and beside it (over it on a phone) the Basic Actions panel; the tab on the card's edge opens and closes it. */}
+      <div className="relative flex w-full items-stretch justify-center sm:w-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="relative w-full sm:max-w-md">
+      {s && (
+        <button
+          className="absolute right-0 top-14 z-10 rounded-l-lg bg-violet-700 px-1 py-3 text-xs font-semibold [writing-mode:vertical-rl]"
+          data-testid="card-actions-toggle"
+          aria-expanded={actions}
+          onClick={() => setActions(!actions)}
+        >
+          {t('Basic Actions')}
+        </button>
+      )}
       <div
         role="dialog"
         aria-label={t('Combat card')}
-        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl bg-[#1a1626] p-3 text-sm sm:max-w-md sm:rounded-2xl"
-        onClick={(e) => e.stopPropagation()}
+        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl bg-[#1a1626] p-3 pr-7 text-sm sm:rounded-2xl"
         data-testid="combat-card"
         data-character={characterId}
       >
@@ -74,6 +92,19 @@ function CombatCard({ characterId, onClose }) {
         {data && <CardBody data={data} s={{ sheet: data.sheet, character: data.character, set, list, roll, characterId }} gm={gm} onClose={onClose} onAddStatus={() => setAdding(true)} />}
         {data && adding && <AddStatusDialog s={{ sheet: data.sheet, character: data.character, set, list, roll, characterId }} onClose={() => setAdding(false)} />}
         {helpPrompt.dialog}
+      </div>
+      </div>
+      {s && actions && (
+        <div className="absolute inset-0 z-20 overflow-y-auto rounded-t-2xl bg-[#1f1a2e] p-3 text-sm sm:static sm:ml-2 sm:max-h-[92dvh] sm:w-72 sm:rounded-2xl" data-testid="card-actions-panel">
+          <div className="mb-2 flex items-center gap-2">
+            <span className="flex-1 text-xs uppercase tracking-wide opacity-60">{t('Basic Actions')}</span>
+            <button className={small} data-testid="card-actions-close" onClick={() => setActions(false)}>
+              {t('Close')}
+            </button>
+          </div>
+          <BasicActions s={s} panel />
+        </div>
+      )}
       </div>
     </div>
   );
@@ -130,6 +161,8 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
         </div>
       </div>
       <RestBar s={s} />
+      {/* The Attack Presets: Attack from here (editing is on the full sheet). */}
+      <AttackPresets s={s} compact />
       {/* The body, tinted by damage: a tap on a part shows its armor, damage and wounds. */}
       {s.sheet.body && <BodySection s={s} compact />}
       <OxBar s={s} />

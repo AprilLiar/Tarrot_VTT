@@ -215,7 +215,7 @@ export const costToForm = (cost, items = []) => ({
   dmgKind: cost?.damage?.kind ?? 'true',
   costStatuses: cost?.statuses ?? [],
   itemOn: !!cost?.item,
-  itemId: cost?.item?.itemId ?? items[0]?.id ?? '',
+  itemId: cost?.item?.itemId ?? items.find((i) => i.uses)?.id ?? '',
   itemUses: String(cost?.item?.uses ?? 1),
 });
 
@@ -266,9 +266,10 @@ export const enhancementValid = (f) =>
   isNum(f.advantage, -10, 10);
 
 // The Cost fields (AP, damage taken, statuses gained, item uses). `items` are the items of the character it belongs to; a global
-// Enhancement or a Stance has none, so no item cost is offered there.
-export function CostFields({ f, up, items }) {
+// Enhancement or a Stance has none, so no item cost is offered there. Only items with uses can be spent from.
+export function CostFields({ f, up, items: all }) {
   const t = useT();
+  const items = all.filter((i) => i.uses);
   return (
     <div className={box}>
       <div className="text-xs uppercase tracking-wide opacity-60">{t('Cost')}</div>

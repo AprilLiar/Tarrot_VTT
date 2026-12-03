@@ -138,12 +138,14 @@ function ActionDialog({ action, onClose }) {
 // The Basic Actions in the General tab: a button opens a small list (closed at first). With a character (`s`) each row has a button that
 // uses the action (spends the AP, rolls, puts the Effects and statuses on); tapping a name shows its text. Without one (the GM's
 // general tab) each row can be edited or deleted.
-export function BasicActions({ s = null }) {
+// `panel`: shown in the combat card's side panel: the list always open, one column, without its own toggle.
+export function BasicActions({ s = null, panel = false }) {
   const t = useT();
   const { identity, toast } = useApp();
   const actions = useBasicActions();
   const globals = useEffectLibrary();
-  const [open, setOpen] = useState(false);
+  const [opened, setOpen] = useState(false);
+  const open = panel || opened;
   const [shown, setShown] = useState(null); // the action whose text is open
   const [dialog, setDialog] = useState(null); // { action } to edit or add, or { remove }
   const gm = identity.role === 'gm';
@@ -160,14 +162,16 @@ export function BasicActions({ s = null }) {
   ];
   return (
     <section aria-label={t('Basic Actions')}>
-      <button className={`${btn} flex w-full items-center justify-between sm:w-auto sm:min-w-56`} data-testid="basic-actions-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span>{t('Basic Actions')}</span>
-        <span aria-hidden className="ml-3 opacity-60">
-          {open ? '-' : '+'}
-        </span>
-      </button>
+      {!panel && (
+        <button className={`${btn} flex w-full items-center justify-between sm:w-auto sm:min-w-56`} data-testid="basic-actions-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <span>{t('Basic Actions')}</span>
+          <span aria-hidden className="ml-3 opacity-60">
+            {open ? '-' : '+'}
+          </span>
+        </button>
+      )}
       {open && (
-        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="basic-actions">
+        <div className={`grid gap-2 ${panel ? '' : 'mt-2 sm:grid-cols-2 lg:grid-cols-3'}`} data-testid="basic-actions">
           {!s && <p className="col-span-full text-xs opacity-50">{t('The Basic Actions every character has (from DC20). Edit them, delete them or add your own.')}</p>}
           {actions.map((a) => {
             const isDefault = a.id.startsWith(DEFAULT_ACTION_PREFIX);

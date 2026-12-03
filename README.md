@@ -184,6 +184,12 @@ something is not, ask. (decided)
 Using an item reduces its uses. Items in the base rules cannot be rolled. (decided) Items can also be equipped on the body and be
 armor; see "Body, equipment and armor".
 
+**Uses are optional (decided, implemented in 0.2.8):** the item editor has a **"Has uses"** switch. With it off the item has no uses
+counter, no **Use** button and no on-Use Effects (that section is hidden and cleared); it is simply carried, worn or held, and its Effects
+while equipped still work. **A new item starts with it off**; items saved before 0.2.8 keep their uses (an item with no `uses` key reads
+as 1 / 1; `uses: null` is an item without uses). Turning it on gives full uses (Max uses, 1 by default). An Enhancement's item cost can
+only point at an item with uses ("Arrows has no uses." otherwise), and the cost picker lists only those.
+
 ### Magic
 The Zodiac and Tarrot card magic system is a placeholder for now; details come later. (decided)
 
@@ -804,6 +810,9 @@ value is a vulnerability) and "Starts with". Three new levers are needed:
 - a **heal factor** (Decay's "needs twice its damage healed").
 
 ### Small interface rules (decided)
+- **No text selection on a double click (decided, 0.2.8):** a double or triple click never selects text anywhere in the app, except inside
+  text fields (`client/src/main.jsx`); dragging to select text still works. Opening the combat card also lets go of any selection. (A
+  double-click on a token used to open the card with the whole page selected.)
 - **Dialogs and panels close only with their own buttons (decided):** tapping or clicking outside a dialog, a drawer (Cast, Scenes) or the Music panel does **nothing**, so a stray tap never loses what was typed. (The token's round menu, a note's pop-up and the volume pop-over still close on an outside tap: they hold nothing.)
 - **Parameter icons:** Movement, Size and Experience Modifier on the sheet have a faint drawing behind their value (footsteps,
   a growing square, a star), large, semi-transparent and on the right, exactly like the shield and the brain behind the
@@ -1891,6 +1900,10 @@ Added in 0.2.0 (all with the usual ack):
 - `search` `{ q }` -> `{ results: [{ kind, id, name, characterId?, owner?, library? }] }`.
 - Settings gain `accent` (`#rrggbb`).
 
+Added in 0.2.8: `sheet:list` items `add` takes `hasUses` (default false, or true when `usesMax` is given); `update` takes `hasUses`
+(false: `uses: null` and no on-Use Effects; true: full uses). `use`, `usesMax` and `usesCurrent` are refused (`no_uses`) on an item
+with no uses.
+
 Added in 0.2.7: `body:heal` `{ characterId, part, wound?: id | 'plain' }` places 1 point of healing (owner or GM; refused with
 `no_heal`, `choose_wound` when the part has two or more wounds and none is named, `nothing_to_heal`); `body:heal_pending`
 `{ characterId, name, heal }` is sent to the PC's player (or to the GM for an NPC) when new healing waits.
@@ -1921,7 +1934,12 @@ just as on the full sheet, with smaller icons and short labels: the Portrait and
 and **Temp HP**, **Rest Points** (with the rest button) and **Blood Oxidization** (with Let blood), **Physical and Mental Defence**,
 **Movement**, **Size** and the **Prime** stat, **Help Dice**, the **stats** with their X Defence and a Roll and Save button each, the three
 **Combat Masteries** with Roll, **statuses** as small chips (icon, name and stacks; - takes a stack off, x removes it; + Status adds one),
-the running **Effects** with how long they last, and **Resistances**. Skills, items and the Arcane tab stay on the full sheet. On a token
+the running **Effects** with how long they last, and **Resistances**, the **Attack Presets** and the **Body**. Skills, items and the rest
+of the Arcane tab stay on the full sheet.
+- **Attack Presets on the card (0.2.8, decided):** the same list as on the sheet, **Attack only** (with the same prompts: Help Dice, the
+  called shot); no loading, renaming or deleting there.
+- **Basic Actions panel (0.2.8, decided):** a violet **Basic Actions** tab on the card's right edge slides a panel out **beside the card**
+  on a computer and **over the card** on a phone (with Close); each action has its **Use**. On a token
 the first tap still opens the token menu; the second tap within 0.4 s opens the card instead.
 
 ### Pop-out (decided, implemented)

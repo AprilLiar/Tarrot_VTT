@@ -189,6 +189,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Saved as a preset | Сохранено как пресет |
 | Save as a preset | Сохранить как пресет |
 | Attack Presets | Пресеты атак |
+| No presets yet. | Пресетов пока нет. |
 | No presets yet. Set up an attack in the Arcane tab and tap the star beside Options and Done to save it. | Пресетов пока нет. Составьте атаку во вкладке «Аркана» и нажмите звезду рядом с «Настройки» и «Готово», чтобы сохранить её. |
 | Missing: {list} | Не найдено: {list} |
 | Weapon | Оружие |
@@ -520,7 +521,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Healing on the body: healed points are placed on hurt parts from a popup, wounds close when their damage is healed, HP held by max-HP wounds flows back, and the combat card shows the body. | Лечение тела: вылеченные очки распределяются по раненым частям во всплывающем окне, раны закрываются, когда их урон вылечен, ОЗ, удержанные ранами, уменьшающими максимум ОЗ, возвращаются, а боевая карточка показывает тело. |
+| Items have uses only when you switch them on, the small sheet has the Attack Presets and a Basic Actions panel, and a double click no longer selects text. | У предметов есть использования, только если их включить, на малом листе есть пресеты атак и панель базовых действий, а двойной щелчок больше не выделяет текст. |
 
 ## Characters and roster (GM)
 
@@ -672,6 +673,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Add feature | Добавить особенность |
 | Edit item | Изменить предмет |
 | New item | Новый предмет |
+| Has uses (a counter and a Use button) | Есть использования (счётчик и кнопка «Использовать») |
 | Max uses (1 to {max}) | Максимум использований (от 1 до {max}) |
 | Weapon (shown in the Arcane tab) | Оружие (показывается во вкладке Аркана) |
 | Effects it puts on its user when used | Эффекты, которые предмет накладывает на владельца при использовании |
@@ -1609,6 +1611,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Unknown action. | Неизвестное действие. |
 | Too many items. | Слишком много предметов. |
 | A spell item changes with its spell, on the Arcane tab. | Предмет-заклинание меняется вместе с заклинанием, на вкладке «Аркана». |
+| {name} has no uses. | У {name} нет использований. |
 | Invalid states. | Неверные состояния. |
 | Invalid state. | Неверное состояние. |
 | A spell item cannot be equipped. | Предмет-заклинание нельзя надеть. |
@@ -1931,6 +1934,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Healing on the body: healed points are placed on hurt parts from a popup, wounds close when their damage is healed, HP held by max-HP wounds flows back, and the combat card shows the body. | Лечение тела: вылеченные очки распределяются по раненым частям во всплывающем окне, раны закрываются, когда их урон вылечен, ОЗ, удержанные ранами, уменьшающими максимум ОЗ, возвращаются, а боевая карточка показывает тело. |
 | Called shots and wounds: one target lets you pick a body part or attack generically for +2, armor on the part adds to its Defence, damage is recorded on body parts, Heavy Hits open wounds, and the GM can edit the Wounds library. | Прицельные удары и раны: при одной цели можно выбрать часть тела или провести обычную атаку с +2, броня на части тела добавляется к её защите, урон записывается на части тела, сильные попадания открывают раны, а мастер может менять библиотеку ран. |
 | A new body figure in a bold, flat style, the same for every character. | Новая фигура тела в чётком плоском стиле, одна для всех персонажей. |
 | Figure | Фигура |

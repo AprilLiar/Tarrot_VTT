@@ -357,6 +357,8 @@ describe('planning an attack from a weapon and Enhancements', () => {
     expect(r).toMatchObject({ ok: true, range: 10, costs: { items: [{ itemId: 'ammo', uses: 2 }] }, statuses: [{ key: 'burning', stacks: 2 }] });
     const poor = normalizeSheet({ ...sheet(), items: [{ id: 'ammo', name: 'Arrows', uses: { current: 1, max: 5 } }] });
     expect(plan({ weapon: { kind: 'unarmed' }, enhancements: [{ id: 'g1', count: 1 }] }, poor, [single]).ok).toBe(false);
+    const none = normalizeSheet({ ...sheet(), items: [{ id: 'ammo', name: 'Arrows', uses: null }] });
+    expect(plan({ weapon: { kind: 'unarmed' }, enhancements: [{ id: 'g1', count: 1 }] }, none, [single])).toMatchObject({ ok: false, error: '{name} has no uses.' });
   });
 
   it('measures Spaces between tokens, in the air by Pythagoras', () => {

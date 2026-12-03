@@ -122,3 +122,27 @@ describe('Effects while equipped', () => {
     expect(s.effects).toEqual([]);
   });
 });
+
+describe('items with and without uses', () => {
+  const code = (fn) => blocked(fn)?.code;
+  it('a new item has no uses unless asked; without uses it has no Use and no on-Use Effects', () => {
+    let s = add(normalizeSheet({}), { name: 'Ring', effects: [{ id: 'x' }] });
+    expect(last(s).uses).toBeNull();
+    expect(last(s).effects).toEqual([]);
+    expect(code(() => applyList(s, 'items', 'use', { id: last(s).id }))).toBe('no_uses');
+    expect(code(() => applyList(s, 'items', 'update', { id: last(s).id, usesCurrent: 0 }))).toBe('no_uses');
+    s = add(s, { name: 'Potion', hasUses: true, usesMax: 3 });
+    expect(last(s).uses).toEqual({ current: 3, max: 3 });
+    expect(add(s, { name: 'Arrows', usesMax: 5 }).items.at(-1).uses).toEqual({ current: 5, max: 5 });
+  });
+
+  it('uses switch on and off; an item saved before keeps 1 / 1; an Enhancement cannot spend an item with no uses', () => {
+    let s = add(normalizeSheet({}), { name: 'Lamp' });
+    const id = last(s).id;
+    s = applyList(s, 'items', 'update', { id, hasUses: true, usesMax: 2 });
+    expect(last(s).uses).toEqual({ current: 2, max: 2 });
+    s = applyList(s, 'items', 'update', { id, hasUses: false });
+    expect(last(s).uses).toBeNull();
+    expect(normalizeSheet({ items: [{ id: 'old', name: 'Old' }] }).items[0].uses).toEqual({ current: 1, max: 1 });
+  });
+});

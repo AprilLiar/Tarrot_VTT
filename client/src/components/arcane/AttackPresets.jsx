@@ -75,8 +75,9 @@ export function PresetStar({ s, draft, ctx }) {
 }
 
 // The list of presets: five rows high, then it scrolls (with the interface's thin bar on a computer, and by swiping, with no bar
-// at all, on a touch screen). `onLoad(draft)` puts a preset's parts in the footer.
-export function AttackPresets({ s, onLoad }) {
+// at all, on a touch screen). `onLoad(draft)` puts a preset's parts in the footer. `compact` (the combat card): only Attack on each row,
+// no loading or editing.
+export function AttackPresets({ s, onLoad, compact = false }) {
   const t = useT();
   const { sheet, characterId } = s;
   const ctx = usePresetContext(s);
@@ -109,11 +110,11 @@ export function AttackPresets({ s, onLoad }) {
 
   return (
     <section aria-label={t('Attack Presets')} data-testid="presets">
-      <h3 className="mb-2 text-sm uppercase tracking-wide opacity-60">
+      <h3 className={`mb-2 uppercase tracking-wide opacity-60 ${compact ? 'text-[10px]' : 'text-sm'}`}>
         {t('Attack Presets')} <span data-testid="preset-count">({presets.length})</span>
       </h3>
       {presets.length === 0 ? (
-        <p className="rounded-xl border border-white/10 bg-white/5 p-3 text-sm opacity-60">{t('No presets yet. Set up an attack in the Arcane tab and tap the star beside Options and Done to save it.')}</p>
+        <p className="rounded-xl border border-white/10 bg-white/5 p-3 text-sm opacity-60">{compact ? t('No presets yet.') : t('No presets yet. Set up an attack in the Arcane tab and tap the star beside Options and Done to save it.')}</p>
       ) : (
         <div className="relative">
           <div ref={listRef} onScroll={checkMore} className="preset-list flex flex-col gap-1.5 overflow-y-auto" data-testid="preset-list">
@@ -141,6 +142,8 @@ export function AttackPresets({ s, onLoad }) {
                   <button className={`${btnPrimary} min-w-16 !px-3`} data-testid="preset-attack" disabled={!canAttack} onClick={() => runner.run(request)}>
                     {t('Attack')}
                   </button>
+                  {!compact && (
+                  <>
                   <button className={`${btn} w-11 !px-0`} data-testid="preset-load" aria-label={t('Load into the footer')} title={t('Load into the footer')} onClick={() => onLoad(draft)}>
                     <span className="flex justify-center">
                       <Svg>
@@ -157,6 +160,8 @@ export function AttackPresets({ s, onLoad }) {
                       </Svg>
                     </span>
                   </button>
+                  </>
+                  )}
                 </div>
               );
             })}

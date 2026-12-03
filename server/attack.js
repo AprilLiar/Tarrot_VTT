@@ -300,7 +300,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       }
       for (const c of costs.items) {
         const item = next.items.find((i) => i.id === c.itemId);
-        if (!item) continue;
+        if (!item?.uses) continue;
         item.uses.current = Math.max(0, item.uses.current - c.uses);
         own.rows.push({ key: '{label} {n} uses of {item}.', params: { label: { t: 'Spends', c: 'item' }, n: num(c.uses, 'item'), item: item.name } });
       }

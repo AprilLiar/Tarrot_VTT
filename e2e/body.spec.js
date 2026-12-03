@@ -88,3 +88,25 @@ test('equipment: a breastplate is worn with its armor, a two-handed sword is hel
   await ctx.close();
   await gmCtx.close();
 });
+
+test('items have uses only when asked: no counter or Use without them; the switch adds them', async ({ browser }) => {
+  const { gmCtx, p, ctx } = await setup(browser);
+  await addItem(p, 'Rope', async () => {
+    await expect(p.getByTestId('item-has-uses')).not.toBeChecked();
+    await expect(p.getByTestId('item-max-uses')).toHaveCount(0);
+  });
+  await expect(item(p, 'Rope').getByTestId('item-uses')).toHaveCount(0);
+  await item(p, 'Rope').getByTestId('item-name').click();
+  await expect(item(p, 'Rope').getByTestId('use-item')).toHaveCount(0);
+
+  await addItem(p, 'Potion', async () => {
+    await p.getByTestId('item-has-uses').check();
+    await p.getByTestId('item-max-uses').fill('3');
+  });
+  await expect(item(p, 'Potion').getByTestId('item-uses')).toHaveText('3/3');
+  await item(p, 'Potion').getByTestId('item-name').click();
+  await item(p, 'Potion').getByTestId('use-item').click();
+  await expect(item(p, 'Potion').getByTestId('item-uses')).toHaveText('2/3');
+  await ctx.close();
+  await gmCtx.close();
+});

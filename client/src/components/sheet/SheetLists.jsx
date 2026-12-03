@@ -147,14 +147,17 @@ function ItemDialog({ s, item, onClose }) {
   const t = useT();
   const [name, setName] = useState(item?.name ?? '');
   const [description, setDescription] = useState(item?.description ?? '');
-  const [maxUses, setMaxUses] = useState(String(item?.uses.max ?? 1));
+  // Uses are optional: off, the item has no counter, no Use and no on-Use Effects (a new item starts with them off).
+  const [hasUses, setHasUses] = useState(!!item?.uses);
+  const [maxUses, setMaxUses] = useState(String(item?.uses?.max ?? 1));
   const [states, setStates] = useState(item?.states ?? []);
   const [newState, setNewState] = useState('');
   const [weapon, setWeapon] = useState(() => (item?.weapon ? weaponToForm(item.weapon) : null)); // null: not a weapon
   const [effects, setEffects] = useState(item?.effects ?? []);
   const [body, setBody] = useState(() => equipToForm(item)); // where it equips, its Armor and Effects while equipped
   const max = Number(maxUses);
-  const validMax = Number.isInteger(max) && max >= 1 && max <= D.ITEM_USES_MAX;
+  const validMax = !hasUses || (Number.isInteger(max) && max >= 1 && max <= D.ITEM_USES_MAX);
+  const usesFields = hasUses ? { hasUses: true, usesMax: max, effects } : { hasUses: false };
 
   function addState() {
     const v = newState.trim();
@@ -170,15 +173,21 @@ function ItemDialog({ s, item, onClose }) {
       canSubmit={name.trim().length > 0 && validMax && (!weapon || weaponValid(weapon)) && equipValid(body, !!weapon)}
       run={() =>
         item
-          ? s.list('items', 'update', { id: item.id, name, description, usesMax: max, states, weapon: weapon ? formToWeapon(weapon) : null, effects, ...formToEquip(body, !!weapon) })
-          : s.list('items', 'add', { name, description, usesMax: max, weapon: weapon ? formToWeapon(weapon) : null, effects, ...formToEquip(body, !!weapon) })
+          ? s.list('items', 'update', { id: item.id, name, description, ...usesFields, states, weapon: weapon ? formToWeapon(weapon) : null, ...formToEquip(body, !!weapon) })
+          : s.list('items', 'add', { name, description, ...usesFields, weapon: weapon ? formToWeapon(weapon) : null, ...formToEquip(body, !!weapon) })
       }
     >
       <TextInputs name={name} setName={setName} description={description} setDescription={setDescription} />
-      <label className="flex flex-col gap-1 text-sm">
-        {t('Max uses (1 to {max})', { max: D.ITEM_USES_MAX })}
-        <input className={input} inputMode="numeric" value={maxUses} onChange={(e) => setMaxUses(e.target.value)} />
+      <label className="flex min-h-10 items-center gap-2 text-sm">
+        <input type="checkbox" className="h-5 w-5" data-testid="item-has-uses" checked={hasUses} onChange={(e) => setHasUses(e.target.checked)} />
+        {t('Has uses (a counter and a Use button)')}
       </label>
+      {hasUses && (
+        <label className="flex flex-col gap-1 text-sm">
+          {t('Max uses (1 to {max})', { max: D.ITEM_USES_MAX })}
+          <input className={input} inputMode="numeric" data-testid="item-max-uses" value={maxUses} onChange={(e) => setMaxUses(e.target.value)} />
+        </label>
+      )}
       <label className="flex min-h-10 items-center gap-2 text-sm">
         <input type="checkbox" className="h-5 w-5" data-testid="item-weapon" checked={!!weapon} onChange={(e) => setWeapon(e.target.checked ? weaponToForm(defaultWeapon()) : null)} />
         {t('Weapon (shown in the Arcane tab)')}
@@ -186,7 +195,7 @@ function ItemDialog({ s, item, onClose }) {
       {weapon && <WeaponFields form={weapon} setForm={setWeapon} />}
       <OwnEffectsContext.Provider value={s.sheet.effectDefs ?? []}>
         <EquipFields form={body} setForm={setBody} weapon={!!weapon} />
-        <EffectRefs selfOnly value={effects} onChange={setEffects} title={t('Effects it puts on its user when used')} />
+        {hasUses && <EffectRefs selfOnly value={effects} onChange={setEffects} title={t('Effects it puts on its user when used')} />}
       </OwnEffectsContext.Provider>
       {item && (
         <div className="flex flex-col gap-2 text-sm">
@@ -325,7 +334,7 @@ function ItemCard({ s, item }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState(null); // 'edit' | 'send' | 'delete'
-  const empty = item.uses.current === 0;
+  const empty = !!item.uses && item.uses.current === 0;
   // A Created Spell's item (see the README, "Spell items"): its name glows blue; it changes with its spell, on the Arcane tab.
   const spell = !!item.spellId;
 
@@ -343,17 +352,19 @@ function ItemCard({ s, item }) {
           </span>
         )}
         {item.state && <StateTag state={item.state} />}
-        <span className="shrink-0 text-sm opacity-70">
-          {item.uses.current}/{item.uses.max}
-          {empty ? ` ${t('(empty)')}` : ''}
-        </span>
+        {item.uses && (
+          <span className="shrink-0 text-sm opacity-70" data-testid="item-uses">
+            {item.uses.current}/{item.uses.max}
+            {empty ? ` ${t('(empty)')}` : ''}
+          </span>
+        )}
       </button>
       {open && (
         <div className="mt-2 flex flex-col gap-2">
           {!spell && item.description && <p className="whitespace-pre-wrap text-sm opacity-80">{item.description}</p>}
           {spell && <SpellItemInfo s={s} spellId={item.spellId} />}
           {spell && <p className="text-xs text-sky-300/80">{t('A Created Spell: it is cast and changed on the Arcane tab. Giving it away gives the spell; deleting it deletes the spell.')}</p>}
-          {!spell && (
+          {!spell && item.uses && (
           <div className="flex items-center gap-2 text-sm">
             <button
               className={btnPrimary}

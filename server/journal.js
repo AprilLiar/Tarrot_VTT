@@ -63,7 +63,7 @@ export function sheetDelta(before, after) {
   const items = {};
   for (const it of after.items) {
     const was = before.items.find((x) => x.id === it.id);
-    if (was && it.uses.current !== was.uses.current) items[it.id] = it.uses.current - was.uses.current;
+    if (was && it.uses && was.uses && it.uses.current !== was.uses.current) items[it.id] = it.uses.current - was.uses.current;
   }
   if (Object.keys(items).length) delta.items = items;
   const spells = {};
@@ -199,7 +199,7 @@ export function revertDelta(sheet, delta) {
   for (const [sign, d] of Object.entries(delta.stones ?? {})) next.stones[sign] = Math.max(0, (next.stones[sign] ?? 0) - d);
   for (const [id, d] of Object.entries(delta.items ?? {})) {
     const it = next.items.find((x) => x.id === id);
-    if (it) it.uses.current = Math.max(0, Math.min(it.uses.max, it.uses.current - d));
+    if (it?.uses) it.uses.current = Math.max(0, Math.min(it.uses.max, it.uses.current - d));
   }
   for (const [id, d] of Object.entries(delta.spells ?? {})) {
     const sp = next.spells.find((x) => x.id === id);

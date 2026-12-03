@@ -56,6 +56,9 @@ const isDefaultResistance = (r) =>
 
 function normalizeItem(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
+  // Uses are optional (see the README, Items): `uses: null` is an item with no uses and no Use (and no on-Use Effects). An item saved
+  // before that had no such key and keeps the old 1 / 1.
+  const noUses = r.uses === null;
   const max = clampInt(r.uses?.max, 1, D.ITEM_USES_MAX, 1);
   const states = Array.isArray(r.states)
     ? [...new Set(r.states.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim().slice(0, D.NAME_MAX)))].slice(
@@ -67,13 +70,13 @@ function normalizeItem(raw) {
     id: typeof r.id === 'string' && r.id ? r.id : randomUUID(),
     name: text(r.name, D.NAME_MAX, 'Item').trim() || 'Item',
     description: text(r.description, D.TEXT_MAX),
-    uses: { current: clampInt(r.uses?.current, 0, max, max), max },
+    uses: noUses ? null : { current: clampInt(r.uses?.current, 0, max, max), max },
     states,
     state: states.includes(r.state) ? r.state : '',
     // A Weapon item shows up in the Arcane tab (General); null for an ordinary item.
     weapon: r.weapon && typeof r.weapon === 'object' ? normalizeWeapon(r.weapon) : null,
     // Effects (shared/effects.js) the item puts on its user when it is used.
-    effects: normalizeEffectRefs(r.effects).map((e) => ({ id: e.id, to: 'self' })),
+    effects: noUses ? [] : normalizeEffectRefs(r.effects).map((e) => ({ id: e.id, to: 'self' })),
     // The Created Spell this item is (see syncSpellItems), or null for an ordinary item.
     spellId: typeof r.spellId === 'string' && r.spellId ? r.spellId : null,
     ...equipFields(r),
@@ -380,16 +383,18 @@ export function applyList(sheet, list, action, p = {}) {
     const arr = next.items;
     if (action === 'add') {
       if (arr.length >= MAX_ITEMS) throw bad('Too many items.', 'limit');
+      // A new item has no uses unless it asks for them (`hasUses`, or a `usesMax`).
+      const hasUses = p.hasUses !== undefined ? p.hasUses === true : p.usesMax !== undefined;
       const max = p.usesMax === undefined ? 1 : intIn(p.usesMax, 1, D.ITEM_USES_MAX, T('Max uses'));
       arr.push({
         id: randomUUID(),
         name: name(p.name),
         description: desc(p.description) ?? '',
-        uses: { current: max, max },
+        uses: hasUses ? { current: max, max } : null,
         states: [],
         state: '',
         weapon: p.weapon ? normalizeWeapon(p.weapon) : null,
-        effects: normalizeEffectRefs(p.effects).map((e) => ({ id: e.id, to: 'self' })),
+        effects: hasUses ? normalizeEffectRefs(p.effects).map((e) => ({ id: e.id, to: 'self' })) : [],
         ...equipFields({ weapon: p.weapon, equip: p.equip, armor: p.armor, equipEffects: p.equipEffects }),
       });
     } else if (action === 'update') {
@@ -397,7 +402,7 @@ export function applyList(sheet, list, action, p = {}) {
       if (it.spellId) {
         // A spell's item is the spell (see syncSpellItems): its name and description change the spell; the rest is the spell's own.
         const sp = next.spells.find((x) => x.id === it.spellId);
-        const other = ['usesMax', 'usesCurrent', 'states', 'state', 'weapon', 'effects', 'equip', 'armor', 'equipEffects'].some((k) => p[k] !== undefined);
+        const other = ['hasUses', 'usesMax', 'usesCurrent', 'states', 'state', 'weapon', 'effects', 'equip', 'armor', 'equipEffects'].some((k) => p[k] !== undefined);
         if (other) throw bad('A spell item changes with its spell, on the Arcane tab.', 'spell_item');
         if (sp && p.name !== undefined) sp.name = name(p.name);
         if (sp && p.description !== undefined) sp.description = desc(p.description);
@@ -405,6 +410,15 @@ export function applyList(sheet, list, action, p = {}) {
       }
       if (p.name !== undefined) it.name = name(p.name);
       if (p.description !== undefined) it.description = desc(p.description);
+      // Uses switched on (full, from `usesMax` or 1) or off (no uses, no Use, no on-Use Effects).
+      if (p.hasUses === false) {
+        it.uses = null;
+        it.effects = [];
+      } else if (p.hasUses === true && !it.uses) {
+        const max = p.usesMax === undefined ? 1 : intIn(p.usesMax, 1, D.ITEM_USES_MAX, T('Max uses'));
+        it.uses = { current: max, max };
+      }
+      if ((p.usesMax !== undefined || p.usesCurrent !== undefined) && !it.uses) throw bad('{name} has no uses.', 'no_uses', { name: it.name });
       if (p.usesMax !== undefined) {
         it.uses.max = intIn(p.usesMax, 1, D.ITEM_USES_MAX, T('Max uses'));
         it.uses.current = Math.min(it.uses.current, it.uses.max);
@@ -419,7 +433,7 @@ export function applyList(sheet, list, action, p = {}) {
         it.state = p.state;
       }
       if (p.weapon !== undefined) it.weapon = p.weapon ? normalizeWeapon(p.weapon) : null;
-      if (p.effects !== undefined) it.effects = normalizeEffectRefs(p.effects).map((e) => ({ id: e.id, to: 'self' }));
+      if (p.effects !== undefined) it.effects = it.uses ? normalizeEffectRefs(p.effects).map((e) => ({ id: e.id, to: 'self' })) : [];
       if (p.equip !== undefined || p.armor !== undefined || p.equipEffects !== undefined || p.weapon !== undefined) {
         const before = it.equip;
         Object.assign(
@@ -449,6 +463,7 @@ export function applyList(sheet, list, action, p = {}) {
     } else if (action === 'use') {
       const it = arr[find(arr, p.id)];
       if (it.spellId) throw bad('A spell is cast from the Arcane tab.', 'spell_item');
+      if (!it.uses) throw bad('{name} has no uses.', 'no_uses', { name: it.name });
       if (it.uses.current <= 0) throw bad('No uses left.', 'no_uses');
       it.uses.current -= 1;
     } else if (action === 'copy') {

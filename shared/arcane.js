@@ -286,6 +286,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
   for (const [itemId, uses] of spent) {
     const item = sheet.items.find((i) => i.id === itemId);
     if (!item) return fail('An item this Enhancement needs is no longer on the sheet.');
+    if (!item.uses) return fail('{name} has no uses.', { name: item.name });
     if (item.uses.current < uses) return fail('{name} has {have} uses left and this attack needs {need}.', { name: item.name, have: item.uses.current, need: uses });
   }
   if (ap > MAX_AP_COST) return fail('That is too much AP for one attack.');
