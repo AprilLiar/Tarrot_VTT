@@ -138,6 +138,7 @@ test('the star saves the attack by names; a preset attacks from the sheet, renam
   await expect(row).toHaveAttribute('data-valid', 'true');
   await expect(row.getByTestId('preset-line')).toContainText('3 AP');
   await row.getByTestId('preset-attack').click();
+  await p.getByTestId('called-shot-generic').click(); // one target with a body: the called-shot popup
   const card = gm.getByTestId('attack-card');
   await expect(card).toBeVisible();
   await card.getByTestId('attack-apply').click();

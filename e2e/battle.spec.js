@@ -532,6 +532,7 @@ test('attacks: the player rolls, the GM confirms a card, and the target and the 
   await expect(p.getByTestId('arcane-modifier')).toContainText('d20 +');
   await expect(p.getByTestId('arcane-modifier')).toContainText('Advantage 1');
   await p.getByTestId('arcane-done').click();
+  await p.getByTestId('called-shot-generic').click(); // one target with a body: the called-shot popup
 
   // The card pops up on the GM's screen with the target already on it.
   const card = gm.getByTestId('attack-card');
@@ -593,6 +594,7 @@ test('attacks: the player rolls, the GM confirms a card, and the target and the 
   // A second attack can be discarded. The chat, being closed on the GM's screen, pops the roll up briefly.
   await p.getByTestId('attack-open').click();
   await p.getByTestId('arcane-done').click();
+  await p.getByTestId('called-shot-generic').click(); // one target with a body: the called-shot popup
   await expect(gm.getByTestId('chat-popup').first()).toContainText('Weapon Attack Roll');
   await expect(gm.getByTestId('attack-card')).toBeVisible();
   await gm.getByTestId('attack-discard').click();
@@ -650,6 +652,7 @@ test('targets can be selected many at once and deselected; attacks are blocked w
   await expect(p.getByTestId('attack-blocked')).toContainText('Not enough AP');
   await p.getByTestId('enhancement').filter({ hasText: 'Power Attack' }).getByTestId('enh-minus').click();
   await p.getByTestId('arcane-done').click();
+  await p.getByTestId('called-shot-generic').click(); // one target with a body: the called-shot popup
   await expect(gm.getByTestId('attack-card')).toBeVisible();
   await expect(gm.getByTestId('attack-target')).toHaveCount(1);
   await gm.getByTestId('attack-discard').click();
@@ -1254,6 +1257,7 @@ test('arcane: a Weapon item, the range warning, Unique Effects, and Enhancements
 
   // The target is 1 Space away and the range is 0: a warning first, and the attack still goes ahead.
   await p.getByTestId('arcane-done').click();
+  await p.getByTestId('called-shot-generic').click(); // one target with a body: the called-shot popup
   await expect(p.getByTestId('range-warning')).toContainText(npc);
   await p.getByTestId('range-yes').click();
   const card = gm.getByTestId('attack-card');
@@ -1412,6 +1416,77 @@ test('a double-click on a token or a combat row opens the combat card: the GM an
   await expect(p.getByTestId('combat-card')).toHaveCount(0);
   await token(p, pc).dblclick();
   await expect(p.getByTestId('combat-card').getByTestId('combat-card-name')).toHaveText(pc);
+
+  await ctx.close();
+  await gmCtx.close();
+});
+
+test('called shots and wounds: one target opens the popup, the GM card shows the part, a Brutal Hit opens a wound on the sheet', async ({ browser }) => {
+  const pc = `Duelist-${uid()}`;
+  const npc = `Brute-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await createCharacter(gm, npc, 'NPC');
+  // The NPC gets 20 HP, so the hit has HP to take.
+  await gm.getByTestId('character-row').filter({ hasText: npc }).click();
+  await gm.getByTestId('open-sheet').click();
+  for (const id of ['hp-max', 'hp-current']) {
+    await gm.getByTestId(id).fill('20');
+    await gm.getByTestId(id).press('Enter');
+  }
+  await expect(gm.getByTestId('hp-current')).toHaveValue('20');
+  await gm.goto('/');
+  await battleScene(gm, `Wounds-${uid()}`);
+  await placeToken(gm, pc);
+  await placeToken(gm, npc);
+  const ctx = await phone(browser);
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: pc }).click();
+  await p.getByTestId('target-option').filter({ hasText: npc }).click();
+  await p.getByTestId('attack-open').click();
+  await p.getByTestId('arcane-done').click();
+
+  // The popup: the target's body; the player picks the Head (a called shot, no bonus).
+  const popup = p.getByTestId('called-shot-dialog');
+  await expect(popup).toBeVisible();
+  await expect(p.getByTestId('called-shot-strike')).toBeDisabled();
+  await popup.locator('[data-testid="body-part"][data-part="head"]').click();
+  await expect(p.getByTestId('called-shot-part')).toContainText('Head');
+  await p.getByTestId('called-shot-strike').click();
+  await expect(popup).toHaveCount(0);
+
+  // The GM's card: the hit is on the Head, called; a total far above the Defence is a Brutal Hit and opens a wound.
+  const card = gm.getByTestId('attack-card');
+  await expect(card).toBeVisible();
+  await expect(card.getByTestId('attack-hit')).toHaveAttribute('data-part', 'head');
+  await expect(card.getByTestId('attack-hit')).toHaveAttribute('data-called', 'true');
+  await card.getByLabel('Attack total').fill('40');
+  await card.getByLabel('Base damage').fill('3');
+  await expect(card.getByTestId('attack-wound-note')).toBeVisible();
+  // Switching to generic shows the +2 on the target's total.
+  await card.getByTestId('attack-called').uncheck();
+  await expect(card.getByTestId('attack-hit')).toContainText('Total 42');
+  await card.getByTestId('attack-called').check();
+  await card.getByTestId('attack-apply').click();
+  await expect(card).toHaveCount(0);
+
+  // On the NPC's sheet the Head carries the wound: its damage bar and its name.
+  await gm.goto('/');
+  await gm.getByTestId('character-row').filter({ hasText: npc }).click();
+  await gm.getByTestId('open-sheet').click();
+  await gm.locator('[data-testid="body-section"] [data-testid="body-part"][data-part="head"]').click();
+  await expect(gm.getByTestId('part-damage')).toHaveAttribute('data-total', /^(5|7)$/); // 3 + 2 for a Brutal Hit (+2 more on a natural 20)
+  await expect(gm.getByTestId('part-wound')).toHaveCount(1);
+  await expect(gm.getByTestId('active-effect-wound')).toHaveCount(1);
+
+  // The GM finds the Wounds library on the Arcane page.
+  await gm.getByTestId('nav-arcane').click();
+  await expect(gm.getByTestId('wound-library')).toBeVisible();
+  await gm.getByTestId('wound-list').selectOption('fire');
+  await expect(gm.getByTestId('wound-slot')).toHaveCount(5);
+  await expect(gm.getByTestId('wound-slot').first()).toHaveAttribute('data-name', 'Scorched Skin');
 
   await ctx.close();
   await gmCtx.close();

@@ -1,0 +1,216 @@
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { io as connect } from 'socket.io-client';
+import { createDb, initSchema } from '../db.js';
+import { createServer } from '../app.js';
+import { normalizeSheet } from '../sheet.js';
+import { sheetDelta, revertDelta } from '../journal.js';
+import { startOfTurn } from '../combat.js';
+import { woundIndex, woundSlot, WOUND_DEFAULTS, WOUND_SLOTS } from '../../shared/wounds.js';
+import { bodyDice, openWound, recordUnplaced, partDamage, handWoundMods } from '../../shared/body.js';
+import { effectiveMaxHp, rollMods } from '../../shared/effects.js';
+
+const seq = (...xs) => {
+  let i = 0;
+  return () => xs[i++ % xs.length];
+};
+
+describe('wound rolls and slots', () => {
+  it('Heavy rolls a d10, Brutal 2d10 keeping the worse, a Critical 7 + d3; a plain hit opens nothing', () => {
+    expect(woundIndex({ severity: 'hit' }, () => 0.5)).toBeNull();
+    expect(woundIndex({ severity: 'heavy' }, () => 0.35)).toMatchObject({ index: 4, rule: 'heavy' });
+    expect(woundIndex({ severity: 'brutal' }, seq(0.1, 0.75))).toMatchObject({ index: 8, dice: [2, 8], rule: 'brutal' });
+    expect(woundIndex({ severity: 'hit', critical: true }, () => 0.99)).toMatchObject({ index: 10, rule: 'crit' });
+    expect(woundIndex({ severity: 'heavy', critical: true }, () => 0)).toMatchObject({ index: 8 });
+  });
+
+  it('1-5 come from the part (hands and legs share a list), 6-10 from the damage type; True damage uses Bludgeoning', () => {
+    expect(woundSlot('left_hand', 'fire', 3)).toBe('hand:3');
+    expect(woundSlot('right_leg', 'fire', 5)).toBe('leg:5');
+    expect(woundSlot('head', 'fire', 7)).toBe('fire:7');
+    expect(woundSlot('chest', 'true', 9)).toBe('bludgeoning:9');
+    expect(WOUND_SLOTS).toHaveLength(80);
+    expect(WOUND_DEFAULTS['hand:5'].hand).toMatchObject({ disable: true });
+    expect(WOUND_DEFAULTS['decay:8'].healFactor).toBe(2);
+  });
+});
+
+describe('damage on the body', () => {
+  const fresh = (hp = 20) => normalizeSheet({ hp: { current: hp, max: hp } });
+
+  it('a wound holds its damage, runs its penalties, and a max-HP wound moves HP into held HP (none is lost)', () => {
+    const s = fresh();
+    s.hp.current = 19; // a hit for 1
+    openWound(s, WOUND_DEFAULTS['fire:10'], { id: 'w1', part: 'chest', kind: 'fire', index: 10, damage: 1 });
+    const n = normalizeSheet(s);
+    expect(effectiveMaxHp(n)).toBe(15);
+    expect(n.hp.current).toBe(15);
+    expect(n.body.heldHp).toBe(4);
+    expect(partDamage(n.body, 'chest').total).toBe(1);
+    expect(n.effects.some((e) => e.wound?.id === 'w1')).toBe(true);
+    // Nothing of that was a further loss to record.
+    expect(partDamage(recordUnplaced(fresh(), n).body, 'head').total).toBe(0);
+  });
+
+  it('an HP loss nothing recorded lands on a random part; the journal takes a wound back exactly', () => {
+    const before = fresh();
+    const after = structuredClone(before);
+    after.hp.current = 17;
+    recordUnplaced(before, after, () => 0.99);
+    expect(after.body.damage).toEqual({ right_leg: 3 });
+
+    const hit = structuredClone(before);
+    hit.hp.current = 14;
+    openWound(hit, WOUND_DEFAULTS['head:3'], { id: 'w2', part: 'head', kind: 'slashing', index: 3, damage: 6 });
+    const saved = normalizeSheet(hit);
+    const delta = sheetDelta(before, saved);
+    expect(delta.body.woundsAdded.map((w) => w.id)).toEqual(['w2']);
+    const back = revertDelta(saved, delta);
+    expect(back.body.wounds).toEqual([]);
+    expect(back.hp.current).toBe(20);
+    expect(back.effects.some((e) => e.wound)).toBe(false);
+  });
+
+  it('a hand wound weighs only on attacks with what that hand holds; Shattered Arm drops it', () => {
+    let s = normalizeSheet({ items: [{ id: 'sw', name: 'Sword', weapon: { base: 2 }, equipped: { parts: ['right_hand'] } }] });
+    openWound(s, WOUND_DEFAULTS['hand:2'], { id: 'w3', part: 'right_hand', kind: 'slashing', index: 2, damage: 2 });
+    s = normalizeSheet(s);
+    expect(handWoundMods(s, 'sw').terms).toEqual([{ label: 'Sprained Wrist', value: -2 }]);
+    expect(rollMods(s, { kind: 'weapon', key: 'prime', attack: 'weapon' }).terms).toEqual([]);
+    openWound(s, WOUND_DEFAULTS['hand:5'], { id: 'w4', part: 'right_hand', kind: 'slashing', index: 5, damage: 2 });
+    s = normalizeSheet(s);
+    expect(s.items[0].equipped).toBeNull();
+    expect(s.body.disabledHands).toEqual(['right_hand']);
+  });
+
+  it('Bleeding hurts the part of the hit that gave it', () => {
+    const s = normalizeSheet({ hp: { current: 20, max: 20 }, statuses: { bleeding: 2 }, statusGroups: [{ id: 'g', key: 'bleeding', stacks: 2, duration: 'long', part: 'left_leg' }] });
+    const { sheet } = startOfTurn(s, 'X');
+    expect(sheet.hp.current).toBe(18);
+    expect(sheet.body.damage).toEqual({ left_leg: 2 });
+  });
+});
+
+// ---- sockets ------------------------------------------------------------------------------------
+
+let db, server, base;
+const sockets = [];
+const png = () => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]), Buffer.alloc(4)]);
+
+beforeAll(async () => {
+  db = createDb({ url: 'file::memory:' });
+  await initSchema(db);
+  server = createServer({ db });
+  await new Promise((resolve) => server.httpServer.listen(0, resolve));
+  base = `http://localhost:${server.httpServer.address().port}`;
+});
+afterAll(async () => {
+  sockets.forEach((s) => s.close());
+  server.io.close();
+  await new Promise((resolve) => server.httpServer.close(resolve));
+  db.close();
+});
+beforeEach(async () => {
+  await db.batch(
+    ['DELETE FROM battle_tokens', 'DELETE FROM battle_marks', 'DELETE FROM stage_summons', 'DELETE FROM pictures', 'DELETE FROM scenes', 'DELETE FROM temp_npcs', 'DELETE FROM images', 'DELETE FROM characters', 'DELETE FROM wound_defs', "UPDATE scene_state SET active_scene_id = NULL, mode = 'scene'"],
+    'write',
+  );
+  server.shared.targets.clear();
+  server.shared.attacks.clear();
+  server.shared.chat.clear();
+});
+afterEach(() => {
+  bodyDice.rng = () => 0;
+});
+
+async function client() {
+  const s = connect(base, { transports: ['websocket'], forceNew: true });
+  sockets.push(s);
+  await new Promise((resolve) => s.on('connect', resolve));
+  s.call = (event, payload) => new Promise((resolve) => s.emit(event, payload, resolve));
+  return s;
+}
+async function setup() {
+  const g = await client();
+  await g.call('identity:set', { role: 'gm' });
+  const id = (await g.call('scene:create', { name: 'Arena', data: png() })).id;
+  await g.call('scene:set_battle_image', { id, data: png(), aspect: 2 });
+  await g.call('scene:set_grid', { id, cell: 0.1, ox: 0, oy: 0 });
+  await g.call('scene:activate', { id });
+  await g.call('battle:mode', { mode: 'battle' });
+  const fighter = async (name, type) => {
+    const cid = (await g.call('character:create', { name, type })).id;
+    await g.call('picture:add', { characterId: cid, data: png() });
+    return { id: cid, token: (await g.call('battle:add', { characterId: cid })).id };
+  };
+  const a = await fighter('Aria', 'pc');
+  const o = await fighter('Ogre', 'npc');
+  for (const [path, value] of [['hp.max', 30], ['hp.current', 30], ['defence.physical', 12]]) await g.call('sheet:set', { characterId: o.id, path, value });
+  // A helm on the Ogre's head: Physical armor 3.
+  await g.call('sheet:list', { characterId: o.id, list: 'items', action: 'add', name: 'Helm', equip: { mode: 'worn', parts: ['head'] }, armor: { physical: 3, mental: 0 } });
+  const helm = (await g.call('sheet:get', { characterId: o.id })).sheet.items[0];
+  await g.call('sheet:list', { characterId: o.id, list: 'items', action: 'equip', id: helm.id });
+  const p = await client();
+  await p.call('identity:set', { role: 'player', characterId: a.id });
+  await p.call('battle:target', { characterId: a.id, tokenId: o.token });
+  return { g, p, a, o };
+}
+const sheetOf = async (g, id) => (await g.call('sheet:get', { characterId: id })).sheet;
+const rollAt = (ctx, extra = {}) => {
+  const seen = new Promise((resolve) => ctx.g.once('attack:pending', resolve));
+  return ctx.p.call('attack:roll', { characterId: ctx.a.id, weapon: { kind: 'unarmed' }, enhancements: [], ...extra }).then(() => seen);
+};
+
+describe('called shots, armor and wounds', () => {
+  it('a called shot has no bonus and meets the part armor; a generic attack has +2 and lands on a random part', async () => {
+    const ctx = await setup();
+    const called = await rollAt(ctx, { calledShot: { part: 'head' } });
+    expect(called.hits).toEqual([{ tokenId: ctx.o.token, part: 'head', called: true }]);
+    expect(called.roll.terms.some((t) => t.label === 'Generic attack')).toBe(false);
+    expect(called.roll.against.targets[0].value).toBe(15); // 12 + the helm's 3
+    bodyDice.rng = () => 0.2; // the chest
+    const generic = await rollAt(ctx);
+    expect(generic.hits[0]).toMatchObject({ part: 'chest', called: false });
+    expect(generic.roll.terms).toContainEqual({ label: 'Generic attack', value: 2 });
+    expect(generic.roll.against.targets[0].value).toBe(12);
+    const aim = (await ctx.p.call('body:aim', { characterId: ctx.a.id })).aim;
+    expect(aim).toMatchObject({ tokenId: ctx.o.token, name: 'Ogre', armored: ['head'], armor: null });
+    expect((await ctx.g.call('body:aim', { characterId: ctx.a.id })).aim.armor.head.physical).toBe(3);
+  });
+
+  it('a Heavy Hit opens a wound that holds its damage; Revert takes it back; the GM can move the hit to another part', async () => {
+    const ctx = await setup();
+    const pending = await rollAt(ctx, { calledShot: { part: 'chest' } });
+    server.shared.attacks.get(pending.id).roll.natural = 10;
+    // 20 vs 12 on the chest: a Heavy Hit, 4 + 1 = 5 slashing. The wound roll d10 = 2: Cracked Ribs.
+    bodyDice.rng = () => 0.15;
+    expect((await ctx.g.call('attack:apply', { id: pending.id, total: 20, base: 4, kind: 'slashing', ap: 1 })).ok).toBe(true);
+    let ogre = await sheetOf(ctx.g, ctx.o.id);
+    expect(ogre.hp.current).toBe(25);
+    expect(ogre.body.wounds).toMatchObject([{ name: 'Cracked Ribs', part: 'chest', damage: 5, index: 2 }]);
+    expect(ogre.effects.some((e) => e.wound)).toBe(true);
+    const card = server.shared.chat.history().filter((m) => m.type === 'effects').at(-1);
+    expect(card.text).toMatch(/Wound on the Chest: Cracked Ribs/);
+    expect((await ctx.g.call('effects:revert', { messageId: card.id })).ok).toBe(true);
+    ogre = await sheetOf(ctx.g, ctx.o.id);
+    expect(ogre.hp.current).toBe(30);
+    expect(ogre.body.wounds).toEqual([]);
+
+    // On the card the GM moves the hit to the head (called): the helm's 3 joins the Defence: 19 vs 15, a plain Hit, damage on the head.
+    const again = await rollAt(ctx, { calledShot: { part: 'chest' } });
+    server.shared.attacks.get(again.id).roll.natural = 10;
+    await ctx.g.call('attack:apply', { id: again.id, total: 19, base: 4, kind: 'slashing', ap: 1, hits: [{ tokenId: ctx.o.token, part: 'head', called: true }] });
+    ogre = await sheetOf(ctx.g, ctx.o.id);
+    expect(ogre.hp.current).toBe(26);
+    expect(ogre.body.damage).toEqual({ head: 4 });
+    expect(ogre.body.wounds).toEqual([]);
+  });
+
+  it('the GM edits a wound slot and can reset it; players cannot', async () => {
+    const ctx = await setup();
+    expect((await ctx.p.call('wound:save', { slot: 'head:1', wound: { name: 'X' } })).ok).toBe(false);
+    await ctx.g.call('wound:save', { slot: 'head:1', wound: { name: 'Black Eye', text: 'Ow.', parts: [] } });
+    expect((await ctx.p.call('wound:library')).wounds['head:1']).toMatchObject({ name: 'Black Eye', edited: true });
+    await ctx.g.call('wound:reset', { slot: 'head:1' });
+    expect((await ctx.p.call('wound:library')).wounds['head:1']).toMatchObject({ name: 'Ringing Ears', edited: false });
+  });
+});

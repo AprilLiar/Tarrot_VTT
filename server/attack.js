@@ -4,7 +4,12 @@ import { addHelpDie } from '../shared/help.js';
 import { computeTarget, applyResistance, hitParam, DAMAGE_KINDS, DEFAULT_CRIT } from '../shared/damage.js';
 import { joinMsgs } from '../shared/localization.js';
 import { normalizeApply, autoDc } from '../shared/statuses.js';
-import { effectiveDefence, effectiveResistances, againstMods, combatMods, hpOf } from '../shared/effects.js';
+import { effectiveDefence, effectiveResistances, againstMods, combatMods, hpOf, onAttack, grantDuration } from '../shared/effects.js';
+import { PARTS, PART_LABELS, partArmor, recordDamage, openWound } from '../shared/body.js';
+import { woundIndex, woundSlot } from '../shared/wounds.js';
+import { listWounds } from './wounds.js';
+import { putStatus, statusMsg } from './saves.js';
+import { randomUUID } from 'node:crypto';
 import * as effectRuntime from './effectRuntime.js';
 import * as battle from './battle.js';
 import * as sheets from './sheet.js';
@@ -26,20 +31,47 @@ const int = (v, min, max, what) => {
   return v;
 };
 
-// The numbers the card needs about a target token: its name, Defences, resistances and HP.
-export async function targetInfo(db, tokenId) {
+// The numbers the card needs about a target token: its name, Defences, resistances and HP. `part` is the body part the attack lands on:
+// that part's armor joins the Defence of each kind, and the Effects of equipped items that count on attacks (to it) join the rest.
+export async function targetInfo(db, tokenId, part = null) {
   const token = await battle.getToken(db, tokenId);
   const base = { tokenId: token.id, name: token.name, ownerKind: token.ownerKind, ownerId: token.ownerId, hidden: token.hidden };
-  if (token.ownerKind !== 'character') return { ...base, sheet: false, defence: { physical: TEMP_NPC_DEFENCE, mental: TEMP_NPC_DEFENCE } };
+  if (token.ownerKind !== 'character') return { ...base, sheet: false, part: null, armor: null, defence: { physical: TEMP_NPC_DEFENCE, mental: TEMP_NPC_DEFENCE } };
   const sheet = await sheets.getSheet(db, token.ownerId);
+  const hit = PARTS.includes(part) ? part : null;
+  const view = onAttack(sheet, hit);
+  const own = effectiveDefence(view);
+  const armor = hit ? { physical: partArmor(sheet, hit, 'physical'), mental: partArmor(sheet, hit, 'mental') } : { physical: 0, mental: 0 };
   // Defences and resistances as the target's running Effects make them; `against` is what its Effects add to attacks against it.
-  return { ...base, sheet: true, defence: effectiveDefence(sheet), resistances: effectiveResistances(sheet), hp: sheet.hp, against: againstMods(sheet) };
+  return {
+    ...base,
+    sheet: true,
+    part: hit,
+    armor,
+    baseDefence: own,
+    defence: { physical: Math.max(0, own.physical + armor.physical), mental: Math.max(0, own.mental + armor.mental) },
+    resistances: effectiveResistances(view),
+    hp: sheet.hp,
+    against: againstMods(view),
+  };
+}
+
+// Where each target is hit, from the GM's card (`input`) or as rolled: [{ tokenId, part, called }]. A called shot has no bonus; a
+// generic attack has +2, so a target switched between the two moves its total by 2 against the roll as it was made (`generic`).
+export function cleanHits(pending, input) {
+  const sent = Array.isArray(input) ? input : [];
+  return (pending.targets ?? []).map((tokenId) => {
+    const was = (pending.hits ?? []).find((h) => h.tokenId === tokenId) ?? { tokenId, part: null, called: false };
+    const h = sent.find((x) => x?.tokenId === tokenId);
+    if (!h) return was;
+    return { tokenId, part: was.part == null ? null : PARTS.includes(h.part) ? h.part : was.part, called: was.part != null && h.called === true };
+  });
 }
 
 // Checks and cleans what the GM sends from the card: only the total, the base damage, the damage type,
 // the AP cost and the statuses. Everything else comes from the roll itself and from the targets the
 // player selected (`targets` here are worked out by the caller, with each target's Defence).
-export function cleanApply(pending, input, targets) {
+export function cleanApply(pending, input, targets, hits = []) {
   const i = input ?? {};
   if (!DAMAGE_KINDS.includes(i.kind)) throw new AppError('bad_value', 'Choose a damage type.');
   if (!targets.length) throw new AppError('no_target', 'None of the targets is on the map any more.');
@@ -58,7 +90,11 @@ export function cleanApply(pending, input, targets) {
     ap: int(i.ap ?? pending.ap, 0, 20, 'AP cost'),
     exposed: natural === 1, // a natural 1 exposes the attacker
     statuses,
-    targets: targets.map((t) => ({ tokenId: t.tokenId, defenceKind: pending.defenceKind, defence: t.defence[pending.defenceKind], override: null })),
+    targets: targets.map((t) => {
+      const hit = hits.find((h) => h.tokenId === t.tokenId) ?? { part: t.part ?? null, called: false };
+      const shift = (hit.called ? 0 : 2) - (pending.generic ? 2 : 0);
+      return { tokenId: t.tokenId, defenceKind: pending.defenceKind, defence: t.defence[pending.defenceKind], armor: t.armor?.[pending.defenceKind] ?? 0, override: null, part: t.part ?? null, called: !!hit.called, shift };
+    }),
   };
 }
 
@@ -104,25 +140,50 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
   const attackerName = pending.characterName;
   const attackerSheet = pending.characterId != null ? await sheets.getSheet(db, pending.characterId) : null;
   const sourceName = `${attackerName} (${pending.weaponName})`;
+  const woundDefs = await listWounds(db);
 
   for (const t of clean.targets) {
     const token = await battle.getToken(db, t.tokenId);
     let hp = null;
     let result;
+    let wound = null;
+    const granted = [];
     const isChar = token.ownerKind === 'character';
+    const total = clean.total + (t.shift ?? 0);
     const work = (resistance, taken = 0) =>
-      computeTarget({ total: clean.total, natural: clean.natural, critThreshold: clean.critThreshold, defence: t.defence, base: clean.base, kind: clean.kind, resistance, taken, override: t.override });
+      computeTarget({ total, natural: clean.natural, critThreshold: clean.critThreshold, defence: t.defence, base: clean.base, kind: clean.kind, resistance, taken, override: t.override });
 
     if (isChar) {
       const sheet = await journal.update(db, token.ownerId, (s) => {
-        result = work(effectiveResistances(s)[clean.kind], combatMods(s).damageTaken);
-        const next = structuredClone(s);
+        const view = onAttack(s, t.part);
+        result = work(effectiveResistances(view)[clean.kind], combatMods(view).damageTaken);
+        let next = structuredClone(s);
         if (result.hit) {
           const before = next.hp.current;
           const out = takeDamage(hpOf(next), result.damage, result.heal);
           next.hp.current = out.current;
           next.hp.temp = out.temp;
+          // The HP it took lands on the hit part: in a wound when the hit opens one (a Heavy Hit or better), else as plain damage.
+          const lost = Math.max(0, before - next.hp.current);
+          const roll = lost > 0 && t.part ? woundIndex(result) : null;
+          if (roll) {
+            const def = woundDefs[woundSlot(t.part, clean.kind, roll.index)];
+            const w = openWound(next, def, { id: randomUUID(), part: t.part, kind: clean.kind, index: roll.index, damage: lost });
+            wound = { roll, wound: w, starts: def.starts };
+            for (const st of def.starts) next = putStatus(next, { ...st, part: t.part }, 10);
+          } else if (lost > 0) recordDamage(next, t.part, lost);
           hp = { before, after: next.hp.current, absorbed: out.absorbed };
+          // The equipped items' Effects that count on this attack give what they start with (statuses, Temp HP), on every hit.
+          for (const e of view.effects.filter((x) => x.item && s.effects.some((y) => y.id === x.id && y.item?.trigger !== 'constant'))) {
+            for (const p of e.parts.filter((x) => x.type === 'grant')) {
+              for (const g of p.statuses) {
+                const apply = { key: g.key, stacks: g.stacks, duration: grantDuration(e) };
+                next = putStatus(next, apply, 10);
+                granted.push(statusMsg(apply));
+              }
+              if (p.temp > (next.hp.temp ?? 0)) next.hp.temp = p.temp;
+            }
+          }
         }
         return sheets.normalizeSheet(next);
       });
@@ -137,13 +198,17 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       {
         key: '{total} vs {defence} {value}: {result}.',
         params: {
-          total: num(clean.total, 'num'),
+          total: num(total, 'num'),
           defence: { t: `${capitalise(t.defenceKind)} Defence` },
           value: num(t.defence, 'num'),
           result: { ...hitParam(result), c: result.critical ? 'crit' : result.hit ? 'hit' : 'miss' },
         },
       },
     ];
+    if (t.part) {
+      rows.push({ key: t.called ? 'Called shot to the {part}.' : 'Generic attack: lands on the {part}.', params: { part: { t: PART_LABELS[t.part], c: 'num' } } });
+      if (t.armor) rows.push({ key: 'Armor on the {part}: {n} (in the Defence).', params: { part: { t: PART_LABELS[t.part] }, n: num(t.armor > 0 ? `+${t.armor}` : t.armor, 'num') } });
+    }
     if (result.hit) {
       const formula = result.bonus ? `${clean.base} + ${result.bonus} = ${result.raw}` : `${clean.base} = ${result.raw}`;
       const kind = clean.kind === 'true' ? { t: 'True', c: 'damage' } : kw(capitalise(clean.kind), 'damage');
@@ -157,12 +222,21 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       );
       if (hp?.absorbed) rows.push({ key: '{label} absorbs {n}.', params: { label: { t: 'Temp HP', c: 'temp' }, n: num(hp.absorbed, 'temp') } });
       if (hp) rows.push({ key: '{label} {from} to {to}.', params: { label: { t: 'HP', c: 'hp' }, from: num(hp.before, 'hp'), to: num(hp.after, 'hp') } });
+      if (wound) {
+        const { roll, wound: w } = wound;
+        if (roll.rule === 'crit') rows.push({ key: 'Wound roll for a Critical Hit, 7 + d3: {index}.', params: { index: num(roll.index, 'crit') } });
+        else if (roll.rule === 'brutal') rows.push({ key: 'Wound roll 2d10, the worse counts: {a} and {b}, so {index}.', params: { a: roll.dice[0], b: roll.dice[1], index: num(roll.index, 'damage') } });
+        else rows.push({ key: 'Wound roll d10: {index}.', params: { index: num(roll.index, 'damage') } });
+        rows.push({ key: 'Wound on the {part}: {wound} ({n} damage). {text}', params: { part: { t: PART_LABELS[w.part] }, wound: { t: w.name, c: 'status' }, n: num(w.damage, 'damage'), text: { t: w.text } } });
+        if (wound.starts.length) rows.push({ key: '{label} {list}.', params: { label: { t: 'Adds', c: 'status' }, list: joinMsgs(wound.starts.map((x) => statusMsg(x))) } });
+      }
+      if (granted.length) rows.push({ key: '{label} {list}.', params: { label: { t: 'Adds', c: 'status' }, list: joinMsgs(granted) } });
       else if (!isChar) rows.push({ key: '(temporary NPC: no sheet, apply by hand)' });
       // The statuses: each lands at once, or after the Save its status asks for (see server/saves.js).
       if (isChar) {
         for (const st of clean.statuses) {
           const dc = st.dc === 'auto' ? (attackerSheet ? autoDc(attackerSheet) : 10) : st.dc;
-          const out = await saves.begin(journal, { characterId: token.ownerId, name: token.name, hidden: token.hidden, apply: st, dc, source: sourceName });
+          const out = await saves.begin(journal, { characterId: token.ownerId, name: token.name, hidden: token.hidden, apply: t.part ? { ...st, part: t.part } : st, dc, source: sourceName });
           rows.push(...out.rows);
           for (const r of out.rolls) rolls.push({ ...r, characterId: token.ownerId });
         }

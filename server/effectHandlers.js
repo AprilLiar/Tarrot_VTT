@@ -3,6 +3,7 @@ import * as sheets from './sheet.js';
 import * as library from './effectRuntime.js';
 import { createJournal } from './journal.js';
 import { AppError } from './errors.js';
+import * as wounds from './wounds.js';
 
 // Socket events for Effects (see shared/effects.js and server/effectRuntime.js).
 //  - effect:library                      the global Effects (everyone); `effect:library` is sent again after every change
@@ -10,6 +11,8 @@ import { AppError } from './errors.js';
 //  - effect:give   { characterId, effectId }   put an Effect from the library (global or the character's own) on a character: the GM
 //                                        on anyone, a player on their own PC. Posts a card with Revert.
 //  - effect:remove { characterId, id }   take a running Effect off by hand
+//  - wound:library                       the Wounds library, 80 fixed slots (everyone); sent again after every change
+//  - wound:save { slot, wound } / wound:reset { slot }   the GM edits a slot or puts its default back
 export function registerEffectHandlers({ io, db, on, requireControl, emitSheet, effects: cards }) {
   const send = async () => io.emit('effect:library', { effects: await library.listGlobal(db) });
 
@@ -22,6 +25,18 @@ export function registerEffectHandlers({ io, db, on, requireControl, emitSheet, 
   on('effect:delete', { gmOnly: true }, async (p) => {
     await library.deleteGlobal(db, p.id);
     await send();
+  });
+
+  const sendWounds = async () => io.emit('wound:library', { wounds: await wounds.listWounds(db) });
+  on('wound:library', { needsIdentity: true }, async () => ({ wounds: await wounds.listWounds(db) }));
+  on('wound:save', { gmOnly: true }, async (p) => {
+    const saved = await wounds.saveWound(db, String(p.slot), p.wound);
+    await sendWounds();
+    return { wound: saved };
+  });
+  on('wound:reset', { gmOnly: true }, async (p) => {
+    await wounds.resetWound(db, String(p.slot));
+    await sendWounds();
   });
 
   on('effect:give', { needsIdentity: true }, async ({ characterId, effectId }) => {
@@ -38,6 +53,7 @@ export function registerEffectHandlers({ io, db, on, requireControl, emitSheet, 
     const c = await requireControl(characterId);
     const sheet = await sheets.updateSheet(db, c.id, (s) => {
       if (!s.effects.some((e) => e.id === id)) throw new AppError('not_found', 'That Effect is no longer running.');
+      if (s.effects.some((e) => e.id === id && e.wound)) throw new AppError('bad_value', 'A wound ends when its damage is healed.');
       return sheets.normalizeSheet({ ...s, effects: s.effects.filter((e) => e.id !== id) });
     });
     emitSheet(c.id, sheet);

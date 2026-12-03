@@ -615,7 +615,7 @@ Implemented behaviour (Phase 3):
   nothing. Pending offers are held in server memory and are lost on restart. The GM's Send moves
   an item between any two characters at once, with no confirmation.
 
-### Body, equipment and armor (decided; equipment and armor implemented in 0.2.4, attacks, wounds and healing to be built)
+### Body, equipment and armor (decided; equipment and armor in 0.2.4, called shots, part damage and wounds in 0.2.6, healing to be built)
 A character's body has six parts: **Head, Chest, Left Hand, Right Hand, Left Leg, Right Leg** (`shared/body.js`). It is drawn on the
 sheet as a **body figure** in a bold flat style, after a reference picture the user gave (`client/src/components/body/BodyFigure.jsx`;
 changed in 0.2.5 from the earlier vitruvian drawings):
@@ -623,16 +623,19 @@ changed in 0.2.5 from the earlier vitruvian drawings):
 - a thick dark outline in straight angular strokes and flat colors: skin, a grey tunic with a V-neck, short sleeves and a belt with a
   square buckle, dark trousers with grey knee patches, brown boots, clawed hands;
 - six clickable parts, each with its own colors; the state is laid over the part (violet when hovered or picked, gold when armored,
-  red by damage later). Each part has a wider invisible edge so the thin limbs are easy to tap.
+  red by how hurt it is). Each part has a wider invisible edge so the thin limbs are easy to tap.
 
 The character's left is on the viewer's right. There is **one figure for every character** (the male and female variants and the GM's
 switch of 0.2.4 were dropped in 0.2.5). Temp NPCs have no body.
 
 **Body section (implemented):** in the sheet's right column, above the Inventory.
-- Hovering a part lights it up. Tapping it shows its details: Physical and Mental armor, what is worn there, what is held (Hands) and
-  No-slot items.
+- Hovering a part lights it up. Tapping it shows its details: Physical and Mental armor, its **damage bar** (one segment per open wound,
+  coloured by how bad it is, and one grey segment of plain damage), its **wounds** (tap one for what it does, with how much of it is
+  healed), what is worn there, what is held (Hands) and No-slot items.
 - With no part picked, it lists everything equipped.
-- Armored parts are outlined and shaded gold.
+- Armored parts are outlined and shaded gold; parts are tinted red by their damage (twice the damage over max HP, capped).
+- A wound's penalties also show among the running Effects with a "Wound" tag; they cannot be removed by hand ("A wound ends when its
+  damage is healed.").
 
 **Equipping (implemented):**
 - An item may say where it **equips to** (the item editor's "Equips to"):
@@ -655,8 +658,9 @@ switch of 0.2.4 were dropped in 0.2.5). Temp NPCs have no body.
 - The item editor has an **Armor** switch with two scores, **Physical and Mental**, each from -2 up.
 - Armor counts only **while equipped**, on the parts it is equipped to. On a part, **every equipped armor covering it adds its score**,
   No-slot items included.
-- An attack on a part will roll against **Defence + that part's armor score of the same kind**. Example: a Mental called shot to a Head
-  wearing a hood of Mental 3, against Mental Defence 15, must beat 18 (attacks: to be built).
+- An attack on a part rolls against **Defence + that part's armor score of the same kind**. Example: a Mental called shot to a Head
+  wearing a hood of Mental 3, against Mental Defence 15, must beat 18. The roll card shows that number; the GM card shows "armor +3" by
+  the Defence and a chat row "Armor on the Head: +3 (in the Defence)".
 
 **Effects while equipped (implemented):** any equippable item can list Effects (from the global library or the character's own), each
 with a **trigger**:
@@ -666,40 +670,58 @@ with a **trigger**:
 - **On attacks to its parts:** counts only for an attack on a part the item sits on.
 
 Mechanically, equipping puts on an instance of each Effect, tagged with its item and trigger. It goes when the item comes off or stops
-listing it, and an instance whose uses run out comes back only when the item is put on again. The two on-attack triggers will change only
-that attack: against-bearer Advantage and bonus, Defence, resistances, damage taken, and their "Starts with" statuses and Temp HP given
-on a hit (attacks: to be built).
+listing it, and an instance whose uses run out comes back only when the item is put on again. The two on-attack triggers change only
+that attack (implemented in 0.2.6): against-bearer Advantage and bonus, Defence, resistances, damage taken, and their "Starts with"
+statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
 
-**Called shots and hit location (to be built):**
-- **One target:** after the setup and the Help Dice prompt, the attacker gets a popup with the target's figure. Players see which parts
-  are armored but no numbers; the GM sees everything. The attacker clicks a part (**called shot, +0**) or picks **Generic attack (+2 to
-  hit)**.
-- **Two or more targets, or an area:** every target is a generic attack.
+**Called shots and hit location (implemented in 0.2.6):**
+- **One target with a body:** after the setup and the Help Dice prompt, the attacker gets a popup with the target's figure ("Where do you
+  strike X?"). Players see which parts are armored but no numbers; the GM also sees each part's P/M armor. The attacker taps a part and
+  **Strike** (a **called shot, +0**), picks **Generic attack (+2)**, or Cancel (no attack). This is asked by `body:aim` before the roll.
+- **Two or more targets, an area, a temporary NPC, or a Spontaneous Action:** no popup; every target is a generic attack.
 - A generic attack still lands on a **weighted random part, rolled per target** (Head 1, Chest 5, each Hand 3, each Leg 2). That
-  part's armor raises the Defence just like a called shot.
-- The GM's confirm card shows each target's part, with a picker to change it or to switch between called and generic.
+  part's armor raises the Defence just like a called shot. The +2 is a roll term labelled "Generic attack".
+- The GM's confirm card shows each target's part, with a picker to change it and a "Called shot" box. Changing the part asks the server
+  for that part's Defence again; switching a target between called and generic moves that target's total by 2 ("Total 22"). A hit that
+  will open a wound says "(opens a wound)".
+- A temporary NPC has no body: no part, no armor, no wounds.
+- **Hand wounds** weigh on attacks with the item held in that hand (their bonus is a roll term, their Disadvantage a roll level, both
+  labelled with the wound's name). Unarmed and spells are not tied to a hand.
 
-**Damage, wounds and healing (to be built):**
+**Damage, wounds and healing (part damage and wounds implemented in 0.2.6; healing to be built):**
 - Only HP damage is recorded (what Temp HP absorbs leaves no mark). Every HP loss lands on a part:
   - an attack: its part;
   - Bleeding and Burning: the part of the attack that gave the status;
-  - a status put on by hand, an Effect or a Basic Action: a weighted random part, chosen when it is put on;
-  - anything else: a weighted random part.
+  - anything else (a cost, letting blood, typing a lower HP, a status put on by hand or by an Effect): a weighted random part.
+  - How: every sheet change goes through one place (`updateSheet`, `recordUnplaced` in `shared/body.js`). An HP drop that the change did
+    not record on a part itself, that is not HP pushed into the held HP, and that is not just the maximum falling, lands on a random part.
+  - A status group remembers the part of the **latest hit** that added to it (`statusGroups[].part`); Bleeding and Burning hurt that
+    part, or a random one when no hit gave them (decided).
 - **Wounds** open on a **Heavy Hit or better, on any part**. The wound index is rolled:
   - Heavy Hit: d10.
   - Brutal Hit: two d10, keeping the worse.
-  - Critical: a d3 among 8, 9 and 10.
+  - Critical: a d3 among 8, 9 and 10 (whatever the severity).
+  - The roll is shown on the card ("Wound roll 2d10, the worse counts: 3 and 8, so 8."), then "Wound on the Head: Concussion (5
+    damage). ..." with what it does.
+  - A hit whose damage all went into Temp HP (no HP lost) opens no wound and records nothing.
 - Wounds 1-5 depend on the **body part** (the Hand list serves both Hands, the Leg list both Legs). Wounds 6-10 depend on the **damage
-  type**.
+  type**; **True damage uses the Bludgeoning list** (decided).
 - A wound holds the HP damage of the hit that opened it, and stays open until that damage is healed. A second copy is a separate
   instance; their penalties add up.
-- Wound penalties are automated, built from Effect parts. Its "Starts with" statuses are put on once, when it opens.
+- Wound penalties are automated, built from Effect parts. Its "Starts with" statuses are put on once, when it opens, **with no Save**
+  (decided), and carry the wound's part.
+- A wound that disables a hand (Shattered Arm) makes it let go of what it holds; the hand holds nothing until the wound closes. Broken
+  Fingers stops the hand helping to hold a two-handed item (`body.disabledHands`, `body.noTwoHands`, worked out from the open wounds).
 - **Healing:** HP rises at once, and the healed points open a **healing popup** with the figure (for a PC on the player's devices, for an
   NPC on the GM's screen; the GM can always place points). Unplaced points stay as a badge.
   - Tapping a part places 1 point: only plain damage or one wound heals at once; plain damage and one wound heals the wound first.
   - With two or more wounds, a small menu shows the part's bar split by wound: hovering shows a wound's details, and a tap places the
     point there.
-- The **Wounds library** is GM-editable in the app; the tables below are the defaults.
+- The **Wounds library** (implemented) is on the GM's Arcane page under the Effects for everyone: **80 fixed slots** (decided), a list
+  picker (Head, Chest, Hand, Leg 1-5; each damage type 6-10) and 5 cards per list. The GM edits a slot's name, text, penalties (the Effect
+  parts), statuses it starts with, the hand levers (Hand slots) and "needs twice its damage healed"; an edited slot is marked and has
+  **Reset to default**. No adding or removing. The tables below are the defaults (`shared/wounds.js`); an opened wound keeps a copy of
+  its slot as it was.
 - Revert and Edit on an attack card undo its part damage and wounds.
 
 #### Balance rules (the user's)
@@ -1641,6 +1663,13 @@ Added in 0.2.0 (Features from Custom-VTT):
   `rel_edges(id, pc_id, from_id, to_id, label, color, note)`.
 - `chat_images(id)`: the images posted in the chat (deleted with their messages and at start).
 
+Added in 0.2.6: `body` becomes `{ disabledHands, noTwoHands, damage: { [part]: n }, wounds: [{ id, slot, name, text, part, kind, index,
+damage, healed, need, parts, hand }], heal, heldHp }` (`need` = damage x the slot's heal factor; `heal` is for 0.2.7). A wound's
+penalties run as an Effect instance `{ id: 'wound-<id>', wound: { id }, ... }` made from the wound on every read. A status group may
+carry `part`. New table `wound_defs(slot TEXT PRIMARY KEY, data TEXT)`: the GM's edits of the 80 wound slots (the defaults live in
+`shared/wounds.js`). The journal's delta gains `body: { damage, woundsAdded, woundsRemoved, healed, heldHp, heal }`, so Revert and Edit
+undo part damage and wounds.
+
 Added in 0.2.4: an item gains `equip` (`null` or `{ mode: 'worn' | 'held' | 'none', parts, hands }`), `equipped` (`null` or `{ parts }`),
 `armor` (`null` or `{ physical, mental }`, each from -2) and `equipEffects` (`[{ id, trigger: 'constant' | 'attacked' | 'part' }]`). A
 running Effect may carry `item: { id, trigger }` (on because that item is equipped). The sheet gains `body: { disabledHands }` (set by
@@ -1851,6 +1880,13 @@ Added in 0.2.0 (all with the usual ack):
   `rel:arrow_delete` (the PC's player or the GM); `rel:changed` `{ pcId }` to those two.
 - `search` `{ q }` -> `{ results: [{ kind, id, name, characterId?, owner?, library? }] }`.
 - Settings gain `accent` (`#rrggbb`).
+
+Added in 0.2.6: `body:aim` `{ characterId }` -> `{ aim: null }` or `{ aim: { tokenId, name, armored: [part], armor } }` (`armor` the
+P/M per part, GM only; only with exactly one target that has a body). `attack:roll` takes `calledShot: { part } | null`; a pending attack
+gains `hits: [{ tokenId, part, called }]` and `generic`. `attack:targets` takes `parts: { [tokenId]: part }` and each target gains
+`part`, `armor` and `baseDefence` (`defence` includes the armor). `attack:apply` takes `hits` (the GM's part and called/generic per
+target). `wound:library` -> `{ wounds: { [slot]: def + edited } }` (also broadcast after a change); `wound:save` `{ slot, wound }` and
+`wound:reset` `{ slot }` (GM). `effect:remove` refuses a wound's Effect.
 
 Added in 0.2.4: `sheet:list` items actions `equip` `{ id, hand? }` (a one-handed item goes to `hand`, or a free hand; refused with
 `slot_taken` when a slot it needs is taken, `not_equippable`, or `hand_unusable`) and `unequip` `{ id }`. Equipping, and changing an

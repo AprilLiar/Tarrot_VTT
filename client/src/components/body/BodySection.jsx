@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { useT } from '../../i18n.jsx';
 import { BodyFigure } from './BodyFigure.jsx';
-import { PARTS, PART_LABELS, armorOn, partContents, equippedItems } from '../../../../shared/body.js';
+import { PARTS, PART_LABELS, armorOn, partContents, equippedItems, partDamage } from '../../../../shared/body.js';
+import { DamageBar, WoundList } from './Wounds.jsx';
 
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // The Body on the sheet (see the README, "Body, equipment and armor"): the body figure beside the details of the part that is
-// hovered or picked: what is worn and held there and its armor. With nothing picked, everything equipped is listed.
+// hovered or picked: what is worn and held there, its armor, its damage (a bar split into its wounds and plain damage) and its
+// wounds. With nothing picked, everything equipped is listed. Parts are tinted red by how hurt they are.
 export function BodySection({ s }) {
   const t = useT();
   const [part, setPart] = useState(null);
-  const states = Object.fromEntries(PARTS.map((p) => [p, { armored: armorOn(s.sheet, p).length > 0 }]));
+  const max = Math.max(1, s.sheet.hp?.max ?? 1);
+  const states = Object.fromEntries(PARTS.map((p) => [p, { armored: armorOn(s.sheet, p).length > 0, tint: Math.min(1, (partDamage(s.sheet.body, p).total * 2) / max) }]));
   return (
     <section aria-label={t('Body')} data-testid="body-section">
       <h2 className={heading}>{t('Body')}</h2>
@@ -56,6 +59,8 @@ function PartDetails({ sheet, part, onClose }) {
         <span className="rounded bg-amber-500/20 px-1.5 py-0.5">{t('Physical armor {n}', { n: c.armor.physical })}</span>
         <span className="rounded bg-sky-500/20 px-1.5 py-0.5">{t('Mental armor {n}', { n: c.armor.mental })}</span>
       </div>
+      <DamageBar body={sheet.body} part={part} />
+      <WoundList wounds={partDamage(sheet.body, part).wounds} />
       {row(t('Worn'), c.worn)}
       {(part === 'left_hand' || part === 'right_hand') && row(t('Held'), c.held ? [c.held] : [])}
       {c.noSlot.length > 0 && row(t('No slot'), c.noSlot)}

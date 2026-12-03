@@ -1,4 +1,5 @@
 import { T } from './localization.js';
+import { normalizeParts, effectiveMaxHp } from './effects.js';
 
 // The body (see the README, "Body, equipment and armor"): six parts, drawn as a vitruvian man on the sheet. Items are worn on parts or
 // held in hands; armor on a part makes attacks on it harder (phase 2 adds called shots, part damage and wounds).
@@ -16,7 +17,10 @@ export const PART_LABELS = {
 // Where a generic attack lands: a weighted random part (the chest most often).
 export const PART_WEIGHTS = { head: 1, chest: 5, left_hand: 3, right_hand: 3, left_leg: 2, right_leg: 2 };
 
-export function randomPart(rng = Math.random) {
+// The source of chance for where hits land and which wounds open (the tests make it fixed).
+export const bodyDice = { rng: Math.random };
+
+export function randomPart(rng = bodyDice.rng) {
   const total = PARTS.reduce((n, p) => n + PART_WEIGHTS[p], 0);
   let roll = rng() * total;
   for (const p of PARTS) {
@@ -102,7 +106,7 @@ export function planEquip(sheet, item, hand = null) {
       parts = [chosen];
     }
   } else parts = [...equip.parts];
-  const unusable = parts.filter((p) => (sheet.body?.disabledHands ?? []).includes(p));
+  const unusable = parts.filter((p) => (sheet.body?.disabledHands ?? []).includes(p) || (equip.hands === 2 && (sheet.body?.noTwoHands ?? []).includes(p)));
   if (equip.mode === 'held' && unusable.length) return { problem: 'hand_unusable' };
   const slot = slotOf(item);
   const blocking = slot ? (sheet.items ?? []).filter((o) => o.id !== item.id && o.equipped && slotOf(o) === slot && o.equipped.parts.some((p) => parts.includes(p))) : [];
@@ -115,11 +119,19 @@ export function heldIn(sheet, hand, exceptId = null) {
   return (sheet?.items ?? []).find((o) => o.id !== exceptId && isHeld(o) && o.equipped.parts.includes(hand)) ?? null;
 }
 
-// Keeps the equipment consistent on every read: each worn slot and each hand holds one item (the first in the list wins).
-export function cleanEquipment(items) {
+// Keeps the equipment consistent on every read: each worn slot and each hand holds one item (the first in the list wins), and a hand a
+// wound has disabled holds nothing (nor helps hold a two-handed item, when the wound says so).
+export function cleanEquipment(items, body = null) {
   const taken = new Set();
   for (const it of items) {
     if (!it.equipped) continue;
+    if (it.equip?.mode === 'held') {
+      const blocked = it.equipped.parts.some((h) => (body?.disabledHands ?? []).includes(h) || (it.equip.hands === 2 && (body?.noTwoHands ?? []).includes(h)));
+      if (blocked) {
+        it.equipped = null;
+        continue;
+      }
+    }
     const slot = slotOf(it);
     if (!slot) continue;
     const keys = it.equipped.parts.map((p) => `${slot}:${p}`);
@@ -146,10 +158,132 @@ export function partContents(sheet, part) {
   };
 }
 
-// The body on a sheet (damage and wounds arrive in phase 2). A `figure` saved by 0.2.4 is dropped: there is one figure for everyone.
+// ---- Damage, wounds and held HP ---------------------------------------------------------------------------------------------
+// sheet.body = { disabledHands, noTwoHands, damage: { [part]: n }, wounds: [wound], heal: n, heldHp: n }
+//   damage   plain HP damage on each part (no wound holds it)
+//   wound    { id, slot, name, text, part, kind, index, damage, healed, need, parts, hand, maxHp }: it holds `damage` HP and closes when
+//            `need` (damage x its heal factor) is healed; `parts` run as an Effect instance on the sheet while it is open
+//   heal     healing points still to place on the body (phase 3)
+//   heldHp   HP a max-HP wound pushed out of the character's HP; it flows back when such a wound closes (never more than they take)
+// `disabledHands` (a wound that disables the hand: it holds nothing) and `noTwoHands` (it cannot help hold a two-handed item) follow
+// from the open wounds.
+
+const MAX_WOUNDS = 40;
+const str = (v, max, d = '') => (typeof v === 'string' ? v.slice(0, max) : d);
+
+export function normalizeWound(raw) {
+  const r = raw && typeof raw === 'object' ? raw : null;
+  if (!r || typeof r.id !== 'string' || !r.id || !PARTS.includes(r.part)) return null;
+  const damage = clampInt(r.damage, 0, 9999);
+  const need = clampInt(r.need, 0, 99999, damage);
+  const healed = clampInt(r.healed, 0, need);
+  const parts = normalizeParts(r.parts);
+  const h = r.hand && typeof r.hand === 'object' ? r.hand : null;
+  return {
+    id: r.id,
+    slot: str(r.slot, 40),
+    name: str(r.name, 80, 'Wound') || 'Wound',
+    text: str(r.text, 2000),
+    part: r.part,
+    kind: str(r.kind, 20),
+    index: clampInt(r.index, 1, 10, 1),
+    damage,
+    healed,
+    need,
+    parts,
+    hand: h && HANDS.includes(r.part) ? { bonus: clampInt(h.bonus, -20, 20), adv: clampInt(h.adv, -5, 5), disable: h.disable === true, noTwo: h.noTwo === true } : null,
+  };
+}
+
+// The max HP a wound takes away (its `stats` parts; 0 when it gives).
+export const woundMaxHp = (w) => -Math.min(0, w.parts.reduce((n, p) => n + (p.type === 'stats' ? p.maxHp ?? 0 : 0), 0));
+export const woundsMaxHp = (body) => (body?.wounds ?? []).reduce((n, w) => n + woundMaxHp(w), 0);
+
 export function normalizeBody(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
-  return {
-    disabledHands: cleanParts(r.disabledHands, HANDS),
+  const damage = {};
+  for (const p of PARTS) {
+    const n = clampInt(r.damage?.[p], 0, 99999);
+    if (n) damage[p] = n;
+  }
+  const wounds = (Array.isArray(r.wounds) ? r.wounds : []).map(normalizeWound).filter((w) => w && w.healed < w.need).slice(0, MAX_WOUNDS);
+  const body = {
+    disabledHands: HANDS.filter((h) => wounds.some((w) => w.part === h && w.hand?.disable)),
+    noTwoHands: HANDS.filter((h) => wounds.some((w) => w.part === h && (w.hand?.noTwo || w.hand?.disable))),
+    damage,
+    wounds,
+    heal: clampInt(r.heal, 0, 99999),
+    heldHp: 0,
   };
+  body.heldHp = Math.min(clampInt(r.heldHp, 0, 99999), woundsMaxHp(body));
+  return body;
+}
+
+// The HP damage recorded on a part: plain, and in open wounds (what is still unhealed).
+export const woundLeft = (w) => Math.max(0, Math.ceil((w.need - w.healed) / Math.max(1, w.need / Math.max(1, w.damage))));
+export function partDamage(body, part) {
+  const wounds = (body?.wounds ?? []).filter((w) => w.part === part);
+  return { plain: body?.damage?.[part] ?? 0, wounds, total: (body?.damage?.[part] ?? 0) + wounds.reduce((n, w) => n + woundLeft(w), 0) };
+}
+export const totalDamage = (body) => PARTS.reduce((n, p) => n + partDamage(body, p).total, 0);
+
+// Records `amount` HP damage as plain damage on a part (mutates the sheet).
+export function recordDamage(sheet, part, amount) {
+  if (!(amount > 0) || !PARTS.includes(part)) return;
+  sheet.body = sheet.body ?? normalizeBody({});
+  sheet.body.damage = { ...sheet.body.damage, [part]: (sheet.body.damage?.[part] ?? 0) + amount };
+}
+
+// The Effect instance a wound runs as (its id follows from the wound's, so it is made again the same on every read).
+export const woundEffectId = (w) => `wound-${w.id}`;
+export function woundEffect(w) {
+  return { id: woundEffectId(w), defId: '', name: w.name, description: w.text, icon: '', duration: 'long', rounds: null, uses: null, parts: w.parts, source: '', wound: { id: w.id } };
+}
+
+// Every HP loss lands on a part. A change that lowered HP without recording it on a part itself (a cost, letting blood, typing a
+// lower HP...) has the rest put on a weighted random part. HP that only left because the maximum fell, or that a wound moved into the
+// held HP, is not damage. -> the sheet to save (`next`, changed in place)
+export function recordUnplaced(prev, next, rng = bodyDice.rng) {
+  const loss = (prev?.hp?.current ?? 0) - (next?.hp?.current ?? 0);
+  if (loss <= 0 || !next.body) return next;
+  const recorded = totalDamage(next.body) - totalDamage(prev.body);
+  const held = (next.body.heldHp ?? 0) - (prev.body?.heldHp ?? 0);
+  const capped = Math.max(0, prev.hp.current - effectiveMaxHp(next) - Math.max(0, held));
+  const rest = loss - Math.max(0, recorded) - Math.max(0, held) - capped;
+  if (rest > 0) recordDamage(next, randomPart(rng), rest);
+  return next;
+}
+
+// Opens a wound on a sheet (mutates it): the wound holds `damage` HP (already taken off HP and NOT recorded as plain damage), its
+// penalties start, and a max-HP penalty moves HP above the new maximum into the held HP. A hand it disables lets go of what it holds
+// (normalizeSheet unequips it). -> the wound
+export function openWound(sheet, def, { id, part, kind, index, damage }) {
+  sheet.body = sheet.body ?? normalizeBody({});
+  const wound = normalizeWound({ id, slot: def.slot, name: def.name, text: def.text, part, kind, index, damage, healed: 0, need: damage * (def.healFactor ?? 1), parts: def.parts, hand: def.hand });
+  sheet.body.wounds = [...(sheet.body.wounds ?? []), wound];
+  const r = woundMaxHp(wound);
+  if (r > 0) {
+    // The wound's Effect is made on the next normalize; the maximum it leaves is the current one minus r.
+    const max = effectiveMaxHp(sheet) - r;
+    const over = Math.max(0, sheet.hp.current - max);
+    const take = Math.min(over, r);
+    if (take > 0) {
+      sheet.hp.current -= take;
+      sheet.body.heldHp = (sheet.body.heldHp ?? 0) + take;
+    }
+  }
+  return wound;
+}
+
+// What the wounds on the hand(s) holding an item do to attacks made with it: { terms: [{ label, value }], levels: [{ label, levels }] }.
+export function handWoundMods(sheet, itemId) {
+  const out = { terms: [], levels: [] };
+  const item = (sheet?.items ?? []).find((i) => i.id === itemId);
+  if (!item || !isHeld(item)) return out;
+  for (const w of sheet.body?.wounds ?? []) {
+    if (!w.hand || !item.equipped.parts.includes(w.part)) continue;
+    if (w.hand.bonus) out.terms.push({ label: w.name, value: w.hand.bonus });
+    if (w.hand.adv) out.levels.push({ label: w.name, levels: w.hand.adv });
+  }
+  return out;
 }

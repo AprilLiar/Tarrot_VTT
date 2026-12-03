@@ -8,6 +8,7 @@ import { takeDamage } from '../../../shared/hp.js';
 import { useT } from '../i18n.jsx';
 import { STATUSES } from '../../../shared/rules-data.js';
 import { StatusSetup } from './StatusSetup.jsx';
+import { PARTS, PART_LABELS } from '../../../shared/body.js';
 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const field = 'flex flex-col gap-1 text-sm';
@@ -76,16 +77,24 @@ function AttackCard({ attack, onClose }) {
   const [statuses, setStatuses] = useState(() => attack.statuses.map((x) => ({ key: x.key, stacks: x.stacks, duration: x.duration ?? 'long', dc: x.dc ?? 'auto' }))); // [{ key, stacks }]
   const [info, setInfo] = useState([]); // what the server knows about each target
   const [busy, setBusy] = useState(false);
+  // Where each target is hit: [{ tokenId, part, called }] (the GM can move it to another part, or switch called and generic).
+  const [hits, setHits] = useState(() => attack.targets.map((id) => (attack.hits ?? []).find((h) => h.tokenId === id) ?? { tokenId: id, part: null, called: false }));
+  const partsKey = hits.map((h) => `${h.tokenId}:${h.part}`).join(',');
 
   useEffect(() => {
     let alive = true;
-    call('attack:targets', { tokenIds: attack.targets }).then((r) => {
+    const parts = Object.fromEntries(hits.filter((h) => h.part).map((h) => [h.tokenId, h.part]));
+    call('attack:targets', { tokenIds: attack.targets, parts }).then((r) => {
       if (alive && r.ok) setInfo(r.targets);
     });
     return () => {
       alive = false;
     };
-  }, [attack.id, attack.targets]);
+  }, [attack.id, attack.targets, partsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hitOf = (tokenId) => hits.find((h) => h.tokenId === tokenId) ?? { tokenId, part: null, called: false };
+  const setHit = (tokenId, change) => setHits(hits.map((h) => (h.tokenId === tokenId ? { ...h, ...change } : h)));
+  // A generic attack has +2 to hit: a target switched from how the roll was made moves its total by 2.
+  const shiftOf = (tokenId) => (hitOf(tokenId).called ? 0 : 2) - (attack.generic ? 2 : 0);
 
   // The roll was changed (Advantage or Disadvantage): the Total follows it.
   useEffect(() => {
@@ -101,7 +110,7 @@ function AttackCard({ attack, onClose }) {
       info.map((tg) => {
         if (num(total) == null || num(base) == null) return null;
         return computeTarget({
-          total: num(total),
+          total: num(total) + shiftOf(tg.tokenId),
           natural: attack.roll.natural,
           critThreshold: DEFAULT_CRIT,
           defence: tg.defence[attack.defenceKind],
@@ -111,12 +120,12 @@ function AttackCard({ attack, onClose }) {
           override: null,
         });
       }),
-    [info, total, base, kind, attack.roll.natural, attack.defenceKind], // eslint-disable-line react-hooks/exhaustive-deps
+    [info, hits, total, base, kind, attack.roll.natural, attack.defenceKind], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
   async function apply() {
     setBusy(true);
-    const r = await call('attack:apply', { id: attack.id, total: num(total), base: num(base), kind, ap: num(ap), statuses });
+    const r = await call('attack:apply', { id: attack.id, total: num(total), base: num(base), kind, ap: num(ap), statuses, hits });
     setBusy(false);
     if (!r.ok) toast(r.error);
   }
@@ -260,11 +269,30 @@ function AttackCard({ attack, onClose }) {
                 <span className="font-medium">{tg.name}</span>{' '}
                 <span className="opacity-60">
                   ({t(cap(attack.defenceKind) + ' Defence')} {tg.defence[attack.defenceKind]}
+                  {tg.armor?.[attack.defenceKind] ? `, ${t('armor {n}', { n: tg.armor[attack.defenceKind] > 0 ? `+${tg.armor[attack.defenceKind]}` : tg.armor[attack.defenceKind] })}` : ''}
                   {tg.sheet ? '' : `, ${t('no sheet')}`})
                 </span>
+                {tg.part && (
+                  <div className="mt-1 flex flex-wrap items-center gap-2" data-testid="attack-hit" data-part={hitOf(tg.tokenId).part} data-called={hitOf(tg.tokenId).called ? 'true' : 'false'}>
+                    <select className="min-h-9 rounded-lg border border-white/20 bg-black/30 px-2 text-sm" aria-label={t('Body part')} data-testid="attack-part" value={hitOf(tg.tokenId).part} onChange={(e) => setHit(tg.tokenId, { part: e.target.value })}>
+                      {PARTS.map((p) => (
+                        <option key={p} value={p}>
+                          {t(PART_LABELS[p])}
+                        </option>
+                      ))}
+                    </select>
+                    <label className="flex items-center gap-1 text-xs">
+                      <input type="checkbox" data-testid="attack-called" checked={hitOf(tg.tokenId).called} onChange={(e) => setHit(tg.tokenId, { called: e.target.checked })} />
+                      {t('Called shot')}
+                    </label>
+                    <span className="text-xs opacity-60">{hitOf(tg.tokenId).called ? t('no bonus') : t('generic +2')}</span>
+                    {shiftOf(tg.tokenId) !== 0 && <span className="text-xs text-amber-300">{t('Total {n}', { n: num(total) == null ? '-' : num(total) + shiftOf(tg.tokenId) })}</span>}
+                  </div>
+                )}
                 {res && (
                   <div data-testid="attack-outcome">
                     <span className={res.hit ? 'text-amber-300' : 'opacity-70'}>{hitLabel(res, t)}</span>
+                    {tg.part && res.hit && (res.critical || res.severity === 'heavy' || res.severity === 'brutal') && <span className="ml-1 text-xs text-red-300" data-testid="attack-wound-note">({t('opens a wound')})</span>}
                     {res.hit && (
                       <>
                         {': '}

@@ -6,7 +6,7 @@ import { normalizeWeapon, normalizeEnhancement, normalizeEffectRefs, defaultUnar
 import { normalizeTarot, normalizeManifestation, MAX_MANIFESTATIONS } from '../shared/manifest.js';
 import { normalizeHelp, HELP_SIDES, MAX_HELP } from '../shared/help.js';
 import { oxStatuses } from '../shared/oxidization.js';
-import { normalizeEquip, normalizeEquipped, normalizeArmor, normalizeEquipEffects, planEquip, cleanEquipment, normalizeBody } from '../shared/body.js';
+import { normalizeEquip, normalizeEquipped, normalizeArmor, normalizeEquipEffects, planEquip, cleanEquipment, normalizeBody, woundEffect, recordUnplaced, PARTS } from '../shared/body.js';
 import { restMax } from '../shared/rest.js';
 import { reconcileGroups, DURATIONS, MINUTE_ROUNDS, statusInfo } from '../shared/statuses.js';
 import { normalizeInstances, normalizeDefinition, statMods, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
@@ -116,6 +116,7 @@ function normalizeGroups(raw) {
     const group = { id: typeof g.id === 'string' && g.id ? g.id : randomUUID(), key, stacks: Math.min(99, g.stacks), duration: g.duration };
     if (g.duration === 'minute') group.rounds = clampInt(g.rounds, 1, MINUTE_ROUNDS, MINUTE_ROUNDS);
     if (g.duration === 'repeated') group.dc = clampInt(g.dc, 1, 99, 10);
+    if (PARTS.includes(g.part)) group.part = g.part;
     out.push(group);
   }
   return out;
@@ -208,13 +209,15 @@ export function normalizeSheet(raw) {
   // older sheet); whatever the groups hold that the totals lack is taken away, Long first.
   sheet.statusGroups = reconcileGroups(sheet.statuses, normalizeGroups(r.statusGroups), randomUUID);
   syncSpellItems(sheet);
-  cleanEquipment(sheet.items);
-  // Effects while equipped last only while their item is equipped and still lists them.
-  sheet.effects = sheet.effects.filter(
-    (e) => !e.item || sheet.items.some((it) => it.id === e.item.id && it.equipped && it.equipEffects.some((x) => x.id === e.defId && x.trigger === e.item.trigger)),
-  );
-  // The body (shared/body.js): the figure the GM picked for the vitruvian man (phase 2 adds part damage and wounds).
+  // The body (shared/body.js): part damage, wounds, held HP and healing to place.
   sheet.body = normalizeBody(r.body);
+  cleanEquipment(sheet.items, sheet.body);
+  // Effects while equipped last only while their item is equipped and still lists them. A wound's Effect is made from the wound on
+  // every read (it lasts while the wound is open).
+  sheet.effects = sheet.effects.filter(
+    (e) => !e.wound && (!e.item || sheet.items.some((it) => it.id === e.item.id && it.equipped && it.equipEffects.some((x) => x.id === e.defId && x.trigger === e.item.trigger))),
+  );
+  sheet.effects.push(...sheet.body.wounds.map(woundEffect));
   return sheet;
 }
 
@@ -618,7 +621,8 @@ export function updateSheet(db, id, fn) {
   return withLock(id, async () => {
     const prev = await getSheet(db, id);
     beforeChange?.(id, prev);
-    const next = await fn(prev);
+    // An HP loss the change did not put on a body part itself lands on a random one (shared/body.js).
+    const next = recordUnplaced(prev, await fn(prev));
     await saveSheet(db, id, next);
     return next;
   });

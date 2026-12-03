@@ -4,6 +4,7 @@ import { applyResistance } from '../shared/damage.js';
 import { takeDamage } from '../shared/hp.js';
 import { effectiveResistances, hpOf, tickEnd, tickStart } from '../shared/effects.js';
 import { joinMsgs } from '../shared/localization.js';
+import { recordDamage, randomPart } from '../shared/body.js';
 import { AppError } from './errors.js';
 
 // The combat tracker. The state lives in server memory (`shared.combat`) and is tied to the
@@ -123,18 +124,21 @@ export function startOfTurn(sheet, name) {
   const started = tickStart(next.effects ?? []);
   next.effects = started.effects;
   for (const e of started.ended) lines.push({ key: '{effect} ends.', params: { effect: { t: e.name, c: 'effect' } } });
-  const hurt = (amount, source, detail) => {
+  // Bleeding and Burning hurt the part of the latest hit that gave them (a weighted random part when none did).
+  const partOf = (key) => (next.statusGroups ?? []).filter((g) => g.key === key && g.part).at(-1)?.part ?? randomPart();
+  const hurt = (amount, source, detail, key) => {
     const before = next.hp.current;
     const out = takeDamage(hpOf(next), amount);
     next.hp.current = out.current;
     next.hp.temp = out.temp;
+    recordDamage(next, partOf(key), Math.max(0, before - next.hp.current));
     lines.push({
       key: '{name} takes {amount} damage from {source} ({detail}). HP {from} to {to}.',
       params: { name, amount: { v: amount, c: 'damage' }, source, detail, from: { v: before, c: 'hp' }, to: { v: next.hp.current, c: 'hp' } },
     });
   };
   const bleeding = next.statuses?.bleeding ?? 0;
-  if (bleeding > 0) hurt(bleeding, { t: `Bleeding ${bleeding}`, c: 'status' }, { key: 'true damage' });
+  if (bleeding > 0) hurt(bleeding, { t: `Bleeding ${bleeding}`, c: 'status' }, { key: 'true damage' }, 'bleeding');
   const burning = next.statuses?.burning ?? 0;
   if (burning > 0) {
     const out = applyResistance(effectiveResistances(next).fire, burning);
@@ -148,7 +152,7 @@ export function startOfTurn(sheet, name) {
         params: { name, n: { v: out.heal, c: 'heal' }, source, detail, from: { v: before, c: 'hp' }, to: { v: next.hp.current, c: 'hp' } },
       });
     } else if (out.damage > 0) {
-      hurt(out.damage, source, detail);
+      hurt(out.damage, source, detail, 'burning');
     } else {
       lines.push({ key: '{name} takes no damage from {source} ({detail}).', params: { name, source, detail } });
     }

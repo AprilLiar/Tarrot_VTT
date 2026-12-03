@@ -2,15 +2,17 @@ import { useRef, useState } from 'react';
 import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnPrimary } from '../Dialog.jsx';
 import { useHelpPrompt } from '../HelpDice.jsx';
+import { useCalledShot } from '../body/CalledShotDialog.jsx';
 import { useT } from '../../i18n.jsx';
 
-// Makes an attack for a character: the Help Dice question, `attack:roll`, and the warning when a target is out of range.
+// Makes an attack for a character: the Help Dice question, the called-shot popup (one target with a body), `attack:roll`, and the warning when a target is out of range.
 // Shared by the Arcane footer (Done) and the Attack Presets. `run(request, onSent)` takes the body of `attack:roll` (see
 // attackDraft.js); `onSent` is called once the attack has gone to the GM. Render `dialogs` somewhere.
 export function useAttackRunner(s) {
   const t = useT();
   const { toast } = useApp();
   const helpPrompt = useHelpPrompt(s.sheet.helpDice);
+  const calledShot = useCalledShot();
   const [busy, setBusy] = useState(false);
   const [far, setFar] = useState(null); // { range, targets: [{ name, distance }] }
   const held = useRef(null); // { request, help, onSent }, kept while a range warning is answered
@@ -30,13 +32,21 @@ export function useAttackRunner(s) {
   async function run(request, onSent) {
     const help = await helpPrompt.ask();
     if (help === null) return; // cancelled: no attack
-    held.current = { request, help, onSent };
+    // One target with a body: where to strike it (a called shot) or a generic attack.
+    const r = await call('body:aim', { characterId: s.characterId });
+    let aimed = null;
+    if (r.ok && r.aim) {
+      aimed = await calledShot.ask(r.aim);
+      if (aimed === undefined) return; // cancelled
+    }
+    held.current = { request: { ...request, calledShot: aimed }, help, onSent };
     await send(false);
   }
 
   const dialogs = (
     <>
       {helpPrompt.dialog}
+      {calledShot.dialog}
       {far && (
         <Dialog title={t('Out of range')} onClose={() => setFar(null)}>
           <p className="mb-3 text-sm" data-testid="range-warning">

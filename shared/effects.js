@@ -203,6 +203,8 @@ export function normalizeInstance(raw, id) {
     source: text(r.source, D.NAME_MAX),
     // An Effect that is on because an item is equipped (shared/body.js): { id: the item, trigger }. It lasts while the item is
     // equipped (Long, no ticking), and only a 'constant' one counts all the time; the others count only on attacks (see attackList).
+    // A wound's Effect (shared/body.js): made from the wound on every read, Long, never ticks.
+    ...(r.wound && typeof r.wound.id === 'string' ? { wound: { id: r.wound.id }, duration: 'long', rounds: null } : {}),
     ...(r.item && typeof r.item.id === 'string' ? { item: { id: r.item.id, trigger: ['constant', 'attacked', 'part'].includes(r.item.trigger) ? r.item.trigger : 'constant' }, duration: 'long', rounds: null } : {}),
   };
 }
@@ -233,7 +235,7 @@ export function instantiate(def, source, newId) {
 // -> { effects, replaced: instance | null }
 export function putEffect(effects, instance) {
   // An Effect that is on because of an equipped item is its own thing: putting the same Effect on never refreshes or replaces it.
-  const same = (e) => !e.item && (instance.defId ? e.defId === instance.defId : e.defId === '' && e.name === instance.name);
+  const same = (e) => !e.item && !e.wound && (instance.defId ? e.defId === instance.defId : e.defId === '' && e.name === instance.name);
   const old = effects.find(same) ?? null;
   const rest = effects.filter((e) => !same(e));
   return { effects: [...rest, instance].slice(-MAX_ACTIVE), replaced: old };
@@ -271,6 +273,12 @@ export function attackList(sheet, part) {
   const all = Array.isArray(sheet?.effects) ? sheet.effects : [];
   const parts = (id) => (sheet.items ?? []).find((it) => it.id === id)?.equipped?.parts ?? [];
   return all.filter((e) => !e.item || e.item.trigger === 'constant' || e.item.trigger === 'attacked' || (e.item.trigger === 'part' && parts(e.item.id).includes(part)));
+}
+
+// The sheet as an attack on `part` sees it (part null: an attack with no part, such as one on a temporary NPC): the Effects of equipped
+// items that count on attacks join the running ones, so every function below takes them in.
+export function onAttack(sheet, part = null) {
+  return { ...sheet, effects: attackList(sheet, part).map((e) => (e.item ? { ...e, item: { ...e.item, trigger: 'constant' } } : e)) };
 }
 
 // The statuses a grant part gives, as statuses with the Effect's Duration, for when the Effect is put on.

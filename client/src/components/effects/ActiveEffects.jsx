@@ -19,17 +19,25 @@ export function ActiveEffects({ s }) {
         {list.map((e) => (
           <div key={e.id} className={card} data-testid="active-effect" data-search-id={`effect:${e.id}`} data-name={e.name}>
             <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1 truncate font-medium">{e.name}</div>
+              <div className="min-w-0 flex-1 truncate font-medium">{e.wound ? t(e.name) : e.name}</div>
+              {e.wound && (
+                <span className="rounded-full bg-red-500/25 px-2 py-0.5 text-xs" data-testid="active-effect-wound">
+                  {t('Wound')}
+                </span>
+              )}
               <span className="rounded-full bg-white/10 px-2 py-0.5 text-xs" data-testid="active-effect-duration">
                 {t(DURATION_LABELS[e.duration])}
                 {e.duration === 'minute' ? ` (${t('{n} rounds left', { n: e.rounds })})` : ''}
               </span>
-              <button className={`${btnDanger} min-h-9 px-3`} aria-label={t('Remove {name}', { name: e.name })} data-testid="active-effect-remove" onClick={() => call('effect:remove', { characterId: s.characterId, id: e.id })}>
-                x
-              </button>
+              {/* A wound's Effect goes when the wound is healed (see the Body section), never by hand. */}
+              {!e.wound && (
+                <button className={`${btnDanger} min-h-9 px-3`} aria-label={t('Remove {name}', { name: e.name })} data-testid="active-effect-remove" onClick={() => call('effect:remove', { characterId: s.characterId, id: e.id })}>
+                  x
+                </button>
+              )}
             </div>
             <p className="mt-1 text-sm leading-snug opacity-80">{effectSummary({ ...e, duration: e.duration }, t)}</p>
-            {e.description && <p className="mt-1 whitespace-pre-wrap text-xs opacity-60">{e.description}</p>}
+            {e.description && <p className="mt-1 whitespace-pre-wrap text-xs opacity-60">{e.wound ? t(e.description) : e.description}</p>}
           </div>
         ))}
       </div>

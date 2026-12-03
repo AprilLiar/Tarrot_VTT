@@ -97,7 +97,9 @@ export function planRoll(sheet, request) {
   for (const m of request.against?.terms ?? []) terms.push(m);
   const bonusDice = [...(Array.isArray(request.dice) ? request.dice : []), ...em.dice];
 
-  const sources = [...fx.levels, ...em.levels.map(({ label, levels }) => ({ label, levels })), ...(request.against?.levels ?? [])];
+  // Extra Advantage levels from elsewhere (a wound on the hand that holds the weapon): [{ label, levels }].
+  const extra = (Array.isArray(request.levels) ? request.levels : []).filter((l) => Number.isInteger(l?.levels) && l.levels !== 0).map((l) => ({ label: String(l.label), levels: l.levels }));
+  const sources = [...fx.levels, ...em.levels.map(({ label, levels }) => ({ label, levels })), ...(request.against?.levels ?? []), ...extra];
   // Blood Oxidization weighs on Checks and Attacks (shared/oxidization.js), Magic rolls included.
   const ox = oxLevels(sheet, request);
   if (ox) sources.push({ label: `Blood Oxidization ${sheet.statuses.blood_oxidization}`, levels: ox });

@@ -8,7 +8,9 @@ import { totalsOf } from '../shared/statuses.js';
 // Revert can take exactly that away again while keeping everything that happened afterwards:
 //   delta = { hp, temp, ap, groups: { id: { key, duration, rounds?, dc?, stacks: n } }, stones: { sign: n }, items: { id: n },
 //             spells: { id: { stab, uses, destroyed } }, spellsAdded: [id], helpAdded: [sides], helpRemoved: [sides],
-//             fxAdded: [instance], fxRemoved: [instance], fxUses: { id: n } }   (running Effects, see shared/effects.js)
+//             fxAdded: [instance], fxRemoved: [instance], fxUses: { id: n },   (running Effects, see shared/effects.js)
+//             body: { damage: { part: n }, woundsAdded: [wound], woundsRemoved: [wound], healed: { id: n }, heldHp: n, heal: n } }
+//                                                                                  (part damage and wounds, see shared/body.js)
 // Only the fields a card can change are tracked.
 
 const diffMap = (a = {}, b = {}) => {
@@ -90,7 +92,50 @@ export function sheetDelta(before, after) {
   const help = diceDiff(before.helpDice ?? [], after.helpDice ?? []);
   if (help.added.length) delta.helpAdded = help.added;
   if (help.removed.length) delta.helpRemoved = help.removed;
+  const body = bodyDelta(before.body, after.body);
+  if (body) delta.body = body;
   return delta;
+}
+
+// The body: part damage, wounds that opened or closed, healing placed on wounds, held HP and healing still to place.
+function bodyDelta(a = {}, b = {}) {
+  const wa = a?.wounds ?? [];
+  const wb = b?.wounds ?? [];
+  const d = {};
+  const damage = diffMap(a?.damage, b?.damage);
+  if (Object.keys(damage).length) d.damage = damage;
+  const added = wb.filter((w) => !wa.some((x) => x.id === w.id));
+  const removed = wa.filter((w) => !wb.some((x) => x.id === w.id));
+  if (added.length) d.woundsAdded = added;
+  if (removed.length) d.woundsRemoved = removed;
+  const healed = {};
+  for (const w of wb) {
+    const was = wa.find((x) => x.id === w.id);
+    if (was && w.healed !== was.healed) healed[w.id] = w.healed - was.healed;
+  }
+  if (Object.keys(healed).length) d.healed = healed;
+  const held = (b?.heldHp ?? 0) - (a?.heldHp ?? 0);
+  if (held) d.heldHp = held;
+  const heal = (b?.heal ?? 0) - (a?.heal ?? 0);
+  if (heal) d.heal = heal;
+  return Object.keys(d).length ? d : null;
+}
+
+function mergeBody(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const out = {};
+  const damage = sumMap(a.damage, b.damage);
+  if (Object.keys(damage).length) out.damage = damage;
+  const added = [...(a.woundsAdded ?? []), ...(b.woundsAdded ?? [])];
+  const removed = [...(a.woundsRemoved ?? []), ...(b.woundsRemoved ?? [])];
+  const both = new Set(added.filter((w) => removed.some((x) => x.id === w.id)).map((w) => w.id));
+  if (added.some((w) => !both.has(w.id))) out.woundsAdded = added.filter((w) => !both.has(w.id));
+  if (removed.some((w) => !both.has(w.id))) out.woundsRemoved = removed.filter((w) => !both.has(w.id));
+  const healed = sumMap(a.healed, b.healed);
+  if (Object.keys(healed).length) out.healed = healed;
+  for (const k of ['heldHp', 'heal']) if ((a[k] ?? 0) + (b[k] ?? 0)) out[k] = (a[k] ?? 0) + (b[k] ?? 0);
+  return Object.keys(out).length ? out : null;
 }
 
 export const isEmpty = (delta) => !delta || Object.keys(delta).length === 0;
@@ -125,6 +170,11 @@ export function mergeDelta(a = {}, b = {}) {
     }
   }
   if (b.fxUses) out.fxUses = sumMap(a.fxUses, b.fxUses);
+  if (a.body || b.body) {
+    const body = mergeBody(a.body, b.body);
+    if (body) out.body = body;
+    else delete out.body;
+  }
   for (const k of Object.keys(out)) if (out[k] && typeof out[k] === 'object' && !Array.isArray(out[k]) && Object.keys(out[k]).length === 0) delete out[k];
   return out;
 }
@@ -169,6 +219,21 @@ export function revertDelta(sheet, delta) {
     if (!sp) continue;
     if (sp.uses.current !== sp.uses.max || sp.stabilization !== STABILIZATION_START) throw new AppError('cannot_revert', 'The spell {name} has been used since it was crafted, so crafting cannot be reverted.', { name: sp.name });
     next.spells = next.spells.filter((x) => x.id !== id);
+  }
+  if (delta.body) {
+    const d = delta.body;
+    const body = next.body ?? { damage: {}, wounds: [], heldHp: 0, heal: 0 };
+    for (const [part, n] of Object.entries(d.damage ?? {})) body.damage = { ...body.damage, [part]: Math.max(0, (body.damage?.[part] ?? 0) - n) };
+    // A wound the card opened goes (whatever was healed on it since); one it closed comes back as it was.
+    body.wounds = (body.wounds ?? []).filter((w) => !(d.woundsAdded ?? []).some((x) => x.id === w.id));
+    for (const w of d.woundsRemoved ?? []) if (!body.wounds.some((x) => x.id === w.id)) body.wounds.push(w);
+    for (const [id, n] of Object.entries(d.healed ?? {})) {
+      const w = body.wounds.find((x) => x.id === id);
+      if (w) w.healed = Math.max(0, w.healed - n);
+    }
+    body.heldHp = Math.max(0, (body.heldHp ?? 0) - (d.heldHp ?? 0));
+    body.heal = Math.max(0, (body.heal ?? 0) - (d.heal ?? 0));
+    next.body = body;
   }
   let dice = [...(next.helpDice ?? [])];
   for (const d of delta.helpAdded ?? []) {

@@ -18,6 +18,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {character} reached the secret Gate {gate} on {counter}. | {character} достигает тайных Врат «{gate}» на счётчике «{counter}». |
 | on the user | на пользователя |
 | on the targets | на цели |
+| Advantage levels | Уровни преимущества |
 | Base damage | Базовый урон |
 | Damage type | Тип урона |
 | True (ignores resistances) | Чистый (игнорирует сопротивления) |
@@ -401,6 +402,14 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | No slot | Без слота |
 | Nothing equipped. Equip items from the Inventory; tap a part to see it. | Ничего не надето. Надевайте предметы из инвентаря; нажмите на часть тела, чтобы её осмотреть. |
 | Equipped | Надето |
+| Where do you strike {name}? | Куда вы бьёте {name}? |
+| Pick a part for a called shot, or make a generic attack: +2 to hit, it lands on a random part. Armor on a part makes it harder to hit. | Выберите часть тела для прицельного удара или проведите обычную атаку: +2 к попаданию, она приходится в случайную часть тела. Броня на части тела затрудняет попадание. |
+| Armored | Защищено бронёй |
+| No armor | Без брони |
+| Tap a part | Нажмите на часть тела |
+| Generic attack (+2) | Обычная атака (+2) |
+| Strike the {part} | Ударить: {part} |
+| Strike | Ударить |
 | Equips to | Надевается на |
 | Cannot be equipped | Нельзя надеть |
 | A weapon is always held: choose one hand or both. | Оружие всегда держат в руках: выберите одну руку или обе. |
@@ -413,8 +422,30 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Mental Armor Score | Ментальная броня |
 | Added to the Defence of that kind when a part it is equipped to is attacked (from {min}; -2 makes it easier to hit). | Прибавляется к защите того же вида, когда атакуют часть тела, на которую это надето (от {min}; -2 облегчает попадание). |
 | Effects while equipped | Эффекты, пока надето |
+| Wounds | Раны |
+| A Heavy Hit or better opens a wound on the part it hits: 1-5 come from the part, 6-10 from the damage type (True damage uses Bludgeoning). A wound lasts until its damage is healed. | Сильное попадание или лучше открывает рану на поражённой части тела: 1-5 зависят от части тела, 6-10 от типа урона (чистый урон считается дробящим). Рана держится, пока её урон не вылечен. |
+| Wound list | Список ран |
+| {part} (1-5) | {part} (1-5) |
+| {type} (6-10) | {type} (6-10) |
+| Edited | Изменено |
+| Reset to default | Вернуть по умолчанию |
+| Edit wound | Изменить рану |
+| What it does (shown to the table) | Что она делает (видно всем) |
+| Attacks with what this hand holds | Атаки тем, что держит эта рука |
+| Bonus | Бонус |
+| Drops what it holds; the hand holds nothing until healed | Роняет то, что держит; рука ничего не держит до излечения |
+| Cannot help hold a two-handed item | Не может помогать держать двуручный предмет |
+| Needs twice its damage healed to close | Чтобы закрыться, нужно вылечить вдвое больше её урона |
+| Statuses it starts with (no Save) | Состояния, с которых она начинается (без спасброска) |
+| Penalties while it is open | Штрафы, пока она открыта |
+| Part to add | Какую часть добавить |
+| Add part | Добавить часть |
+| No damage | Нет урона |
+| Plain damage | Обычный урон |
+| healed {n} of {need} | вылечено {n} из {need} |
 | Effects | Эффекты |
 | No Effects running. | Действующих эффектов нет. |
+| Wound | Рана |
 | {n} rounds left | осталось раундов: {n} |
 | Edit Basic Action | Изменить базовое действие |
 | New Basic Action | Новое базовое действие |
@@ -449,8 +480,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Uses | Использования |
 | Icon on the token | Значок на фишке |
 | What it does | Что делает |
-| Part to add | Какую часть добавить |
-| Add part | Добавить часть |
 | Add Effect | Добавить эффект |
 | Effects for everyone | Эффекты для всех |
 | Effects are modifiers a character has for a while. Put one on this character here; Basic Actions, Enhancements, Stances and weapons can put them on too. | Эффекты — это модификаторы, действующие на персонажа какое-то время. Наложите эффект на этого персонажа здесь; базовые действия, усиления, стойки и оружие тоже могут накладывать их. |
@@ -487,7 +516,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A new body figure in a bold, flat style, the same for every character. | Новая фигура тела в чётком плоском стиле, одна для всех персонажей. |
+| Called shots and wounds: one target lets you pick a body part or attack generically for +2, armor on the part adds to its Defence, damage is recorded on body parts, Heavy Hits open wounds, and the GM can edit the Wounds library. | Прицельные удары и раны: при одной цели можно выбрать часть тела или провести обычную атаку с +2, броня на части тела добавляется к её защите, урон записывается на части тела, сильные попадания открывают раны, а мастер может менять библиотеку ран. |
 
 ## Characters and roster (GM)
 
@@ -763,13 +792,19 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Stance {name}: rolled {total}, band {band} | Стойка «{name}»: выпало {total}, диапазон {band} |
 | Effects: {list} | Эффекты: {list} |
 | Advantage (+) or Disadvantage (-) | Преимущество (+) или помеха (-) |
-| Advantage levels | Уровни преимущества |
 | Roll with Disadvantage | Бросить с помехой |
 | Roll with Advantage | Бросить с преимуществом |
 | Dice: {list} | Кубики: {list} |
 | Total | Итог |
 | Attack total | Итог атаки |
+| armor {n} | броня {n} |
 | no sheet | нет листа |
+| Body part | Часть тела |
+| Called shot | Прицельный удар |
+| no bonus | без бонуса |
+| generic +2 | обычная +2 |
+| Total {n} | Итог {n} |
+| opens a wound | открывает рану |
 | heals {n} | лечит на {n} |
 | {n} damage | урон {n} |
 | Temp HP absorbs {n}. | Врем. ОЗ поглощают {n}. |
@@ -1279,6 +1314,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | True | Чистый |
 | Heals | Лечит |
 | HP | ОЗ |
+| Adds | Добавляет |
 | Takes | Получает |
 | Gains | Получает |
 | Spends | Тратит |
@@ -1290,6 +1326,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {label}: {n}. | {label}: {n}. |
 | {label}: already {have}, the new {n} does not stack. | {label}: уже {have}, новые {n} не суммируются. |
 | {total} vs {defence} {value}: {result}. | {total} против {defence} {value}: {result}. |
+| Armor on the {part}: {n} (in the Defence). | Броня ({part}): {n} (входит в защиту). |
 | {label}: {formula} {kind}. | {label}: {formula} {kind}. |
 | After resistances: {steps}. | С учётом сопротивлений: {steps}. |
 | Set by the GM to {n}. | Мастер установил: {n}. |
@@ -1297,6 +1334,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {n} damage. | Урон: {n}. |
 | {label} absorbs {n}. | {label} поглощает {n}. |
 | {label} {from} to {to}. | {label} {from} → {to}. |
+| Wound roll for a Critical Hit, 7 + d3: {index}. | Бросок раны при критическом попадании, 7 + d3: {index}. |
+| Wound roll 2d10, the worse counts: {a} and {b}, so {index}. | Бросок раны 2d10, считается худший: {a} и {b}, итого {index}. |
+| Wound roll d10: {index}. | Бросок раны d10: {index}. |
+| Wound on the {part}: {wound} ({n} damage). {text} | Рана ({part}): {wound} (урон {n}). {text} |
+| {label} {list}. | {label} {list}. |
 | (temporary NPC: no sheet, apply by hand) | (временный НПС: листа нет, примените вручную) |
 | {label} {n} {kind} damage as a cost (HP {from} to {to}). | {label} {n} урона ({kind}) как плату (ОЗ {from} → {to}). |
 | {label} {status} as a cost. | {label} {status} как плату. |
@@ -1308,6 +1350,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {spell} falters: Stabilization resets to {n} and it loses a use ({left} left). | {spell} даёт сбой: Стабилизация сбрасывается до {n}, теряется одно использование (осталось {left}). |
 | {source}: {name}. {text} | {source}: {name}. {text} |
 | Combat | Бой |
+| Generic attack | Обычная атака |
 | Attack roll (set by the GM) | Бросок атаки (задан ГМ) |
 | That attack is no longer waiting. | Эта атака больше не ожидает. |
 | Select at least one target first. | Сначала выберите хотя бы одну цель. |
@@ -1389,12 +1432,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | A counter moves one pip at a time. | Счётчик сдвигается на одно деление за раз. |
 | That Effect no longer exists. | Этого эффекта больше нет. |
 | That Effect is no longer running. | Этот эффект уже не действует. |
+| A wound ends when its damage is healed. | Рана проходит, когда её урон вылечен. |
 | Too many Effects. | Слишком много эффектов. |
 | Refreshes | Обновляет |
-| Adds | Добавляет |
 | {label} {effect} (started again). | {label} {effect} (начат заново). |
 | {label} {effect}. | {label} {effect}. |
-| {label} {list}. | {label} {list}. |
 | {effect} ends (no uses left). | Эффект «{effect}» заканчивается (использования закончились). |
 | That card can no longer be reverted. | Эту карточку больше нельзя отменить. |
 | That card has already been reverted. | Эта карточка уже отменена. |
@@ -1717,11 +1759,168 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {stone} needs exactly one arrow leaving it. | Из {stone} должна выходить ровно одна стрелка. |
 | 1 Round | 1 раунд |
 | Repeated | Повторяющийся |
+| Hand | Рука |
+| Leg | Нога |
+| Ringing Ears | Звон в ушах |
+| Disadvantage 1 on Awareness. | Помеха 1 на Внимательность. |
+| Split Brow | Рассечённая бровь |
+| Disadvantage 1 on Awareness and Symbolism. | Помеха 1 на Внимательность и Символизм. |
+| Concussion | Сотрясение |
+| Disadvantage 1 on Intelligence and Spirit rolls. Starts with Dazed 1. | Помеха 1 на броски Интеллекта и Духа. Начинается с «Ошеломлён 1». |
+| Cracked Jaw | Треснувшая челюсть |
+| Disadvantage 1 on Likability, Mental Defence -1. Starts with Dazed 1. | Помеха 1 на Обаяние, ментальная защита -1. Начинается с «Ошеломлён 1». |
+| Skull Fracture | Перелом черепа |
+| Disadvantage 1 on all attacks and on Mental Saves. Starts with Dazed 2. | Помеха 1 на все атаки и ментальные спасброски. Начинается с «Ошеломлён 2». |
+| Bruised Ribs | Ушибленные рёбра |
+| Disadvantage 1 on Stamina. | Помеха 1 на Выносливость. |
+| Cracked Ribs | Треснувшие рёбра |
+| Disadvantage 1 on Strength rolls. | Помеха 1 на броски Силы. |
+| Torn Muscles | Порванные мышцы |
+| Disadvantage 1 on Strength rolls and Weight Manipulation, Physical Defence -1. | Помеха 1 на броски Силы и Управление весом, физическая защита -1. |
+| Punctured Lung | Пробитое лёгкое |
+| Disadvantage 1 on Stamina and Physical Saves. Starts with Bleeding 1. | Помеха 1 на Выносливость и физические спасброски. Начинается с «Кровотечение 1». |
+| Crushed Chest | Раздробленная грудь |
+| Maximum AP -1. | Максимум ОД -1. |
+| Jammed Fingers | Выбитые пальцы |
+| -1 to attacks with what this hand holds. | -1 к атакам тем, что держит эта рука. |
+| Sprained Wrist | Растянутое запястье |
+| -2 to attacks with what this hand holds. | -2 к атакам тем, что держит эта рука. |
+| Deep Gash | Глубокий порез |
+| -2 to attacks with what this hand holds. Starts with Bleeding 1. | -2 к атакам тем, что держит эта рука. Начинается с «Кровотечение 1». |
+| Broken Fingers | Сломанные пальцы |
+| Disadvantage 1 on attacks with what this hand holds; it cannot help hold a two-handed item. | Помеха 1 на атаки тем, что держит эта рука; она не может помогать держать двуручный предмет. |
+| Shattered Arm | Раздробленная рука |
+| Drops what this hand holds; the hand cannot hold anything until healed (worn items stay). | Рука роняет то, что держит, и ничего не может держать до излечения (надетые предметы остаются). |
+| Twisted Ankle | Вывихнутая лодыжка |
+| Movement -1. | Движение -1. |
+| Torn Calf | Порванная икра |
+| Movement -1, Disadvantage 1 on Dexterity rolls. | Движение -1, помеха 1 на броски Ловкости. |
+| Deep Thigh Cut | Глубокий порез бедра |
+| Movement -2. | Движение -2. |
+| Dislocated Knee | Вывихнутое колено |
+| Movement -2, Disadvantage 1 on Dexterity rolls. | Движение -2, помеха 1 на броски Ловкости. |
+| Shattered Leg | Раздробленная нога |
+| Movement -3. | Движение -3. |
+| Scorched Skin | Опалённая кожа |
+| Fire vulnerability 1. | Уязвимость к огню 1. |
+| Blistered Burns | Ожоги с волдырями |
+| Disadvantage 1 on Stamina. Starts with Burning 1. | Помеха 1 на Выносливость. Начинается с «Горение 1». |
+| Charred Flesh | Обугленная плоть |
+| Physical Defence -1, maximum HP -2. | Физическая защита -1, максимум ОЗ -2. |
+| Seared Nerves | Сожжённые нервы |
+| Disadvantage 1 on all attacks. Starts with Burning 2. | Помеха 1 на все атаки. Начинается с «Горение 2». |
+| Immolated | Объят пламенем |
+| Maximum HP -5. Starts with Burning 3 and Exhaustion 1. | Максимум ОЗ -5. Начинается с «Горение 3» и «Истощение 1». |
+| Frostnip | Обморожение кожи |
+| Disadvantage 1 on Fine Motor Skills. | Помеха 1 на Мелкую моторику. |
+| Numb Limbs | Онемевшие конечности |
+| Frostbite | Обморожение |
+| Maximum HP -2. Starts with Slowed 1. | Максимум ОЗ -2. Начинается с «Замедлен 1». |
+| Frozen Blood | Застывшая кровь |
+| Disadvantage 1 on Physical Saves and Speed. | Помеха 1 на физические спасброски и Скорость. |
+| Deep Freeze | Глубокая заморозка |
+| Maximum AP -1. Starts with Immobilized (1 Minute). | Максимум ОД -1. Начинается с «Обездвижен» (1 минута). |
+| Etched Skin | Разъеденная кожа |
+| Acid vulnerability 1. | Уязвимость к кислоте 1. |
+| Corroded Gear | Разъеденное снаряжение |
+| Physical Defence -1. | Физическая защита -1. |
+| Melting Flesh | Тающая плоть |
+| Disadvantage 1 on Stamina. Starts with Bleeding 1. | Помеха 1 на Выносливость. Начинается с «Кровотечение 1». |
+| Burned Eyes | Обожжённые глаза |
+| Disadvantage 1 on Awareness. Starts with Blinded (1 Minute). | Помеха 1 на Внимательность. Начинается с «Ослеплён» (1 минута). |
+| Dissolving | Растворение |
+| Maximum HP -4, Physical Defence -2. Starts with Blood Oxidization 1. | Максимум ОЗ -4, физическая защита -2. Начинается с «Окисление крови 1». |
+| Nausea | Тошнота |
+| Tainted Blood | Отравленная кровь |
+| Starts with Weakened 1. | Начинается с «Ослаблен 1». |
+| Fever | Жар |
+| Disadvantage 1 on Intelligence and Spirit rolls. | Помеха 1 на броски Интеллекта и Духа. |
+| Toxic Shock | Токсический шок |
+| Disadvantage 1 on Physical Saves. Starts with Dazed 1. | Помеха 1 на физические спасброски. Начинается с «Ошеломлён 1». |
+| Lethal Dose | Смертельная доза |
+| Maximum HP -3. Starts with Doomed 1 and Weakened 2. | Максимум ОЗ -3. Начинается с «Обречён 1» и «Ослаблен 2». |
+| Static Jolt | Статический разряд |
+| Disadvantage 1 on Initiative. | Помеха 1 на Инициативу. |
+| Twitching Muscles | Подёргивание мышц |
+| Disadvantage 1 on Fine Motor Skills and Speed. | Помеха 1 на Мелкую моторику и Скорость. |
+| Arc Burns | Ожоги от дуги |
+| Lightning vulnerability 1, maximum HP -2. | Уязвимость к молнии 1, максимум ОЗ -2. |
+| Seizure | Судороги |
+| Starts with Stunned 1. | Начинается с «Оглушён 1». |
+| Arrhythmia | Аритмия |
+| Maximum AP -1. Starts with Stunned 2. | Максимум ОД -1. Начинается с «Оглушён 2». |
+| Ringing | Звон |
+| Burst Eardrum | Лопнувшая барабанная перепонка |
+| Starts with Deafened. | Начинается с «Оглох». |
+| Rattled Bones | Сотрясённые кости |
+| Disadvantage 1 on Physical Saves. | Помеха 1 на физические спасброски. |
+| Disorientation | Дезориентация |
+| Disadvantage 1 on all attacks. Starts with Disoriented 1. | Помеха 1 на все атаки. Начинается с «Дезориентирован 1». |
+| Shattered Resonance | Разрушительный резонанс |
+| Maximum HP -3. Starts with Deafened and Stunned 1. | Максимум ОЗ -3. Начинается с «Оглох» и «Оглушён 1». |
+| Bruise | Синяк |
+| Deep Bruise | Глубокий ушиб |
+| Fractured Bone | Трещина в кости |
+| Disadvantage 1 on Strength rolls, Physical Defence -1. | Помеха 1 на броски Силы, физическая защита -1. |
+| Dazing Blow | Ошеломляющий удар |
+| Starts with Dazed 2. | Начинается с «Ошеломлён 2». |
+| Crushed | Раздавлен |
+| Maximum HP -3. Starts with Prone and Impaired 2. | Максимум ОЗ -3. Начинается с «Сбит с ног» и «Стеснён 2». |
+| Shallow Cut | Неглубокий порез |
+| Starts with Bleeding 1. | Начинается с «Кровотечение 1». |
+| Gash | Рваная рана |
+| Starts with Bleeding 2. | Начинается с «Кровотечение 2». |
+| Torn Muscle | Порванная мышца |
+| Disadvantage 1 on Strength rolls. Starts with Bleeding 1. | Помеха 1 на броски Силы. Начинается с «Кровотечение 1». |
+| Severed Tendon | Перерезанное сухожилие |
+| Movement -2, Disadvantage 2 on Speed. Starts with Bleeding 2. | Движение -2, помеха 2 на Скорость. Начинается с «Кровотечение 2». |
+| Mangled | Изувечен |
+| Maximum HP -4. Starts with Bleeding 3 and Impaired 1. | Максимум ОЗ -4. Начинается с «Кровотечение 3» и «Стеснён 1». |
+| Puncture | Прокол |
+| Embedded Shard | Застрявший осколок |
+| Disadvantage 1 on Speed and Body Movement. | Помеха 1 на Скорость и Движение тела. |
+| Deep Puncture | Глубокий прокол |
+| Physical Defence -1. Starts with Bleeding 2. | Физическая защита -1. Начинается с «Кровотечение 2». |
+| Pierced Organ | Пробитый орган |
+| Disadvantage 1 on Stamina and Physical Saves. Starts with Bleeding 2. | Помеха 1 на Выносливость и физические спасброски. Начинается с «Кровотечение 2». |
+| Impaled | Пронзён |
+| Maximum HP -3. Starts with Immobilized (1 Minute) and Bleeding 3. | Максимум ОЗ -3. Начинается с «Обездвижен» (1 минута) и «Кровотечение 3». |
+| Faded Spirit | Угасший дух |
+| Disadvantage 1 on Soul Control. | Помеха 1 на Контроль души. |
+| Hollow Echo | Пустое эхо |
+| Disadvantage 1 on Spirit rolls. | Помеха 1 на броски Духа. |
+| Withering | Увядание |
+| Maximum HP -3. Starts with Weakened 1. | Максимум ОЗ -3. Начинается с «Ослаблен 1». |
+| Soul Tear | Разрыв души |
+| Mental Defence -1, Disadvantage 1 on Magic and Manifest attacks. | Ментальная защита -1, помеха 1 на магические атаки и атаки проявления. |
+| Soul Rend | Раскол души |
+| Mental Defence -2, Disadvantage 2 on Spirit rolls. Starts with Doomed 1. | Ментальная защита -2, помеха 2 на броски Духа. Начинается с «Обречён 1». |
+| Grey Patches | Серые пятна |
+| Disadvantage 1 on Likability. | Помеха 1 на Обаяние. |
+| Rot | Гниль |
+| Decay vulnerability 1, maximum HP -1. | Уязвимость к распаду 1, максимум ОЗ -1. |
+| Necrosis | Некроз |
+| Needs twice its damage healed to close. Maximum HP -2. | Чтобы закрыться, нужно вылечить вдвое больше её урона. Максимум ОЗ -2. |
+| Wasting | Истощение плоти |
+| Disadvantage 1 on Stamina. Starts with Exhaustion 1. | Помеха 1 на Выносливость. Начинается с «Истощение 1». |
+| Decomposing | Разложение |
+| Maximum HP -5, needs twice its damage healed to close. Starts with Doomed 1 and Weakened 1. | Максимум ОЗ -5, чтобы закрыться, нужно вылечить вдвое больше её урона. Начинается с «Обречён 1» и «Ослаблен 1». |
+| Headache | Головная боль |
+| Disadvantage 1 on Intelligence rolls. | Помеха 1 на броски Интеллекта. |
+| Intrusive Thoughts | Навязчивые мысли |
+| Disadvantage 1 on Astrology and Symbolism. | Помеха 1 на Астрологию и Символизм. |
+| Paranoia | Паранойя |
+| Mental Defence -1. Starts with Frightened (1 Minute). | Ментальная защита -1. Начинается с «Испуган» (1 минута). |
+| Fractured Mind | Расколотый разум |
+| Disadvantage 1 on Mental Saves. Starts with Dazed 1. | Помеха 1 на ментальные спасброски. Начинается с «Ошеломлён 1». |
+| Mind Break | Слом разума |
+| Disadvantage 2 on Intelligence and Spirit rolls, Mental Defence -2. Starts with Terrified (1 Minute). | Помеха 2 на броски Интеллекта и Духа, ментальная защита -2. Начинается с «Охвачен ужасом» (1 минута). |
 
 ## Unused (no longer in the app)
 
 | English | Russian |
 | --- | --- |
+| A new body figure in a bold, flat style, the same for every character. | Новая фигура тела в чётком плоском стиле, одна для всех персонажей. |
 | Figure | Фигура |
 | Male | Мужская |
 | Female | Женская |

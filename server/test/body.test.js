@@ -29,8 +29,9 @@ describe('the body: parts and where a generic attack lands', () => {
   });
 
   it('a sheet has a body; a figure saved before there was one figure for everyone is dropped', () => {
-    expect(normalizeSheet({}).body).toEqual({ disabledHands: [] });
-    expect(normalizeSheet({ body: { figure: 'female' } }).body).toEqual({ disabledHands: [] });
+    const blank = { disabledHands: [], noTwoHands: [], damage: {}, wounds: [], heal: 0, heldHp: 0 };
+    expect(normalizeSheet({}).body).toEqual(blank);
+    expect(normalizeSheet({ body: { figure: 'female' } }).body).toEqual(blank);
   });
 });
 

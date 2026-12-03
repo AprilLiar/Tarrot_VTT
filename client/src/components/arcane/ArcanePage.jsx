@@ -23,6 +23,7 @@ import { AttackPresets, PresetStar, usePresetContext } from './AttackPresets.jsx
 import { useAttackRunner } from './useAttackRunner.jsx';
 import { attackRequest } from './attackDraft.js';
 import { EffectsLibrary } from '../effects/EffectsLibrary.jsx';
+import { WoundLibrary } from '../body/WoundLibrary.jsx';
 import { BasicActions } from '../effects/BasicActions.jsx';
 import { OwnEffectsContext } from '../effects/ownEffects.js';
 import { useT } from '../../i18n.jsx';
@@ -456,6 +457,9 @@ function GlobalGeneral() {
       )}
       <div className="mt-6">
         <EffectsLibrary />
+      </div>
+      <div className="mt-6">
+        <WoundLibrary />
       </div>
       <div className="mt-6">
         <BasicActions />

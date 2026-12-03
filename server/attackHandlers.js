@@ -22,6 +22,7 @@ import * as rewind from './rewind.js';
 import { AppError } from './errors.js';
 import { line as chatLine } from './i18n.js';
 import { T } from '../shared/localization.js';
+import { PARTS, randomPart, armorOn, partArmor, handWoundMods } from '../shared/body.js';
 
 // Socket events for attacks. See server/attack.js for the flow.
 //  - attack:roll   (the GM, or a player for their own PC)  rolls the weapon and Enhancements drafted in
@@ -56,6 +57,28 @@ export function registerAttackHandlers(ctx) {
     const cat = effectRuntime.catalog(await effectRuntime.listGlobal(db), sheet);
     return refs.map((r) => ({ def: cat.find((e) => e.id === r.id), to: r.to })).filter((g) => g.def);
   }
+  // The targets with the part each attack lands on: a called shot (only with one target that has a body) on the part picked, every other
+  // target on a weighted random part. -> { infos, hits, generic }
+  async function aimAt(ids, called) {
+    const infos = [];
+    const hits = [];
+    const oneBody = ids.length === 1;
+    for (const id of ids) {
+      try {
+        const token = await battle.getToken(db, id);
+        const body = token.ownerKind === 'character';
+        const isCalled = body && oneBody && PARTS.includes(called?.part);
+        const part = body ? (isCalled ? called.part : randomPart()) : null;
+        infos.push(await attack.targetInfo(db, id, part));
+        hits.push({ tokenId: id, part, called: isCalled });
+      } catch {
+        // A token that has left the map is dropped.
+      }
+    }
+    return { infos, hits, generic: !hits.some((h) => h.called) };
+  }
+  const GENERIC = { label: T('Generic attack'), value: 2 };
+
   const get = (id) => {
     const p = pending.get(id);
     if (!p) throw new AppError('not_found', 'That attack is no longer waiting.');
@@ -95,14 +118,8 @@ export function registerAttackHandlers(ctx) {
     if (sheet.ap.current < plan.ap) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost: plan.ap, have: sheet.ap.current });
     const picked = await battle.effectiveTargets(db, shared, c.id);
     if (!picked.length) throw new AppError('no_target', 'Select at least one target first.');
-    const infos = [];
-    for (const id of picked) {
-      try {
-        infos.push(await attack.targetInfo(db, id));
-      } catch {
-        // A token that has left the map is dropped.
-      }
-    }
+    // Where it lands: `p.calledShot` ({ part }) is the part picked in the popup (one target only); anything else is a generic attack.
+    const { infos, hits, generic } = await aimAt(picked, p.calledShot);
     if (!infos.length) throw new AppError('no_target', 'Select at least one target first.');
 
     if (stance && stancesLocked(locks, stance.sign)) throw lockedError();
@@ -134,8 +151,10 @@ export function registerAttackHandlers(ctx) {
       stanceEntry = { name: stance.name, band: BANDS[hit.band].label, total: stanceRoll.total };
     }
 
-    // Basic weapons roll the Prime stat; a spell rolls the Magic Mastery.
+    // Basic weapons roll the Prime stat; a spell rolls the Magic Mastery. A generic attack has +2; wounds on the hand holding the
+    // weapon weigh on it.
     const against = againstOf(infos);
+    const hand = plan.weapon.itemId ? handWoundMods(sheet, plan.weapon.itemId) : { terms: [], levels: [] };
     const roll = buildRoll(sheet, {
       kind: plan.weapon.mastery ? 'mastery' : 'weapon',
       key: plan.weapon.mastery ?? 'prime',
@@ -143,7 +162,8 @@ export function registerAttackHandlers(ctx) {
       against,
       advantage: Math.max(-MAX_MANUAL_LEVELS, Math.min(MAX_MANUAL_LEVELS, (p.advantage ?? 0) + plan.advantage)),
       modifier: p.modifier ?? 0,
-      bonuses: plan.bonuses,
+      bonuses: [...plan.bonuses, ...hand.terms, ...(generic ? [GENERIC] : [])],
+      levels: hand.levels,
       dice: [...plan.dice, ...helpDiceFor(sheet, p.help)],
     });
     if (plan.weapon.mastery) roll.title = `${D.MASTERY_LABELS[plan.weapon.mastery]} attack`;
@@ -184,6 +204,8 @@ export function registerAttackHandlers(ctx) {
       defenceKind: plan.defence,
       roll,
       targets: infos.map((t) => t.tokenId),
+      hits,
+      generic,
     };
     pending.set(attackId, entry);
     while (pending.size > attack.MAX_PENDING) pending.delete(pending.keys().next().value);
@@ -245,19 +267,10 @@ export function registerAttackHandlers(ctx) {
     const picked = await battle.effectiveTargets(db, shared, c.id);
     const sceneId = await scenes.getActiveSceneId(db);
     const ownToken = sceneId == null ? null : await battle.tokenForCharacter(db, sceneId, c.id);
-    const infos = [];
-    if (picked.length) {
-      for (const id of picked) {
-        try {
-          infos.push(await attack.targetInfo(db, id));
-        } catch {
-          // A token that has left the map is dropped.
-        }
-      }
-      if (!infos.length) throw new AppError('no_target', 'Select at least one target first.');
-    } else if (ownToken) {
-      infos.push(await attack.targetInfo(db, ownToken.id));
-    }
+    // A Spontaneous Action is always a generic attack (no popup): each target is hit on a weighted random part.
+    const aimed = await aimAt(picked.length ? picked : ownToken ? [ownToken.id] : [], null);
+    const infos = aimed.infos;
+    if (picked.length && !infos.length) throw new AppError('no_target', 'Select at least one target first.');
 
     const title = T('Spontaneous Action');
     if (!needsRoll) {
@@ -301,7 +314,7 @@ export function registerAttackHandlers(ctx) {
     const mastery = p.roll === 'weapon' ? null : p.roll;
     const dice = helpDiceFor(sheet, p.help);
     const against = againstOf(infos);
-    const roll = buildRoll(sheet, { kind: mastery ? 'mastery' : 'weapon', key: mastery ?? 'prime', attack: mastery === 'stances' ? undefined : (mastery ?? 'weapon'), against, dice });
+    const roll = buildRoll(sheet, { kind: mastery ? 'mastery' : 'weapon', key: mastery ?? 'prime', attack: mastery === 'stances' ? undefined : (mastery ?? 'weapon'), against, dice, bonuses: [GENERIC] });
     await spendHelp(db, c.id, p.help, emitSheet);
     await spendAfterRoll(c.id, roll, infos, against);
     const mine = combatMods(sheet);
@@ -333,6 +346,8 @@ export function registerAttackHandlers(ctx) {
       defenceKind: p.defence,
       roll,
       targets: infos.map((t) => t.tokenId),
+      hits: aimed.hits,
+      generic: true,
     };
     pending.set(attackId, entry);
     while (pending.size > attack.MAX_PENDING) pending.delete(pending.keys().next().value);
@@ -344,12 +359,27 @@ export function registerAttackHandlers(ctx) {
 
   on('attack:list', { gmOnly: true }, () => ({ attacks: [...pending.values()] }));
 
+  // Before an attack: is there a called shot to ask about? Only with exactly one target that has a body. -> { aim: null } or
+  // { aim: { tokenId, name, armored: [part], armor } }: everyone sees which parts are armored; only the GM gets the numbers.
+  on('body:aim', { needsIdentity: true }, async (p) => {
+    const c = await requireControl(p.characterId);
+    const picked = await battle.effectiveTargets(db, shared, c.id);
+    if (picked.length !== 1) return { aim: null };
+    const token = await battle.getToken(db, picked[0]);
+    if (token.ownerKind !== 'character') return { aim: null };
+    const sheet = await sheets.getSheet(db, token.ownerId);
+    const armored = PARTS.filter((part) => armorOn(sheet, part).length > 0);
+    const armor = isGm() ? Object.fromEntries(PARTS.map((part) => [part, { physical: partArmor(sheet, part, 'physical'), mental: partArmor(sheet, part, 'mental') }])) : null;
+    return { aim: { tokenId: token.id, name: token.name, armored, armor } };
+  });
+
+  // p: { tokenIds, parts?: { [tokenId]: part } } (the part each attack lands on, for its armor).
   on('attack:targets', { gmOnly: true }, async (p) => {
     const ids = Array.isArray(p.tokenIds) ? p.tokenIds.slice(0, attack.MAX_TARGETS) : [];
     const infos = [];
     for (const id of ids) {
       try {
-        infos.push(await attack.targetInfo(db, id));
+        infos.push(await attack.targetInfo(db, id, p.parts?.[id] ?? null));
       } catch {
         // A token that has left the map is simply not offered.
       }
@@ -394,6 +424,7 @@ export function registerAttackHandlers(ctx) {
       ap: clean.ap,
       statuses: clean.statuses.map((x) => ({ key: x.key, stacks: x.stacks, duration: x.duration, dc: x.dc })),
       total: clean.total,
+      hits: clean.targets.map((t) => ({ tokenId: t.tokenId, part: t.part, called: t.called })),
     };
     pending.set(id, entry);
     while (pending.size > attack.MAX_PENDING) pending.delete(pending.keys().next().value);
@@ -403,15 +434,17 @@ export function registerAttackHandlers(ctx) {
 
   on('attack:apply', { gmOnly: true }, async (p) => {
     const entry = get(p.id);
+    // Where each target is hit, as the GM left it on the card.
+    const hits = attack.cleanHits(entry, p.hits);
     const infos = [];
-    for (const id of entry.targets) {
+    for (const h of hits) {
       try {
-        infos.push(await attack.targetInfo(db, id));
+        infos.push(await attack.targetInfo(db, h.tokenId, h.part));
       } catch {
         // A token that has left the map is skipped.
       }
     }
-    const clean = attack.cleanApply(entry, p, infos);
+    const clean = attack.cleanApply(entry, p, infos, hits);
     // Claim it first, so a double tap cannot apply it twice.
     pending.delete(p.id);
     await rewind.record(db, shared, { key: 'Attack by {name}', params: { name: entry.characterName } });

@@ -16,7 +16,7 @@ import { useT } from '../../i18n.jsx';
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const n0 = '0';
 
-const blankPart = (type) => {
+export const blankPart = (type) => {
   switch (type) {
     case 'roll': return { type, scope: 'all', adv: n0, bonus: n0, dice: [] };
     case 'against': return { type, adv: n0, bonus: n0 };
@@ -31,19 +31,19 @@ const blankPart = (type) => {
 
 const numFields = { roll: [['adv', -10, 10], ['bonus', -99, 99]], against: [['adv', -10, 10], ['bonus', -99, 99]], defence: [['physical', -99, 99], ['mental', -99, 99]], stats: [['movement', -99, 99], ['maxAp', -10, 10], ['maxHp', -999, 999]], combat: [['damageDealt', -99, 99], ['damageTaken', -99, 99], ['crit', -19, 19], ['dc', -99, 99]], resist: [], grant: [['temp', 0, 999]], text: [] };
 
-const partToForm = (p) => {
+export const partToForm = (p) => {
   const f = { ...p };
   for (const [k] of numFields[p.type] ?? []) f[k] = String(p[k]);
   if (p.type === 'resist') f.flat = String(p.flat);
   return f;
 };
-const formToPart = (f) => {
+export const formToPart = (f) => {
   const p = { ...f };
   for (const [k] of numFields[f.type] ?? []) p[k] = Number(f[k]);
   if (f.type === 'resist') p.flat = f.mode === 'flat' ? Number(f.flat) : 0;
   return p;
 };
-const partValid = (f) => (numFields[f.type] ?? []).every(([k, lo, hi]) => isNum(f[k], lo, hi)) && (f.type !== 'resist' || f.mode !== 'flat' || isNum(f.flat, -99, 99));
+export const partValid = (f) => (numFields[f.type] ?? []).every(([k, lo, hi]) => isNum(f[k], lo, hi)) && (f.type !== 'resist' || f.mode !== 'flat' || isNum(f.flat, -99, 99));
 
 export const effectToForm = (e) => ({
   name: e?.name ?? '',
@@ -74,7 +74,7 @@ function Num({ f, k, up, text }) {
   );
 }
 
-function PartEditor({ part, setPart, onRemove }) {
+export function PartEditor({ part, setPart, onRemove }) {
   const t = useT();
   const up = (patch) => setPart({ ...part, ...patch });
   return (

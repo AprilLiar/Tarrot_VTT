@@ -7,6 +7,7 @@ import { BATTLE_SCHEMA } from './battle.js';
 import { ARCANE_SCHEMA } from './arcane.js';
 import { STANCE_SCHEMA } from './stances.js';
 import { EFFECT_SCHEMA } from './effectRuntime.js';
+import { WOUND_SCHEMA } from './wounds.js';
 import { ACTION_SCHEMA } from './basicActions.js';
 import { LOCK_SCHEMA } from './locks.js';
 import { SCENE_NOTE_SCHEMA } from './sceneNotes.js';
@@ -38,6 +39,7 @@ const SCHEMA = [
   ...ARCANE_SCHEMA,
   ...STANCE_SCHEMA,
   ...EFFECT_SCHEMA,
+  ...WOUND_SCHEMA,
   ...ACTION_SCHEMA,
   ...LOCK_SCHEMA,
   ...SCENE_NOTE_SCHEMA,

@@ -85,7 +85,8 @@ export function reconcileGroups(statuses, groups, newId) {
   return out.filter((g) => g.stacks > 0);
 }
 
-// Puts a status on a character's groups (the totals are made from the groups afterwards).
+// Puts a status on a character's groups (the totals are made from the groups afterwards). `apply.part` (a body part, optional) is
+// where the hit that gave it landed: a group keeps the latest one, and Bleeding and Burning hurt that part (see server/combat.js).
 export function addToGroups(groups, apply, dc, newId) {
   const info = statusInfo(apply.key);
   const next = groups.map((g) => ({ ...g }));
@@ -93,9 +94,11 @@ export function addToGroups(groups, apply, dc, newId) {
   if (same) {
     same.stacks = info.stackable ? Math.min(99, same.stacks + apply.stacks) : 1;
     if (apply.duration === 'repeated') same.dc = Math.max(same.dc ?? 0, dc);
+    if (apply.part) same.part = apply.part;
     return { groups: next, id: same.id };
   }
   const g = { id: newId(), key: apply.key, stacks: apply.stacks, duration: apply.duration };
+  if (apply.part) g.part = apply.part;
   if (apply.duration === 'minute') g.rounds = MINUTE_ROUNDS;
   if (apply.duration === 'repeated') g.dc = dc;
   next.push(g);
