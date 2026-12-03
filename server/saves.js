@@ -7,6 +7,8 @@ import { createJournal } from './journal.js';
 import { addToGroups, DURATION_LABELS, statusInfo, statusSave, totalsOf } from '../shared/statuses.js';
 import * as D from '../shared/rules-data.js';
 import { randomUUID } from 'node:crypto';
+import { listWounds, openHitWound, woundRows, woundSave, woundDc } from './wounds.js';
+import { bodyDice, PART_LABELS } from '../shared/body.js';
 
 // Statuses and their Saves. A status that has a Save (shared/statuses.js) only lands when the character it is put on fails
 // that Save against a DC. A non-player character rolls at once, without AP; a player is asked (the prompt shows the Save, the DC
@@ -47,9 +49,13 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
   const pending = (shared.saves ??= new Map());
 
   // What the prompt shows: the Save, the DC and the Advantage or Disadvantage the character already has.
+  // The Save a request asks for: a status's own, or a wound's (by its damage type).
+  const saveOf = (req) => (req.kind === 'wound' ? woundSave(req.wound.kind) : statusSave(req.apply.key));
+  // What a request is against, as a message: the status, or "a wound on the Head".
+  const againstMsg = (req) => (req.kind === 'wound' ? { key: 'a wound on the {part}', params: { part: { t: PART_LABELS[req.wound.part] } }, c: 'status' } : statusMsg(req.apply));
   async function describe(req) {
     const sheet = await sheets.getSheet(db, req.characterId);
-    const save = statusSave(req.apply.key);
+    const save = saveOf(req);
     const plan = planRoll(sheet, { kind: 'save', key: save });
     return {
       id: req.id,
@@ -57,6 +63,7 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
       name: req.name,
       kind: req.kind,
       apply: req.apply,
+      wound: req.wound ?? null,
       save,
       dc: req.dc,
       source: req.source,
@@ -68,9 +75,10 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
   }
 
   const roll = async (sheet, req, ap) => {
-    const save = statusSave(req.apply.key);
-    const r = buildRoll(sheet, { kind: 'save', key: save, advantage: ap });
-    r.against = { label: 'DC', targets: [{ name: statusInfo(req.apply.key).name, value: req.dc }] };
+    const save = saveOf(req);
+    // A wound's Save can be fixed by the tests (bodyDice.d20); everything else rolls a real d20.
+    const r = req.kind === 'wound' && bodyDice.d20 ? buildRoll(sheet, { kind: 'save', key: save, advantage: ap }, bodyDice.d20) : buildRoll(sheet, { kind: 'save', key: save, advantage: ap });
+    r.against = { label: 'DC', targets: [{ name: req.kind === 'wound' ? 'Wound' : statusInfo(req.apply.key).name, value: req.dc }] };
     return { roll: r, pass: r.total >= req.dc, save };
   };
 
@@ -79,6 +87,8 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
     const sheet = await sheets.getSheet(db, req.characterId);
     const spend = Math.max(0, Math.min(ap, sheet.ap.current, MAX_AP_LEVELS));
     const { roll: r, pass, save } = await roll(sheet, req, spend);
+    const defs = req.kind === 'wound' && !pass ? await listWounds(db) : null;
+    let opened = null;
     const out = await journal.update(db, req.characterId, (s) => {
       let next = structuredClone(s);
       next.ap.current = Math.max(0, next.ap.current - spend);
@@ -89,6 +99,7 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
       }
       if (req.kind === 'apply' && !pass) next = putStatus(next, req.apply, req.dc);
       if (req.kind === 'repeated' && pass) next = dropRepeated(next, req.apply.key);
+      if (req.kind === 'wound' && !pass) opened = openHitWound(next, defs, req.wound);
       return sheets.normalizeSheet(next);
     });
     emitSheet(req.characterId, out);
@@ -98,7 +109,7 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
         key: '{save} against {status}: {total} vs DC {dc}, {result}.',
         params: {
           save: { t: `${D.GROUP_SAVES[save].label} Save`, c: 'num' },
-          status: statusMsg(req.apply),
+          status: againstMsg(req),
           total: { v: r.total, c: 'num' },
           dc: { v: req.dc, c: 'num' },
           result: pass ? { t: 'Resisted', c: 'hit' } : { t: 'Failed', c: 'miss' },
@@ -108,6 +119,8 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
     if (spend > 0) rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: spend, c: 'ap' } } });
     if (req.kind === 'apply' && !pass) rows.push({ key: '{label} {list}.', params: { label: { t: 'Adds', c: 'status' }, list: statusMsg(req.apply) } });
     if (req.kind === 'repeated' && pass) rows.push({ key: '{label} {list}.', params: { label: { t: 'Ends', c: 'status' }, list: statusMsg(req.apply) } });
+    if (req.kind === 'wound' && pass) rows.push({ key: 'No wound: the damage stays plain damage on the {part}.', params: { part: { t: PART_LABELS[req.wound.part] } } });
+    if (req.kind === 'wound' && opened) rows.push(...woundRows(opened, statusMsg));
     return { rows, roll: r };
   }
 
@@ -167,7 +180,7 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
         postRoll(req, r, author);
         effects.post({
           kind: 'save',
-          title: { key: '{name}: {status}', params: { name: req.name, status: statusMsg(req.apply) } },
+          title: { key: '{name}: {status}', params: { name: req.name, status: againstMsg(req) } },
           blocks: [{ name: req.name, rows, hidden: req.hidden }],
           journal,
         });
@@ -177,6 +190,28 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
       }
       io.to(charRoom(req.characterId)).emit('save:resolved', { id });
       io.to(GM_ROOM).emit('save:resolved', { id });
+    },
+
+    // A hit that could wound: the target makes a Save (see server/wounds.js) against DC 10 + twice the HP it took. A non-player
+    // character rolls now, a player is asked. `wound`: { part, kind, damage, result }. -> { rows, rolls }
+    async beginWound(journal, { characterId, name, hidden = false, part, kind, damage, result, source }) {
+      const req = { id: (shared.nextSaveId = (shared.nextSaveId ?? 0) + 1), characterId, name, hidden, apply: null, wound: { part, kind, damage, result }, dc: woundDc(damage), source, kind: 'wound' };
+      const character = await roster.getCharacter(db, characterId);
+      if (character?.type === 'npc') {
+        const { rows, roll: r } = await settle(req, 0, journal);
+        return { rows, rolls: [{ roll: r, name }] };
+      }
+      await this.ask(req);
+      const save = woundSave(kind);
+      return {
+        rows: [
+          {
+            key: '{status}: {save} against DC {dc}, waiting for {name}.',
+            params: { status: againstMsg(req), save: { t: `${D.GROUP_SAVES[save].label} Save`, c: 'num' }, dc: { v: req.dc, c: 'num' }, name },
+          },
+        ],
+        rolls: [],
+      };
     },
 
     // The Repeated Save of a status at the end of its character's turn: a non-player character rolls now, a player is asked.

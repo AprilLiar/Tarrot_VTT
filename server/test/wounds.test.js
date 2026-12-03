@@ -195,6 +195,7 @@ beforeEach(async () => {
 });
 afterEach(() => {
   bodyDice.rng = () => 0;
+  bodyDice.d20 = () => 1;
 });
 
 async function client() {
@@ -278,6 +279,20 @@ describe('called shots, armor and wounds', () => {
     expect(ogre.hp.current).toBe(26);
     expect(ogre.body.damage).toEqual({ head: 4 });
     expect(ogre.body.wounds).toEqual([]);
+  });
+
+  it('a Save against the wound, DC 10 + twice the HP taken: a pass leaves plain damage; Psychic asks for a Mental Save', async () => {
+    const ctx = await setup();
+    const pending = await rollAt(ctx, { calledShot: { part: 'chest' } });
+    server.shared.attacks.get(pending.id).roll.natural = 10;
+    bodyDice.d20 = () => 20; // 20 vs DC 10 + 2 x 5 = 20: resisted
+    await ctx.g.call('attack:apply', { id: pending.id, total: 20, base: 4, kind: 'psychic', ap: 1 });
+    const ogre = await sheetOf(ctx.g, ctx.o.id);
+    expect(ogre.body.wounds).toEqual([]);
+    expect(ogre.body.damage).toEqual({ chest: 5 });
+    const card = server.shared.chat.history().filter((m) => m.type === 'effects').at(-1);
+    expect(card.text).toMatch(/Mental Save against a wound on the Chest: 20 vs DC 20, Resisted/);
+    expect(card.text).toMatch(/No wound: the damage stays plain damage on the Chest/);
   });
 
   it('a rest heals; the points wait to be placed (the GM is told for an NPC), and body:heal places them by the smart rule', async () => {

@@ -5,6 +5,10 @@ import Dialog, { btn, btnPrimary } from './Dialog.jsx';
 import { DURATION_LABELS } from '../../../shared/statuses.js';
 import * as D from '../../../shared/rules-data.js';
 import { useT } from '../i18n.jsx';
+import { PART_LABELS } from '../../../shared/body.js';
+
+// What a Save is against, as text: a status, or a wound on a body part (see the README, "The Save against a wound").
+const againstText = (x, t) => (x.kind === 'wound' ? t('A wound on the {part}', { part: t(PART_LABELS[x.wound.part]) }) : t(D.STATUSES.find((s) => s.key === x.apply.key).name));
 
 // The Saves that statuses ask for (server/saves.js). The player of the character a status is put on gets a prompt: the Save, the DC and
 // the modifiers they already have, and how much AP to spend for Advantage (0 at first). The GM sees what is waiting and can roll for
@@ -61,7 +65,8 @@ function SaveDialog({ ask, gm, others, onPick, onClose, toast }) {
   const t = useT();
   const [ap, setAp] = useState(0);
   const [busy, setBusy] = useState(false);
-  const info = D.STATUSES.find((x) => x.key === ask.apply.key);
+  const wound = ask.kind === 'wound';
+  const info = wound ? null : D.STATUSES.find((x) => x.key === ask.apply.key);
   const net = Math.max(-10, Math.min(10, ask.net + ap));
   const saveName = `${ask.save === 'mental' ? 'Mental' : 'Physical'} Save`;
 
@@ -73,13 +78,23 @@ function SaveDialog({ ask, gm, others, onPick, onClose, toast }) {
   }
 
   return (
-    <Dialog title={gm ? t('Save for {name}', { name: ask.name }) : t('Save against a status')} onClose={onClose}>
-      <div className="flex flex-col gap-3" data-testid="save-prompt">
+    <Dialog title={gm ? t('Save for {name}', { name: ask.name }) : wound ? t('Save against a wound') : t('Save against a status')} onClose={onClose}>
+      <div className="flex flex-col gap-3" data-testid="save-prompt" data-kind={ask.kind}>
         <div className="text-sm">
-          <span className="font-semibold">{t(info.name)}</span>
-          {info.stackable ? ` ${ask.apply.stacks}` : ''} ({t(DURATION_LABELS[ask.apply.duration])})
+          {wound ? (
+            <>
+              <span className="font-semibold">{againstText(ask, t)}</span>
+              <span className="opacity-70"> ({t('{n} damage', { n: ask.wound.damage })})</span>
+            </>
+          ) : (
+            <>
+              <span className="font-semibold">{t(info.name)}</span>
+              {info.stackable ? ` ${ask.apply.stacks}` : ''} ({t(DURATION_LABELS[ask.apply.duration])})
+            </>
+          )}
           {ask.source ? <span className="opacity-70"> - {ask.source}</span> : null}
         </div>
+        {wound && <p className="text-xs opacity-70">{t('Fail it and the hit opens a wound; pass it and the damage stays plain damage.')}</p>}
         <div className="flex items-baseline gap-3">
           <div>
             <div className="text-xs uppercase tracking-wide opacity-60">{t('Save')}</div>
@@ -137,7 +152,7 @@ function SaveDialog({ ask, gm, others, onPick, onClose, toast }) {
               <option value="">{t('Other Saves')}</option>
               {others.filter((x) => x.id !== ask.id).map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.name}: {t(D.STATUSES.find((s) => s.key === x.apply.key).name)}
+                  {x.name}: {againstText(x, t)}
                 </option>
               ))}
             </select>

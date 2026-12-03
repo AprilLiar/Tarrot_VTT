@@ -18,7 +18,8 @@ export const PART_LABELS = {
 export const PART_WEIGHTS = { head: 1, chest: 5, left_hand: 3, right_hand: 3, left_leg: 2, right_leg: 2 };
 
 // The source of chance for where hits land and which wounds open (the tests make it fixed).
-export const bodyDice = { rng: Math.random };
+// `d20` (unset in the game) fixes the d20 of a Save against a wound.
+export const bodyDice = { rng: Math.random, d20: null };
 
 export function randomPart(rng = bodyDice.rng) {
   const total = PARTS.reduce((n, p) => n + PART_WEIGHTS[p], 0);

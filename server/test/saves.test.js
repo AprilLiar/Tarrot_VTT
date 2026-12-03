@@ -199,14 +199,18 @@ describe('a status with a Save put on a player character', () => {
     const ctx = await fight();
     const bram = await player(ctx.ally);
     await ctx.g.call('status:add', { characterId: ctx.ally, key: 'weakened', stacks: 1, duration: 'long' }); // Disadvantage 1 on physical saves
-    const asked = new Promise((resolve) => bram.once('save:ask', resolve));
+    // The hit is a Brutal Hit, so a Save against a wound is asked too; this test follows the status's.
+    const asked = new Promise((resolve) => {
+      const on = (a) => a.kind === 'apply' && (bram.off('save:ask', on), resolve(a));
+      bram.on('save:ask', on);
+    });
     await statusOn(ctx, ctx.allyToken, { key: 'burning', stacks: 2, duration: 'repeated', dc: 99 });
     const ask = await asked;
     expect(ask).toMatchObject({ characterId: ctx.ally, save: 'physical', dc: 99, kind: 'apply', apply: { key: 'burning', stacks: 2, duration: 'repeated' }, net: -1, apMax: 4 });
     expect(ask.sources.length).toBeGreaterThan(0);
     expect((await sheetOf2(ctx.g, ctx.ally)).statuses.burning).toBeUndefined(); // nothing yet: the card says it is waiting
     expect(cards().find((c) => c.kind === 'attack').text).toMatch(/waiting for Bram/);
-    expect((await ctx.g.call('save:list')).saves).toHaveLength(1);
+    expect((await ctx.g.call('save:list')).saves.map((x) => x.kind).sort()).toEqual(['apply', 'wound']);
 
     expect(await ctx.p.call('save:answer', { id: ask.id, ap: 0 })).toMatchObject({ ok: false, code: 'forbidden' }); // not their character
     const done = new Promise((resolve) => bram.once('save:resolved', resolve));
@@ -225,7 +229,7 @@ describe('a status with a Save put on a player character', () => {
   it('the GM can answer for a player who is not there, and no AP is spent', async () => {
     const ctx = await fight();
     await statusOn(ctx, ctx.allyToken, { key: 'bleeding', stacks: 1, duration: 'long', dc: 99 });
-    const [ask] = (await ctx.g.call('save:list')).saves;
+    const ask = (await ctx.g.call('save:list')).saves.find((x) => x.kind === 'apply');
     expect((await ctx.g.call('save:answer', { id: ask.id, ap: 3 })).ok).toBe(true);
     const sheet = await sheetOf2(ctx.g, ctx.ally);
     expect(sheet.ap.current).toBe(4);

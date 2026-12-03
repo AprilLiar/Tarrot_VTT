@@ -1474,7 +1474,7 @@ test('called shots and wounds: one target opens the popup, the GM card shows the
   await expect(card.getByTestId('attack-hit')).toHaveAttribute('data-part', 'head');
   await expect(card.getByTestId('attack-hit')).toHaveAttribute('data-called', 'true');
   await card.getByLabel('Attack total').fill('40');
-  await card.getByLabel('Base damage').fill('3');
+  await card.getByLabel('Base damage').fill('10'); // 12 HP: its Save against the wound is DC 34, which it cannot reach
   await expect(card.getByTestId('attack-wound-note')).toBeVisible();
   // Switching to generic shows the +2 on the target's total.
   await card.getByTestId('attack-called').uncheck();
@@ -1488,7 +1488,7 @@ test('called shots and wounds: one target opens the popup, the GM card shows the
   await gm.getByTestId('character-row').filter({ hasText: npc }).click();
   await gm.getByTestId('open-sheet').click();
   await gm.locator('[data-testid="body-section"] [data-testid="body-part"][data-part="head"]').click();
-  await expect(gm.getByTestId('part-damage')).toHaveAttribute('data-total', /^(5|7)$/); // 3 + 2 for a Brutal Hit (+2 more on a natural 20)
+  await expect(gm.getByTestId('part-damage')).toHaveAttribute('data-total', /^(12|14)$/); // 10 + 2 for a Brutal Hit (+2 more on a natural 20)
   await expect(gm.getByTestId('part-wound')).toHaveCount(1);
   await expect(gm.getByTestId('active-effect-wound')).toHaveCount(1);
 

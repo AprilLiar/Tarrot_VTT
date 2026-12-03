@@ -5,9 +5,8 @@ import { computeTarget, applyResistance, hitParam, DAMAGE_KINDS, DEFAULT_CRIT } 
 import { joinMsgs } from '../shared/localization.js';
 import { normalizeApply, autoDc } from '../shared/statuses.js';
 import { effectiveDefence, effectiveResistances, againstMods, combatMods, hpOf, onAttack, grantDuration } from '../shared/effects.js';
-import { PARTS, PART_LABELS, partArmor, recordDamage, openWound } from '../shared/body.js';
-import { woundIndex, woundSlot } from '../shared/wounds.js';
-import { listWounds } from './wounds.js';
+import { PARTS, PART_LABELS, partArmor, recordDamage } from '../shared/body.js';
+import { canWound } from './wounds.js';
 import { putStatus, statusMsg } from './saves.js';
 import { randomUUID } from 'node:crypto';
 import * as effectRuntime from './effectRuntime.js';
@@ -140,7 +139,6 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
   const attackerName = pending.characterName;
   const attackerSheet = pending.characterId != null ? await sheets.getSheet(db, pending.characterId) : null;
   const sourceName = `${attackerName} (${pending.weaponName})`;
-  const woundDefs = await listWounds(db);
 
   for (const t of clean.targets) {
     const token = await battle.getToken(db, t.tokenId);
@@ -163,15 +161,10 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
           const out = takeDamage(hpOf(next), result.damage, result.heal);
           next.hp.current = out.current;
           next.hp.temp = out.temp;
-          // The HP it took lands on the hit part: in a wound when the hit opens one (a Heavy Hit or better), else as plain damage.
+          // The HP it took lands on the hit part as plain damage; a Heavy Hit or better then asks for a Save against a wound (below).
           const lost = Math.max(0, before - next.hp.current);
-          const roll = lost > 0 && t.part ? woundIndex(result) : null;
-          if (roll) {
-            const def = woundDefs[woundSlot(t.part, clean.kind, roll.index)];
-            const w = openWound(next, def, { id: randomUUID(), part: t.part, kind: clean.kind, index: roll.index, damage: lost });
-            wound = { roll, wound: w, starts: def.starts };
-            for (const st of def.starts) next = putStatus(next, { ...st, part: t.part }, 10);
-          } else if (lost > 0) recordDamage(next, t.part, lost);
+          if (lost > 0) recordDamage(next, t.part, lost);
+          if (lost > 0 && t.part && canWound(result)) wound = { damage: lost };
           hp = { before, after: next.hp.current, absorbed: out.absorbed };
           // The equipped items' Effects that count on this attack give what they start with (statuses, Temp HP), on every hit.
           for (const e of view.effects.filter((x) => x.item && s.effects.some((y) => y.id === x.id && y.item?.trigger !== 'constant'))) {
@@ -222,13 +215,11 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       );
       if (hp?.absorbed) rows.push({ key: '{label} absorbs {n}.', params: { label: { t: 'Temp HP', c: 'temp' }, n: num(hp.absorbed, 'temp') } });
       if (hp) rows.push({ key: '{label} {from} to {to}.', params: { label: { t: 'HP', c: 'hp' }, from: num(hp.before, 'hp'), to: num(hp.after, 'hp') } });
+      // The Save against a wound: a non-player character rolls now, a player is asked (see server/saves.js).
       if (wound) {
-        const { roll, wound: w } = wound;
-        if (roll.rule === 'crit') rows.push({ key: 'Wound roll for a Critical Hit, 7 + d3: {index}.', params: { index: num(roll.index, 'crit') } });
-        else if (roll.rule === 'brutal') rows.push({ key: 'Wound roll 2d10, the worse counts: {a} and {b}, so {index}.', params: { a: roll.dice[0], b: roll.dice[1], index: num(roll.index, 'damage') } });
-        else rows.push({ key: 'Wound roll d10: {index}.', params: { index: num(roll.index, 'damage') } });
-        rows.push({ key: 'Wound on the {part}: {wound} ({n} damage). {text}', params: { part: { t: PART_LABELS[w.part] }, wound: { t: w.name, c: 'status' }, n: num(w.damage, 'damage'), text: { t: w.text } } });
-        if (wound.starts.length) rows.push({ key: '{label} {list}.', params: { label: { t: 'Adds', c: 'status' }, list: joinMsgs(wound.starts.map((x) => statusMsg(x))) } });
+        const out = await saves.beginWound(journal, { characterId: token.ownerId, name: token.name, hidden: token.hidden, part: t.part, kind: clean.kind, damage: wound.damage, result: { severity: result.severity, critical: result.critical, hit: true }, source: sourceName });
+        rows.push(...out.rows);
+        for (const r of out.rolls) rolls.push({ ...r, characterId: token.ownerId });
       }
       if (granted.length) rows.push({ key: '{label} {list}.', params: { label: { t: 'Adds', c: 'status' }, list: joinMsgs(granted) } });
       else if (!isChar) rows.push({ key: '(temporary NPC: no sheet, apply by hand)' });

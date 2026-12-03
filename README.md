@@ -703,7 +703,17 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
     not record on a part itself, that is not HP pushed into the held HP, and that is not just the maximum falling, lands on a random part.
   - A status group remembers the part of the **latest hit** that added to it (`statusGroups[].part`); Bleeding and Burning hurt that
     part, or a random one when no hit gave them (decided).
-- **Wounds** open on a **Heavy Hit or better, on any part**. The wound index is rolled:
+- **The Save against a wound (decided, implemented in 0.2.9):** a Heavy Hit or better (a Critical too) that takes HP first records that
+  damage as plain damage on the part; then the target makes a **Save against the wound**, so a light Heavy Hit rarely causes heavy
+  trauma:
+  - **Mental Save** against **Psychic, Soul, Sound and Decay** damage; **Physical Save** against every other type (True included).
+  - **DC 10 + twice the HP the hit took** (after Temp HP): 5 HP is DC 20.
+  - Rolled like a status's Save: a non-player character rolls at once; a player gets the Save prompt ("Save against a wound", may spend
+    AP for Advantage); the GM can roll for a player who is away (`save:answer`). The attack card says "waiting for X" meanwhile, and the
+    answer posts its own card (its Revert takes the wound back).
+  - **Pass:** no wound; the damage stays plain damage ("No wound: the damage stays plain damage on the Chest."). **Fail:** the wound roll
+    below is made and that damage moves from plain damage into the wound (less if some was healed in between).
+- **Wounds** open on a **failed Save after a Heavy Hit or better, on any part**. The wound index is rolled:
   - Heavy Hit: d10.
   - Brutal Hit: two d10, keeping the worse.
   - Critical: a d3 among 8, 9 and 10 (whatever the severity).
@@ -1899,6 +1909,9 @@ Added in 0.2.0 (all with the usual ack):
   `rel:arrow_delete` (the PC's player or the GM); `rel:changed` `{ pcId }` to those two.
 - `search` `{ q }` -> `{ results: [{ kind, id, name, characterId?, owner?, library? }] }`.
 - Settings gain `accent` (`#rrggbb`).
+
+Added in 0.2.9: a pending Save (`save:ask`, `save:pending`, `save:list`) can be `kind: 'wound'` with `apply: null` and
+`wound: { part, kind, damage, result }`; `save:list` leaves out a Save whose character is gone.
 
 Added in 0.2.8: `sheet:list` items `add` takes `hasUses` (default false, or true when `usesMax` is given); `update` takes `hasUses`
 (false: `uses: null` and no on-Use Effects; true: full uses). `use`, `usesMax` and `usesCurrent` are refused (`no_uses`) on an item

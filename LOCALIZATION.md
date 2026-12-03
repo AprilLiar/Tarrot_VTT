@@ -27,6 +27,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Remove {name} | Убрать: {name} |
 | Add a status | Добавить состояние |
 | Add status... | Добавить состояние... |
+| {n} damage | урон {n} |
 | Later | Позже |
 | More | Больше |
 | Clear | Очистить |
@@ -85,9 +86,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | No characters yet. Ask the GM to create one. | Персонажей пока нет. Попросите мастера создать персонажа. |
 | PC | Игрок |
 | NPC | НПС |
+| A wound on the {part} | Рана: {part} |
 | Saves waiting: {n} | Ожидают спасброски: {n} |
 | Save for {name} | Спасбросок: {name} |
+| Save against a wound | Спасбросок против раны |
 | Save against a status | Спасбросок против статуса |
+| Fail it and the hit opens a wound; pass it and the damage stays plain damage. | Провал — удар открывает рану; успех — урон остаётся обычным уроном. |
 | DC | Сл |
 | Modifiers | Модификаторы |
 | Advantage {n} | Преимущество {n} |
@@ -521,7 +525,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Items have uses only when you switch them on, the small sheet has the Attack Presets and a Basic Actions panel, and a double click no longer selects text. | У предметов есть использования, только если их включить, на малом листе есть пресеты атак и панель базовых действий, а двойной щелчок больше не выделяет текст. |
+| A Save against every wound: Physical, or Mental against Psychic, Soul, Sound and Decay, at DC 10 + twice the HP the hit took; a pass leaves plain damage. | Спасбросок против каждой раны: физический, или ментальный против психического урона, урона души, звука и распада, со СЛ 10 + удвоенные ОЗ, отнятые ударом; при успехе остаётся обычный урон. |
 
 ## Characters and roster (GM)
 
@@ -813,7 +817,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Total {n} | Итог {n} |
 | opens a wound | открывает рану |
 | heals {n} | лечит на {n} |
-| {n} damage | урон {n} |
 | Temp HP absorbs {n}. | Врем. ОЗ поглощают {n}. |
 | HP {from} to {to} | ОЗ {from} → {to} |
 | None of the targets is on the map any more. | Ни одной из целей больше нет на карте. |
@@ -1341,10 +1344,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {n} damage. | Урон: {n}. |
 | {label} absorbs {n}. | {label} поглощает {n}. |
 | {label} {from} to {to}. | {label} {from} → {to}. |
-| Wound roll for a Critical Hit, 7 + d3: {index}. | Бросок раны при критическом попадании, 7 + d3: {index}. |
-| Wound roll 2d10, the worse counts: {a} and {b}, so {index}. | Бросок раны 2d10, считается худший: {a} и {b}, итого {index}. |
-| Wound roll d10: {index}. | Бросок раны d10: {index}. |
-| Wound on the {part}: {wound} ({n} damage). {text} | Рана ({part}): {wound} (урон {n}). {text} |
 | {label} {list}. | {label} {list}. |
 | (temporary NPC: no sheet, apply by hand) | (временный НПС: листа нет, примените вручную) |
 | {label} {n} {kind} damage as a cost (HP {from} to {to}). | {label} {n} урона ({kind}) как плату (ОЗ {from} → {to}). |
@@ -1534,7 +1533,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Failed | Провал |
 | Ends | Заканчивается |
 | {status} ({duration}) | {status} ({duration}) |
+| a wound on the {part} | рана ({part}) |
 | {save} against {status}: {total} vs DC {dc}, {result}. | {save} против {status}: {total} против Сл {dc}, {result}. |
+| No wound: the damage stays plain damage on the {part}. | Раны нет: урон остаётся обычным уроном ({part}). |
 | {status}: {save} against DC {dc}, waiting for {name}. | {status}: {save} против Сл {dc}, ждём {name}. |
 | {name}: {status} | {name}: {status} |
 | {name} (copy) | {name} (копия) |
@@ -1652,6 +1653,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Unknown sign. | Неизвестный знак. |
 | Too many Stances. | Слишком много Стоек. |
 | A base Stance cannot be deleted. | Базовую Стойку нельзя удалить. |
+| Wound roll for a Critical Hit, 7 + d3: {index}. | Бросок раны при критическом попадании, 7 + d3: {index}. |
+| Wound roll 2d10, the worse counts: {a} and {b}, so {index}. | Бросок раны 2d10, считается худший: {a} и {b}, итого {index}. |
+| Wound roll d10: {index}. | Бросок раны d10: {index}. |
+| Wound on the {part}: {wound} ({n} damage). {text} | Рана ({part}): {wound} (урон {n}). {text} |
 | Choose a weapon first. | Сначала выберите оружие. |
 | Hold {name} to attack with it. | Возьмите {name} в руку, чтобы атаковать. |
 | That Enhancement no longer exists. | Этого усиления больше нет. |
@@ -1934,6 +1939,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Items have uses only when you switch them on, the small sheet has the Attack Presets and a Basic Actions panel, and a double click no longer selects text. | У предметов есть использования, только если их включить, на малом листе есть пресеты атак и панель базовых действий, а двойной щелчок больше не выделяет текст. |
 | Healing on the body: healed points are placed on hurt parts from a popup, wounds close when their damage is healed, HP held by max-HP wounds flows back, and the combat card shows the body. | Лечение тела: вылеченные очки распределяются по раненым частям во всплывающем окне, раны закрываются, когда их урон вылечен, ОЗ, удержанные ранами, уменьшающими максимум ОЗ, возвращаются, а боевая карточка показывает тело. |
 | Called shots and wounds: one target lets you pick a body part or attack generically for +2, armor on the part adds to its Defence, damage is recorded on body parts, Heavy Hits open wounds, and the GM can edit the Wounds library. | Прицельные удары и раны: при одной цели можно выбрать часть тела или провести обычную атаку с +2, броня на части тела добавляется к её защите, урон записывается на части тела, сильные попадания открывают раны, а мастер может менять библиотеку ран. |
 | A new body figure in a bold, flat style, the same for every character. | Новая фигура тела в чётком плоском стиле, одна для всех персонажей. |

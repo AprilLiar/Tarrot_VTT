@@ -473,7 +473,9 @@ export function registerHandlers(io, socket, db, shared) {
   });
   on('save:list', { needsIdentity: true }, async () => {
     const mine = saves.list(identity().characterId, isGm());
-    return { saves: await Promise.all(mine.map((r) => saves.describe(r))) };
+    // A Save whose character has gone since is left out.
+    const described = await Promise.all(mine.map((r) => saves.describe(r).catch(() => null)));
+    return { saves: described.filter(Boolean) };
   });
 
   // Takes back what an effect card did (an applied attack, the start of a turn, a crafted spell).
