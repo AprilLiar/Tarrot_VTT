@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.4',
-  note: T('A body for every character: a vitruvian figure on the sheet, items worn or held on its parts, armor with Physical and Mental scores, Effects while equipped, and weapons that must be held to attack.'),
+  version: '0.2.5',
+  note: T('A new body figure in a bold, flat style, the same for every character.'),
 };

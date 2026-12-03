@@ -617,13 +617,16 @@ Implemented behaviour (Phase 3):
 
 ### Body, equipment and armor (decided; equipment and armor implemented in 0.2.4, attacks, wounds and healing to be built)
 A character's body has six parts: **Head, Chest, Left Hand, Right Hand, Left Leg, Right Leg** (`shared/body.js`). It is drawn on the
-sheet as a **vitruvian figure** after Leonardo da Vinci's drawing, kept uncluttered (`client/src/components/body/BodyFigure.jsx`):
-- one thin circle and one square, in sepia ink;
-- the figure with its arms level at the shoulders, and the second pose (arms raised, legs apart) as faint contours behind;
-- six clickable parts with a few anatomy lines; each part has a wider invisible edge so the thin limbs are easy to tap.
+sheet as a **body figure** in a bold flat style, after a reference picture the user gave (`client/src/components/body/BodyFigure.jsx`;
+changed in 0.2.5 from the earlier vitruvian drawings):
+- a standing man, arms hanging slightly out at his sides, legs a little apart; no circle, square or second pose;
+- a thick dark outline in straight angular strokes and flat colors: skin, a grey tunic with a V-neck, short sleeves and a belt with a
+  square buckle, dark trousers with grey knee patches, brown boots, clawed hands;
+- six clickable parts, each with its own colors; the state is laid over the part (violet when hovered or picked, gold when armored,
+  red by damage later). Each part has a wider invisible edge so the thin limbs are easy to tap.
 
-The character's left is on the viewer's right. There are two figures, **male and female**; the GM picks one per character (PC or NPC)
-with a switch only the GM sees. Temp NPCs have no body.
+The character's left is on the viewer's right. There is **one figure for every character** (the male and female variants and the GM's
+switch of 0.2.4 were dropped in 0.2.5). Temp NPCs have no body.
 
 **Body section (implemented):** in the sheet's right column, above the Inventory.
 - Hovering a part lights it up. Tapping it shows its details: Physical and Mental armor, what is worn there, what is held (Hands) and
@@ -1640,8 +1643,8 @@ Added in 0.2.0 (Features from Custom-VTT):
 
 Added in 0.2.4: an item gains `equip` (`null` or `{ mode: 'worn' | 'held' | 'none', parts, hands }`), `equipped` (`null` or `{ parts }`),
 `armor` (`null` or `{ physical, mental }`, each from -2) and `equipEffects` (`[{ id, trigger: 'constant' | 'attacked' | 'part' }]`). A
-running Effect may carry `item: { id, trigger }` (on because that item is equipped). The sheet gains `body: { figure: 'male' | 'female' }`
-(set with `sheet:set` `body.figure`, GM only).
+running Effect may carry `item: { id, trigger }` (on because that item is equipped). The sheet gains `body: { disabledHands }` (set by
+the server only; `body.*` paths of `sheet:set` are GM only). 0.2.4 also stored `body.figure`; 0.2.5 drops it.
 
 Added in 0.2.2: a spell gains `scheme` (a copy of its tree of stones).
 

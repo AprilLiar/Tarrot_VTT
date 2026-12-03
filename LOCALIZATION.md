@@ -393,9 +393,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | No | Нет |
 | Attack anyway | Всё равно атаковать |
 | Body | Тело |
-| Figure | Фигура |
-| Male | Мужская |
-| Female | Женская |
 | P {p} / M {m} | Ф {p} / М {m} |
 | Physical armor {n} | Физическая броня {n} |
 | Mental armor {n} | Ментальная броня {n} |
@@ -490,7 +487,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A body for every character: a vitruvian figure on the sheet, items worn or held on its parts, armor with Physical and Mental scores, Effects while equipped, and weapons that must be held to attack. | Тело у каждого персонажа: витрувианская фигура на листе, предметы, надетые на части тела или взятые в руки, броня с физическим и ментальным показателем, эффекты, пока предмет надет, и оружие, которое нужно держать в руке, чтобы атаковать. |
+| A new body figure in a bold, flat style, the same for every character. | Новая фигура тела в чётком плоском стиле, одна для всех персонажей. |
 
 ## Characters and roster (GM)
 
@@ -1725,6 +1722,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Figure | Фигура |
+| Male | Мужская |
+| Female | Женская |
+| A body for every character: a vitruvian figure on the sheet, items worn or held on its parts, armor with Physical and Mental scores, Effects while equipped, and weapons that must be held to attack. | Тело у каждого персонажа: витрувианская фигура на листе, предметы, надетые на части тела или взятые в руки, броня с физическим и ментальным показателем, эффекты, пока предмет надет, и оружие, которое нужно держать в руке, чтобы атаковать. |
 | Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). A weapon is used only while held: choosing one that is not held puts it in a free hand. | Выберите одно оружие. Оружие — это предметы с включённым переключателем «Оружие» (см. инвентарь на листе). Оружие используется, только когда его держат: выбор оружия, которое не в руке, кладёт его в свободную руку. |
 | Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). | Выберите одно оружие. Оружие — это предметы с включённым переключателем «Оружие» (см. Инвентарь на листе). |
 | Mental Resolve | Ментальная стойкость |

@@ -32,15 +32,11 @@ const item = (page, name) => page.getByTestId('item').filter({ has: page.locator
 const part = (page, p) => page.locator(`[data-testid="body-part"][data-part="${p}"]`);
 
 test('equipment: a breastplate is worn with its armor, a two-handed sword is held in both hands, a taken slot refuses, and a weapon must be held', async ({ browser }) => {
-  const { name, gm, gmCtx, p, ctx } = await setup(browser);
+  const { gmCtx, p, ctx } = await setup(browser);
 
-  // The figure is there; only the GM sees the male/female switch.
-  await expect(p.getByTestId('body-figure')).toHaveAttribute('data-figure', 'male');
-  await expect(p.getByTestId('body-figure-switch')).toHaveCount(0);
-  await gm.getByTestId('character-row').filter({ hasText: name }).click();
-  await gm.getByTestId('open-sheet').click();
-  await gm.getByTestId('figure-female').click();
-  await expect(p.getByTestId('body-figure')).toHaveAttribute('data-figure', 'female');
+  // The figure is there, with its six parts.
+  await expect(p.getByTestId('body-figure')).toBeVisible();
+  await expect(p.getByTestId('body-part')).toHaveCount(6);
 
   // A breastplate: worn on the Chest, Physical armor 3, Mental 1.
   await addItem(p, 'Breastplate', async () => {

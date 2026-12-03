@@ -1,48 +1,22 @@
 import { useState } from 'react';
-import { useApp } from '../../AppContext.jsx';
 import { useT } from '../../i18n.jsx';
 import { BodyFigure } from './BodyFigure.jsx';
 import { PARTS, PART_LABELS, armorOn, partContents, equippedItems } from '../../../../shared/body.js';
 
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 
-// The Body on the sheet (see the README, "Body, equipment and armor"): the vitruvian man beside the details of the part that is
-// hovered or picked: what is worn and held there and its armor. With nothing picked, everything equipped is listed. The GM picks the
-// figure (male or female) here; players never see that switch.
+// The Body on the sheet (see the README, "Body, equipment and armor"): the body figure beside the details of the part that is
+// hovered or picked: what is worn and held there and its armor. With nothing picked, everything equipped is listed.
 export function BodySection({ s }) {
   const t = useT();
-  const { identity } = useApp();
-  const gm = identity?.role === 'gm';
   const [part, setPart] = useState(null);
-  const body = s.sheet.body ?? { figure: 'male' };
   const states = Object.fromEntries(PARTS.map((p) => [p, { armored: armorOn(s.sheet, p).length > 0 }]));
   return (
     <section aria-label={t('Body')} data-testid="body-section">
-      <div className="mb-2 flex items-center gap-2">
-        <h2 className={`${heading} mb-0 flex-1`}>{t('Body')}</h2>
-        {gm && (
-          <div className="flex overflow-hidden rounded-lg text-xs" role="radiogroup" aria-label={t('Figure')} data-testid="body-figure-switch">
-            {[
-              ['male', t('Male')],
-              ['female', t('Female')],
-            ].map(([f, label]) => (
-              <button
-                key={f}
-                role="radio"
-                aria-checked={body.figure === f}
-                data-testid={`figure-${f}`}
-                className={`min-h-8 px-2.5 ${body.figure === f ? 'bg-violet-700' : 'bg-white/10 active:bg-white/20'}`}
-                onClick={() => body.figure !== f && s.set('body.figure', f)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+      <h2 className={heading}>{t('Body')}</h2>
       <div className="flex gap-3 rounded-xl border border-white/10 bg-white/5 p-2">
         <div className="shrink-0">
-          <BodyFigure figure={body.figure} states={states} selected={part} onPart={(p) => setPart(part === p ? null : p)} size="h-52" />
+          <BodyFigure states={states} selected={part} onPart={(p) => setPart(part === p ? null : p)} size="h-64" />
         </div>
         <div className="min-w-0 flex-1 text-sm" data-testid="body-details">
           {part ? <PartDetails sheet={s.sheet} part={part} onClose={() => setPart(null)} /> : <Equipped sheet={s.sheet} />}

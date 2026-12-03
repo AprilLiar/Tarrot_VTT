@@ -15,7 +15,6 @@ export const PART_LABELS = {
 };
 // Where a generic attack lands: a weighted random part (the chest most often).
 export const PART_WEIGHTS = { head: 1, chest: 5, left_hand: 3, right_hand: 3, left_leg: 2, right_leg: 2 };
-export const FIGURES = ['male', 'female'];
 
 export function randomPart(rng = Math.random) {
   const total = PARTS.reduce((n, p) => n + PART_WEIGHTS[p], 0);
@@ -147,11 +146,10 @@ export function partContents(sheet, part) {
   };
 }
 
-// The body on a sheet: the figure the GM picked (the rest arrives with damage and wounds).
+// The body on a sheet (damage and wounds arrive in phase 2). A `figure` saved by 0.2.4 is dropped: there is one figure for everyone.
 export function normalizeBody(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   return {
-    figure: FIGURES.includes(r.figure) ? r.figure : 'male',
     disabledHands: cleanParts(r.disabledHands, HANDS),
   };
 }

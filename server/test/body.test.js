@@ -28,9 +28,9 @@ describe('the body: parts and where a generic attack lands', () => {
     expect(randomPart(() => 0.999)).toBe('right_leg');
   });
 
-  it('a sheet has a figure, male at first', () => {
-    expect(normalizeSheet({}).body.figure).toBe('male');
-    expect(normalizeSheet({ body: { figure: 'female' } }).body.figure).toBe('female');
+  it('a sheet has a body; a figure saved before there was one figure for everyone is dropped', () => {
+    expect(normalizeSheet({}).body).toEqual({ disabledHands: [] });
+    expect(normalizeSheet({ body: { figure: 'female' } }).body).toEqual({ disabledHands: [] });
   });
 });
 

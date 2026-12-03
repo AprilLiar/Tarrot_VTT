@@ -6,7 +6,7 @@ import { normalizeWeapon, normalizeEnhancement, normalizeEffectRefs, defaultUnar
 import { normalizeTarot, normalizeManifestation, MAX_MANIFESTATIONS } from '../shared/manifest.js';
 import { normalizeHelp, HELP_SIDES, MAX_HELP } from '../shared/help.js';
 import { oxStatuses } from '../shared/oxidization.js';
-import { normalizeEquip, normalizeEquipped, normalizeArmor, normalizeEquipEffects, planEquip, cleanEquipment, normalizeBody, FIGURES } from '../shared/body.js';
+import { normalizeEquip, normalizeEquipped, normalizeArmor, normalizeEquipEffects, planEquip, cleanEquipment, normalizeBody } from '../shared/body.js';
 import { restMax } from '../shared/rest.js';
 import { reconcileGroups, DURATIONS, MINUTE_ROUNDS, statusInfo } from '../shared/statuses.js';
 import { normalizeInstances, normalizeDefinition, statMods, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
@@ -271,11 +271,6 @@ export function applySet(sheet, path, value, character) {
       else if (b === 'max') next.hp.max = intIn(value, 0, 9999, T('Max HP'));
       else if (b === 'temp') next.hp.temp = intIn(value, 0, 9999, T('Temp HP'));
       else throw bad('Unknown field.', 'bad_path');
-      break;
-    case 'body':
-      // The figure of the vitruvian man (the GM's choice; see server/handlers.js).
-      if (b !== 'figure' || !FIGURES.includes(value)) throw bad('Unknown field.', 'bad_path');
-      next.body.figure = value;
       break;
     case 'rest':
       if (b !== 'current') throw bad('Unknown field.', 'bad_path');
