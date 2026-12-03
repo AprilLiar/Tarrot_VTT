@@ -211,6 +211,7 @@ describe('attacking with a Stance', () => {
     const { g, p, id } = await fight();
     await g.call('stance:save', { id: 'base:aries', stance: { learned: [id] } });
     const item = (await g.call('sheet:list', { characterId: id, list: 'items', action: 'add', name: 'Spear', weapon: { range: 0 } })).sheet.items[0];
+    await g.call('sheet:list', { characterId: id, list: 'items', action: 'equip', id: item.id });
     const first = await attack(p, id, { stance: 'base:aries', weapon: { kind: 'item', itemId: item.id } });
     expect(first.needsConfirm).toBeTruthy();
     expect(server.shared.chat.history().filter((m) => m.type === 'roll')).toHaveLength(0);

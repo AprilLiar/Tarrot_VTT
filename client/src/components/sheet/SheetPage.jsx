@@ -22,6 +22,7 @@ import { Counters } from './Counters.jsx';
 import { useSheet } from './useSheet.js';
 import { Relations } from './Relations.jsx';
 import { OxBar } from './OxBar.jsx';
+import { BodySection } from '../body/BodySection.jsx';
 import { RestBar } from './RestBar.jsx';
 import { useFocusRequest } from '../../lib/searchFocus.js';
 
@@ -223,6 +224,7 @@ export default function SheetPage({ characterId }) {
 
         <div className="flex min-w-0 flex-col gap-3">
           <Features s={s} />
+          <BodySection s={s} />
           <Inventory s={s} />
           <Resistances s={s} />
           <Statuses s={s} />

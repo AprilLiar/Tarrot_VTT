@@ -1,0 +1,94 @@
+import { test, expect } from '@playwright/test';
+
+const uid = () => Math.random().toString(36).slice(2, 8);
+
+async function setup(browser) {
+  const name = `Knight-${uid()}`;
+  const gmCtx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const gm = await gmCtx.newPage();
+  await gm.goto('/');
+  await gm.getByTestId('pick-gm').click();
+  await gm.getByTestId('new-character').click();
+  await gm.getByLabel('Name').fill(name);
+  await gm.getByRole('radio', { name: 'PC', exact: true }).click();
+  await gm.getByRole('button', { name: 'Create' }).click();
+  await expect(gm.getByRole('dialog')).toBeHidden();
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: name }).click();
+  return { name, gm, gmCtx, p, ctx };
+}
+
+async function addItem(page, name, fill) {
+  await page.getByTestId('add-item').click();
+  await page.getByLabel('Name', { exact: true }).fill(name);
+  await fill();
+  await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+const item = (page, name) => page.getByTestId('item').filter({ has: page.locator(`[data-testid="item-name"]:text-is("${name}")`) });
+const part = (page, p) => page.locator(`[data-testid="body-part"][data-part="${p}"]`);
+
+test('equipment: a breastplate is worn with its armor, a two-handed sword is held in both hands, a taken slot refuses, and a weapon must be held', async ({ browser }) => {
+  const { name, gm, gmCtx, p, ctx } = await setup(browser);
+
+  // The figure is there; only the GM sees the male/female switch.
+  await expect(p.getByTestId('body-figure')).toHaveAttribute('data-figure', 'male');
+  await expect(p.getByTestId('body-figure-switch')).toHaveCount(0);
+  await gm.getByTestId('character-row').filter({ hasText: name }).click();
+  await gm.getByTestId('open-sheet').click();
+  await gm.getByTestId('figure-female').click();
+  await expect(p.getByTestId('body-figure')).toHaveAttribute('data-figure', 'female');
+
+  // A breastplate: worn on the Chest, Physical armor 3, Mental 1.
+  await addItem(p, 'Breastplate', async () => {
+    await p.getByTestId('equip-mode').selectOption('worn');
+    await p.getByTestId('equip-part-chest').check();
+    await p.getByTestId('item-armor').check();
+    await p.getByTestId('armor-physical').fill('3');
+    await p.getByTestId('armor-mental').fill('1');
+  });
+  await item(p, 'Breastplate').getByTestId('item-name').click();
+  await item(p, 'Breastplate').getByTestId('item-equip').click();
+  await expect(item(p, 'Breastplate').getByTestId('item-equipped')).toHaveAttribute('data-parts', 'chest');
+  await expect(part(p, 'chest')).toHaveAttribute('data-armored', 'true');
+  await part(p, 'chest').click();
+  await expect(p.getByTestId('part-armor')).toHaveAttribute('data-physical', '3');
+  await expect(p.getByTestId('part-armor')).toHaveAttribute('data-mental', '1');
+  await expect(p.getByTestId('part-details').getByTestId('part-item')).toContainText('Breastplate');
+
+  // A second chest piece cannot go on while the breastplate is worn.
+  await addItem(p, 'Robe', async () => {
+    await p.getByTestId('equip-mode').selectOption('worn');
+    await p.getByTestId('equip-part-chest').check();
+  });
+  await item(p, 'Robe').getByTestId('item-name').click();
+  await item(p, 'Robe').getByTestId('item-equip').click();
+  await expect(p.getByRole('status').filter({ hasText: 'Take off Breastplate first.' })).toBeVisible();
+
+  // A two-handed sword: a weapon, held in both hands.
+  await addItem(p, 'Greatsword', async () => {
+    await p.getByTestId('item-weapon').check();
+    await p.getByTestId('equip-hands-2').click();
+  });
+  // Not held yet: greyed out in the Arcane tab.
+  await p.getByTestId('view-arcane').click();
+  const option = p.getByTestId('weapon-option').filter({ hasText: 'Greatsword' });
+  await expect(option).toBeDisabled();
+  await expect(option.getByTestId('weapon-held')).toHaveText('Not held');
+  await p.getByTestId('view-sheet').click();
+  await item(p, 'Greatsword').getByTestId('item-name').click();
+  await item(p, 'Greatsword').getByTestId('item-equip').click();
+  await expect(item(p, 'Greatsword').getByTestId('item-equipped')).toHaveAttribute('data-parts', 'left_hand right_hand');
+  await part(p, 'right_hand').click();
+  await expect(p.getByTestId('part-details')).toContainText('Greatsword');
+  await p.getByTestId('view-arcane').click();
+  await expect(option).toBeEnabled();
+  await option.click();
+  await expect(p.getByTestId('arcane-chosen')).toHaveText('Greatsword');
+
+  await ctx.close();
+  await gmCtx.close();
+});

@@ -181,7 +181,8 @@ this unit, and **everything in the system is measured in Spaces** (decided after
 something is not, ask. (decided)
 
 ### Items
-Using an item reduces its uses. Items in the base rules cannot be rolled. (decided)
+Using an item reduces its uses. Items in the base rules cannot be rolled. (decided) Items can also be equipped on the body and be
+armor; see "Body, equipment and armor".
 
 ### Magic
 The Zodiac and Tarrot card magic system is a placeholder for now; details come later. (decided)
@@ -613,6 +614,159 @@ Implemented behaviour (Phase 3):
   their devices. Accept moves the item (it arrives as a distinct copy with a new id); decline does
   nothing. Pending offers are held in server memory and are lost on restart. The GM's Send moves
   an item between any two characters at once, with no confirmation.
+
+### Body, equipment and armor (decided; equipment and armor implemented in 0.2.4, attacks, wounds and healing to be built)
+A character's body has six parts: **Head, Chest, Left Hand, Right Hand, Left Leg, Right Leg** (`shared/body.js`). It is drawn on the
+sheet as a **vitruvian figure** after Leonardo da Vinci's drawing, kept uncluttered (`client/src/components/body/BodyFigure.jsx`):
+- one thin circle and one square, in sepia ink;
+- the figure with its arms level at the shoulders, and the second pose (arms raised, legs apart) as faint contours behind;
+- six clickable parts with a few anatomy lines; each part has a wider invisible edge so the thin limbs are easy to tap.
+
+The character's left is on the viewer's right. There are two figures, **male and female**; the GM picks one per character (PC or NPC)
+with a switch only the GM sees. Temp NPCs have no body.
+
+**Body section (implemented):** in the sheet's right column, above the Inventory.
+- Hovering a part lights it up. Tapping it shows its details: Physical and Mental armor, what is worn there, what is held (Hands) and
+  No-slot items.
+- With no part picked, it lists everything equipped.
+- Armored parts are outlined and shaded gold.
+
+**Equipping (implemented):**
+- An item may say where it **equips to** (the item editor's "Equips to"):
+  - **Worn** on a fixed set of parts (a full suit takes Chest, both Hands and both Legs).
+  - **Held** in one hand or both hands.
+  - **No slot** (rings, gloves, an undershirt): equipped without taking a slot, sitting on the parts ticked, which its armor covers.
+- Each part holds **one worn item** and each Hand also **one held item**.
+- A **one-handed** item is held in the hand picked when it is equipped (the item card has "Hold in left hand" and "Hold in right
+  hand").
+- The owner or the GM equips and unequips any time, for free.
+- **A slot that is taken refuses** ("Take off Breastplate first."); nothing is swapped on its own.
+- Changing where an item equips takes it off. So do giving it away, copying it and deleting it.
+- **Weapons must be held** to attack: a weapon item always equips as Held (one hand, or both for a two-handed weapon).
+  - In the Arcane tab, a weapon item that is not held is **greyed out** ("Not held") and cannot be picked; it is held from the
+    Inventory.
+  - Unarmed is always available.
+  - An attack with an unheld weapon is refused ("Hold Bow to attack with it.").
+
+**Armor (implemented):**
+- The item editor has an **Armor** switch with two scores, **Physical and Mental**, each from -2 up.
+- Armor counts only **while equipped**, on the parts it is equipped to. On a part, **every equipped armor covering it adds its score**,
+  No-slot items included.
+- An attack on a part will roll against **Defence + that part's armor score of the same kind**. Example: a Mental called shot to a Head
+  wearing a hood of Mental 3, against Mental Defence 15, must beat 18 (attacks: to be built).
+
+**Effects while equipped (implemented):** any equippable item can list Effects (from the global library or the character's own), each
+with a **trigger**:
+- **Constant:** on while the item is equipped. It shows among the running Effects; only its ongoing parts count (its "Starts with"
+  statuses and Temp HP are not handed out, so re-equipping gives nothing).
+- **On attacks against the holder:** counts only for an attack against the holder.
+- **On attacks to its parts:** counts only for an attack on a part the item sits on.
+
+Mechanically, equipping puts on an instance of each Effect, tagged with its item and trigger. It goes when the item comes off or stops
+listing it, and an instance whose uses run out comes back only when the item is put on again. The two on-attack triggers will change only
+that attack: against-bearer Advantage and bonus, Defence, resistances, damage taken, and their "Starts with" statuses and Temp HP given
+on a hit (attacks: to be built).
+
+**Called shots and hit location (to be built):**
+- **One target:** after the setup and the Help Dice prompt, the attacker gets a popup with the target's figure. Players see which parts
+  are armored but no numbers; the GM sees everything. The attacker clicks a part (**called shot, +0**) or picks **Generic attack (+2 to
+  hit)**.
+- **Two or more targets, or an area:** every target is a generic attack.
+- A generic attack still lands on a **weighted random part, rolled per target** (Head 1, Chest 5, each Hand 3, each Leg 2). That
+  part's armor raises the Defence just like a called shot.
+- The GM's confirm card shows each target's part, with a picker to change it or to switch between called and generic.
+
+**Damage, wounds and healing (to be built):**
+- Only HP damage is recorded (what Temp HP absorbs leaves no mark). Every HP loss lands on a part:
+  - an attack: its part;
+  - Bleeding and Burning: the part of the attack that gave the status;
+  - a status put on by hand, an Effect or a Basic Action: a weighted random part, chosen when it is put on;
+  - anything else: a weighted random part.
+- **Wounds** open on a **Heavy Hit or better, on any part**. The wound index is rolled:
+  - Heavy Hit: d10.
+  - Brutal Hit: two d10, keeping the worse.
+  - Critical: a d3 among 8, 9 and 10.
+- Wounds 1-5 depend on the **body part** (the Hand list serves both Hands, the Leg list both Legs). Wounds 6-10 depend on the **damage
+  type**.
+- A wound holds the HP damage of the hit that opened it, and stays open until that damage is healed. A second copy is a separate
+  instance; their penalties add up.
+- Wound penalties are automated, built from Effect parts. Its "Starts with" statuses are put on once, when it opens.
+- **Healing:** HP rises at once, and the healed points open a **healing popup** with the figure (for a PC on the player's devices, for an
+  NPC on the GM's screen; the GM can always place points). Unplaced points stay as a badge.
+  - Tapping a part places 1 point: only plain damage or one wound heals at once; plain damage and one wound heals the wound first.
+  - With two or more wounds, a small menu shows the part's bar split by wound: hovering shows a wound's details, and a tap places the
+    point there.
+- The **Wounds library** is GM-editable in the app; the tables below are the defaults.
+- Revert and Edit on an attack card undo its part damage and wounds.
+
+#### Balance rules (the user's)
+- **Disadvantage on Attacks is a severe effect.** It appears only at 5 in the part lists and at 9-10 in the type lists.
+- **Max AP -1 is even worse.** It is the *only* effect of Chest 5, appears nowhere else in the part lists, and appears in the type lists
+  only at 10, twice (Cold, Lightning).
+- **Legs** follow a ladder in half steps, with "Dis 1 on Dexterity rolls" as the half step. The worst leg wound is Movement -3 and nothing
+  else.
+- **Hand wounds affect only that hand**, through attacks made with what that hand holds (Unarmed is not tied to a hand). Hand 5 drops
+  what the hand holds and makes it unusable; the other hand is untouched.
+- **Max HP reductions** follow the held-HP rule below, so healing is never lost.
+
+#### Wounds 1-5: by body part
+| # | Head | Chest | Hand (each, only that hand) | Leg (each) |
+|---|---|---|---|---|
+| 1 | Ringing Ears: Dis 1 Awareness | Bruised Ribs: Dis 1 Stamina | Jammed Fingers: -1 to attacks with what this hand holds | Twisted Ankle: Movement -1 |
+| 2 | Split Brow: Dis 1 Awareness and Symbolism | Cracked Ribs: Dis 1 Strength rolls | Sprained Wrist: -2 to attacks with what this hand holds | Torn Calf: Movement -1, Dis 1 Dexterity rolls |
+| 3 | Concussion: Dis 1 Intelligence and Spirit rolls; starts Dazed 1 | Torn Muscles: Dis 1 Strength rolls and Weight Manipulation, Physical Defence -1 | Deep Gash: -2 to attacks with this hand; starts Bleeding 1 | Deep Thigh Cut: Movement -2 |
+| 4 | Cracked Jaw: Dis 1 Likability, Mental Defence -1; starts Dazed 1 | Punctured Lung: Dis 1 Stamina and Physical Saves; starts Bleeding 1 | Broken Fingers: Dis 1 on attacks with this hand; it cannot help hold a two-handed item | Dislocated Knee: Movement -2, Dis 1 Dexterity rolls |
+| 5 | Skull Fracture: Dis 1 on all Attacks, Dis 1 Mental Saves; starts Dazed 2 | Crushed Chest: max AP -1 (nothing else) | Shattered Arm: drops what it holds; the hand cannot hold anything until healed (worn items stay) | Shattered Leg: Movement -3 (nothing else) |
+
+"Dexterity rolls" means Dexterity Attribute rolls and Dexterity Saves. "Strength rolls" works the same way.
+
+#### Wounds 6-10: by damage type
+| Type | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|
+| Fire | Scorched Skin: Fire vulnerability 1 | Blistered Burns: Dis 1 Stamina; starts Burning 1 | Charred Flesh: Physical Defence -1, max HP -2 | Seared Nerves: Dis 1 on all Attacks; starts Burning 2 | Immolated: max HP -5; starts Burning 3, Exhaustion 1 |
+| Cold | Frostnip: Dis 1 Fine Motor Skills | Numb Limbs: Movement -1 | Frostbite: max HP -2; starts Slowed 1 | Frozen Blood: Dis 1 Physical Saves and Speed | Deep Freeze: max AP -1; starts Immobilized (1 Minute) |
+| Acid | Etched Skin: Acid vulnerability 1 | Corroded Gear: Physical Defence -1 | Melting Flesh: Dis 1 Stamina; starts Bleeding 1 | Burned Eyes: Dis 1 Awareness; starts Blinded (1 Minute) | Dissolving: max HP -4, Physical Defence -2; starts Blood Oxidization 1 |
+| Poison | Nausea: Dis 1 Stamina | Tainted Blood: starts Weakened 1 | Fever: Dis 1 Intelligence and Spirit rolls | Toxic Shock: Dis 1 Physical Saves; starts Dazed 1 | Lethal Dose: max HP -3; starts Doomed 1, Weakened 2 |
+| Lightning | Static Jolt: Dis 1 Initiative | Twitching Muscles: Dis 1 Fine Motor Skills and Speed | Arc Burns: Lightning vulnerability 1, max HP -2 | Seizure: starts Stunned 1 | Arrhythmia: max AP -1; starts Stunned 2 |
+| Sound | Ringing: Dis 1 Awareness | Burst Eardrum: starts Deafened | Rattled Bones: Dis 1 Physical Saves | Disorientation: Dis 1 on all Attacks; starts Disoriented 1 | Shattered Resonance: max HP -3; starts Deafened, Stunned 1 |
+| Bludgeoning | Bruise: Dis 1 Stamina | Deep Bruise: Movement -1 | Fractured Bone: Dis 1 Strength rolls, Physical Defence -1 | Dazing Blow: starts Dazed 2 | Crushed: max HP -3; starts Prone, Impaired 2 |
+| Slashing | Shallow Cut: starts Bleeding 1 | Gash: starts Bleeding 2 | Torn Muscle: Dis 1 Strength rolls; starts Bleeding 1 | Severed Tendon: Movement -2, Dis 2 Speed; starts Bleeding 2 | Mangled: max HP -4; starts Bleeding 3, Impaired 1 |
+| Piercing | Puncture: starts Bleeding 1 | Embedded Shard: Dis 1 Speed and Body Movement | Deep Puncture: Physical Defence -1; starts Bleeding 2 | Pierced Organ: Dis 1 Stamina and Physical Saves; starts Bleeding 2 | Impaled: max HP -3; starts Immobilized (1 Minute), Bleeding 3 |
+| Soul | Faded Spirit: Dis 1 Soul Control | Hollow Echo: Dis 1 Spirit rolls | Withering: max HP -3; starts Weakened 1 | Soul Tear: Mental Defence -1, Dis 1 on Magic and Manifest attacks | Soul Rend: Mental Defence -2, Dis 2 Spirit rolls; starts Doomed 1 |
+| Decay | Grey Patches: Dis 1 Likability | Rot: Decay vulnerability 1, max HP -1 | Necrosis: needs **twice its damage** healed to close; max HP -2 | Wasting: Dis 1 Stamina; starts Exhaustion 1 | Decomposing: max HP -5, needs twice its damage healed; starts Doomed 1, Weakened 1 |
+| Psychic | Headache: Dis 1 Intelligence rolls | Intrusive Thoughts: Dis 1 Astrology and Symbolism | Paranoia: Mental Defence -1; starts Frightened (1 Minute) | Fractured Mind: Dis 1 Mental Saves; starts Dazed 1 | Mind Break: Dis 2 Intelligence and Spirit rolls, Mental Defence -2; starts Terrified (1 Minute) |
+
+#### Max HP wounds: the held-HP rule (so no HP or healing is ever lost)
+Terms:
+- **Base max (M):** the sheet's max HP with Effects.
+- **Wound reduction (R):** the sum of the open wounds' "max HP -r".
+- **Effective max (E):** M - R.
+- **Held HP (H):** one number on the body, never more than R.
+
+The rules:
+1. **A wound opens:** E drops by r. If HP is now above E, the excess moves into **H**, so HP = E and nothing is lost.
+2. **Healing:** HP rises, but never past E. Healing that would go past E moves into **H** (up to R). Only what exceeds even that is
+   discarded, exactly as healing past a normal maximum is. The healing popup counts the **whole** healing, so all points can still be
+   placed on parts and wounds.
+3. **A wound closes** (its damage fully healed): E rises by r, and up to r of **H** flows back into HP (never past the new E). H can
+   never be larger than the reductions still open.
+4. **Revert** of the card that opened the wound reverses steps 1 and 3 exactly; the journal records H.
+5. The sheet shows "HP 15 / 15 (+5 held by wounds)", so the held part is visible.
+
+Two worked examples:
+- **Held HP from a wound:** HP 20/20. A hit for 1 opens "max HP -5": HP 19 drops to the new max 15, and 4 is held. The character is
+  healed for 1: HP stays 15 and the held HP becomes 5. That 1 point is placed on the wound, which closes: max is back to 20 and HP
+  15 + 5 = 20.
+- **Held HP from healing:** HP 12 / 18 (base 20, Charred Flesh -2, wound damage 6). Healed for 8: HP rises to 18 (the cap) and 2 is
+  held. All 8 points are placed. Once the wound's 6 are placed it closes: max 20, and the 2 held flow back, so HP is 20.
+
+This rule applies only to wound reductions. Max HP changes from Effects keep today's behaviour.
+
+Wound penalties use existing Effect levers: roll parts with scopes, Movement, max AP and max HP, Defence, resistance (a negative flat
+value is a vulnerability) and "Starts with". Three new levers are needed:
+- a **hand-scoped attack penalty**, for attacks with an item held in the wound's hand;
+- **disabling a hand**;
+- a **heal factor** (Decay's "needs twice its damage healed").
 
 ### Small interface rules (decided)
 - **Dialogs and panels close only with their own buttons (decided):** tapping or clicking outside a dialog, a drawer (Cast, Scenes) or the Music panel does **nothing**, so a stray tap never loses what was typed. (The token's round menu, a note's pop-up and the volume pop-over still close on an outside tap: they hold nothing.)
@@ -1484,6 +1638,11 @@ Added in 0.2.0 (Features from Custom-VTT):
   `rel_edges(id, pc_id, from_id, to_id, label, color, note)`.
 - `chat_images(id)`: the images posted in the chat (deleted with their messages and at start).
 
+Added in 0.2.4: an item gains `equip` (`null` or `{ mode: 'worn' | 'held' | 'none', parts, hands }`), `equipped` (`null` or `{ parts }`),
+`armor` (`null` or `{ physical, mental }`, each from -2) and `equipEffects` (`[{ id, trigger: 'constant' | 'attacked' | 'part' }]`). A
+running Effect may carry `item: { id, trigger }` (on because that item is equipped). The sheet gains `body: { figure: 'male' | 'female' }`
+(set with `sheet:set` `body.figure`, GM only).
+
 Added in 0.2.2: a spell gains `scheme` (a copy of its tree of stones).
 
 Added in 0.2.1: the sheet JSON gains `rest { current }` (Rest Points) and `oxApplied` (the statuses Blood Oxidization put on by itself);
@@ -1689,6 +1848,10 @@ Added in 0.2.0 (all with the usual ack):
   `rel:arrow_delete` (the PC's player or the GM); `rel:changed` `{ pcId }` to those two.
 - `search` `{ q }` -> `{ results: [{ kind, id, name, characterId?, owner?, library? }] }`.
 - Settings gain `accent` (`#rrggbb`).
+
+Added in 0.2.4: `sheet:list` items actions `equip` `{ id, hand? }` (a one-handed item goes to `hand`, or a free hand; refused with
+`slot_taken` when a slot it needs is taken, `not_equippable`, or `hand_unusable`) and `unequip` `{ id }`. Equipping, and changing an
+equipped item's `equipEffects`, puts its Effects while equipped on. `attack:roll` refuses a weapon item that is not held.
 
 Added in 0.2.1: `ox:bleed` `{ characterId }` (lets blood); `rest:take` `{ characterId, kind: 'short' | 'long', spend }`;
 `spell:learn` `{ characterId, id }`; `spell:update` takes `authorHidden` (GM) instead of `tattoo`. A player's sheet has a hidden

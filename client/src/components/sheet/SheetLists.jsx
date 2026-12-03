@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { HANDS, PART_LABELS } from '../../../../shared/body.js';
+import { EquipFields, equipToForm, equipValid, formToEquip } from '../body/EquipFields.jsx';
 import { SpellItemInfo } from './SpellItemInfo.jsx';
 import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
@@ -150,6 +152,7 @@ function ItemDialog({ s, item, onClose }) {
   const [newState, setNewState] = useState('');
   const [weapon, setWeapon] = useState(() => (item?.weapon ? weaponToForm(item.weapon) : null)); // null: not a weapon
   const [effects, setEffects] = useState(item?.effects ?? []);
+  const [body, setBody] = useState(() => equipToForm(item)); // where it equips, its Armor and Effects while equipped
   const max = Number(maxUses);
   const validMax = Number.isInteger(max) && max >= 1 && max <= D.ITEM_USES_MAX;
 
@@ -164,11 +167,11 @@ function ItemDialog({ s, item, onClose }) {
       title={item ? t('Edit item') : t('New item')}
       submitLabel={item ? t('Save') : t('Add')}
       onClose={onClose}
-      canSubmit={name.trim().length > 0 && validMax && (!weapon || weaponValid(weapon))}
+      canSubmit={name.trim().length > 0 && validMax && (!weapon || weaponValid(weapon)) && equipValid(body, !!weapon)}
       run={() =>
         item
-          ? s.list('items', 'update', { id: item.id, name, description, usesMax: max, states, weapon: weapon ? formToWeapon(weapon) : null, effects })
-          : s.list('items', 'add', { name, description, usesMax: max, weapon: weapon ? formToWeapon(weapon) : null, effects })
+          ? s.list('items', 'update', { id: item.id, name, description, usesMax: max, states, weapon: weapon ? formToWeapon(weapon) : null, effects, ...formToEquip(body, !!weapon) })
+          : s.list('items', 'add', { name, description, usesMax: max, weapon: weapon ? formToWeapon(weapon) : null, effects, ...formToEquip(body, !!weapon) })
       }
     >
       <TextInputs name={name} setName={setName} description={description} setDescription={setDescription} />
@@ -182,6 +185,7 @@ function ItemDialog({ s, item, onClose }) {
       </label>
       {weapon && <WeaponFields form={weapon} setForm={setWeapon} />}
       <OwnEffectsContext.Provider value={s.sheet.effectDefs ?? []}>
+        <EquipFields form={body} setForm={setBody} weapon={!!weapon} />
         <EffectRefs selfOnly value={effects} onChange={setEffects} title={t('Effects it puts on its user when used')} />
       </OwnEffectsContext.Provider>
       {item && (
@@ -224,6 +228,36 @@ function ItemDialog({ s, item, onClose }) {
         </div>
       )}
     </FormDialog>
+  );
+}
+
+// Equip / Unequip on an item card (see the README, "Body, equipment and armor"): where it is now, and for a one-handed item a button
+// per hand.
+function EquipControls({ s, item }) {
+  const t = useT();
+  const where = item.equipped?.parts.map((p) => t(PART_LABELS[p])).join(', ');
+  const oneHand = item.equip.mode === 'held' && item.equip.hands === 1;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="equip-controls">
+      {item.equipped ? (
+        <>
+          <span className="opacity-70">{item.equip.mode === 'held' ? t('Held in: {where}', { where }) : t('On: {where}', { where })}</span>
+          <button className={`${btn} min-h-9 px-3`} data-testid="item-unequip" onClick={() => s.list('items', 'unequip', { id: item.id })}>
+            {t('Unequip')}
+          </button>
+        </>
+      ) : oneHand ? (
+        HANDS.map((h) => (
+          <button key={h} className={`${btn} min-h-9 px-3`} data-testid={`item-equip-${h}`} onClick={() => s.list('items', 'equip', { id: item.id, hand: h })}>
+            {h === 'left_hand' ? t('Hold in left hand') : t('Hold in right hand')}
+          </button>
+        ))
+      ) : (
+        <button className={`${btn} min-h-9 px-3`} data-testid="item-equip" onClick={() => s.list('items', 'equip', { id: item.id })}>
+          {item.equip.mode === 'held' ? t('Hold') : t('Equip')}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -302,6 +336,12 @@ function ItemCard({ s, item }) {
           {item.name}
         </span>
         {item.weapon && <span className="shrink-0 rounded bg-amber-500/30 px-1.5 text-xs">{t('Weapon')}</span>}
+        {item.armor && <span className="shrink-0 rounded bg-amber-400/20 px-1.5 text-xs text-amber-200" data-testid="item-armor-tag">{t('Armor')}</span>}
+        {item.equipped && (
+          <span className="shrink-0 rounded bg-violet-600/40 px-1.5 text-xs" data-testid="item-equipped" data-parts={item.equipped.parts.join(' ')}>
+            {item.equip.mode === 'held' ? t('Held') : t('Equipped')}
+          </span>
+        )}
         {item.state && <StateTag state={item.state} />}
         <span className="shrink-0 text-sm opacity-70">
           {item.uses.current}/{item.uses.max}
@@ -335,6 +375,7 @@ function ItemCard({ s, item }) {
             </div>
           </div>
           )}
+          {!spell && item.equip && <EquipControls s={s} item={item} />}
           {!spell && item.states.length > 0 && (
             <label className="flex items-center gap-2 text-sm">
               {t('State')}

@@ -8,7 +8,9 @@ import { useT } from '../../i18n.jsx';
 const select = 'min-h-11 w-full rounded-lg border border-white/20 bg-black/30 px-2 text-base';
 
 // Effects that a weapon, an Enhancement or a Stance band puts on somebody: [{ id, to: 'target' | 'self' }].
-export function EffectRefs({ value, onChange, title, selfOnly = false }) {
+// `cycle`: instead of the user/targets switch, a button that steps each reference through `cycle.options` ([{ value, label }]) in its
+// `cycle.key` field (the trigger of an item's Effects while equipped).
+export function EffectRefs({ value, onChange, title, selfOnly = false, cycle = null, testId = 'effect-refs' }) {
   const t = useT();
   const globals = useEffectLibrary();
   const own = useOwnEffects();
@@ -16,7 +18,7 @@ export function EffectRefs({ value, onChange, title, selfOnly = false }) {
   const [pick, setPick] = useState('');
   const chosen = pick || lib[0]?.id || '';
   return (
-    <div className="flex flex-col gap-1 text-sm">
+    <div className="flex flex-col gap-1 text-sm" data-testid={testId}>
       {title}
       <div className="flex flex-col gap-2">
         {value.map((r, i) => {
@@ -24,7 +26,22 @@ export function EffectRefs({ value, onChange, title, selfOnly = false }) {
           return (
             <div key={`${r.id}:${r.to}`} className="flex items-center gap-2 rounded-lg bg-white/5 p-2" data-testid="effect-ref" data-id={r.id}>
               <span className="min-w-0 flex-1 truncate font-medium">{e?.name ?? t('(missing Effect)')}</span>
-              {!selfOnly && (
+              {cycle && (
+                <button
+                  type="button"
+                  className={`${btn} min-h-9 px-3 text-xs`}
+                  data-testid="effect-ref-cycle"
+                  data-value={r[cycle.key]}
+                  onClick={() => {
+                    const i0 = cycle.options.findIndex((o) => o.value === r[cycle.key]);
+                    const nextValue = cycle.options[(i0 + 1) % cycle.options.length].value;
+                    onChange(value.map((x, j) => (j === i ? { ...x, [cycle.key]: nextValue } : x)));
+                  }}
+                >
+                  {cycle.options.find((o) => o.value === r[cycle.key])?.label ?? cycle.options[0].label}
+                </button>
+              )}
+              {!selfOnly && !cycle && (
                 <button type="button" className={`${btn} min-h-9 px-3 text-xs`} data-testid="effect-ref-to" onClick={() => onChange(value.map((x, j) => (j === i ? { ...x, to: x.to === 'self' ? 'target' : 'self' } : x)))}>
                   {r.to === 'self' ? t('On the user') : t('On the targets')}
                 </button>
@@ -45,7 +62,7 @@ export function EffectRefs({ value, onChange, title, selfOnly = false }) {
               </option>
             ))}
           </select>
-          <button type="button" className={btn} data-testid="effect-ref-add" onClick={() => !value.some((r) => r.id === chosen) && onChange([...value, { id: chosen, to: selfOnly ? 'self' : 'target' }])}>
+          <button type="button" className={btn} data-testid="effect-ref-add" onClick={() => !value.some((r) => r.id === chosen) && onChange([...value, cycle ? { id: chosen, [cycle.key]: cycle.options[0].value } : { id: chosen, to: selfOnly ? 'self' : 'target' }])}>
             {t('Add Effect')}
           </button>
         </div>

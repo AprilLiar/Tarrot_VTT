@@ -201,6 +201,9 @@ export function normalizeInstance(raw, id) {
     uses: max == null ? null : { current: clampInt(r.uses.current, 0, max, max), max },
     parts: def.parts,
     source: text(r.source, D.NAME_MAX),
+    // An Effect that is on because an item is equipped (shared/body.js): { id: the item, trigger }. It lasts while the item is
+    // equipped (Long, no ticking), and only a 'constant' one counts all the time; the others count only on attacks (see attackList).
+    ...(r.item && typeof r.item.id === 'string' ? { item: { id: r.item.id, trigger: ['constant', 'attacked', 'part'].includes(r.item.trigger) ? r.item.trigger : 'constant' }, duration: 'long', rounds: null } : {}),
   };
 }
 
@@ -229,7 +232,8 @@ export function instantiate(def, source, newId) {
 // The same Effect put on again refreshes the running one (its duration and uses start over); it never stacks.
 // -> { effects, replaced: instance | null }
 export function putEffect(effects, instance) {
-  const same = (e) => (instance.defId ? e.defId === instance.defId : e.defId === '' && e.name === instance.name);
+  // An Effect that is on because of an equipped item is its own thing: putting the same Effect on never refreshes or replaces it.
+  const same = (e) => !e.item && (instance.defId ? e.defId === instance.defId : e.defId === '' && e.name === instance.name);
   const old = effects.find(same) ?? null;
   const rest = effects.filter((e) => !same(e));
   return { effects: [...rest, instance].slice(-MAX_ACTIVE), replaced: old };
@@ -258,7 +262,16 @@ export function tickStart(effects) {
 
 // ---- What the running Effects do ------------------------------------------------------------------------------------------
 
-const list = (sheet) => (Array.isArray(sheet?.effects) ? sheet.effects : []);
+// The Effects that count right now: every running one, except the ones of equipped items that only count on attacks.
+const list = (sheet) => (Array.isArray(sheet?.effects) ? sheet.effects : []).filter((e) => !e.item || e.item.trigger === 'constant');
+
+// On an attack against the bearer that lands on `part`: the running Effects plus those of equipped items triggered by any attack, or by
+// attacks on a part the item sits on.
+export function attackList(sheet, part) {
+  const all = Array.isArray(sheet?.effects) ? sheet.effects : [];
+  const parts = (id) => (sheet.items ?? []).find((it) => it.id === id)?.equipped?.parts ?? [];
+  return all.filter((e) => !e.item || e.item.trigger === 'constant' || e.item.trigger === 'attacked' || (e.item.trigger === 'part' && parts(e.item.id).includes(part)));
+}
 
 // The statuses a grant part gives, as statuses with the Effect's Duration, for when the Effect is put on.
 export const grantDuration = (effect) => (effect.duration === 'minute' ? 'minute' : effect.duration === 'long' ? 'long' : 'round');

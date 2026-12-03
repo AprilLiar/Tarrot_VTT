@@ -329,13 +329,20 @@ describe('the confirm card', () => {
 // ---- weapons and Enhancements ------------------------------------------------------------
 
 describe('planning an attack from a weapon and Enhancements', () => {
-  const sheet = () => normalizeSheet({ ap: { current: 4 }, items: [{ id: 'bow', name: 'Bow', uses: { current: 3, max: 3 }, weapon: { base: 3, kind: 'piercing', range: 6, ap: 2 } }, { id: 'ammo', name: 'Arrows', uses: { current: 2, max: 5 } }] });
+  // The bow is held (a weapon item is used only while held).
+  const sheet = () => normalizeSheet({ ap: { current: 4 }, items: [{ id: 'bow', name: 'Bow', uses: { current: 3, max: 3 }, weapon: { base: 3, kind: 'piercing', range: 6, ap: 2 }, equipped: { parts: ['right_hand'] } }, { id: 'ammo', name: 'Arrows', uses: { current: 2, max: 5 } }] });
   const plan = (choice, s = sheet(), globals = []) => planAttack(s, enhancementCatalog(globals.map((e) => normalizeEnhancement(e, e.id)), s), choice);
 
   it('adds up damage, AP and Advantage of the chosen Enhancements', () => {
     const r = plan({ weapon: { kind: 'item', itemId: 'bow' }, enhancements: [{ id: 'default:power', count: 2 }, { id: 'default:precise', count: 1 }] });
     expect(r).toMatchObject({ ok: true, ap: 5, base: 5, kind: 'piercing', range: 6, advantage: 1, defence: 'physical' });
     expect(r.chosen.map((e) => e.count)).toEqual([2, 1]);
+  });
+
+  it('a weapon item must be held to attack with it', () => {
+    const s = sheet();
+    s.items[0].equipped = null;
+    expect(plan({ weapon: { kind: 'item', itemId: 'bow' } }, s)).toMatchObject({ ok: false, error: 'Hold {name} to attack with it.' });
   });
 
   it('Unarmed is always there: 0 Bludgeoning for 1 AP', () => {
@@ -373,8 +380,12 @@ describe('planning an attack from a weapon and Enhancements', () => {
 const defaultSheetHasUnarmed = () => normalizeSheet({}).unarmed.kind === 'bludgeoning';
 
 describe('attacking with weapons and Enhancements', () => {
-  const addBow = (g, id, weapon = {}) =>
-    g.call('sheet:list', { characterId: id, list: 'items', action: 'add', name: 'Bow', usesMax: 3, weapon: { base: 3, kind: 'piercing', range: 6, ...weapon } });
+  // Added and held in the right hand.
+  const addBow = async (g, id, weapon = {}) => {
+    const r = await g.call('sheet:list', { characterId: id, list: 'items', action: 'add', name: 'Bow', usesMax: 3, weapon: { base: 3, kind: 'piercing', range: 6, ...weapon } });
+    const bow = r.sheet.items[r.sheet.items.length - 1];
+    return g.call('sheet:list', { characterId: id, list: 'items', action: 'equip', id: bow.id, hand: 'right_hand' });
+  };
 
   it('rolls a weapon with its Dice Roll Bonus, and applies its Unique Effect and item cost', async () => {
     const ctx = await setup();

@@ -84,6 +84,23 @@ export function putOn(sheet, def, source) {
   return { sheet: sheets.normalizeSheet(next), rows, instance: inst };
 }
 
+// Effects while equipped (see the README, "Body, equipment and armor"): every equipped item has a running instance of each of its
+// `equipEffects`, tagged with the item and its trigger. Adds the missing ones (a pure function; normalizeSheet takes away those whose
+// item is no longer equipped, or no longer lists them). An instance that used up its uses comes back only when the item is put on again.
+export function addItemEffects(sheet, cat, itemIds = null) {
+  const next = structuredClone(sheet);
+  for (const it of next.items) {
+    if (!it.equipped || (itemIds && !itemIds.includes(it.id))) continue;
+    for (const ref of it.equipEffects ?? []) {
+      if ((next.effects ?? []).some((e) => e.item?.id === it.id && e.defId === ref.id && e.item.trigger === ref.trigger)) continue;
+      const def = cat.find((e) => e.id === ref.id);
+      if (!def) continue;
+      next.effects = [...(next.effects ?? []), { ...instantiate(def, it.name, randomUUID), item: { id: it.id, trigger: ref.trigger } }];
+    }
+  }
+  return sheets.normalizeSheet(next);
+}
+
 // Puts an Effect on a character and notes the change in `journal`. -> { rows }
 export async function giveEffect(db, journal, characterId, def, source, emitSheet) {
   let rows = [];

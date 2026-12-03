@@ -1223,6 +1223,10 @@ test('arcane: a Weapon item, the range warning, Unique Effects, and Enhancements
   await p.getByLabel('What it does (shown in the chat)').fill('It cannot move.');
   await p.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
   await expect(p.getByTestId('item')).toHaveAttribute('data-weapon', 'true');
+  // A weapon is used only while held: the player takes it in the right hand.
+  await p.getByTestId('item').getByRole('button').first().click();
+  await p.getByTestId('item-equip-right_hand').click();
+  await expect(p.getByTestId('item-equipped')).toHaveAttribute('data-parts', 'right_hand');
 
   // The GM makes an Enhancement for everyone; the player makes one for their character only.
   await gm.getByTestId('nav-arcane').click();

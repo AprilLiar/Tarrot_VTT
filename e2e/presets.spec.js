@@ -103,6 +103,10 @@ test('the star saves the attack by names; a preset attacks from the sheet, renam
   await p.getByTestId('item-weapon').check();
   await p.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
   await expect(p.getByTestId('item')).toHaveAttribute('data-weapon', 'true');
+  // A weapon is used only while held.
+  await p.getByTestId('item').getByRole('button').first().click();
+  await p.getByTestId('item-equip-right_hand').click();
+  await expect(p.getByTestId('item-equipped')).toBeVisible();
 
   // The presets sit at the end of the first column, right under the Battle remote, and start empty.
   await expect(p.getByTestId('presets')).toBeVisible();

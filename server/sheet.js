@@ -6,6 +6,7 @@ import { normalizeWeapon, normalizeEnhancement, normalizeEffectRefs, defaultUnar
 import { normalizeTarot, normalizeManifestation, MAX_MANIFESTATIONS } from '../shared/manifest.js';
 import { normalizeHelp, HELP_SIDES, MAX_HELP } from '../shared/help.js';
 import { oxStatuses } from '../shared/oxidization.js';
+import { normalizeEquip, normalizeEquipped, normalizeArmor, normalizeEquipEffects, planEquip, cleanEquipment, normalizeBody, FIGURES } from '../shared/body.js';
 import { restMax } from '../shared/rest.js';
 import { reconcileGroups, DURATIONS, MINUTE_ROUNDS, statusInfo } from '../shared/statuses.js';
 import { normalizeInstances, normalizeDefinition, statMods, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
@@ -75,6 +76,20 @@ function normalizeItem(raw) {
     effects: normalizeEffectRefs(r.effects).map((e) => ({ id: e.id, to: 'self' })),
     // The Created Spell this item is (see syncSpellItems), or null for an ordinary item.
     spellId: typeof r.spellId === 'string' && r.spellId ? r.spellId : null,
+    ...equipFields(r),
+  };
+}
+
+// The body fields of an item (shared/body.js): where it equips, where it is equipped now, its Armor and its Effects while equipped.
+// A weapon item is always held (that is how it is used).
+function equipFields(r) {
+  const weapon = !!(r.weapon && typeof r.weapon === 'object');
+  const equip = normalizeEquip(r.equip, weapon);
+  return {
+    equip,
+    equipped: normalizeEquipped(r.equipped, equip),
+    armor: normalizeArmor(r.armor),
+    equipEffects: equip ? normalizeEquipEffects(r.equipEffects) : [],
   };
 }
 
@@ -193,6 +208,13 @@ export function normalizeSheet(raw) {
   // older sheet); whatever the groups hold that the totals lack is taken away, Long first.
   sheet.statusGroups = reconcileGroups(sheet.statuses, normalizeGroups(r.statusGroups), randomUUID);
   syncSpellItems(sheet);
+  cleanEquipment(sheet.items);
+  // Effects while equipped last only while their item is equipped and still lists them.
+  sheet.effects = sheet.effects.filter(
+    (e) => !e.item || sheet.items.some((it) => it.id === e.item.id && it.equipped && it.equipEffects.some((x) => x.id === e.defId && x.trigger === e.item.trigger)),
+  );
+  // The body (shared/body.js): the figure the GM picked for the vitruvian man (phase 2 adds part damage and wounds).
+  sheet.body = normalizeBody(r.body);
   return sheet;
 }
 
@@ -215,7 +237,7 @@ function syncSpellItems(sheet) {
   for (const it of sheet.items) {
     if (!it.spellId) continue;
     const sp = spells.get(it.spellId);
-    Object.assign(it, { name: sp.name, description: sp.description, uses: { ...sp.uses }, states: [], state: '', weapon: null, effects: [] });
+    Object.assign(it, { name: sp.name, description: sp.description, uses: { ...sp.uses }, states: [], state: '', weapon: null, effects: [], equip: null, equipped: null, armor: null, equipEffects: [] });
   }
 }
 
@@ -249,6 +271,11 @@ export function applySet(sheet, path, value, character) {
       else if (b === 'max') next.hp.max = intIn(value, 0, 9999, T('Max HP'));
       else if (b === 'temp') next.hp.temp = intIn(value, 0, 9999, T('Temp HP'));
       else throw bad('Unknown field.', 'bad_path');
+      break;
+    case 'body':
+      // The figure of the vitruvian man (the GM's choice; see server/handlers.js).
+      if (b !== 'figure' || !FIGURES.includes(value)) throw bad('Unknown field.', 'bad_path');
+      next.body.figure = value;
       break;
     case 'rest':
       if (b !== 'current') throw bad('Unknown field.', 'bad_path');
@@ -365,13 +392,14 @@ export function applyList(sheet, list, action, p = {}) {
         state: '',
         weapon: p.weapon ? normalizeWeapon(p.weapon) : null,
         effects: normalizeEffectRefs(p.effects).map((e) => ({ id: e.id, to: 'self' })),
+        ...equipFields({ weapon: p.weapon, equip: p.equip, armor: p.armor, equipEffects: p.equipEffects }),
       });
     } else if (action === 'update') {
       const it = arr[find(arr, p.id)];
       if (it.spellId) {
         // A spell's item is the spell (see syncSpellItems): its name and description change the spell; the rest is the spell's own.
         const sp = next.spells.find((x) => x.id === it.spellId);
-        const other = ['usesMax', 'usesCurrent', 'states', 'state', 'weapon', 'effects'].some((k) => p[k] !== undefined);
+        const other = ['usesMax', 'usesCurrent', 'states', 'state', 'weapon', 'effects', 'equip', 'armor', 'equipEffects'].some((k) => p[k] !== undefined);
         if (other) throw bad('A spell item changes with its spell, on the Arcane tab.', 'spell_item');
         if (sp && p.name !== undefined) sp.name = name(p.name);
         if (sp && p.description !== undefined) sp.description = desc(p.description);
@@ -394,6 +422,32 @@ export function applyList(sheet, list, action, p = {}) {
       }
       if (p.weapon !== undefined) it.weapon = p.weapon ? normalizeWeapon(p.weapon) : null;
       if (p.effects !== undefined) it.effects = normalizeEffectRefs(p.effects).map((e) => ({ id: e.id, to: 'self' }));
+      if (p.equip !== undefined || p.armor !== undefined || p.equipEffects !== undefined || p.weapon !== undefined) {
+        const before = it.equip;
+        Object.assign(
+          it,
+          equipFields({
+            weapon: it.weapon,
+            equip: p.equip !== undefined ? p.equip : it.equip,
+            armor: p.armor !== undefined ? p.armor : it.armor,
+            equipEffects: p.equipEffects !== undefined ? p.equipEffects : it.equipEffects,
+            equipped: it.equipped,
+          }),
+        );
+        // Where it goes changed: it comes off (it is put on again by hand).
+        if (JSON.stringify(before) !== JSON.stringify(it.equip)) it.equipped = null;
+      }
+    } else if (action === 'equip') {
+      // Worn on its parts or held (one-handed: in `hand`); a slot that is taken refuses.
+      const it = arr[find(arr, p.id)];
+      if (it.spellId) throw bad('A spell item cannot be equipped.', 'spell_item');
+      const plan = planEquip(next, it, p.hand ?? null);
+      if (plan.problem === 'not_equippable') throw bad('This item cannot be equipped.', 'not_equippable');
+      if (plan.problem === 'hand_unusable') throw bad('That hand cannot hold anything until its wound heals.', 'hand_unusable');
+      if (plan.problem === 'slot_taken') throw bad('Take off {names} first.', 'slot_taken', { names: plan.blocking.join(', ') });
+      it.equipped = { parts: plan.parts };
+    } else if (action === 'unequip') {
+      arr[find(arr, p.id)].equipped = null;
     } else if (action === 'use') {
       const it = arr[find(arr, p.id)];
       if (it.spellId) throw bad('A spell is cast from the Arcane tab.', 'spell_item');
@@ -403,7 +457,7 @@ export function applyList(sheet, list, action, p = {}) {
       if (arr.length >= MAX_ITEMS) throw bad('Too many items.', 'limit');
       const i = find(arr, p.id);
       if (arr[i].spellId) throw bad('A spell item cannot be copied.', 'spell_item');
-      arr.splice(i + 1, 0, { ...structuredClone(arr[i]), id: randomUUID() });
+      arr.splice(i + 1, 0, { ...structuredClone(arr[i]), id: randomUUID(), equipped: null });
     } else if (action === 'remove') {
       const [gone] = arr.splice(find(arr, p.id), 1);
       // Deleting a spell's item deletes the spell.
@@ -502,6 +556,7 @@ export function applyList(sheet, list, action, p = {}) {
 export function takeItem(sheet, itemId) {
   const next = structuredClone(sheet);
   const [item] = next.items.splice(find(next.items, itemId), 1);
+  item.equipped = null; // it comes off whoever gives it away
   // A spell's item takes its spell along (off this Arcane tab, onto the receiver's).
   if (item.spellId) {
     item.spell = next.spells.find((x) => x.id === item.spellId) ?? null;

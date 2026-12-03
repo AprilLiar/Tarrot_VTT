@@ -160,7 +160,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Chosen | Выбрано |
 | Choose | Выбрать |
 | Weapons | Оружие |
-| Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). | Выберите одно оружие. Оружие — это предметы с включённым переключателем «Оружие» (см. Инвентарь на листе). |
+| Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). A weapon is used only while held: hold it from the Inventory first. | Выберите одно оружие. Оружие — это предметы с включённым переключателем «Оружие» (см. инвентарь на листе). Оружие используется, только когда его держат: сначала возьмите его в руку в инвентаре. |
+| Not held | Не в руке |
 | Enhancements | Усиления |
 | New Enhancement | Новое усиление |
 | Targets | Цели |
@@ -391,6 +392,30 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {name} ({n} Spaces) | {name} ({n} кл.) |
 | No | Нет |
 | Attack anyway | Всё равно атаковать |
+| Body | Тело |
+| Figure | Фигура |
+| Male | Мужская |
+| Female | Женская |
+| P {p} / M {m} | Ф {p} / М {m} |
+| Physical armor {n} | Физическая броня {n} |
+| Mental armor {n} | Ментальная броня {n} |
+| Worn | Надето |
+| Held | В руке |
+| No slot | Без слота |
+| Nothing equipped. Equip items from the Inventory; tap a part to see it. | Ничего не надето. Надевайте предметы из инвентаря; нажмите на часть тела, чтобы её осмотреть. |
+| Equipped | Надето |
+| Equips to | Надевается на |
+| Cannot be equipped | Нельзя надеть |
+| A weapon is always held: choose one hand or both. | Оружие всегда держат в руках: выберите одну руку или обе. |
+| Hands | Руки |
+| One hand | Одна рука |
+| Both hands | Обе руки |
+| No slot: equipped without taking a slot (rings, gloves, an undershirt). Its parts are what its armor covers. | Без слота: надевается, не занимая слот (кольца, перчатки, нательная рубаха). Отмеченные части — то, что закрывает его броня. |
+| Armor | Броня |
+| Physical Armor Score | Физическая броня |
+| Mental Armor Score | Ментальная броня |
+| Added to the Defence of that kind when a part it is equipped to is attacked (from {min}; -2 makes it easier to hit). | Прибавляется к защите того же вида, когда атакуют часть тела, на которую это надето (от {min}; -2 облегчает попадание). |
+| Effects while equipped | Эффекты, пока надето |
 | Effects | Эффекты |
 | No Effects running. | Действующих эффектов нет. |
 | {n} rounds left | осталось раундов: {n} |
@@ -465,7 +490,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| The speech bubble of a scene note now appears straight under its note instead of first popping up to the left. | Облачко заметки сцены теперь сразу появляется под своей заметкой, а не сначала слева. |
+| A body for every character: a vitruvian figure on the sheet, items worn or held on its parts, armor with Physical and Mental scores, Effects while equipped, and weapons that must be held to attack. | Тело у каждого персонажа: витрувианская фигура на листе, предметы, надетые на части тела или взятые в руки, броня с физическим и ментальным показателем, эффекты, пока предмет надет, и оружие, которое нужно держать в руке, чтобы атаковать. |
 
 ## Characters and roster (GM)
 
@@ -621,6 +646,13 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Effects it puts on its user when used | Эффекты, которые предмет накладывает на владельца при использовании |
 | State options | Варианты состояния |
 | New state | Новое состояние |
+| Held in: {where} | В руке: {where} |
+| On: {where} | Надето на: {where} |
+| Unequip | Снять |
+| Hold in left hand | Взять в левую руку |
+| Hold in right hand | Взять в правую руку |
+| Hold | Взять в руки |
+| Equip | Надеть |
 | Give {name} | Передать: {name} |
 | Offer {name} | Предложить: {name} |
 | Send offer | Отправить предложение |
@@ -1400,6 +1432,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That character no longer exists. | Этого персонажа больше нет. |
 | You cannot change that character. | Вы не можете изменять этого персонажа. |
 | That character is not available. | Этот персонаж недоступен. |
+| Only the GM can change that. | Это может менять только ГМ. |
 | Choose a different character. | Выберите другого персонажа. |
 | The GM transfers items directly. | Мастер передаёт предметы напрямую. |
 | You can only trade with another PC. | Обмениваться можно только с другим игроком. |
@@ -1528,6 +1561,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | A spell item changes with its spell, on the Arcane tab. | Предмет-заклинание меняется вместе с заклинанием, на вкладке «Аркана». |
 | Invalid states. | Неверные состояния. |
 | Invalid state. | Неверное состояние. |
+| A spell item cannot be equipped. | Предмет-заклинание нельзя надеть. |
+| This item cannot be equipped. | Этот предмет нельзя надеть. |
+| That hand cannot hold anything until its wound heals. | Эта рука ничего не удержит, пока рана не заживёт. |
+| Take off {names} first. | Сначала снимите: {names}. |
 | A spell is cast from the Arcane tab. | Заклинание применяется с вкладки «Аркана». |
 | No uses left. | Использований не осталось. |
 | A spell item cannot be copied. | Предмет-заклинание нельзя скопировать. |
@@ -1550,7 +1587,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That spell no longer exists. | Этого заклинания больше нет. |
 | That draft no longer exists. | Этого черновика больше нет. |
 | You need {need} {stone} stones and have {have}. | Нужно камней ({stone}): {need}, у вас {have}. |
-| Only the GM can change that. | Это может менять только ГМ. |
 | A destroyed spell cannot be changed. | Уничтоженное заклинание изменить нельзя. |
 | That spell is already learned. | Это заклинание уже выучено. |
 | Only the one who made a spell can learn it. | Выучить заклинание может только его создатель. |
@@ -1564,6 +1600,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Too many Stances. | Слишком много Стоек. |
 | A base Stance cannot be deleted. | Базовую Стойку нельзя удалить. |
 | Choose a weapon first. | Сначала выберите оружие. |
+| Hold {name} to attack with it. | Возьмите {name} в руку, чтобы атаковать. |
 | That Enhancement no longer exists. | Этого усиления больше нет. |
 | Each Enhancement is listed once; set how many times to use it. | Каждое усиление указывается один раз; задайте, сколько раз его использовать. |
 | {name} can be used at most {max} times per attack. | {name} можно использовать не более {max} раз за атаку. |
@@ -1625,6 +1662,15 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Spend 1 AP to move through the Space of a hostile creature within 1 size of you. Roll against it; on a success its Space is difficult terrain for you (no penalty if you beat it by 5). | Потратьте 1 ОД, чтобы пройти через клетку враждебного существа, отличающегося от вас не более чем на 1 размер. Бросьте против него; при успехе его клетка для вас — труднопроходимая местность (без штрафа, если вы превзошли его на 5). |
 | Extend Jump | Дальний прыжок |
 | When you jump, spend 1 AP to increase the distance. Roll a DC 10 Body Movement check: on a failure +1, on a success +2, and +1 more for every 5 over. | Прыгая, потратьте 1 ОД, чтобы увеличить дальность. Бросьте проверку Движения тела со сложностью 10: при провале +1, при успехе +2 и ещё +1 за каждые 5 сверх. |
+| Head | Голова |
+| Chest | Грудь |
+| Left Hand | Левая рука |
+| Right Hand | Правая рука |
+| Left Leg | Левая нога |
+| Right Leg | Правая нога |
+| Constant | Постоянно |
+| On attacks against the holder | При атаках на носителя |
+| On attacks to its parts | При атаках по его частям тела |
 | Critical Hit ({severity}) | Критическое попадание ({severity}) |
 | Consumption: heals {n} | Поглощение: лечит на {n} |
 | Immune | Иммунитет |
@@ -1679,6 +1725,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). A weapon is used only while held: choosing one that is not held puts it in a free hand. | Выберите одно оружие. Оружие — это предметы с включённым переключателем «Оружие» (см. инвентарь на листе). Оружие используется, только когда его держат: выбор оружия, которое не в руке, кладёт его в свободную руку. |
+| Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). | Выберите одно оружие. Оружие — это предметы с включённым переключателем «Оружие» (см. Инвентарь на листе). |
 | Mental Resolve | Ментальная стойкость |
 | Mastery: Mental Resolve | Мастерство: Ментальная стойкость |
 | Mental Resolve (Skill Roll) | Ментальная стойкость (проверка навыка) |

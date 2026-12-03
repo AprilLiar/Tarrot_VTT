@@ -260,6 +260,7 @@ export function registerHandlers(io, socket, db, shared) {
   on('sheet:set', { needsIdentity: true }, async ({ characterId, path, value }) => {
     const c = await requireControl(characterId);
     if (isPlayer() && String(path).startsWith('stones.') && stonesLocked(await lockStore.listLocks(db))) throw lockedError();
+    if (!isGm() && String(path).startsWith('body.')) throw new AppError('forbidden', 'Only the GM can change that.');
     const sheet = await sheets.updateSheet(db, c.id, (s) => sheets.applySet(s, path, value, c));
     emitSheet(c.id, sheet);
     // A token's footprint follows the sheet's Size.
@@ -274,8 +275,12 @@ export function registerHandlers(io, socket, db, shared) {
     if (list === 'spellDrafts' && combinationsLocked(locked)) throw lockedError();
     const keepRunes = list === 'spellDrafts' && fineTuningLocked(locked);
     if (keepRunes && action === 'add' && rest.draft) delete rest.draft.runes;
+    // Equipping (or changing an equipped item's Effects) puts on its Effects while equipped.
+    const equipping = list === 'items' && (action === 'equip' || (action === 'update' && rest.equipEffects !== undefined));
+    const globals = equipping ? await fxRuntime.listGlobal(db) : null;
     const sheet = await sheets.updateSheet(db, c.id, (s) => {
-      const next = sheets.applyList(s, list, action, rest);
+      let next = sheets.applyList(s, list, action, rest);
+      if (equipping) next = fxRuntime.addItemEffects(next, fxRuntime.catalog(globals, next), [rest.id]);
       if (keepRunes && action === 'update') {
         const before = s.spellDrafts.find((d) => d.id === rest.id);
         const after = next.spellDrafts.find((d) => d.id === rest.id);

@@ -1,4 +1,5 @@
 import * as D from './rules-data.js';
+import { isHeld } from './body.js';
 import { normalizeApply } from './statuses.js';
 import { T } from './localization.js';
 
@@ -205,7 +206,7 @@ export function findWeapon(sheet, weapon) {
   if (weapon?.kind === 'unarmed') return { name: T('Unarmed Attack'), cfg: sheet.unarmed, unarmed: true };
   if (weapon?.kind === 'item') {
     const item = sheet.items.find((i) => i.id === weapon.itemId);
-    if (item?.weapon) return { name: item.name, cfg: item.weapon, itemId: item.id };
+    if (item?.weapon) return { name: item.name, cfg: item.weapon, itemId: item.id, held: isHeld(item) };
   }
   return null;
 }
@@ -219,6 +220,8 @@ export function planAttack(sheet, catalog, choice, extras = []) {
   const fail = (error, params) => ({ ok: false, error, params });
   const w = findWeapon(sheet, choice?.weapon);
   if (!w) return fail('Choose a weapon first.');
+  // A weapon item is used only while it is held (see the README, "Body, equipment and armor").
+  if (w.itemId && !w.held) return fail('Hold {name} to attack with it.', { name: w.name });
 
   const picked = [];
   const seen = new Set();

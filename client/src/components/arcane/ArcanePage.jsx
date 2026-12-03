@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { isHeld, PART_LABELS } from '../../../../shared/body.js';
 import { useFocusRequest } from '../../lib/searchFocus.js';
 import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnDanger, btnPrimary } from '../Dialog.jsx';
@@ -226,12 +227,29 @@ function General({ s, draft, setDraft }) {
 
       <section aria-label={t('Weapons')}>
         <h3 className={heading}>{t('Weapons')}</h3>
-        <p className="mb-2 text-xs opacity-50">{t('Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet).')}</p>
+        <p className="mb-2 text-xs opacity-50">{t('Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). A weapon is used only while held: hold it from the Inventory first.')}</p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label={t('Weapons')}>
           {weapons.map((w) => (
-            <div key={w.id} className={`${card} ${draft.weapon === w.id ? 'ring-2 ring-violet-400' : ''} ${w.item ? 'bg-amber-500/10' : ''}`}>
-              <button role="radio" aria-checked={draft.weapon === w.id} data-testid="weapon-option" data-name={w.name} className="w-full text-left" onClick={() => setDraft({ ...draft, weapon: w.id })}>
-                <div className="font-medium">{w.name}</div>
+            <div key={w.id} className={`${card} ${draft.weapon === w.id ? 'ring-2 ring-violet-400' : ''} ${w.item ? 'bg-amber-500/10' : ''} ${w.item && !isHeld(w.item) ? 'opacity-60' : ''}`}>
+              <button
+                role="radio"
+                aria-checked={draft.weapon === w.id}
+                data-testid="weapon-option"
+                data-name={w.name}
+                data-held={w.item ? String(isHeld(w.item)) : undefined}
+                className="w-full text-left disabled:cursor-not-allowed"
+                // A weapon item is used only while held (held from the Inventory on the sheet).
+                disabled={!!w.item && !isHeld(w.item)}
+                onClick={() => setDraft({ ...draft, weapon: w.id })}
+              >
+                <div className="flex items-center gap-2 font-medium">
+                  <span className="min-w-0 flex-1 truncate">{w.name}</span>
+                  {w.item && (
+                    <span className="shrink-0 rounded bg-white/10 px-1.5 text-[10px] font-normal" data-testid="weapon-held">
+                      {isHeld(w.item) ? w.item.equipped.parts.map((p) => t(PART_LABELS[p])).join(' + ') : t('Not held')}
+                    </span>
+                  )}
+                </div>
                 <div className="text-xs opacity-70">{weaponSummary(w.cfg, t)}</div>
                 {w.item?.description && <div className="mt-1 whitespace-pre-wrap text-xs opacity-60">{w.item.description}</div>}
               </button>
