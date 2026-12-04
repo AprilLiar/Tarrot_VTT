@@ -1,3 +1,4 @@
+import { ScriptName } from '../names/ScriptName.jsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { PlayerSceneTools } from './PopOut.jsx';
 import { useFocusRequest } from '../../lib/searchFocus.js';
@@ -126,6 +127,7 @@ function Figure({ s, spot, stageBox, canDrag, menuOpen, onMenu, zoomRef }) {
       data-summon-id={s.id}
       data-name={s.name}
       data-silhouette={s.silhouette ? 'true' : 'false'}
+      data-script={s.script ?? 'regular'}
       data-x={pos.x.toFixed(3)}
       data-y={pos.y.toFixed(3)}
       data-free={s.x != null}
@@ -148,13 +150,13 @@ function Figure({ s, spot, stageBox, canDrag, menuOpen, onMenu, zoomRef }) {
         data-testid="name-plaque"
         className="mb-1 max-w-full shrink-0 truncate rounded bg-black/65 px-3 py-0.5 text-sm text-white"
       >
-        <span>{s.silhouette ? SILHOUETTE_NAME : s.name}</span>
+        {s.silhouette ? <span>{SILHOUETTE_NAME}</span> : <ScriptName name={s.name} script={s.script} />}
         {s.tarot && !s.silhouette && <TarotStar characterId={s.ownerId} />}
       </figcaption>
       <img
         ref={imgRef}
         src={imageUrl(s.imageId)}
-        alt={s.silhouette ? SILHOUETTE_NAME : s.name}
+        alt={s.silhouette ? SILHOUETTE_NAME : s.script && s.script !== 'regular' ? '' : s.name}
         draggable={false}
         onLoad={() => setLoaded((n) => n + 1)}
         className="min-h-0 flex-1 object-contain object-bottom drop-shadow-[0_4px_10px_rgba(0,0,0,0.6)]"

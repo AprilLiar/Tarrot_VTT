@@ -1,3 +1,4 @@
+import { SCRIPTS, normalizeScript } from '../shared/scripts.js';
 import { AppError } from './errors.js';
 import { BATTLE_FITS, DEFAULT_FIT, SCENE_FITS, cleanFit } from '../shared/fits.js';
 import { cleanName } from './roster.js';
@@ -418,7 +419,7 @@ export async function buildStage(db, { forGm }) {
   const scene = await getScene(db, sceneId).catch(() => null);
   if (!scene) return { scene: null, summons: [] };
   const r = await db.execute({
-    sql: `SELECT s.id, s.character_id, s.temp_npc_id, s.picture_id, s.hidden, s.silhouette, s.pos_x, s.pos_y,
+    sql: `SELECT s.id, s.character_id, s.temp_npc_id, s.picture_id, s.hidden, s.silhouette, s.script, s.pos_x, s.pos_y,
                  c.name AS cname, c.type AS ctype, c.sheet AS csheet, t.name AS tname, p.image_id AS image_id, p.scale AS pscale
           FROM stage_summons s
           LEFT JOIN characters c ON c.id = s.character_id
@@ -452,6 +453,8 @@ export async function buildStage(db, { forGm }) {
         scale: Number(row.pscale ?? 1),
         hidden: Number(row.hidden) === 1,
         silhouette,
+        // The race script the name is shown in (shared/scripts.js): every screen draws it, the GM's as "Human (name)".
+        script: normalizeScript(row.script),
         tarot: row.character_id != null && hasSelectedCard(row.csheet) && !(silhouette && !forGm),
       };
     })
@@ -466,7 +469,7 @@ async function getSummon(db, id) {
   return r.rows[0];
 }
 
-export async function summon(db, owner, pictureId, { silhouette = false } = {}) {
+export async function summon(db, owner, pictureId, { silhouette = false, script = 'regular' } = {}) {
   const sceneId = await getActiveSceneId(db);
   if (sceneId == null) throw new AppError('no_scene', 'There is no active scene.');
   await requireOwner(db, owner);
@@ -487,8 +490,8 @@ export async function summon(db, owner, pictureId, { silhouette = false } = {}) 
     args: [sceneId],
   })).rows[0].p);
   const r = await db.execute({
-    sql: `INSERT INTO stage_summons (scene_id, ${ownerColumn(owner)}, picture_id, position, silhouette) VALUES (?, ?, ?, ?, ?)`,
-    args: [sceneId, owner.id, picture.id, pos, silhouette ? 1 : 0],
+    sql: `INSERT INTO stage_summons (scene_id, ${ownerColumn(owner)}, picture_id, position, silhouette, script) VALUES (?, ?, ?, ?, ?, ?)`,
+    args: [sceneId, owner.id, picture.id, pos, silhouette ? 1 : 0, normalizeScript(script)],
   });
   return Number(r.lastInsertRowid);
 }
@@ -522,7 +525,7 @@ export async function dismiss(db, id) {
   await db.execute({ sql: 'DELETE FROM stage_summons WHERE id = ?', args: [id] });
 }
 
-export async function updateSummon(db, id, { pictureId, scale, hidden, silhouette }) {
+export async function updateSummon(db, id, { pictureId, scale, hidden, silhouette, script }) {
   const row = await getSummon(db, id);
   if (pictureId !== undefined) {
     const owner = await summonOwner(db, id);
@@ -538,6 +541,10 @@ export async function updateSummon(db, id, { pictureId, scale, hidden, silhouett
     const now = await getSummon(db, id);
     if (now.picture_id == null) throw new AppError('no_picture', 'Add a picture first.');
     await db.execute({ sql: 'UPDATE pictures SET scale = ? WHERE id = ?', args: [scale, Number(now.picture_id)] });
+  }
+  if (script !== undefined) {
+    if (!SCRIPTS.includes(script)) throw new AppError('bad_value', 'Unknown script.');
+    await db.execute({ sql: 'UPDATE stage_summons SET script = ? WHERE id = ?', args: [script, id] });
   }
   if (silhouette !== undefined) {
     if (typeof silhouette !== 'boolean') throw new AppError('bad_value', 'Silhouette must be true or false.');

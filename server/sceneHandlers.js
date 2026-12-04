@@ -1,3 +1,4 @@
+import { SCRIPTS } from '../shared/scripts.js';
 import * as scenes from './scenes.js';
 import * as battle from './battle.js';
 import * as sheets from './sheet.js';
@@ -279,7 +280,10 @@ export function registerSceneHandlers(ctx) {
     }
     if (p.silhouette !== undefined && typeof p.silhouette !== 'boolean') throw new AppError('bad_value', 'Silhouette must be true or false.');
     if (p.silhouette === true && !isGm()) throw new AppError('forbidden', 'Only the GM can make a silhouette.');
-    const id = await scenes.summon(db, owner, Number.isInteger(p.pictureId) ? p.pictureId : undefined, { silhouette: p.silhouette === true });
+    // The script the name is shown in (shared/scripts.js), the GM's choice.
+    if (p.script !== undefined && p.script !== 'regular' && !isGm()) throw new AppError('forbidden', 'Only the GM can choose the script of a name.');
+    if (p.script !== undefined && !SCRIPTS.includes(p.script)) throw new AppError('bad_value', 'Unknown script.');
+    const id = await scenes.summon(db, owner, Number.isInteger(p.pictureId) ? p.pictureId : undefined, { silhouette: p.silhouette === true, script: p.script ?? 'regular' });
     await broadcastStage();
     return { id };
   });
@@ -299,7 +303,8 @@ export function registerSceneHandlers(ctx) {
   on('stage:update', { needsIdentity: true }, async (p) => {
     if (!isGm() && !isDisplay()) throw new AppError('forbidden', 'Only the GM or the Display can change a figure.');
     if (p.silhouette !== undefined && !isGm()) throw new AppError('forbidden', 'Only the GM can make a silhouette.');
-    await scenes.updateSummon(db, p.id, { pictureId: p.pictureId, scale: p.scale, hidden: p.hidden, silhouette: p.silhouette });
+    if (p.script !== undefined && !isGm()) throw new AppError('forbidden', 'Only the GM can choose the script of a name.');
+    await scenes.updateSummon(db, p.id, { pictureId: p.pictureId, scale: p.scale, hidden: p.hidden, silhouette: p.silhouette, script: p.script });
     await broadcastStage();
   });
 

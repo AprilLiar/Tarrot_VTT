@@ -964,6 +964,21 @@ Light-novel style: a fullscreen background with character art standing along the
   The state **stays on the figure** (stored with it, so it survives a reload or restart and is shown on every screen) until it is changed: opening Summon again, leaving
   the switch off and tapping a picture (the shown one too) **reveals** it. The server never sends the real name to anyone but the GM (the Display and players get "???"; the GM's
   Cast list, Token Settings and menus keep the real name). Only the GM can make or lift a silhouette. The picture itself is still sent to the screens (it is only drawn black).
+- **Race scripts for names (decided, implemented in 0.2.11):** under the Silhouette switch the Summon dialog has **"Name written in"**: **Regular** (the
+  name as typed, the default), **Human**, **Elven** and **Dwarven**. Like the switch it is **Regular every time the dialog opens** (choosing a picture with
+  Regular shows the name again); the choice stays on the figure (`stage_summons.script`) and only the GM sets it. With a script chosen, the figure's name
+  plaque **and the character's battle token label** (while its figure on this scene's stage has that script) show the name in that script on every
+  screen; the GM's screen shows the same script **followed by the real name in brackets** ("<glyphs> (Ivar)"). A silhouette's "???" wins over a
+  script.
+  - Nothing is translated: each **Russian letter** has its own glyph (names are almost always Russian); any other character (a Latin letter, a digit,
+    a dash) gets a made-up glyph of its own, the same every time; spaces stay spaces.
+  - **Human script (approved by the user):** humans write by scratching paper with an iron claw on the thumb, no ink (the metal marks the paper),
+    so every glyph is **3 or 4 straight strokes**, some bent at a sharp angle (35-100 degrees), never a curve, crossing each other 2 to 4 times at
+    clear angles away from the line ends; strokes that do not cross stay well apart, and every stroke crosses another. The 33 letters were
+    generated once by those rules and frozen in `shared/scripts.js` (`HUMAN_GLYPHS`, a 10 x 16 grid); made-up glyphs use the same rules,
+    seeded by the character. Drawn as inline SVG at 1.6 times the text height, in the text's colour.
+  - **Elven and Dwarven are placeholders:** odd ASCII symbols (one per letter) until their scripts are designed.
+  - The real name still travels to the screens (the client draws the script from it); only the drawing hides it.
 - **Cast list while open (decided):** it does not dim or cover the stage beside it, so figures can still be dragged while it is open (the Scenes list still dims the
   stage). On a phone the Cast list is **about 60% of the width**, leaving part of the stage visible.
 - **Summoning:** the GM can summon or dismiss anyone; a player can summon or dismiss only their own
@@ -1909,6 +1924,9 @@ Added in 0.2.0 (all with the usual ack):
   `rel:arrow_delete` (the PC's player or the GM); `rel:changed` `{ pcId }` to those two.
 - `search` `{ q }` -> `{ results: [{ kind, id, name, characterId?, owner?, library? }] }`.
 - Settings gain `accent` (`#rrggbb`).
+
+Added in 0.2.11: `stage_summons.script` (`'regular' | 'human' | 'elven' | 'dwarven'`); `stage:summon` and `stage:update` take
+`script` (GM only; `bad_value` for anything else); every stage figure and battle token carries `script`.
 
 Added in 0.2.9: a pending Save (`save:ask`, `save:pending`, `save:list`) can be `kind: 'wound'` with `apply: null` and
 `wound: { part, kind, damage, result }`; `save:list` leaves out a Save whose character is gone.

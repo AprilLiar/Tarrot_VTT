@@ -1,3 +1,4 @@
+import { normalizeScript } from '../shared/scripts.js';
 import { parseCrop } from '../shared/crop.js';
 import { AppError } from './errors.js';
 import { membersOf } from '../shared/templates.js';
@@ -95,7 +96,8 @@ const TOKEN_SQL = `SELECT t.id, t.scene_id, t.character_id, t.temp_npc_id, t.pic
                           COALESCE(
                             (SELECT sp.image_id FROM stage_summons s JOIN pictures sp ON sp.id = s.picture_id WHERE s.scene_id = t.scene_id AND ${OWNS('s')} LIMIT 1),
                             (SELECT fp.image_id FROM pictures fp WHERE ${OWNS('fp')} ORDER BY fp.position, fp.id LIMIT 1)
-                          ) AS image_id
+                          ) AS image_id,
+                          (SELECT s.script FROM stage_summons s WHERE s.scene_id = t.scene_id AND ${OWNS('s')} LIMIT 1) AS script
                    FROM battle_tokens t
                    LEFT JOIN characters c ON c.id = t.character_id
                    LEFT JOIN temp_npcs tn ON tn.id = t.temp_npc_id`;
@@ -110,6 +112,8 @@ function toToken(r, targets) {
     ownerId,
     kind: isChar ? (r.ctype === 'pc' ? 'pc' : 'npc') : Number(r.tprop) === 1 ? 'prop' : 'npc',
     name: (isChar ? r.cname : r.tname) ?? '?',
+    // The race script of the character's figure on this scene's stage (shared/scripts.js): its token's name is shown in it too.
+    script: normalizeScript(r.script),
     size: isChar ? sheetSize(r.csheet) : clampSize(Number(r.tsize)),
     col: Number(r.col),
     row: Number(r.row),

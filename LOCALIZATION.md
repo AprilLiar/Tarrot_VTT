@@ -525,7 +525,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A double tap on a token opens the small sheet on phones again, and there it fills the screen but for a thin margin that closes it. | Двойное касание токена снова открывает малый лист на телефонах; там он занимает весь экран, кроме узкой полосы по краю, касание которой его закрывает. |
+| Names can be written in a race script: the GM picks Human (claw-scratched runes), Elven or Dwarven when summoning, and players see the name in that script on the stage and the battle token. | Имена можно писать письмом расы: мастер выбирает человеческое (руны, процарапанные когтем), эльфийское или гномье при призыве, и игроки видят имя этим письмом на сцене и на боевом токене. |
 
 ## Characters and roster (GM)
 
@@ -968,6 +968,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Summon: {name} | Вызвать: {name} |
 | Silhouette | Силуэт |
 | Shows only a black shape and the name ???, to reveal the character later. | Показывает только чёрный силуэт и имя ???, чтобы раскрыть персонажа позже. |
+| Name written in | Имя написано на |
+| Regular shows the name as typed. A race script hides it from the players until they can read it (you see the script and the real name). | «Обычный» показывает имя как оно введено. Письмо расы скрывает его от игроков, пока они не научатся его читать (вы видите письмо и настоящее имя). |
 | No pictures yet. Add one below. | Картинок пока нет. Добавьте ниже. |
 | No pictures yet. Add them on the character sheet. | Картинок пока нет. Добавьте их на листе персонажа. |
 | {n} characters | Персонажей: {n} |
@@ -1548,6 +1550,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | You can only summon your own character. | Вы можете вызвать только своего персонажа. |
 | Silhouette must be true or false. | Силуэт должен быть включён или выключен. |
 | Only the GM can make a silhouette. | Силуэт может сделать только ГМ. |
+| Only the GM can choose the script of a name. | Только мастер может выбрать письмо для имени. |
+| Unknown script. | Неизвестное письмо. |
 | You can only dismiss your own character. | Вы можете убрать только своего персонажа. |
 | Only the GM or the Display can change a figure. | Менять фигуру могут только мастер и экран стола. |
 | You can only move your own character. | Вы можете двигать только своего персонажа. |
@@ -1764,6 +1768,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Unknown skill. | Неизвестный навык. |
 | Unknown Combat Mastery. | Неизвестное боевое мастерство. |
 | Unknown roll type. | Неизвестный вид броска. |
+| Regular | Обычный |
+| Human | Человеческий |
+| Elven | Эльфийский |
+| Dwarven | Гномий |
 | Add at least one Base stone. | Добавьте хотя бы один камень-Сбор. |
 | Circle {n} needs exactly one Release stone. | В Круге {n} нужен ровно один камень-Форма. |
 | Add exactly one Release stone. | Добавьте ровно один камень-Форму. |
@@ -1939,6 +1947,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| A double tap on a token opens the small sheet on phones again, and there it fills the screen but for a thin margin that closes it. | Двойное касание токена снова открывает малый лист на телефонах; там он занимает весь экран, кроме узкой полосы по краю, касание которой его закрывает. |
 | A Save against every wound: Physical, or Mental against Psychic, Soul, Sound and Decay, at DC 10 + twice the HP the hit took; a pass leaves plain damage. | Спасбросок против каждой раны: физический, или ментальный против психического урона, урона души, звука и распада, со СЛ 10 + удвоенные ОЗ, отнятые ударом; при успехе остаётся обычный урон. |
 | Items have uses only when you switch them on, the small sheet has the Attack Presets and a Basic Actions panel, and a double click no longer selects text. | У предметов есть использования, только если их включить, на малом листе есть пресеты атак и панель базовых действий, а двойной щелчок больше не выделяет текст. |
 | Healing on the body: healed points are placed on hurt parts from a popup, wounds close when their damage is healed, HP held by max-HP wounds flows back, and the combat card shows the body. | Лечение тела: вылеченные очки распределяются по раненым частям во всплывающем окне, раны закрываются, когда их урон вылечен, ОЗ, удержанные ранами, уменьшающими максимум ОЗ, возвращаются, а боевая карточка показывает тело. |

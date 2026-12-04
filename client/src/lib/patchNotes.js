@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.10',
-  note: T('A double tap on a token opens the small sheet on phones again, and there it fills the screen but for a thin margin that closes it.'),
+  version: '0.2.11',
+  note: T('Names can be written in a race script: the GM picks Human (claw-scratched runes), Elven or Dwarven when summoning, and players see the name in that script on the stage and the battle token.'),
 };

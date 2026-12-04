@@ -1,3 +1,4 @@
+import { SCRIPTS, SCRIPT_LABELS } from '../../../../shared/scripts.js';
 import { useEffect, useRef, useState } from 'react';
 import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
@@ -487,12 +488,14 @@ function SummonDialog({ owner, name, onClose }) {
   const key = temp ? { tempNpcId: owner.id } : { characterId: owner.id };
   const pictures = usePictures(key);
   const [silhouette, setSilhouette] = useState(false);
+  // The script the name is shown in (shared/scripts.js): Regular every time the dialog opens, like the Silhouette switch.
+  const [script, setScript] = useState('regular');
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
   const onStage = stage.summons.find((s) => s.ownerKind === owner.kind && s.ownerId === owner.id);
 
   async function choose(p) {
-    const r = onStage ? await call('stage:update', { id: onStage.id, pictureId: p.id, silhouette }) : await call('stage:summon', { ...key, pictureId: p.id, silhouette });
+    const r = onStage ? await call('stage:update', { id: onStage.id, pictureId: p.id, silhouette, script }) : await call('stage:summon', { ...key, pictureId: p.id, silhouette, script });
     if (!r.ok) toast(r.error);
     onClose();
   }
@@ -517,6 +520,17 @@ function SummonDialog({ owner, name, onClose }) {
             {t('Silhouette')}
             <span className="block text-xs opacity-60">{t('Shows only a black shape and the name ???, to reveal the character later.')}</span>
           </span>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          {t('Name written in')}
+          <select className="min-h-11 rounded-lg border border-white/20 bg-black/30 px-2 text-base" data-testid="script-select" value={script} onChange={(e) => setScript(e.target.value)}>
+            {SCRIPTS.map((sc) => (
+              <option key={sc} value={sc}>
+                {t(SCRIPT_LABELS[sc])}
+              </option>
+            ))}
+          </select>
+          <span className="text-xs opacity-60">{t('Regular shows the name as typed. A race script hides it from the players until they can read it (you see the script and the real name).')}</span>
         </label>
         <div>
           <div className="mb-1 text-sm opacity-70">{t('Choose a picture')}</div>

@@ -351,3 +351,32 @@ test('a scene picture keeps its resolution (WebP), shows with Best Fit unless ch
   await gm.getByTestId('mode-scene').click();
   await ctx.close();
 });
+
+test('a name in a race script: the Display sees the Human glyphs, the GM the glyphs and "(name)"; Regular shows the name again', async ({ browser }) => {
+  const { gm, name, ctx } = await start(browser, { pictures: 1 });
+  const tv = await open(await desktop(browser), 'pick-display');
+  await castRow(gm, name).getByTestId('summon-cast').click();
+  await expect(gm.getByTestId('script-select')).toHaveValue('regular');
+  await gm.getByTestId('script-select').selectOption('human');
+  await gm.getByTestId('summon-pick').first().click();
+  const plaque = gm.getByTestId('stage-figure').getByTestId('name-plaque');
+  await expect(plaque.getByTestId('script-glyphs').locator('svg')).toHaveCount([...name].length);
+  await expect(plaque.getByTestId('script-real-name')).toHaveText(`(${name})`);
+  const shown = tv.getByTestId('stage-figure').getByTestId('script-name');
+  await expect(shown).toHaveAttribute('data-script', 'human');
+  await expect(shown.locator('svg')).toHaveCount([...name].length);
+  await expect(tv.getByTestId('stage-figure').getByTestId('name-plaque')).not.toContainText(name);
+  await expect(tv.getByTestId('script-real-name')).toHaveCount(0);
+
+  // Elven (a placeholder): odd symbols; Regular: the name again. The dropdown starts on Regular every time.
+  await castRow(gm, name).getByTestId('summon-cast').click();
+  await expect(gm.getByTestId('script-select')).toHaveValue('regular');
+  await gm.getByTestId('script-select').selectOption('elven');
+  await gm.getByTestId('summon-pick').first().click();
+  await expect(tv.getByTestId('stage-figure').getByTestId('script-name')).toHaveAttribute('data-script', 'elven');
+  await expect(plaque.getByTestId('script-real-name')).toHaveText(`(${name})`);
+  await castRow(gm, name).getByTestId('summon-cast').click();
+  await gm.getByTestId('summon-pick').first().click();
+  await expect(tv.getByTestId('stage-figure').getByTestId('name-plaque')).toHaveText(name);
+  await ctx.close();
+});

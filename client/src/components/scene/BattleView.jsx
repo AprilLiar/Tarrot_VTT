@@ -1,3 +1,4 @@
+import { ScriptName } from '../names/ScriptName.jsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
@@ -820,7 +821,7 @@ export default function BattleView() {
                   className="pointer-events-none absolute left-1/2 top-full mt-px -translate-x-1/2 whitespace-nowrap rounded bg-black/70 px-1 text-white"
                   style={{ fontSize: `calc(var(--map-w) * ${unit * 0.32})` }}
                 >
-                  <span>{tk.name}</span>
+                  <ScriptName name={tk.name} script={tk.script} />
                   {tk.tarot && tk.ownerKind === 'character' && <TarotStar characterId={tk.ownerId} />}
                 </div>
               </div>

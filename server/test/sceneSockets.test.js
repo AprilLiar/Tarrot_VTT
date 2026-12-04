@@ -700,3 +700,22 @@ describe('copying a scene', () => {
     expect((await fetch(`${base}/api/images/${b.imageId}`)).status).toBe(200);
   });
 });
+
+describe('Race scripts', () => {
+  it('a figure name can be in a race script: every screen gets the script with the name, only the GM sets it, the token follows', async () => {
+    const g = await gm();
+    await setup(g);
+    const aria = await pcWithPicture(g, 'Aria');
+    const orc = await npcWithPicture(g, 'Ивар');
+    const p = await player(aria.id);
+    const on = (await g.call('stage:summon', { characterId: orc.id, script: 'human' })).id;
+    expect((await g.call('stage:get')).stage.summons[0]).toMatchObject({ name: 'Ивар', script: 'human' });
+    expect((await p.call('stage:get')).stage.summons[0]).toMatchObject({ script: 'human' });
+    expect(await p.call('stage:summon', { characterId: aria.id, script: 'human' })).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(await g.call('stage:update', { id: on, script: 'klingon' })).toMatchObject({ ok: false, code: 'bad_value' });
+    expect((await g.call('stage:update', { id: on, script: 'elven' })).ok).toBe(true);
+    expect((await g.call('stage:get')).stage.summons[0].script).toBe('elven');
+    expect((await g.call('stage:update', { id: on, script: 'regular' })).ok).toBe(true);
+    expect((await g.call('stage:get')).stage.summons[0].script).toBe('regular');
+  });
+});
