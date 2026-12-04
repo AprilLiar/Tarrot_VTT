@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { SectionHeading } from '../Heading.jsx';
 import { call, useApp } from '../../AppContext.jsx';
 import { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
@@ -97,8 +98,7 @@ function Stones({ s }) {
   const t = useT();
   return (
     <section aria-label={t('Spell Stones')}>
-      <h3 className={heading}>{t('Spell Stones')}</h3>
-      <p className="mb-2 text-xs opacity-50">{t('How many of each Spell Stone this character has. Crafting a spell spends them; drafting does not.')}</p>
+      <SectionHeading as="h3" hint={t('How many of each Spell Stone this character has. Crafting a spell spends them; drafting does not.')}>{t('Spell Stones')}</SectionHeading>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
         {KINDS.flatMap((kind) => STONES.filter((x) => x.kind === kind)).map((x) => (
           <div key={x.sign} className={`${card} flex flex-col items-center gap-1 p-2`} data-testid={`stone-${x.sign}`}>
@@ -283,8 +283,7 @@ function Editor({ s, work, setWork }) {
 
       <Lockable id="fine_tuning">
       <section aria-label={t('Spell Fine Tuning')} className={card}>
-        <h3 className={heading}>{t('Spell Fine Tuning')}</h3>
-        <p className="mb-2 text-xs opacity-50">{circles > 1 ? t('One row of runes for each Circle. Tap a row to type its runes, one after another, left to right.') : t('Type the runes of the spell one after another, left to right.')}</p>
+        <SectionHeading as="h3" hint={circles > 1 ? t('One row of runes for each Circle. Tap a row to type its runes, one after another, left to right.') : t('Type the runes of the spell one after another, left to right.')}>{t('Spell Fine Tuning')}</SectionHeading>
         {circles > 1 && (
           <div className="mb-2 flex flex-col gap-1" data-testid="rune-rows">
             {rows.map((row, i) => (

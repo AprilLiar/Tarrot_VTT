@@ -66,6 +66,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Written by {name}. Only its author or the GM can change it. | Автор: {name}. Изменить её может только автор или мастер. |
 | Edit note | Изменить заметку |
 | New note | Новая заметка |
+| Help | Помощь |
 | Use Help Dice? | Использовать кубики помощи? |
 | Tap a die to add it to this roll, tap it again to put it back. A die you use is gone afterwards. | Коснитесь кубика, чтобы добавить его к этому броску, и коснитесь ещё раз, чтобы вернуть. Использованный кубик исчезает. |
 | Proceed with {n} | Продолжить ({n}) |
@@ -86,6 +87,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | No characters yet. Ask the GM to create one. | Персонажей пока нет. Попросите мастера создать персонажа. |
 | PC | Игрок |
 | NPC | НПС |
+| Show | Показать |
 | A wound on the {part} | Рана: {part} |
 | Saves waiting: {n} | Ожидают спасброски: {n} |
 | Save for {name} | Спасбросок: {name} |
@@ -143,6 +145,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {from} wants to give you {item}. | {from} хочет отдать вам предмет: {item}. |
 | Decline | Отказаться |
 | Accept | Принять |
+| Loading... | Загрузка... |
+| Loading sheet... | Загрузка листа... |
 | Duration | Длительность |
 | Difficulty Class | Класс сложности |
 | 8 + Experience Modifier + Prime | 8 + модификатор опыта + основная характеристика |
@@ -172,14 +176,14 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Not held | Не в руке |
 | Enhancements | Усиления |
 | New Enhancement | Новое усиление |
-| Targets | Цели |
 | Delete Enhancement | Удалить усиление |
 | Delete {name}? This cannot be undone. | Удалить: {name}? Это нельзя отменить. |
 | Attacks need a Battle map. | Для атаки нужна карта боя. |
-| Select a target first (in General). | Сначала выберите цель (во вкладке «Общее»). |
+| Select a target first (Targets, above Done). | Сначала выберите цель («Цели», над «Готово»). |
 | Not enough AP: this attack costs {cost} and you have {have}. | Не хватает ОД: атака стоит {cost}, а у вас {have}. |
 | The custom modifier must be a whole number from -99 to 99. | Свой модификатор должен быть целым числом от -99 до 99. |
 | Stance: {name} | Стойка: {name} |
+| Targets | Цели |
 | Nothing chosen | Ничего не выбрано |
 | {n} AP | {n} ОД |
 | Options | Настройки |
@@ -289,7 +293,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | No Tarot Cards yet. | Карт Таро пока нет. |
 | Hidden | Скрыт |
 | Hide this card from the other players | Скрыть эту карту от остальных игроков |
-| Show | Показать |
 | Hide | Скрыть |
 | Transfer | Передать |
 | Add Tarot Card | Добавить карту Таро |
@@ -332,7 +335,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Defence it is rolled against | Защита, против которой бросок |
 | vs Physical Defence | против физической защиты |
 | vs Mental Defence | против ментальной защиты |
-| Loading... | Загрузка... |
 | Variations: {n} | Вариаций: {n} |
 | Edit vibe | Изменить описание знака |
 | You have not seen this Stance yet. | Вы ещё не видели эту Стойку. |
@@ -528,7 +530,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A pop-out button on the portrait of every sheet opens it in a window of its own, and a dropped token no longer jumps back before it moves. | Кнопка на портрете каждого листа открывает его в отдельном окне, а отпущенный токен больше не отскакивает назад перед перемещением. |
+| A pass over the interface: a section rail on the phone sheet, a foldable map tool bar, targets beside Done, a roster grid with search, (i) help, loading placeholders and clearer hover, focus and touch targets. | Доработка интерфейса: панель разделов на листе в телефоне, сворачиваемая панель инструментов карты, цели рядом с «Готово», сетка персонажей с поиском, подсказки (i), заглушки при загрузке и более заметные наведение, фокус и зоны нажатия. |
 
 ## Characters and roster (GM)
 
@@ -556,7 +558,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Loading roster... | Загрузка списка... |
 | Add character | Добавить персонажа |
 | Add subfolder | Добавить подпапку |
+| Search characters | Поиск персонажей |
+| All | Все |
+| PCs | Игроки |
+| NPCs | НПС |
 | Nothing here yet. Create your first character. | Здесь пока пусто. Создайте первого персонажа. |
+| No character matches. | Никто не подходит. |
 | (top level) | (верхний уровень) |
 
 ## Character sheet
@@ -598,7 +605,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Yes | Да |
 | Height (Spaces in the air, shown above the token) | Высота (клеток над землёй, показывается над фишкой) |
 | Combat card | Боевая карточка |
-| Loading sheet... | Загрузка листа... |
 | Full sheet | Полный лист |
 | Current HP | Текущие ОЗ |
 | +{n} held by wounds | +{n} удержано ранами |
@@ -651,6 +657,15 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Rest Points to spend (1 RP heals 1 HP) | Сколько очков отдыха потратить (1 ОО лечит 1 ОЗ) |
 | Heals {n} HP; 1 Rest Point comes back at the end of the Long Rest. | Лечит {n} ОЗ; в конце долгого отдыха возвращается 1 очко отдыха. |
 | Heals {n} HP. | Лечит {n} ОЗ. |
+| Vitals | Показатели |
+| Combat Masteries | Боевые мастерства |
+| Stats | Характеристики |
+| Skills | Навыки |
+| Features | Особенности |
+| Inventory | Инвентарь |
+| Defences | Защита |
+| Appearance | Внешность |
+| Jump to a section | Перейти к разделу |
 | Consumption | Поглощение |
 | Resistance ({n}) | Сопротивление ({n}) |
 | Resistance (Half) | Сопротивление (половина) |
@@ -676,7 +691,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Edit feature | Изменить особенность |
 | New feature | Новая особенность |
 | Delete feature | Удалить особенность |
-| Features | Особенности |
 | Add feature | Добавить особенность |
 | Edit item | Изменить предмет |
 | New item | Новый предмет |
@@ -702,13 +716,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | State | Состояние |
 | (none) | (нет) |
 | Delete item | Удалить предмет |
-| Inventory | Инвентарь |
 | Add item | Добавить предмет |
 | With Effects: {n} | С эффектами: {n} |
 | Back to roster | Назад к списку |
 | View | Вид |
 | Relations | Связи |
-| Vitals | Показатели |
 | Action Points | Очки действий |
 | Minion | Приспешник |
 | Hit Points | Очки здоровья |
@@ -719,13 +731,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Movement (squares per AP) | Движение (клеток за ОД) |
 | Size (token) | Размер (фишка) |
 | Experience Modifier | Модификатор опыта |
-| Stats | Характеристики |
 | On a phone, tapping opens the roll options. With a mouse, click rolls at once and right-click opens the options. Statuses apply automatically. | На телефоне нажатие открывает параметры броска. С мышью щелчок бросает сразу, а правый щелчок открывает параметры. Состояния применяются автоматически. |
 | {name} value | Значение: {name} |
 | Defence | Защита |
-| Combat Masteries | Боевые мастерства |
 | Tap a name to roll: d20 + the Mastery + your Experience Modifier. | Нажмите на название, чтобы бросить: d20 + мастерство + ваш модификатор опыта. |
-| Skills | Навыки |
 | + Mastery {tier} | + мастерство {tier} |
 | {name} Mastery tier | Уровень мастерства: {name} |
 | Pictures | Картинки |
@@ -830,6 +839,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Draw | Рисовать |
+| Ping | Метка |
+| Ruler | Линейка |
+| Erase | Стереть |
 | Take one off | Снять одну |
 | Token Settings: {name} | Настройки фишки: {name} |
 | The token shows the custom token set on the sheet, or the head of the picture the character has on the scene. | Фишка показывает свою фишку с листа персонажа или голову картинки, с которой персонаж стоит на сцене. |
@@ -856,10 +869,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {n} squares | клеток: {n} |
 | Zoom out | Отдалить |
 | Zoom in | Приблизить |
-| Draw | Рисовать |
-| Ping | Метка |
-| Ruler | Линейка |
-| Erase | Стереть |
+| Fold the tools | Свернуть инструменты |
+| Map tools | Инструменты карты |
+| Tools | Инструменты |
 | Grid on | Сетка: вкл. |
 | Grid off | Сетка: выкл. |
 | Set grid | Настроить сетку |
@@ -1693,7 +1705,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Spend 1 AP: Opportunity Attacks against you have Disadvantage until the start of your next turn. | Потратьте 1 ОД: атаки по возможности против вас совершаются с помехой до начала вашего следующего хода. |
 | Spend 2 AP: you are immune to Opportunity Attacks until the start of your next turn. | Потратьте 2 ОД: вы неуязвимы для атак по возможности до начала вашего следующего хода. |
 | Spend 1 AP to hide from creatures that cannot see you. Roll against their Awareness; on a success you become Hidden (add the status). | Потратьте 1 ОД, чтобы скрыться от существ, которые вас не видят. Бросьте против их Внимательности; при успехе вы Скрыты (добавьте состояние). |
-| Help | Помощь |
 | Spend 1 AP to give another creature a d8 Help Die until the start of your next turn. Select the creature first. | Потратьте 1 ОД, чтобы дать другому существу кубик помощи d8 до начала вашего следующего хода. Сначала выберите существо. |
 | Object | Предмет |
 | Spend 1 AP to drink or give a potion, work a lock or a mechanism, or hand an item to another creature. | Потратьте 1 ОД, чтобы выпить или дать зелье, открыть замок или механизм либо передать предмет другому существу. |
@@ -1953,6 +1964,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| A pop-out button on the portrait of every sheet opens it in a window of its own, and a dropped token no longer jumps back before it moves. | Кнопка на портрете каждого листа открывает его в отдельном окне, а отпущенный токен больше не отскакивает назад перед перемещением. |
+| Select a target first (in General). | Сначала выберите цель (во вкладке «Общее»). |
 | Targeting from the map with right click and T, coloured target markers for every user, your own colour in Settings and the chat, targets on the small sheet, and centred numbers on the bars. | Выбор целей на карте правой кнопкой и клавишей T, цветные метки целей для каждого пользователя, свой цвет в настройках и в чате, цели на малом листе и выровненные числа на полосах. |
 | Pop out the character sheet (a new tab) | Открыть лист персонажа отдельно (новая вкладка) |
 | The body figure is now the puppet picture itself, with its six parts traced over it. | Фигура тела теперь — сама картинка куклы, на которой обведены шесть частей тела. |

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ListSkeleton } from '../components/Skeleton.jsx';
 import { socket } from '../socket.js';
 import { call, useApp } from '../AppContext.jsx';
 import { btn, btnDanger, btnPrimary, input } from '../components/Dialog.jsx';
@@ -329,7 +330,7 @@ export function MusicPanel({ onClose }) {
               {t('Create')}
             </button>
           </form>
-          {playlists === null && <p className="text-sm opacity-60">{t('Loading...')}</p>}
+          {playlists === null && <ListSkeleton rows={3} />}
           {playlists?.length === 0 && <p className="text-sm opacity-60">{t('No playlists yet.')}</p>}
           {playlists?.map((p) => (
             <PlaylistCard key={p.id} playlist={p} music={music} />

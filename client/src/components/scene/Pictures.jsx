@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { ListSkeleton } from '../Skeleton.jsx';
 import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnPrimary, input } from '../Dialog.jsx';
@@ -70,7 +71,7 @@ export function PicturesManager({ owner, portrait }) {
 
   return (
     <div data-testid="pictures">
-      {pictures === null && <p className="text-sm opacity-60">{t('Loading...')}</p>}
+      {pictures === null && <ListSkeleton rows={3} />}
       {pictures?.length === 0 && <p className="text-sm opacity-60">{t('No pictures yet. Add one to use this character on a scene.')}</p>}
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         {pictures?.map((p) => (

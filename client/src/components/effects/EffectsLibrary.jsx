@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SectionHeading } from '../Heading.jsx';
 import { btn, btnDanger, btnPrimary } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { call } from '../../AppContext.jsx';
@@ -24,10 +25,7 @@ export function EffectsLibrary({ s = null }) {
   };
   return (
     <section aria-label={s ? t('Effects') : t('Effects for everyone')}>
-      <h3 className={heading}>{s ? t('Effects') : t('Effects for everyone')}</h3>
-      <p className="mb-2 text-xs opacity-50">
-        {s ? t('Effects are modifiers a character has for a while. Put one on this character here; Basic Actions, Enhancements, Stances and weapons can put them on too.') : t('These are available to every PC and NPC. To make one for a single character, open its own Arcane tab.')}
-      </p>
+      <SectionHeading as="h3" hint={s ? t('Effects are modifiers a character has for a while. Put one on this character here; Basic Actions, Enhancements, Stances and weapons can put them on too.') : t('These are available to every PC and NPC. To make one for a single character, open its own Arcane tab.')}>{s ? t('Effects') : t('Effects for everyone')}</SectionHeading>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((e) => (
           <div key={e.id} className={card} data-testid="effect-card" data-name={e.name} data-origin={e.origin}>

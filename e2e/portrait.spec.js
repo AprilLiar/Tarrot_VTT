@@ -101,8 +101,8 @@ test('Portrait: big at the start of the sheet, shown in the roster and the picke
   await expect(thumb).toBeVisible();
   await expect(thumb.locator('img')).toHaveAttribute('data-crop', 'custom');
   const small = await thumb.boundingBox();
-  expect(small.width).toBeLessThanOrEqual(44);
-  expect(small.height).toBeLessThanOrEqual(44);
+  expect(small.width).toBeLessThanOrEqual(52);
+  expect(small.height).toBeLessThanOrEqual(52);
   await expect(rosterPortrait(npc)).toHaveCount(0);
 
   // An NPC has a Portrait too.

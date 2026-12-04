@@ -1,4 +1,6 @@
 import { isPopout } from '../scene/PopOut.jsx';
+import { SectionHeading } from '../Heading.jsx';
+import { SheetSkeleton } from '../Skeleton.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { call, useApp } from '../../AppContext.jsx';
@@ -26,6 +28,7 @@ import { OxBar } from './OxBar.jsx';
 import { BodySection } from '../body/BodySection.jsx';
 import { RestBar } from './RestBar.jsx';
 import { useFocusRequest } from '../../lib/searchFocus.js';
+import { RailAnchor, SectionRail } from './SectionRail.jsx';
 
 const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
 // A small block of the vitals: tight, so more of the sheet fits on the screen.
@@ -64,7 +67,7 @@ export default function SheetPage({ characterId }) {
   const { data, error, set, list, roll, helpPrompt } = useSheet(characterId);
 
   if (error) return <p className="p-4 text-red-400">{error}</p>;
-  if (!data) return <p className="p-4 text-sm opacity-70">{t('Loading sheet...')}</p>;
+  if (!data) return <SheetSkeleton />;
 
   const { character, sheet } = data;
   const s = { sheet, character, set, list, roll, characterId };
@@ -79,7 +82,10 @@ export default function SheetPage({ characterId }) {
       {/* One header row: who, and the Sheet | Arcane switch. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         {identity.role === 'gm' && !isPopout() && (
-          <Link to="/" className="text-sm text-violet-300 underline">
+          <Link to="/" className="flex min-h-10 items-center gap-1 rounded-lg bg-white/10 pl-2 pr-3 text-sm active:bg-white/20" data-testid="back-to-roster">
+            <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden="true">
+              <path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
             {t('Back to roster')}
           </Link>
         )}
@@ -99,17 +105,19 @@ export default function SheetPage({ characterId }) {
       {view === 'relations' && character.type === 'pc' ? (
         <Relations pcId={s.characterId} />
       ) : view === 'arcane' ? (
-        <div className="pb-24">
+        <div style={{ paddingBottom: 'calc(var(--footer-h, 6rem) + 1.5rem)' }}>
           <ArcanePage s={s} draft={draft} setDraft={setDraft} />
         </div>
       ) : (
         <>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start" data-testid="sheet-columns">
+      <SectionRail />
+      <div className="grid gap-3 pr-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:pr-0" data-testid="sheet-columns">
         <div className="flex min-w-0 flex-col gap-3">
+          <RailAnchor id="vitals" />
           <PortraitSection s={s} />
           <section className="grid grid-cols-2 gap-2" aria-label={t('Vitals')}>
             <div className={`${tile} col-span-2`}>
-              <div className="text-xs opacity-60">{t('Action Points')}</div>
+              <div className="text-xs opacity-70">{t('Action Points')}</div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <ApCubes current={sheet.ap.current} max={apMax} onChange={(n) => set('ap.current', n)} testId="ap-current" />
                 {character.type === 'npc' && (
@@ -121,7 +129,7 @@ export default function SheetPage({ characterId }) {
               </div>
             </div>
             <div className={`${tile} col-span-2`} data-testid="hp-block">
-              <div className="text-xs opacity-60">{t('Hit Points')}</div>
+              <div className="text-xs opacity-70">{t('Hit Points')}</div>
               {/* The red HP bar with the numbers over it, and the faint blue Temp HP bar beside it, half as wide. */}
               {/* HP, Rest Points and Blood Oxidization, each with a square for its button on the right (HP has none yet). */}
               <div className="mt-1 grid grid-cols-[2fr_1fr_2.25rem] gap-2">
@@ -155,7 +163,7 @@ export default function SheetPage({ characterId }) {
                 <div className="relative h-11 overflow-hidden rounded-lg bg-sky-950/40" data-testid="temp-bar" data-active={sheet.hp.temp > 0 ? 'true' : 'false'} title={t('Temp HP: takes damage before HP. It does not stack.')}>
                   {sheet.hp.temp > 0 && <div className="absolute inset-0 bg-sky-400/30" />}
                   <div className="relative flex h-full flex-col items-center justify-center leading-none">
-                    <span className="text-[10px] uppercase tracking-wide opacity-60">{t('Temp HP')}</span>
+                    <span className="text-[11px] opacity-70">{t('Temp HP')}</span>
                     <div className="w-14 text-lg font-semibold">
                       <NumField label={t('Temp HP')} testId="temp-hp" value={sheet.hp.temp} min={0} max={9999} onCommit={(n) => set('hp.temp', n)} className="text-lg" />
                     </div>
@@ -169,7 +177,7 @@ export default function SheetPage({ characterId }) {
             </div>
             <div className={`${tile} relative overflow-hidden`}>
               <ShieldIcon />
-              <div className="relative text-xs opacity-60">{t('Physical Defence')}</div>
+              <div className="relative text-xs opacity-70">{t('Physical Defence')}</div>
               <div className="relative w-16 text-2xl">
                 <NumField label={t('Physical Defence')} value={sheet.defence.physical} min={0} max={99} onCommit={(n) => set('defence.physical', n)} />
               </div>
@@ -177,7 +185,7 @@ export default function SheetPage({ characterId }) {
             </div>
             <div className={`${tile} relative overflow-hidden`}>
               <BrainIcon />
-              <div className="relative text-xs opacity-60">{t('Mental Defence')}</div>
+              <div className="relative text-xs opacity-70">{t('Mental Defence')}</div>
               <div className="relative w-16 text-2xl">
                 <NumField label={t('Mental Defence')} value={sheet.defence.mental} min={0} max={99} onCommit={(n) => set('defence.mental', n)} />
               </div>
@@ -185,7 +193,7 @@ export default function SheetPage({ characterId }) {
             </div>
             <div className={`${tile} relative overflow-hidden`}>
               <MovementIcon />
-              <div className="relative text-xs opacity-60">{t('Movement (squares per AP)')}</div>
+              <div className="relative text-xs opacity-70">{t('Movement (squares per AP)')}</div>
               <div className="relative w-16 text-xl">
                 <NumField label={t('Movement')} testId="movement-value" value={sheet.movement} min={0} max={D.MOVEMENT_MAX} onCommit={(n) => set('movement', n)} />
               </div>
@@ -193,7 +201,7 @@ export default function SheetPage({ characterId }) {
             </div>
             <div className={`${tile} relative overflow-hidden`}>
               <SizeIcon />
-              <div className="relative text-xs opacity-60">{t('Size (token)')}</div>
+              <div className="relative text-xs opacity-70">{t('Size (token)')}</div>
               <select
                 aria-label={t('Size')}
                 data-testid="size-select"
@@ -210,14 +218,16 @@ export default function SheetPage({ characterId }) {
             </div>
             <div className={`${tile} relative overflow-hidden`}>
               <ExperienceIcon />
-              <div className="relative text-xs opacity-60">{t('Experience Modifier')}</div>
+              <div className="relative text-xs opacity-70">{t('Experience Modifier')}</div>
               <div className="relative w-16 text-xl">
                 <NumField label={t('Experience Modifier')} testId="experience-value" value={sheet.experience} min={D.EXPERIENCE_MIN} max={D.EXPERIENCE_MAX} onCommit={(n) => set('experience', n)} />
               </div>
             </div>
             <SheetHeight characterId={characterId} />
           </section>
+          <RailAnchor id="masteries" />
           <Masteries s={s} />
+          <RailAnchor id="attacks" />
           <BattleRemote s={s} onAttack={() => setView('arcane')} />
           <AttackPresets
             s={s}
@@ -229,18 +239,26 @@ export default function SheetPage({ characterId }) {
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
+          <RailAnchor id="stats" />
           <Stats s={s} />
+          <RailAnchor id="skills" />
           <Skills s={s} />
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
+          <RailAnchor id="features" />
           <Features s={s} />
+          <RailAnchor id="body" />
           <BodySection s={s} />
+          <RailAnchor id="inventory" />
           <Inventory s={s} />
+          <RailAnchor id="defences" />
           <Resistances s={s} />
           <Statuses s={s} />
           <ActiveEffects s={s} />
+          <RailAnchor id="counters" />
           <Counters s={s} />
+          <RailAnchor id="appearance" />
           <StageSection s={s} />
           <PicturesSection s={s} />
           <TokenSection s={s} />
@@ -258,8 +276,7 @@ function Stats({ s }) {
   const { sheet, set, roll } = s;
   return (
     <section aria-label={t('Stats')}>
-      <h2 className={heading}>{t('Stats')}</h2>
-      <p className="mb-2 text-xs opacity-50">{t('On a phone, tapping opens the roll options. With a mouse, click rolls at once and right-click opens the options. Statuses apply automatically.')}</p>
+      <SectionHeading as="h2" hint={t('On a phone, tapping opens the roll options. With a mouse, click rolls at once and right-click opens the options. Statuses apply automatically.')}>{t('Stats')}</SectionHeading>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {D.STATS.map((stat) => {
           const hasSave = D.SAVE_STATS.includes(stat);
@@ -370,8 +387,7 @@ function Masteries({ s }) {
   );
   return (
     <section aria-label={t('Combat Masteries')}>
-      <h2 className={heading}>{t('Combat Masteries')}</h2>
-      <p className="mb-2 text-xs opacity-50">{t('Tap a name to roll: d20 + the Mastery + your Experience Modifier.')}</p>
+      <SectionHeading as="h2" hint={t('Tap a name to roll: d20 + the Mastery + your Experience Modifier.')}>{t('Combat Masteries')}</SectionHeading>
       <div className="grid grid-cols-3 gap-3 px-1 pb-2">
         {box('magic')}
         {box('stances')}

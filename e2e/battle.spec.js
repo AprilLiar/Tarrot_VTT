@@ -2,6 +2,16 @@
 import { test, expect } from '@playwright/test';
 import { addPicturesOnSheet, placeTokenAt } from './helpers.js';
 
+// On a phone the map tool bar is folded into one button: unfold it first when it is folded.
+async function openTools(page) {
+  const fold = page.getByTestId('tools-fold');
+  if ((await fold.count()) && (await fold.getAttribute('aria-expanded')) !== 'true') await fold.click();
+}
+async function pickTool(page, id) {
+  await openTools(page);
+  await page.getByTestId(`tool-${id}`).click();
+}
+
 const uid = () => Math.random().toString(36).slice(2, 8);
 
 const desktop = (browser) => browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -64,6 +74,7 @@ async function battleScene(gm, name) {
   await gm.getByRole('button', { name: 'Upload' }).click();
   await expect(gm.getByRole('dialog')).toBeHidden();
   await expect(gm.getByTestId('battle-map')).toBeVisible();
+  await openTools(gm);
   await gm.getByTestId('open-grid').click();
   // The size is in pixels of the picture: a tenth of its width makes a 10 x 5 grid on the 2:1 map.
   const natW = await gm.getByTestId('battle-background').evaluate((img) => img.naturalWidth);
@@ -317,20 +328,20 @@ test('tools: a static tool bar with options beside it; drawing, eraser, Clean, a
   // The tool bar itself never moves or changes size when a tool is picked; its options open beside it.
   const bar = () => tv.getByTestId('battle-tools').boundingBox();
   const before = await bar();
-  await tv.getByTestId('tool-draw').click();
+  await pickTool(tv, 'draw');
   await expect(tv.getByTestId('tool-options')).toBeVisible();
   const during = await bar();
   expect(during).toEqual(before);
   const options = await tv.getByTestId('tool-options').boundingBox();
   expect(options.x).toBeGreaterThanOrEqual(before.x + before.width);
-  await tv.getByTestId('tool-template').click();
+  await pickTool(tv, 'template');
   expect(await bar()).toEqual(before);
-  await tv.getByTestId('tool-ping').click();
+  await pickTool(tv, 'ping');
   await expect(tv.getByTestId('tool-options')).toHaveCount(0);
   expect(await bar()).toEqual(before);
 
   // Draw two lines. The eraser rubs a piece out of the second, which then becomes two drawings.
-  await tv.getByTestId('tool-draw').click();
+  await pickTool(tv, 'draw');
   await drag([0.2, 0.3], [0.4, 0.5]);
   await expect(gm.getByTestId('battle-drawing')).toHaveCount(1);
   await drag([0.55, 0.8], [0.95, 0.8]);
@@ -343,26 +354,26 @@ test('tools: a static tool bar with options beside it; drawing, eraser, Clean, a
   await expect(gm.getByTestId('battle-drawing')).toHaveCount(0);
 
   // Area: an Arc dragged to the right, then removed with the Erase tool by clicking it.
-  await tv.getByTestId('tool-template').click();
+  await pickTool(tv, 'template');
   await tv.getByTestId('template-shape').selectOption('arc');
   await tv.getByTestId('template-size').fill('4');
   await drag([0.5, 0.5], [0.7, 0.5]);
   await expect(gm.getByTestId('battle-template')).toHaveCount(1);
-  await tv.getByTestId('tool-erase').click();
+  await pickTool(tv, 'erase');
   await tv.mouse.click(...at(0.6, 0.5));
   await expect(gm.getByTestId('battle-template')).toHaveCount(0);
 
   // A drawing can be removed whole by clicking on it with Erase too, even a thin one.
-  await tv.getByTestId('tool-draw').click();
+  await pickTool(tv, 'draw');
   await tv.getByTestId('draw-mode-pen').click();
   await drag([0.2, 0.3], [0.4, 0.5]);
   await expect(gm.getByTestId('battle-drawing')).toHaveCount(1);
-  await tv.getByTestId('tool-erase').click();
+  await pickTool(tv, 'erase');
   await tv.mouse.click(...at(0.3, 0.4));
   await expect(gm.getByTestId('battle-drawing')).toHaveCount(0);
 
   // Areas have their own Clean.
-  await tv.getByTestId('tool-template').click();
+  await pickTool(tv, 'template');
   await tv.getByTestId('template-shape').selectOption('cone');
   await drag([0.5, 0.5], [0.7, 0.5]);
   await expect(gm.getByTestId('battle-template')).toHaveCount(1);
@@ -370,12 +381,12 @@ test('tools: a static tool bar with options beside it; drawing, eraser, Clean, a
   await expect(gm.getByTestId('battle-template')).toHaveCount(0);
 
   // Ping: a ring appears on the GM's screen
-  await tv.getByTestId('tool-ping').click();
+  await pickTool(tv, 'ping');
   await tv.mouse.click(...at(0.6, 0.6));
   await expect(gm.locator('circle.battle-ping')).toHaveCount(1);
 
   // Ruler: shows the distance in squares on the screen that measures
-  await tv.getByTestId('tool-ruler').click();
+  await pickTool(tv, 'ruler');
   await tv.mouse.move(...at(0.05, 0.1));
   await tv.mouse.down();
   await tv.mouse.move(...at(0.45, 0.1), { steps: 6 });
@@ -409,7 +420,7 @@ test('desktop players have the map tools (not the grid ones) and a pop-out butto
   await expect(tools.getByTestId('open-grid')).toHaveCount(0);
 
   // A player's ping reaches the GM.
-  await tools.getByTestId('tool-ping').click();
+  await pickTool(tools, 'ping');
   const map = await p.getByTestId('battle-map').boundingBox();
   await p.mouse.click(map.x + map.width / 2, map.y + map.height / 2);
   await expect(gm.locator('.battle-ping')).toHaveCount(1);
@@ -527,7 +538,8 @@ test('attacks: the player rolls, the GM confirms a card, and the target and the 
   // Attack opens the Arcane tab; the target is mirrored there. Precise Attack (1 AP) makes it a 2 AP attack.
   await p.getByTestId('attack-open').click();
   await expect(p.getByTestId('arcane')).toBeVisible();
-  await expect(p.getByTestId('target-option').filter({ hasText: npc })).toHaveAttribute('aria-pressed', 'true');
+  // The Arcane footer shows the same targets as the remote.
+  await expect(p.getByTestId('footer-targets')).toContainText(npc);
   await expect(p.getByTestId('arcane-chosen')).toHaveText('Unarmed Attack');
   await p.getByTestId('enhancement').filter({ hasText: 'Precise Attack' }).getByTestId('enh-plus').click();
   await expect(p.getByTestId('arcane-chosen')).toContainText('Precise Attack');
@@ -767,6 +779,7 @@ test('with the grid off tokens move freely and the Ruler measures a straight lin
   const rowOf = (page) => async () => Number(await token(page, pc).getAttribute('data-row'));
 
   // Grid off: the token stays exactly where it is dropped (its centre at 6.77 across and 3.4 down), for everybody.
+  await openTools(gm);
   await gm.getByTestId('toggle-grid').click();
   await expect(gm.getByTestId('battle-grid')).toHaveCount(0);
   await dragTo(6.77, 3.4);
@@ -775,7 +788,7 @@ test('with the grid off tokens move freely and the Ruler measures a straight lin
   expect(Number.isInteger(await colOf(gm)())).toBe(false);
 
   // The Ruler: the straight line, rounded (8.94 is 9; counting squares from square to square it would say 10).
-  await gm.getByTestId('tool-ruler').click();
+  await pickTool(gm, 'ruler');
   const [ax, ay] = at(1.2, 0.2);
   const [bx, by] = at(9.2, 4.2);
   await gm.mouse.move(ax, ay);
@@ -783,19 +796,20 @@ test('with the grid off tokens move freely and the Ruler measures a straight lin
   await gm.mouse.move(bx, by, { steps: 6 });
   await expect(gm.getByTestId('ruler-distance')).toHaveText('9 squares');
   await gm.mouse.up();
-  await gm.getByTestId('tool-select').click();
+  await pickTool(gm, 'select');
 
   // Grid on: the token keeps its free spot until it is moved; then it lands on a square, and the Ruler counts squares.
+  await openTools(gm);
   await gm.getByTestId('toggle-grid').click();
   await expect(gm.getByTestId('battle-grid')).toBeVisible();
   expect(await colOf(gm)()).toBeCloseTo(6.27, 1);
-  await gm.getByTestId('tool-ruler').click();
+  await pickTool(gm, 'ruler');
   await gm.mouse.move(ax, ay);
   await gm.mouse.down();
   await gm.mouse.move(bx, by, { steps: 6 });
   await expect(gm.getByTestId('ruler-distance')).toHaveText('10 squares');
   await gm.mouse.up();
-  await gm.getByTestId('tool-select').click();
+  await pickTool(gm, 'select');
   await dragTo(7.77, 3.4); // its centre one square on: 7.27 across and 2.9 down, which lands on square (7, 3)
   await expect(token(tv, pc)).toHaveAttribute('data-col', '7');
   await expect(token(tv, pc)).toHaveAttribute('data-row', '3');
@@ -885,7 +899,7 @@ test('areas: named, lit up while drawn, cancelled in the Deadzone, and picked as
     return [b.x + b.width / 2, b.y + b.height / 2];
   };
   const [ix, iy] = await centre(npc);
-  await gm.getByTestId('tool-template').click();
+  await pickTool(gm, 'template');
   await gm.getByTestId('template-shape').selectOption('circle');
   await gm.getByTestId('template-size').fill('1');
   // From Token is on and Include Self off: an area started on a token is made from it and leaves that token out.
@@ -955,7 +969,7 @@ test('areas From Token: locked to the token pressed on, its self is left out unl
     return [b.x + b.width / 2, b.y + b.height / 2];
   };
   const [ix, iy] = await centre(npc);
-  await gm.getByTestId('tool-template').click();
+  await pickTool(gm, 'template');
   await gm.getByTestId('template-shape').selectOption('circle');
   await gm.getByTestId('template-size').fill('3');
 
@@ -984,7 +998,7 @@ test('areas From Token: locked to the token pressed on, its self is left out unl
   await gm.mouse.up();
   const named = gm.getByTestId('battle-template-name').last();
   const before = await named.boundingBox();
-  await gm.getByTestId('tool-select').click();
+  await pickTool(gm, 'select');
   const [nx, ny] = await centre(npc);
   const step = (await token(gm, npc).boundingBox()).width;
   await gm.mouse.move(nx, ny);
@@ -1116,7 +1130,7 @@ test('areas: Move drags an area, and Ctrl or Shift with the mouse wheel turns th
   await battleScene(gm, `Spin-${uid()}`);
   const map = await gm.getByTestId('battle-map').boundingBox();
   const at = (fx, fy) => [map.x + fx * map.width, map.y + fy * map.height];
-  await gm.getByTestId('tool-template').click();
+  await pickTool(gm, 'template');
   await gm.getByTestId('template-shape').selectOption('circle');
   await gm.getByTestId('template-size').fill('1');
   await gm.mouse.move(...at(0.3, 0.5));
@@ -1186,7 +1200,7 @@ test('the Area size has arrows to the right of the field', async ({ browser }) =
   const gmCtx = await desktop(browser);
   const gm = await open(gmCtx, 'pick-gm');
   await battleScene(gm, `Arrows-${uid()}`);
-  await gm.getByTestId('tool-template').click();
+  await pickTool(gm, 'template');
   const field = gm.getByTestId('template-size');
   await expect(field).toHaveValue('4');
   await gm.getByTestId('template-size-up').click();
@@ -1282,16 +1296,19 @@ test('the grid: pixels, Ctrl + wheel, past the picture, and shown or hidden for 
   await expect(tv.getByTestId('battle-grid')).toBeVisible();
 
   // Turning the grid off is saved for the scene: the Display follows, and so does a page that is opened later.
+  await openTools(gm);
   await gm.getByTestId('toggle-grid').click();
   await expect(gm.getByTestId('battle-grid')).toHaveCount(0);
   await expect(tv.getByTestId('battle-grid')).toHaveCount(0);
   await tv.reload();
   await expect(tv.getByTestId('battle-map')).toBeVisible();
   await expect(tv.getByTestId('battle-grid')).toHaveCount(0);
+  await openTools(tv);
   await tv.getByTestId('toggle-grid').click(); // the Display may switch it back on
   await expect(gm.getByTestId('battle-grid')).toBeVisible();
 
   // Size in pixels: the buttons and Ctrl + wheel change it by 1, and the squares are counted again.
+  await openTools(gm);
   await gm.getByTestId('open-grid').click();
   const size = Number(await gm.getByTestId('grid-cell').inputValue());
   await gm.getByTestId('grid-cell-up').click();

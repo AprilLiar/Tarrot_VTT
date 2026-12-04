@@ -250,3 +250,53 @@ html[data-hide-ui='true'] .ui-chrome {
 .target-row-left { animation: target-in-right 2.4s ease-in-out infinite; }
 .target-row-right { animation: target-in-left 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .target-row { animation: none; } }
+
+/* The section rail on a phone's sheet: frosted glass over the page (see the README, "Section rail"). */
+.section-rail {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+/* Feedback on every control (see the README, "Interface feedback"). In the base layer, so a control's own classes still win.
+   - Hover (mouse and pen only): a control brightens under the pointer.
+   - Keyboard focus: a clear violet ring, only when focus came from the keyboard (Tab), never on a tap or click.
+   - Touch: a small control gets an invisible margin that also takes taps, so its hit area reaches the 44 px a finger needs, with
+     the same look. */
+@layer base {
+  @media (hover: hover) {
+    :is(button, a, [role='button'], summary):not(:disabled):hover {
+      filter: brightness(1.15);
+    }
+  }
+  :is(button, a, [role='button'], [role='tab'], [role='switch'], summary, select, input, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-violet-400);
+    outline-offset: 2px;
+  }
+  @media (pointer: coarse) {
+    button:is(.tap-pad, .min-h-6, .min-h-7, .min-h-8, .min-h-9, .h-6, .h-7, .h-8, .h-9, .h-10, .min-h-10) {
+      position: relative;
+    }
+    button:is(.tap-pad, .min-h-6, .min-h-7, .min-h-8, .min-h-9, .h-6, .h-7, .h-8, .h-9, .h-10, .min-h-10)::after {
+      content: '';
+      position: absolute;
+      inset: -6px -3px;
+    }
+  }
+}
+
+/* Loading placeholders: a soft light sweeping across (still for people who ask for less motion). */
+.skeleton {
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.11) 50%, rgba(255, 255, 255, 0.05) 75%);
+  background-size: 200% 100%;
+  animation: skeleton-sweep 1.4s ease-in-out infinite;
+}
+@keyframes skeleton-sweep {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}

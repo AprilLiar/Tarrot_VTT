@@ -25,7 +25,7 @@ export function RestBar({ s }) {
   return (
     <div className="mt-2 flex items-center gap-2" data-testid="rest-block" data-current={cur} data-max={max}>
       <div className="flex-1">
-        <div className="text-[10px] uppercase tracking-wide opacity-60">{t('Rest Points')}</div>
+        <div className="text-xs opacity-70">{t('Rest Points')}</div>
         <div className="relative h-7 overflow-hidden rounded-md bg-teal-950/60">
           <div className="absolute inset-y-0 left-0 bg-teal-600/80 transition-[width] duration-300" style={{ width: `${(cur / max) * 100}%` }} />
           <Ratio

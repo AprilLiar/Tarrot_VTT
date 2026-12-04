@@ -1,4 +1,6 @@
 import { ScriptName } from '../names/ScriptName.jsx';
+import { T } from '../../../../shared/localization.js';
+import { useIsPhone } from '../../lib/useMedia.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
@@ -27,6 +29,8 @@ import { mayOpenCard, openCombatCard } from '../sheet/CombatCard.jsx';
 // Battle mode: the battle picture with a square grid, tokens, and (for the GM and the
 // Display) drawing, pings, a ruler and spell templates. Players on a desktop only watch.
 
+// The map tools, in tool bar order.
+const TOOL_LABELS = { select: T('Move'), draw: T('Draw'), ping: T('Ping'), ruler: T('Ruler'), template: T('Area'), erase: T('Erase') };
 const COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#38bdf8', '#a78bfa', '#ffffff'];
 const RING = { pc: '#34d399', npc: '#f87171', prop: '#94a3b8' };
 const DRAG_THRESHOLD = 6;
@@ -237,6 +241,10 @@ export default function BattleView() {
   const mapRef = useRef(null);
 
   const [tool, setTool] = useState('select');
+  // On a phone the tool bar is folded into one button showing the tool in use, so the map keeps the room (see the README, "Map tool bar").
+  const phone = useIsPhone();
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const folded = phone && !toolsOpen;
   const [color, setColor] = useState(COLORS[0]);
   const [width, setWidth] = useState(0.004);
   const [shape, setShape] = useState('cone');
@@ -943,37 +951,49 @@ export default function BattleView() {
             data-no-pan
             data-testid="battle-tools"
           >
-            {[
-              ['select', t('Move')],
-              ['draw', t('Draw')],
-              ['ping', t('Ping')],
-              ['ruler', t('Ruler')],
-              ['template', t('Area')],
-              ['erase', t('Erase')],
-            ].map(([id, label]) => (
+            {phone && (
+              <button
+                data-testid="tools-fold"
+                aria-expanded={toolsOpen}
+                aria-label={toolsOpen ? t('Fold the tools') : t('Map tools')}
+                className="flex min-h-10 flex-col items-center justify-center rounded-lg bg-white/15 px-2 text-sm leading-tight active:bg-white/25"
+                onClick={() => setToolsOpen(!toolsOpen)}
+              >
+                {toolsOpen ? (
+                  t('Close')
+                ) : (
+                  <>
+                    <span className="text-[11px] opacity-80">{t('Tools')}</span>
+                    <span className="font-medium">{TOOL_LABELS[tool] ? t(TOOL_LABELS[tool]) : ''}</span>
+                  </>
+                )}
+              </button>
+            )}
+            {!folded && Object.entries(TOOL_LABELS).map(([id, label]) => (
               <button
                 key={id}
                 data-testid={`tool-${id}`}
                 aria-pressed={tool === id}
-                className={`min-h-10 rounded-lg px-3 text-sm ${tool === id ? 'bg-violet-700' : 'bg-white/10 active:bg-white/20'}`}
+                className={`min-h-10 rounded-lg px-3 text-sm ${tool === id ? 'bg-violet-700' : 'bg-white/10 hover:bg-white/15 active:bg-white/20'}`}
                 onClick={() => {
                   setTool(id);
+                  setToolsOpen(false);
                   if (id !== 'template') {
                     setMoveMode(false);
                     setSelArea(null);
                   }
                 }}
               >
-                {label}
+                {t(label)}
               </button>
             ))}
-            {staff && (
+            {!folded && staff && (
               <button className="min-h-9 rounded-lg bg-white/10 px-3 text-sm" aria-pressed={battle.showGrid} data-testid="toggle-grid" onClick={() => call('scene:show_grid', { id: scene.id, show: !battle.showGrid })}>
                 {battle.showGrid ? t('Grid on') : t('Grid off')}
               </button>
             )}
-            {isPlayer && <PopOutButton />}
-            {isGm && (
+            {!folded && isPlayer && <PopOutButton />}
+            {!folded && isGm && (
               <button className="min-h-9 rounded-lg bg-white/10 px-3 text-sm" data-testid="open-grid" onClick={() => setGridOpen(!gridOpen)}>
                 {t('Set grid')}
               </button>

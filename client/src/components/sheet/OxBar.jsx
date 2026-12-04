@@ -31,7 +31,7 @@ export function OxBar({ s }) {
     <div className="mt-2" data-testid="ox-block" data-ox={ox} data-limit={limit} data-state={state}>
       <div className="flex items-center gap-2">
         <div className="flex-1">
-          <div className="text-[10px] uppercase tracking-wide opacity-60">{t('Blood Oxidization')}</div>
+          <div className="text-xs opacity-70">{t('Blood Oxidization')}</div>
           <div className="relative h-7 overflow-hidden rounded-md bg-lime-950/50">
             <div className={`absolute inset-y-0 left-0 transition-[width] duration-300 ${state === 'ok' ? 'bg-lime-500/70' : 'bg-red-600'}`} style={{ width: `${fill * 100}%` }} />
             <Ratio className="text-sm font-semibold" left={<span data-testid="ox-value" data-text={`${ox} / ${limit}`}>{ox}</span>} right={<span>{limit}</span>} />

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useChatSlot } from '../lib/chatSlot.js';
+import { useScrollHide } from '../lib/useScrollHide.js';
 import { socket } from '../socket.js';
 import { call, useApp } from '../AppContext.jsx';
 import { useT, useParts } from '../i18n.jsx';
@@ -368,7 +369,7 @@ function ChatPopups({ chatOpen }) {
   }, []);
   if (chatOpen || popups.length === 0) return null;
   return (
-    <div className="ui-chrome pointer-events-none fixed bottom-20 right-4 z-30 flex w-72 max-w-[calc(100vw-2rem)] flex-col items-end gap-1" data-testid="chat-popups">
+    <div style={{ bottom: 'calc(var(--footer-h, 0px) + 5rem)' }} className="ui-chrome pointer-events-none fixed right-4 z-30 flex w-72 max-w-[calc(100vw-2rem)] flex-col items-end gap-1" data-testid="chat-popups">
       {popups.map((p) => (
         <div key={p.key} data-testid="chat-popup" className="chat-popup w-full rounded-lg bg-slate-800/95 px-3 py-2 text-sm shadow-lg">
           {popupText(p.m, t)}
@@ -444,10 +445,19 @@ export default function ChatPanel() {
 
   // On the Arcane tab the button sits inside the footer row, like the other buttons there.
   const slot = useChatSlot();
+  // The floating button slides away while the page is scrolled down, so it never sits on what is being read (back on scroll up, and
+  // when a new message arrives).
+  const away = useScrollHide(unread) && !slot && !chatOpen;
   const toggle = (
     <button
       data-testid="chat-toggle"
-      className={slot ? 'ui-chrome min-h-11 rounded-lg bg-violet-700 px-4 py-2 text-sm font-medium active:bg-violet-600' : 'ui-chrome fixed bottom-4 right-4 z-30 min-h-12 rounded-full bg-violet-700 px-5 text-sm font-medium shadow-lg active:bg-violet-600'}
+      data-away={away ? 'true' : 'false'}
+      tabIndex={away ? -1 : undefined}
+      className={
+        slot
+          ? 'ui-chrome min-h-11 rounded-lg bg-violet-700 px-4 py-2 text-sm font-medium hover:bg-violet-600 active:bg-violet-600'
+          : `ui-chrome fixed bottom-4 right-4 z-30 min-h-12 rounded-full bg-violet-700 px-5 text-sm font-medium shadow-lg transition-[transform,opacity] duration-200 hover:bg-violet-600 active:bg-violet-600 ${away ? 'pointer-events-none translate-y-24 opacity-0' : ''}`
+      }
       onClick={() => setChatOpen(!chatOpen)}
     >
       {t('Chat')}{unread > 0 ? ` (${unread})` : ''}
@@ -464,7 +474,7 @@ export default function ChatPanel() {
         <aside
           data-testid="chat-panel"
           aria-label={t('Chat')}
-          className="fixed inset-x-0 bottom-0 z-40 flex h-[70%] flex-col rounded-t-2xl border-t border-white/15 bg-[#14111d] sm:inset-x-auto sm:right-4 sm:bottom-20 sm:h-[32rem] sm:w-96 sm:rounded-2xl sm:border"
+          className="fixed inset-x-0 bottom-0 z-40 flex h-[70%] flex-col rounded-t-2xl border-t border-white/15 bg-[#14111d] sm:inset-x-auto sm:right-4 sm:bottom-[calc(var(--footer-h,4.5rem)+0.5rem)] sm:h-[32rem] sm:w-96 sm:rounded-2xl sm:border"
         >
           <header className="flex items-center gap-2 border-b border-white/10 p-2">
             <h2 className="flex-1 pl-2 font-semibold">{t('Chat')}</h2>

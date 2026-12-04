@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { T } from '../../../shared/localization.js';
+import { ListSkeleton } from './Skeleton.jsx';
 import { useNavigate } from 'react-router-dom';
 import { call, useApp } from '../AppContext.jsx';
 import { btn, btnDanger, btnPrimary, input } from './Dialog.jsx';
@@ -161,123 +163,151 @@ function RowActions({ onOpen, onRename, onMove, onDelete }) {
   );
 }
 
+// One character as a card in the grid. Tapping it shows its actions under it.
+function CharacterCard({ c, open, onToggle, folderName, actions }) {
+  const t = useT();
+  return (
+    <li className={`rounded-xl border ${open ? 'border-violet-500/60 bg-white/10' : 'border-white/10 bg-white/5'}`}>
+      <button data-testid="character-row" aria-expanded={open} className="flex min-h-16 w-full items-center gap-3 rounded-xl p-2 text-left active:bg-white/10" onClick={onToggle}>
+        <Avatar name={c.name} imageId={c.portraitImageId} crop={c.portraitCrop} size="h-12 w-12 text-lg" testId="roster-portrait" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate font-medium">{c.name}</span>
+          <span className="flex items-center gap-1.5 text-xs">
+            <span className={`rounded px-1.5 py-0.5 ${c.type === 'pc' ? 'bg-emerald-800' : 'bg-slate-700'}`}>{c.type === 'pc' ? t('PC') : t('NPC')}</span>
+            {folderName && <span className="truncate opacity-70">{folderName}</span>}
+          </span>
+        </span>
+      </button>
+      {open && <div className="px-2">{actions}</div>}
+    </li>
+  );
+}
+
+const grid = 'grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 items-start';
+
 export default function Roster() {
   const t = useT();
   const { roster } = useApp();
   const navigate = useNavigate();
   const [dialog, setDialog] = useState(null);
   const [openRow, setOpenRow] = useState(null);
+  const [query, setQuery] = useState('');
+  const [kind, setKind] = useState('all'); // 'all' | 'pc' | 'npc'
   const close = () => setDialog(null);
 
-  if (!roster) return <p className="p-4 text-sm opacity-70">{t('Loading roster...')}</p>;
+  if (!roster) return <ListSkeleton rows={6} label={T('Loading roster...')} className="p-4" />;
   const { folders, characters } = roster;
 
   const toggle = (key) => setOpenRow((cur) => (cur === key ? null : key));
+  const card = (c, folderName = null) => {
+    const key = `c${c.id}`;
+    return (
+      <CharacterCard
+        key={key}
+        c={c}
+        folderName={folderName}
+        open={openRow === key}
+        onToggle={() => toggle(key)}
+        actions={
+          <RowActions
+            onOpen={() => navigate(`/character/${c.id}`)}
+            onRename={() => setDialog({ kind: 'rename', target: { kind: 'character', id: c.id, name: c.name } })}
+            onMove={() => setDialog({ kind: 'move', target: { kind: 'character', id: c.id, name: c.name, parentId: c.folderId } })}
+            onDelete={() => setDialog({ kind: 'delete-character', target: c })}
+          />
+        }
+      />
+    );
+  };
 
-  function characterRows(folderId, depth) {
-    return characters
-      .filter((c) => c.folderId === folderId)
-      .map((c) => {
-        const key = `c${c.id}`;
-        return (
-          <li key={key} style={{ paddingLeft: depth * 16 }}>
-            <button
-              data-testid="character-row"
-              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left active:bg-white/10"
-              onClick={() => toggle(key)}
-            >
-              <Avatar name={c.name} imageId={c.portraitImageId} crop={c.portraitCrop} size="h-9 w-9 text-base" testId="roster-portrait" />
-              <span
-                className={`rounded px-1.5 py-0.5 text-xs ${c.type === 'pc' ? 'bg-emerald-800' : 'bg-slate-700'}`}
-              >
-                {c.type === 'pc' ? t('PC') : t('NPC')}
-              </span>
-              <span className="flex-1 truncate">{c.name}</span>
-            </button>
-            {openRow === key && (
-              <RowActions
-                onOpen={() => navigate(`/character/${c.id}`)}
-                onRename={() => setDialog({ kind: 'rename', target: { kind: 'character', id: c.id, name: c.name } })}
-                onMove={() =>
-                  setDialog({
-                    kind: 'move',
-                    target: { kind: 'character', id: c.id, name: c.name, parentId: c.folderId },
-                  })
-                }
-                onDelete={() => setDialog({ kind: 'delete-character', target: c })}
-              />
-            )}
-          </li>
-        );
-      });
+  function characterCards(folderId) {
+    const list = characters.filter((c) => c.folderId === folderId);
+    return list.length ? <ul className={grid}>{list.map((c) => card(c))}</ul> : null;
   }
 
-  function tree(parentId, depth) {
+  function tree(parentId) {
     return folders
       .filter((f) => f.parentId === parentId)
       .map((f) => {
         const key = `f${f.id}`;
         return (
-          <li key={key} style={{ paddingLeft: depth * 16 }}>
+          <li key={key}>
             <div className={`rounded-lg ${openRow === key ? OPEN_FOLDER : ''}`} data-testid="folder-box" data-open={openRow === key ? 'true' : 'false'}>
-            <button
-              data-testid="folder-row"
-              aria-expanded={openRow === key}
-              className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left font-medium active:bg-white/10"
-              onClick={() => toggle(key)}
-            >
-              <span aria-hidden>{openRow === key ? '[-]' : '[+]'}</span>
-              <span className="flex-1 truncate">{f.name}</span>
-            </button>
-            {openRow === key && (
-              <div className="flex flex-wrap gap-2 px-2 pb-2">
-                <button className={btn} onClick={() => setDialog({ kind: 'new-character', folderId: f.id })}>
-                  {t('Add character')}
-                </button>
-                <button className={btn} onClick={() => setDialog({ kind: 'new-folder', parentId: f.id })}>
-                  {t('Add subfolder')}
-                </button>
-                <RowActions
-                  onRename={() => setDialog({ kind: 'rename', target: { kind: 'folder', id: f.id, name: f.name } })}
-                  onMove={() =>
-                    setDialog({
-                      kind: 'move',
-                      target: { kind: 'folder', id: f.id, name: f.name, parentId: f.parentId },
-                    })
-                  }
-                  onDelete={() => setDialog({ kind: 'delete-folder', target: f })}
-                />
-              </div>
-            )}
+              <button data-testid="folder-row" aria-expanded={openRow === key} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left font-medium active:bg-white/10" onClick={() => toggle(key)}>
+                <span aria-hidden>{openRow === key ? '[-]' : '[+]'}</span>
+                <span className="flex-1 truncate">{f.name}</span>
+              </button>
+              {openRow === key && (
+                <div className="flex flex-wrap gap-2 px-2 pb-2">
+                  <button className={btn} onClick={() => setDialog({ kind: 'new-character', folderId: f.id })}>
+                    {t('Add character')}
+                  </button>
+                  <button className={btn} onClick={() => setDialog({ kind: 'new-folder', parentId: f.id })}>
+                    {t('Add subfolder')}
+                  </button>
+                  <RowActions
+                    onRename={() => setDialog({ kind: 'rename', target: { kind: 'folder', id: f.id, name: f.name } })}
+                    onMove={() => setDialog({ kind: 'move', target: { kind: 'folder', id: f.id, name: f.name, parentId: f.parentId } })}
+                    onDelete={() => setDialog({ kind: 'delete-folder', target: f })}
+                  />
+                </div>
+              )}
             </div>
-            <ul>
-              {tree(f.id, depth + 1)}
-              {characterRows(f.id, depth + 1)}
-            </ul>
+            <div className="ml-3 flex flex-col gap-2 border-l border-white/10 py-1 pl-3">
+              <ul className="flex flex-col gap-1">{tree(f.id)}</ul>
+              {characterCards(f.id)}
+            </div>
           </li>
         );
       });
   }
 
+  // Searching or filtering shows one flat grid of the matches, each with its folder.
+  const q = query.trim().toLowerCase();
+  const filtering = q !== '' || kind !== 'all';
+  const folderName = (id) => folders.find((f) => f.id === id)?.name ?? null;
+  const matches = filtering ? characters.filter((c) => (kind === 'all' || c.type === kind) && (!q || c.name.toLowerCase().includes(q))) : [];
+
   return (
     <main className="mx-auto w-full max-w-[2000px] p-4">
-      <div className="mb-3 flex gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <button className={btnPrimary} data-testid="new-character" onClick={() => setDialog({ kind: 'new-character', folderId: null })}>
           {t('New character')}
         </button>
         <button className={btn} data-testid="new-folder" onClick={() => setDialog({ kind: 'new-folder', parentId: null })}>
           {t('New folder')}
         </button>
+        <div className="flex w-full flex-wrap items-center gap-2 sm:ml-auto sm:w-auto">
+          <input type="search" className={`${input} min-w-0 flex-1 sm:w-64`} placeholder={t('Search characters')} aria-label={t('Search characters')} data-testid="roster-search" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <div className="flex gap-1" role="radiogroup" aria-label={t('Show')}>
+            {[
+              ['all', t('All')],
+              ['pc', t('PCs')],
+              ['npc', t('NPCs')],
+            ].map(([id, text]) => (
+              <button key={id} role="radio" aria-checked={kind === id} data-testid={`roster-filter-${id}`} className={`min-h-11 rounded-full px-3 text-sm ${kind === id ? 'bg-violet-700' : 'bg-white/10 active:bg-white/20'}`} onClick={() => setKind(id)}>
+                {text}
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
 
-      {folders.length === 0 && characters.length === 0 && (
-        <p className="text-sm opacity-60">{t('Nothing here yet. Create your first character.')}</p>
+      {folders.length === 0 && characters.length === 0 && <p className="text-sm opacity-60">{t('Nothing here yet. Create your first character.')}</p>}
+      {filtering ? (
+        matches.length ? (
+          <ul className={grid} data-testid="roster-results">
+            {matches.map((c) => card(c, folderName(c.folderId)))}
+          </ul>
+        ) : (
+          <p className="text-sm opacity-60">{t('No character matches.')}</p>
+        )
+      ) : (
+        <div className="flex flex-col gap-2">
+          <ul className="flex flex-col gap-1">{tree(null)}</ul>
+          {characterCards(null)}
+        </div>
       )}
-      {/* On a wide screen the list flows into columns so the space is used. */}
-      <ul className="lg:columns-2 lg:gap-6 2xl:columns-3 [&>li]:break-inside-avoid">
-        {tree(null, 0)}
-        {characterRows(null, 0)}
-      </ul>
 
       {dialog?.kind === 'new-character' && (
         <CreateCharacterDialog folders={folders} folderId={dialog.folderId} onClose={close} />

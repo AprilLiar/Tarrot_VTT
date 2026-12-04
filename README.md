@@ -836,6 +836,38 @@ value is a vulnerability) and "Starts with". Three new levers are needed:
 - **Buttons on a PC:** the Spontaneous Action button is compact (full width only on a phone); the target pickers lay the
   characters or areas out **three per row** on a PC.
 
+### UX pass (decided and implemented in 0.2.15)
+An audit against common interface practice (touch targets, feedback states, content not covered, short pages); the user chose which
+findings to fix and how.
+- **Chat button:** the round floating Chat button slides away while the page is scrolled **down** and comes back on any scroll **up**,
+  when a new message arrives, at the top and at the very bottom of the page (pages leave room for it there), so it never sits on what is being read. In the Arcane
+  tab it stays in the footer row, as before.
+- **Arcane footer:** the footer's height is measured (CSS variable `--footer-h`); the tab leaves that much room plus a margin at its
+  bottom, so no card is hidden behind it, and the chat panel and chat pop-ups open above it.
+- **Section rail (phone and tablet sheet):** where the sheet is one column (narrower than 1024 px), a vertical row of 11 icons floats on
+  the right edge, vertically centred, in frosted glass (blur, light edge), like a phone's letter index: Vitals, Combat Masteries,
+  Attacks (Battle remote and Attack Presets), Stats, Skills, Features, Body, Inventory, Defences (Resistances, Statuses, Effects),
+  Counters, Appearance (Stage, Pictures, Token). A tap jumps to the section; sliding a finger along the rail scrolls the sheet with it,
+  with the section's name in a bubble beside the finger (and a tiny vibration where the phone supports it). The icon of the section in
+  view is lit. The sheet keeps a strip free on the right for it. Also in a narrow pop-out window.
+- **Map tool bar on a phone:** narrower than 640 px, the tool bar folds into one button showing "Tools" and the tool in use; tapping it
+  unfolds the column (its first button becomes Close), and picking a tool folds it again. Wider screens are unchanged.
+- **Hover and keyboard focus:** every button and link brightens under a mouse (only on devices that can hover), and keyboard focus (Tab)
+  draws a violet ring; a tap or click shows no ring.
+- **Touch targets:** on a touch screen every small button (under 44 px) gets an invisible margin that also takes taps, so fingers hit it
+  reliably; it looks the same.
+- **Loading placeholders:** sheets, the combat card, the roster, the Scenes and Cast drawers, picture lists, playlists and Stances show
+  soft shimmering blocks in the shape of what is loading instead of a line of text (still for people who ask for less motion).
+- **Help on demand:** the long help lines under section headings (Stats, Combat Masteries, Weapons, Enhancements for everyone, Spell
+  Stones, Spell Fine Tuning, Effects, Wounds) are behind a small **(i)** beside the heading: it shows on hover with a mouse, and a
+  tap opens it on a phone (a tap elsewhere or Escape closes it). Short hints inside dialogs and empty-list messages stay where they are.
+- **One style for headings and labels:** section headings are small, upper case and spaced; labels inside the vitals tiles (Action
+  Points, Hit Points, Temp HP, Rest Points, Blood Oxidization, Help Dice, the Defences) are small, normal case and a little brighter
+  than before, all the same. "Back to roster" is a button with a back arrow, not an underlined link.
+- **Roster:** characters are **cards in a grid** that fills the width (portrait, name, PC/NPC tag), under their folders (a folder's
+  contents are indented under it with a line). On top: **Search characters** and **All / PCs / NPCs**; searching or filtering shows one
+  flat grid of the matches, each card with its folder's name. Tapping a card shows Open sheet, Rename, Move, Delete as before.
+
 ### Settings and languages (implemented)
 Decided:
 - **Settings** are local to the device (browser storage, like the remembered identity) and reached with
@@ -938,7 +970,7 @@ Light-novel style: a fullscreen background with character art standing along the
   its bottom-right corner** (Set Portrait, or Change Portrait once there is one) to upload or replace it. With no Portrait the block is a short placeholder with the same
   button. There is **no remove button** in the interface (a decision: it can only be replaced; the `portrait:clear` event still exists on the server). It is set by the GM
   or by the owner of a PC, not from the roster. The browser prepares it like character art (fits 1200x1400, proportions kept, transparency kept; see Images). It is also
-  shown: in the **list of characters** (the roster, a 36 px round thumbnail, the coloured initial for a character with none); on the **picker's cards** (PCs); and in the
+  shown: in the **list of characters** (the roster, a 48 px round thumbnail on each card since 0.2.15, the coloured initial for a character with none); on the **picker's cards** (PCs); and in the
   **combat order** (in place of the token's picture; a character without a Portrait, and a temp NPC, keep the token's picture). Round pictures are cropped to the top of
   the image. The sheet's header shows only the name (the small round Portrait beside it was dropped once the big one came).
   **Copy from Portrait** is a button beside Add pictures in the **sheet's Pictures section** (not in the Cast drawer's Pictures dialog): it adds the Portrait as a new
@@ -1509,7 +1541,10 @@ Stones, Spell Combinations, Spell Fine Tuning.
   alternating 1 and 2); with a height difference, Pythagoras (1 height = 1 Space) rounded to the nearest whole
   Space. **With the grid off** it is the straight line between the centres of the two tokens (and their heights), rounded to the nearest
   whole Space. If any target is farther than the range, a dialog warns and offers "Attack anyway".
-- **Targets** are mirrored in General (the same selection as the Battle remote).
+- **Targets** sit in the **footer**, above the row with Done (since 0.2.15; before, at the bottom of General): one line "Targets: names"
+  (or None) that opens the same picker as the Battle remote (Individual/Area, the list, Clear targets) in a panel above the row. Open or
+  folded is remembered on the device (`tarrot.footerTargets`). Without a target, the footer says "Select a target first (Targets, above
+  Done)".
 
 **How the Magic tab is built (answers and my defaults):**
 - **Sub-tabs of Magic:** Stones, Editor, Spell Drafts (the compendium) and Created Spells. The spell being edited

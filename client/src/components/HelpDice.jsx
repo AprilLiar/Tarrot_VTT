@@ -64,7 +64,7 @@ export function HelpTrack({ dice, onAdd, onRemove }) {
   const [picking, setPicking] = useState(false);
   return (
     <div className="mt-2" data-testid="help-track" data-count={dice.length}>
-      <div className="text-xs opacity-60">{t('Help Dice')}</div>
+      <div className="text-xs opacity-70">{t('Help Dice')}</div>
       <div className="flex min-h-[3rem] flex-wrap items-center gap-1">
         {dice.map((sides, i) => (
           <button key={i} type="button" data-testid="help-track-die" data-sides={sides} title={t('Remove this die')} aria-label={t('Remove the d{sides} Help Die', { sides })} className="rounded-lg p-0.5 active:bg-white/10" onClick={() => onRemove(i)}>

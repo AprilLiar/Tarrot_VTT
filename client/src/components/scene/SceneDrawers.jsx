@@ -1,4 +1,5 @@
 import { SCRIPTS, SCRIPT_LABELS } from '../../../../shared/scripts.js';
+import { ListSkeleton } from '../Skeleton.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
@@ -246,7 +247,7 @@ export function ScenesDrawer({ onClose }) {
   const [dialog, setDialog] = useState(null);
   const done = () => setDialog(null);
   const playlists = useMusicLibrary();
-  if (!library) return <Drawer title={t('Scenes')} side="right" onClose={onClose}>{t('Loading...')}</Drawer>;
+  if (!library) return <Drawer title={t('Scenes')} side="right" onClose={onClose}><ListSkeleton /></Drawer>;
   const activeId = stage.scene?.id ?? null;
   // A scene's row shows only the settings of the mode the table is in: the Scene picture in Scene mode, the Battle map in Battle mode.
   const battleMode = stage.mode === 'battle';
@@ -534,7 +535,7 @@ function SummonDialog({ owner, name, onClose }) {
         </label>
         <div>
           <div className="mb-1 text-sm opacity-70">{t('Choose a picture')}</div>
-          {pictures === null && <p className="text-sm opacity-60">{t('Loading...')}</p>}
+          {pictures === null && <ListSkeleton rows={3} />}
           {pictures?.length === 0 && <p className="text-sm opacity-60">{temp ? t('No pictures yet. Add one below.') : t('No pictures yet. Add them on the character sheet.')}</p>}
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
             {pictures?.map((p) => (
@@ -644,7 +645,7 @@ export function CastDrawer({ onClose }) {
   const q = query.trim().toLowerCase();
   const characters = (roster?.characters ?? []).filter((c) => c.name.toLowerCase().includes(q));
 
-  if (!library) return <Drawer title={t('Cast')} side="left" onClose={onClose} modal={false}>{t('Loading...')}</Drawer>;
+  if (!library) return <Drawer title={t('Cast')} side="left" onClose={onClose} modal={false}><ListSkeleton /></Drawer>;
 
   return (
     <Drawer title={t('Cast')} side="left" onClose={onClose} testId="cast-drawer" modal={false}>

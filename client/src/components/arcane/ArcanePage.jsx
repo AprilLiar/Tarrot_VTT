@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { SectionHeading } from '../Heading.jsx';
 import { isHeld, PART_LABELS } from '../../../../shared/body.js';
 import { useFocusRequest } from '../../lib/searchFocus.js';
 import { call, useApp } from '../../AppContext.jsx';
@@ -37,6 +38,38 @@ const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
+const readFlag = (k) => {
+  try {
+    return localStorage.getItem(k) === '1';
+  } catch {
+    return false;
+  }
+};
+const writeFlag = (k, on) => {
+  try {
+    localStorage.setItem(k, on ? '1' : '0');
+  } catch {
+    /* storage blocked: the choice lasts for this visit only */
+  }
+};
+// Keeps the CSS variable --footer-h equal to the footer's height, so the page leaves that much room at its bottom and the chat
+// opens above it.
+function useFooterHeight() {
+  const [el, setEl] = useState(null);
+  useEffect(() => {
+    if (!el) return undefined;
+    const root = document.documentElement;
+    const update = () => root.style.setProperty('--footer-h', `${el.offsetHeight}px`);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty('--footer-h');
+    };
+  }, [el]);
+  return setEl;
+}
 
 // The tabs: General is grey and takes 10% of the width; the other three share the rest, in the colours
 // of the Combat Masteries on the sheet.
@@ -227,8 +260,7 @@ function General({ s, draft, setDraft }) {
       <AttackPresets s={s} onLoad={setDraft} />
 
       <section aria-label={t('Weapons')}>
-        <h3 className={heading}>{t('Weapons')}</h3>
-        <p className="mb-2 text-xs opacity-50">{t('Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). A weapon is used only while held: hold it from the Inventory first.')}</p>
+        <SectionHeading as="h3" hint={t('Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). A weapon is used only while held: hold it from the Inventory first.')}>{t('Weapons')}</SectionHeading>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label={t('Weapons')}>
           {weapons.map((w) => (
             <div key={w.id} className={`${card} ${draft.weapon === w.id ? 'ring-2 ring-violet-400' : ''} ${w.item ? 'bg-amber-500/10' : ''} ${w.item && !isHeld(w.item) ? 'opacity-60' : ''}`}>
@@ -276,12 +308,6 @@ function General({ s, draft, setDraft }) {
 
       {identity.role === 'gm' && <EffectsLibrary s={s} />}
 
-      {info && (
-        <section aria-label={t('Targets')} className={card}>
-          <TargetPicker characterId={characterId} info={info} />
-        </section>
-      )}
-
       {dialog?.type === 'spontaneous' && <Spontaneous s={s} onClose={() => setDialog(null)} />}
       {dialog?.type === 'weapon' && <UnarmedDialog s={s} onClose={() => setDialog(null)} />}
       {dialog?.type === 'enhancement' && (
@@ -310,6 +336,13 @@ function AttackFooter({ s, draft, setDraft }) {
   const { catalog, stances } = presetCtx;
   const stance = draft.stance ? stances.find((x) => x.id === draft.stance) : null;
   const [options, setOptions] = useState(false);
+  // The targets panel above the footer row: folded to one line until opened (remembered on this device).
+  const [aiming, setAiming] = useState(() => readFlag('tarrot.footerTargets'));
+  const toggleAiming = () => {
+    writeFlag('tarrot.footerTargets', !aiming);
+    setAiming(!aiming);
+  };
+  const footerRef = useFooterHeight();
   const runner = useAttackRunner(s);
   const { busy } = runner;
 
@@ -326,7 +359,7 @@ function AttackFooter({ s, draft, setDraft }) {
   let blocked = null;
   if (!plan.ok) blocked = t(plan.error, plan.params);
   else if (!info) blocked = t('Attacks need a Battle map.');
-  else if (targets.length === 0) blocked = t('Select a target first (in General).');
+  else if (targets.length === 0) blocked = t('Select a target first (Targets, above Done).');
   else if (sheet.ap.current < plan.ap) blocked = t('Not enough AP: this attack costs {cost} and you have {have}.', { cost: plan.ap, have: sheet.ap.current });
   else if (!modifierOk) blocked = t('The custom modifier must be a whole number from -99 to 99.');
 
@@ -338,7 +371,26 @@ function AttackFooter({ s, draft, setDraft }) {
   return (
     <>
       {/* The footer: what this attack is made of, and Done. */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-white/15 bg-[#14111d] px-3 py-2" data-testid="arcane-footer">
+      <div ref={footerRef} className="fixed inset-x-0 bottom-0 z-20 border-t border-white/15 bg-[#14111d] px-3 py-2" data-testid="arcane-footer">
+        {/* Who the attack goes to, right beside Done: a one-line summary that opens the picker. */}
+        {info && (
+          <div className="mb-2 border-b border-white/10 pb-2">
+            <button type="button" className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-white/5" aria-expanded={aiming} data-testid="footer-targets-toggle" onClick={toggleAiming}>
+              <span className="shrink-0 opacity-70">{t('Targets')}:</span>
+              <span className="min-w-0 flex-1 truncate" data-testid="footer-targets">
+                {targets.length ? targets.map((tk) => tk.name).join(', ') : t('None')}
+              </span>
+              <svg viewBox="0 0 12 12" className={`h-3 w-3 shrink-0 transition-transform ${aiming ? '' : 'rotate-180'}`} aria-hidden="true">
+                <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
+              </svg>
+            </button>
+            {aiming && (
+              <div className="max-h-[40vh] overflow-y-auto pt-2" data-testid="footer-targets-panel">
+                <TargetPicker characterId={characterId} info={info} />
+              </div>
+            )}
+          </div>
+        )}
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
             <div className="truncate text-sm" data-testid="arcane-chosen">
@@ -419,8 +471,7 @@ function GlobalGeneral() {
   const [dialog, setDialog] = useState(null); // { enhancement } to edit or add, or { remove }
   return (
     <section aria-label={t('Enhancements for everyone')}>
-      <h3 className={heading}>{t('Enhancements for everyone')}</h3>
-      <p className="mb-2 text-xs opacity-50">{t('These are available to every PC and NPC, on top of Power Attack and Precise Attack. To make one for a single character, open its own Arcane tab.')}</p>
+      <SectionHeading as="h3" hint={t('These are available to every PC and NPC, on top of Power Attack and Precise Attack. To make one for a single character, open its own Arcane tab.')}>{t('Enhancements for everyone')}</SectionHeading>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {globals.map((e) => (
           <div key={e.id} className={card} data-testid="global-enhancement" data-name={e.name}>

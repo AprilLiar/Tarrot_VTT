@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { ListSkeleton } from '../Skeleton.jsx';
 import { call, useApp } from '../../AppContext.jsx';
 import { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
@@ -42,7 +43,7 @@ export default function Stances({ s, draft, setDraft }) {
   const { stances, vibes, ready } = useStances();
   const { has, locking, toggle } = useLocks();
   const [open, setOpen] = useState(null); // the sign whose tree is shown
-  if (!ready) return <p className="text-sm opacity-60">{t('Loading...')}</p>;
+  if (!ready) return <ListSkeleton rows={3} />;
   // A locked Zodiac is a blur for players (the server does not even send its Stances).
   if (open && !gm && has(`stances:${open}`)) {
     return (

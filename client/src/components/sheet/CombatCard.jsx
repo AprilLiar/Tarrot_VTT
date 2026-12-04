@@ -1,4 +1,5 @@
 import { BodySection } from '../body/BodySection.jsx';
+import { SheetSkeleton } from '../Skeleton.jsx';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../AppContext.jsx';
@@ -100,7 +101,7 @@ function CombatCard({ characterId, onClose }) {
         data-character={characterId}
       >
         {error && <p className="text-red-400">{error}</p>}
-        {!data && !error && <p className="opacity-70">{t('Loading sheet...')}</p>}
+        {!data && !error && <SheetSkeleton compact />}
         {data && <CardBody data={data} s={{ sheet: data.sheet, character: data.character, set, list, roll, characterId }} gm={gm} onClose={onClose} onAddStatus={() => setAdding(true)} />}
         {data && adding && <AddStatusDialog s={{ sheet: data.sheet, character: data.character, set, list, roll, characterId }} onClose={() => setAdding(false)} />}
         {helpPrompt.dialog}

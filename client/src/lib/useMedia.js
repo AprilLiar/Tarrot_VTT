@@ -16,3 +16,5 @@ function useQuery(query) {
 // Desktop-sized screens: players get the Scene here; phones get only the controls.
 export const useIsDesktop = () => useQuery('(min-width: 1024px)');
 export const useIsTouch = () => useQuery('(pointer: coarse)');
+// Phone-width screens: the map folds its tool bar into one button there.
+export const useIsPhone = () => useQuery('(max-width: 639px)');

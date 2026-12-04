@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SectionHeading } from '../Heading.jsx';
 import { call } from '../../AppContext.jsx';
 import { socket } from '../../socket.js';
 import { btn, input } from '../Dialog.jsx';
@@ -43,8 +44,7 @@ export function WoundLibrary() {
   const current = LISTS.find((l) => l.key === list);
   return (
     <section aria-label={t('Wounds')} data-testid="wound-library">
-      <h3 className={heading}>{t('Wounds')}</h3>
-      <p className="mb-2 text-xs opacity-50">{t('A Heavy Hit or better opens a wound on the part it hits: 1-5 come from the part, 6-10 from the damage type (True damage uses Bludgeoning). A wound lasts until its damage is healed.')}</p>
+      <SectionHeading as="h3" hint={t('A Heavy Hit or better opens a wound on the part it hits: 1-5 come from the part, 6-10 from the damage type (True damage uses Bludgeoning). A wound lasts until its damage is healed.')}>{t('Wounds')}</SectionHeading>
       <select className={`${select} mb-2 max-w-xs`} aria-label={t('Wound list')} data-testid="wound-list" value={list} onChange={(e) => setList(e.target.value)}>
         {LISTS.map((l) => (
           <option key={l.key} value={l.key}>
