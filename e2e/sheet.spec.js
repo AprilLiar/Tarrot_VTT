@@ -384,3 +384,24 @@ test('vitals: Rest Points under HP with a rest menu, and Blood Oxidization with 
   await p.context.close();
   await gm.context.close();
 });
+
+test('the full sheet has a pop-out button on the portrait: the GM pops out any character into a window of its own', async ({ browser }) => {
+  const name = `Popped-${Date.now().toString(36)}`;
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const gm = await ctx.newPage();
+  await gm.goto('/');
+  await gm.getByTestId('pick-gm').click();
+  await gm.getByTestId('new-character').click();
+  await gm.getByLabel('Name').fill(name);
+  await gm.getByRole('radio', { name: 'NPC', exact: true }).click();
+  await gm.getByRole('button', { name: 'Create' }).click();
+  await gm.getByTestId('character-row').filter({ hasText: name }).click();
+  await gm.getByTestId('open-sheet').click();
+  const [win] = await Promise.all([ctx.waitForEvent('page'), gm.getByTestId('sheet-pop-out').click()]);
+  await expect(win.getByTestId('popout')).toBeVisible();
+  await expect(win.getByTestId('sheet-name')).toHaveText(name);
+  expect(new URL(win.url()).pathname).toMatch(/^\/popout\/\d+$/);
+  await expect(win.getByText('Back to roster')).toHaveCount(0);
+  await expect(win.getByTestId('sheet-pop-out')).toHaveCount(0);
+  await ctx.close();
+});

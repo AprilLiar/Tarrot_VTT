@@ -417,6 +417,8 @@ test('desktop players have the map tools (not the grid ones) and a pop-out butto
   // Pop-out: a new tab with the sheet alone (no top bar, no chat), live.
   const [tab] = await Promise.all([ctx.waitForEvent('page'), tools.getByTestId('pop-out').click()]);
   await expect(tab.getByTestId('popout')).toBeVisible();
+  // The pop-out window has no pop-out button of its own.
+  await expect(tab.getByTestId('sheet-pop-out')).toHaveCount(0);
   await expect(tab.getByTestId('sheet-name')).toHaveText(pc);
   await expect(tab.getByTestId('whoami')).toHaveCount(0);
   await expect(tab.getByTestId('chat-toggle')).toHaveCount(0);

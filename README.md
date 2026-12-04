@@ -1126,6 +1126,8 @@ Decided:
 - **Whose targets (decided, 0.2.13):** a target list belongs to a **user**: each PC's player (`pc:<id>`) and the GM (`gm`). **The GM has one
   list of their own**, used by every NPC attack the GM makes (an NPC's sheet shows and changes the GM's list); the GM changing a PC's
   targets from its sheet changes that PC's list.
+- **Dropping a token (fixed in 0.2.14):** a dragged token stays where it was dropped while the move goes to the server (it used to jump back
+  to its old square for a moment and only then glide to the new one); a refused move takes it back.
 - **Targeting from the map (decided, 0.2.13):** on a computer, for the GM and players (not the Display), any token, one's own included:
   - **Right click** selects a token as a target, and again deselects it: any number. (The token menu moved to a left click.)
   - **T** targets the token under the mouse **alone**, deselecting every other target of that user.
@@ -2003,10 +2005,15 @@ the first tap still opens the token menu; the second tap within 0.4 s opens the 
   do nothing on phones. Fixed in 0.2.10.)
 
 ### Pop-out (decided, implemented)
-A desktop player has a **pop-out** button (a box with an arrow leaving it) in the tool bar on the left of the Scene page: in Battle mode
-it is the last button of the map's tool bar; in Scene mode it sits alone in a small bar in the same place. It opens a **new browser tab**
-(`/popout`) showing **only the character sheet**, whole (Sheet, Arcane and Relations tabs), live and editable, with no top bar and no
-chat, so it can stay beside the map.
+A sheet can be **popped out into a browser window of its own** (since 0.2.14 a real window, sized about 60% x 90% of the screen; before, a
+new tab): the `/popout/<id>` page shows **only the character sheet**, whole (Sheet, Arcane and Relations tabs), live and editable, with no
+top bar, no chat and no "Back to roster", so it can stay beside the map. Each character has its own window (popping it out again brings
+that window back).
+- **On the full sheet (0.2.14):** a pop-out button (a box with an arrow leaving it) at the top right of the **Portrait**: a player pops out
+  their own PC, the GM **any character**. The pop-out window itself has no such button.
+- **On the Scene page:** a desktop player also has it in the tool bar on the left (in Battle mode the last button of the map's tool bar;
+  in Scene mode alone in a small bar in the same place).
+- A player's pop-out always shows their own PC, whatever the address says.
 
 ### Features from Custom-VTT (reviewed with the user, decided; all the "Yes" ones implemented in 0.2.0)
 The user's other project (`AprilLiar/Custom-VTT`, "Dogfight") was gone through feature by feature (its Panic at the Dojo rules left

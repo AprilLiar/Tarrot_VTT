@@ -261,6 +261,9 @@ export default function BattleView() {
   const [menu, setMenu] = useState(null);
   const [settings, setSettings] = useState(null);
   const [drag, setDrag] = useState(null); // { id, u, v } a token being dragged (picture fractions)
+  // Where a dropped token was put, until the server's update shows it there: without it the token jumped back to its old square while
+  // the move was on its way, and only then went to the new one.
+  const [placed, setPlaced] = useState(null); // { id, col, row }
   const [drawMode, setDrawMode] = useState('pen'); // 'pen' | 'eraser'
   const [heightFor, setHeightFor] = useState(null); // id of the token whose height is being set
   const [mapDialog, setMapDialog] = useState(false); // the GM sets the battle map of a scene that has none
@@ -565,18 +568,39 @@ export default function BattleView() {
     }
     if (d.moved && canDragToken(tk)) {
       const f = toFractions(e);
-      setDrag(null);
       const cell = dropCell(f.u, f.v, tk.size, battle.grid, aspect, battle.cols, battle.rows, !battle.showGrid);
+      setPlaced({ id: tk.id, ...cell });
+      setDrag(null);
       const r = await call('battle:place', { id: tk.id, ...cell });
-      if (!r.ok) toast(r.error);
+      if (!r.ok) {
+        toast(r.error);
+        setPlaced((p) => (p?.id === tk.id ? null : p)); // refused: it goes back
+      }
     } else if (!d.moved && canOpenMenu(tk)) {
       setMenu({ id: tk.id, anchor: e.currentTarget });
     }
   }
 
+  // The server's update arrived (the token stands where it was dropped), or it never comes: the dropped spot is let go.
+  useEffect(() => {
+    if (!placed) return undefined;
+    const tk = battle?.tokens.find((x) => x.id === placed.id);
+    if (!tk || (tk.col === placed.col && tk.row === placed.row)) {
+      setPlaced(null);
+      return undefined;
+    }
+    const timer = setTimeout(() => setPlaced(null), 3000);
+    return () => clearTimeout(timer);
+  }, [placed, battle?.tokens]);
+
   const cellPx = (v) => `${v * 100}%`;
   const tokenBox = (tk) => {
-    const pos = drag?.id === tk.id ? dropCell(drag.u, drag.v, tk.size, battle.grid, aspect, battle.cols, battle.rows, !battle.showGrid) : { col: tk.col, row: tk.row };
+    const pos =
+      drag?.id === tk.id
+        ? dropCell(drag.u, drag.v, tk.size, battle.grid, aspect, battle.cols, battle.rows, !battle.showGrid)
+        : placed?.id === tk.id
+          ? placed
+          : { col: tk.col, row: tk.row };
     return {
       left: cellPx(battle.grid.ox + pos.col * battle.grid.cell),
       top: cellPx(battle.grid.oy + pos.row * battle.grid.cell * aspect),

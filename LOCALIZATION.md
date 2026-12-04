@@ -528,7 +528,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Targeting from the map with right click and T, coloured target markers for every user, your own colour in Settings and the chat, targets on the small sheet, and centred numbers on the bars. | Выбор целей на карте правой кнопкой и клавишей T, цветные метки целей для каждого пользователя, свой цвет в настройках и в чате, цели на малом листе и выровненные числа на полосах. |
+| A pop-out button on the portrait of every sheet opens it in a window of its own, and a dropped token no longer jumps back before it moves. | Кнопка на портрете каждого листа открывает его в отдельном окне, а отпущенный токен больше не отскакивает назад перед перемещением. |
 
 ## Characters and roster (GM)
 
@@ -925,7 +925,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Copy from Portrait | Копировать из портрета |
 | Rename picture | Переименовать картинку |
 | Pop out the character sheet | Открыть лист персонажа отдельно |
-| Pop out the character sheet (a new tab) | Открыть лист персонажа отдельно (новая вкладка) |
+| Pop out the character sheet (a window of its own) | Открыть лист персонажа в отдельном окне |
 | Undo: {what} | Отменить: {what} |
 | Nothing to rewind. | Нечего отменять. |
 | Rewind ({n}) | Назад ({n}) |
@@ -1953,6 +1953,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Targeting from the map with right click and T, coloured target markers for every user, your own colour in Settings and the chat, targets on the small sheet, and centred numbers on the bars. | Выбор целей на карте правой кнопкой и клавишей T, цветные метки целей для каждого пользователя, свой цвет в настройках и в чате, цели на малом листе и выровненные числа на полосах. |
+| Pop out the character sheet (a new tab) | Открыть лист персонажа отдельно (новая вкладка) |
 | The body figure is now the puppet picture itself, with its six parts traced over it. | Фигура тела теперь — сама картинка куклы, на которой обведены шесть частей тела. |
 | Names can be written in a race script: the GM picks Human (claw-scratched runes), Elven or Dwarven when summoning, and players see the name in that script on the stage and the battle token. | Имена можно писать письмом расы: мастер выбирает человеческое (руны, процарапанные когтем), эльфийское или гномье при призыве, и игроки видят имя этим письмом на сцене и на боевом токене. |
 | A double tap on a token opens the small sheet on phones again, and there it fills the screen but for a thin margin that closes it. | Двойное касание токена снова открывает малый лист на телефонах; там он занимает весь экран, кроме узкой полосы по краю, касание которой его закрывает. |

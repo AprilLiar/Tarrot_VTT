@@ -62,13 +62,18 @@ function Screen() {
     );
   }
 
-  // A player sees their own sheet, and the scene on a desktop screen. The pop-out tab (/popout) is the sheet alone: no top bar, no chat.
-  if (identity.role === 'player' && window.location.pathname === '/popout') {
-    return (
-      <main className="min-h-full p-3" data-testid="popout">
-        <SheetPage characterId={identity.characterId} />
-      </main>
-    );
+  // The pop-out window (/popout, /popout/<id>) is a sheet alone: no top bar, no chat. A player's is always their own PC; the GM's the
+  // character in the address.
+  const popoutId = window.location.pathname.match(/^\/popout(?:\/(\d+))?\/?$/);
+  if (popoutId && (identity.role === 'player' || identity.role === 'gm')) {
+    const id = identity.role === 'player' ? identity.characterId : Number(popoutId[1]);
+    if (id) {
+      return (
+        <main className="min-h-full p-3" data-testid="popout">
+          <SheetPage characterId={id} />
+        </main>
+      );
+    }
   }
   if (identity.role === 'player') {
     return (

@@ -1,3 +1,4 @@
+import { isPopout } from '../scene/PopOut.jsx';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { call, useApp } from '../../AppContext.jsx';
@@ -77,7 +78,7 @@ export default function SheetPage({ characterId }) {
     <main className="mx-auto flex w-full max-w-[2000px] flex-col gap-3 p-3 pb-24" data-testid="sheet">
       {/* One header row: who, and the Sheet | Arcane switch. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        {identity.role === 'gm' && (
+        {identity.role === 'gm' && !isPopout() && (
           <Link to="/" className="text-sm text-violet-300 underline">
             {t('Back to roster')}
           </Link>
