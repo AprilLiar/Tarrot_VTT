@@ -525,7 +525,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Names can be written in a race script: the GM picks Human (claw-scratched runes), Elven or Dwarven when summoning, and players see the name in that script on the stage and the battle token. | Имена можно писать письмом расы: мастер выбирает человеческое (руны, процарапанные когтем), эльфийское или гномье при призыве, и игроки видят имя этим письмом на сцене и на боевом токене. |
+| The body figure is now the puppet picture itself, with its six parts traced over it. | Фигура тела теперь — сама картинка куклы, на которой обведены шесть частей тела. |
 
 ## Characters and roster (GM)
 
@@ -1947,6 +1947,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Names can be written in a race script: the GM picks Human (claw-scratched runes), Elven or Dwarven when summoning, and players see the name in that script on the stage and the battle token. | Имена можно писать письмом расы: мастер выбирает человеческое (руны, процарапанные когтем), эльфийское или гномье при призыве, и игроки видят имя этим письмом на сцене и на боевом токене. |
 | A double tap on a token opens the small sheet on phones again, and there it fills the screen but for a thin margin that closes it. | Двойное касание токена снова открывает малый лист на телефонах; там он занимает весь экран, кроме узкой полосы по краю, касание которой его закрывает. |
 | A Save against every wound: Physical, or Mental against Psychic, Soul, Sound and Decay, at DC 10 + twice the HP the hit took; a pass leaves plain damage. | Спасбросок против каждой раны: физический, или ментальный против психического урона, урона души, звука и распада, со СЛ 10 + удвоенные ОЗ, отнятые ударом; при успехе остаётся обычный урон. |
 | Items have uses only when you switch them on, the small sheet has the Attack Presets and a Basic Actions panel, and a double click no longer selects text. | У предметов есть использования, только если их включить, на малом листе есть пресеты атак и панель базовых действий, а двойной щелчок больше не выделяет текст. |
