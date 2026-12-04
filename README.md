@@ -1954,6 +1954,11 @@ of the Arcane tab stay on the full sheet.
 - **Basic Actions panel (0.2.8, decided):** a violet **Basic Actions** tab on the card's right edge slides a panel out **beside the card**
   on a computer and **over the card** on a phone (with Close); each action has its **Use**. On a token
 the first tap still opens the token menu; the second tap within 0.4 s opens the card instead.
+- **On a phone (0.2.10, decided):** the card fills the screen except for a thin margin (12 px) all round; a tap on that margin closes it.
+  On a computer it stays a small window in the middle.
+- **Closing by tapping outside** only counts a tap that **starts** on the dark backdrop. (A phone sends a late "click" after the second
+  tap of the double tap that opened the card; it used to land on the new backdrop and close the card at once, so a double tap seemed to
+  do nothing on phones. Fixed in 0.2.10.)
 
 ### Pop-out (decided, implemented)
 A desktop player has a **pop-out** button (a box with an arrow leaving it) in the tool bar on the left of the Scene page: in Battle mode

@@ -1,5 +1,5 @@
 import { BodySection } from '../body/BodySection.jsx';
-import { useState, useSyncExternalStore } from 'react';
+import { useRef, useState, useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { useApp } from '../../AppContext.jsx';
 import { useT } from '../../i18n.jsx';
@@ -62,13 +62,24 @@ function CombatCard({ characterId, onClose }) {
   const { data, error, set, list, roll, helpPrompt } = useSheet(characterId);
   const [adding, setAdding] = useState(false);
   const [actions, setActions] = useState(false); // the Basic Actions side panel
+  const pressedOutside = useRef(false); // the press that ends in a click began on the backdrop
   const gm = identity?.role === 'gm';
   const s = data ? { sheet: data.sheet, character: data.character, set, list, roll, characterId } : null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center" onClick={onClose}>
+    // Only a tap that STARTS on the dark backdrop closes the card: on a phone the second tap of the double tap that opened it is followed
+    // by the browser's late "click", which would otherwise land on this backdrop and close the card at once. On a phone the card fills
+    // the screen but for a thin margin to tap outside; on a computer it is a small window in the middle.
+    <div
+      className="fixed inset-0 z-50 flex items-stretch justify-center bg-black/50 p-3 sm:items-center sm:p-0"
+      onPointerDown={(e) => (pressedOutside.current = e.target === e.currentTarget)}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && pressedOutside.current) onClose();
+        pressedOutside.current = false;
+      }}
+    >
       {/* The card, and beside it (over it on a phone) the Basic Actions panel; the tab on the card's edge opens and closes it. */}
-      <div className="relative flex w-full items-stretch justify-center sm:w-auto" onClick={(e) => e.stopPropagation()}>
+      <div className="relative flex w-full items-stretch justify-center sm:w-auto">
       <div className="relative w-full sm:max-w-md">
       {s && (
         <button
@@ -83,7 +94,7 @@ function CombatCard({ characterId, onClose }) {
       <div
         role="dialog"
         aria-label={t('Combat card')}
-        className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl bg-[#1a1626] p-3 pr-7 text-sm sm:rounded-2xl"
+        className="h-full w-full overflow-y-auto rounded-2xl bg-[#1a1626] p-3 pr-7 text-sm sm:h-auto sm:max-h-[92dvh]"
         data-testid="combat-card"
         data-character={characterId}
       >
@@ -95,7 +106,7 @@ function CombatCard({ characterId, onClose }) {
       </div>
       </div>
       {s && actions && (
-        <div className="absolute inset-0 z-20 overflow-y-auto rounded-t-2xl bg-[#1f1a2e] p-3 text-sm sm:static sm:ml-2 sm:max-h-[92dvh] sm:w-72 sm:rounded-2xl" data-testid="card-actions-panel">
+        <div className="absolute inset-0 z-20 overflow-y-auto rounded-2xl bg-[#1f1a2e] p-3 text-sm sm:static sm:ml-2 sm:max-h-[92dvh] sm:w-72 sm:rounded-2xl" data-testid="card-actions-panel">
           <div className="mb-2 flex items-center gap-2">
             <span className="flex-1 text-xs uppercase tracking-wide opacity-60">{t('Basic Actions')}</span>
             <button className={small} data-testid="card-actions-close" onClick={() => setActions(false)}>

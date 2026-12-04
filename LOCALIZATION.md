@@ -525,7 +525,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A Save against every wound: Physical, or Mental against Psychic, Soul, Sound and Decay, at DC 10 + twice the HP the hit took; a pass leaves plain damage. | Спасбросок против каждой раны: физический, или ментальный против психического урона, урона души, звука и распада, со СЛ 10 + удвоенные ОЗ, отнятые ударом; при успехе остаётся обычный урон. |
+| A double tap on a token opens the small sheet on phones again, and there it fills the screen but for a thin margin that closes it. | Двойное касание токена снова открывает малый лист на телефонах; там он занимает весь экран, кроме узкой полосы по краю, касание которой его закрывает. |
 
 ## Characters and roster (GM)
 
@@ -1939,6 +1939,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| A Save against every wound: Physical, or Mental against Psychic, Soul, Sound and Decay, at DC 10 + twice the HP the hit took; a pass leaves plain damage. | Спасбросок против каждой раны: физический, или ментальный против психического урона, урона души, звука и распада, со СЛ 10 + удвоенные ОЗ, отнятые ударом; при успехе остаётся обычный урон. |
 | Items have uses only when you switch them on, the small sheet has the Attack Presets and a Basic Actions panel, and a double click no longer selects text. | У предметов есть использования, только если их включить, на малом листе есть пресеты атак и панель базовых действий, а двойной щелчок больше не выделяет текст. |
 | Healing on the body: healed points are placed on hurt parts from a popup, wounds close when their damage is healed, HP held by max-HP wounds flows back, and the combat card shows the body. | Лечение тела: вылеченные очки распределяются по раненым частям во всплывающем окне, раны закрываются, когда их урон вылечен, ОЗ, удержанные ранами, уменьшающими максимум ОЗ, возвращаются, а боевая карточка показывает тело. |
 | Called shots and wounds: one target lets you pick a body part or attack generically for +2, armor on the part adds to its Defence, damage is recorded on body parts, Heavy Hits open wounds, and the GM can edit the Wounds library. | Прицельные удары и раны: при одной цели можно выбрать часть тела или провести обычную атаку с +2, броня на части тела добавляется к её защите, урон записывается на части тела, сильные попадания открывают раны, а мастер может менять библиотеку ран. |

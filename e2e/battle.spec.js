@@ -1515,3 +1515,38 @@ test('called shots and wounds: one target opens the popup, the GM card shows the
   await ctx.close();
   await gmCtx.close();
 });
+
+test('on a phone a double tap on a token opens the combat card, which fills the screen but for a margin that closes it', async ({ browser }) => {
+  const pc = `Tap-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await battleScene(gm, `Taps-${uid()}`);
+  await addPicturesOnSheet(gm, pc, [await art(gm, 'face')]);
+  await gm.getByTestId('open-cast').click();
+  await gm.getByPlaceholder('Search').fill(pc);
+  await placeTokenAt(gm, gm.getByTestId('cast-row').filter({ has: gm.locator(`text="${pc}"`) }), { col: 6, row: 2 }); // clear of the tool bar
+  const ctx = await phone(browser);
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-gm').click();
+  await p.getByTestId('nav-scene').click();
+  const b = await token(p, pc).boundingBox();
+  // Real taps: the second lands on the token menu's backdrop over the token, and the browser's late click must not close the card.
+  await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  await p.waitForTimeout(100);
+  await p.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
+  const card = p.getByTestId('combat-card');
+  await expect(card.getByTestId('combat-card-name')).toHaveText(pc);
+  await p.waitForTimeout(400);
+  await expect(card).toBeVisible();
+  const box = await card.boundingBox();
+  const view = p.viewportSize();
+  expect(box.height).toBeGreaterThan(view.height - 40);
+  expect(box.width).toBeGreaterThan(view.width - 40);
+  // A tap on the thin margin closes it.
+  await p.touchscreen.tap(4, view.height / 2);
+  await expect(card).toHaveCount(0);
+  await ctx.close();
+  await gmCtx.close();
+});
