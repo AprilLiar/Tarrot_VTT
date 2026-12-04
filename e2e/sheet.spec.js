@@ -1,3 +1,4 @@
+/* global document, MutationObserver, requestAnimationFrame, PointerEvent */
 import { test, expect } from '@playwright/test';
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -400,5 +401,64 @@ test('the full sheet has a pop-out button on the portrait: the GM pops out any c
   expect(new URL(win.url()).pathname).toMatch(/^\/popout\/\d+$/);
   await expect(win.getByText('Back to roster')).toHaveCount(0);
   await expect(win.getByTestId('sheet-pop-out')).toHaveCount(0);
+  await ctx.close();
+});
+
+test('the section rail: a finger sliding on it moves the oval smoothly without jumps, a second finger is ignored, and the oval stays where it was released', async ({ browser }) => {
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-gm').click();
+  const name = `Railer-${Math.random().toString(36).slice(2, 8)}`;
+  await p.getByTestId('new-character').click();
+  await p.getByLabel('Name').fill(name);
+  await p.getByRole('radio', { name: 'PC', exact: true }).click();
+  await p.getByRole('button', { name: 'Create' }).click();
+  await p.getByTestId('character-row').filter({ hasText: name }).click();
+  await expect(p.getByTestId('section-rail')).toBeVisible();
+  let seen = await p.evaluate(async () => {
+    const nav = document.querySelector('[data-testid="section-rail"]');
+    const oval = document.querySelector('[data-testid="rail-oval"]');
+    const tops = [];
+    const mo = new MutationObserver(() => tops.push(parseFloat(oval.style.top)));
+    mo.observe(oval, { attributes: true, attributeFilter: ['style'] });
+    const r = nav.getBoundingClientRect();
+    const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
+    const ev = (type, y) => nav.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: r.left + r.width / 2, clientY: y, isPrimary: true }));
+    ev('pointerdown', r.top + 4);
+    // A second contact (a resting thumb) at the bottom of the rail is ignored.
+    nav.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 8, pointerType: 'touch', clientX: r.left + r.width / 2, clientY: r.bottom - 4 }));
+    for (let y = r.top + 4; y <= r.bottom - 4; y += 6) {
+      ev('pointermove', y);
+      await frame();
+    }
+    for (let y = r.bottom - 4; y >= r.top + 4; y -= 6) {
+      ev('pointermove', y);
+      await frame();
+    }
+    // Then down again, released on the second to last icon (the page is at its end there).
+    const y9 = r.top + 6 + 34 * 9 + 17;
+    for (let y = r.top + 4; y <= y9; y += 6) {
+      ev('pointermove', y);
+      await frame();
+    }
+    ev('pointermove', y9);
+    await frame();
+    ev('pointerup', y9);
+    for (let k = 0; k < 20; k++) await frame();
+    await new Promise((res) => setTimeout(res, 400));
+    mo.disconnect();
+    return { tops, final: nav.dataset.current };
+  });
+  // Down then up: the oval's positions only grow, then only shrink.
+  expect(seen.final).toBe('counters');
+  seen = seen.tops;
+  const peak = seen.indexOf(Math.max(...seen));
+  const jumps = [];
+  for (let i = 1; i < Math.min(seen.length, 116); i++) {
+    const d = seen[i] - seen[i - 1];
+    if ((i <= peak && d < -1) || (i > peak && d > 1)) jumps.push([i, seen[i - 1], seen[i]]);
+  }
+  expect(jumps).toEqual([]);
   await ctx.close();
 });

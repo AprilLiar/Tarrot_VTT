@@ -858,8 +858,13 @@ findings to fix and how.
   - **Tap** an icon: the page glides to that section.
   - **Slide a finger** along the rail: the oval follows the finger exactly (a little larger) and the page scrolls **continuously** with
     it: between two icons it is between their two sections, never jumping. The section's name shows in a bubble beside the finger.
-    Each icon passed gives a **haptic tick** (Android: vibration; iPhone with iOS 18 or later: the system tick of a switch; elsewhere
-    nothing).
+    Each icon passed gives a **haptic tick** on Android (vibration). An iPhone has no vibration for web pages: Safari (iOS 18 and later)
+    only gives the system tick of a switch inside a real tap, so there the **release** of the finger (and a tap on an icon) ticks; ticks
+    while sliding are tried but Safari may not give them. Elsewhere nothing.
+  - **Steady while dragging (0.2.17):** the rail is measured once when the finger lands (a phone's browser bar folding while the page
+    scrolls moves the rail, and measuring it again pointed the finger at another icon); only the finger that started the drag moves
+    the oval (a resting thumb or palm is ignored); the page's own scrolling never moves the oval during a drag or just after it; the
+    page is scrolled at most once per frame.
   - On release the **oval snaps** (with a little spring) to the nearest icon; the **page does not snap**, it stays where the finger left it.
   The sheet keeps a strip free on the right for it. Also in a narrow pop-out window.
 - **Map tool bar on a phone:** narrower than 640 px, the tool bar folds into one button showing "Tools" and the tool in use; tapping it

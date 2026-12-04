@@ -530,7 +530,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A phone polish: an iPhone-style sheet with a smoother section rail, icons across the app, square portrait cards in the roster, areas placed on a clear map, and pop-ups that close on a tap outside. | Доработка для телефона: лист в стиле iPhone с более плавной панелью разделов, значки по всему приложению, квадратные карточки с портретами в списке персонажей, размещение областей на свободной карте и окна, закрывающиеся касанием снаружи. |
+| The section rail stays steady while a finger drags it, and an iPhone ticks when the finger lifts. | Панель разделов больше не дёргается, пока её ведёт палец, а iPhone даёт отклик, когда палец отпускают. |
 
 ## Characters and roster (GM)
 
@@ -1968,6 +1968,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| A phone polish: an iPhone-style sheet with a smoother section rail, icons across the app, square portrait cards in the roster, areas placed on a clear map, and pop-ups that close on a tap outside. | Доработка для телефона: лист в стиле iPhone с более плавной панелью разделов, значки по всему приложению, квадратные карточки с портретами в списке персонажей, размещение областей на свободной карте и окна, закрывающиеся касанием снаружи. |
 | A pass over the interface: a section rail on the phone sheet, a foldable map tool bar, targets beside Done, a roster grid with search, (i) help, loading placeholders and clearer hover, focus and touch targets. | Доработка интерфейса: панель разделов на листе в телефоне, сворачиваемая панель инструментов карты, цели рядом с «Готово», сетка персонажей с поиском, подсказки (i), заглушки при загрузке и более заметные наведение, фокус и зоны нажатия. |
 | Open sheet | Открыть лист |
 | A pop-out button on the portrait of every sheet opens it in a window of its own, and a dropped token no longer jumps back before it moves. | Кнопка на портрете каждого листа открывает его в отдельном окне, а отпущенный токен больше не отскакивает назад перед перемещением. |

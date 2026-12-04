@@ -71,6 +71,21 @@ export function SectionRail() {
   const [drag, setDrag] = useState(false);
   const lock = useRef(null); // after a tap: the icon to keep lit while the page glides there
   const lastTick = useRef(null);
+  // Read synchronously by the scroll handler: while a finger drags the rail, the page's scroll comes from the rail itself and must never
+  // move the oval (a state would reach the handler one render late, and near the ends of the page, where it cannot scroll further,
+  // the scroll position maps to the first or last section: the one-frame jumps).
+  const dragRef = useRef(false);
+  const posRef = useRef(0);
+  // The rail's place, measured once when the finger lands: a phone's browser bar folding or unfolding while the page scrolls moves the
+  // (vertically centred) rail, and measuring it again on every move would make the finger point at another icon, scroll the page,
+  // move the bar again... and run away to the first or last section.
+  const railRect = useRef(null);
+  const finger = useRef(null); // only the finger that started the drag moves the oval (a resting thumb or palm is ignored)
+  const frameReq = useRef(0);
+  const setOval = (p) => {
+    posRef.current = p;
+    setPos(p);
+  };
 
   // The page's scroll bar gives way to the rail while it is shown.
   useLayoutEffect(() => {
@@ -83,10 +98,9 @@ export function SectionRail() {
   // The oval follows the page when it is scrolled by hand: snapped to the nearest icon, set before the first paint (no flash of the
   // first icon).
   const fromScroll = useCallback(() => {
-    if (drag) return;
-    if (lock.current != null) return;
-    setPos(Math.round(railOf(window.scrollY, anchorTops())));
-  }, [drag]);
+    if (dragRef.current || lock.current != null) return;
+    setOval(Math.round(railOf(window.scrollY, anchorTops())));
+  }, []);
   useLayoutEffect(() => {
     fromScroll();
   }, [fromScroll]);
@@ -109,9 +123,10 @@ export function SectionRail() {
     };
   }, [fromScroll]);
 
+  // (A finger's tap on an icon is a short drag: its tick comes from the release below.)
   const tap = (i) => {
     lock.current = i;
-    setPos(i);
+    setOval(i);
     const top = anchorTops()[i];
     if (top != null) window.scrollTo({ top: Math.max(0, Math.min(maxScroll(), top)), behavior: 'smooth' });
     setTimeout(() => {
@@ -121,39 +136,54 @@ export function SectionRail() {
 
   // A finger on the rail: its place along the icons, unrounded.
   const posAt = (clientY) => {
-    const r = ref.current.getBoundingClientRect();
+    const r = railRect.current ?? ref.current.getBoundingClientRect();
     return Math.max(0, Math.min(RAIL.length - 1, (clientY - r.top - PAD - ITEM / 2) / ITEM));
   };
   const follow = (p) => {
-    setPos(p);
+    setOval(p);
     const near = Math.round(p);
     if (near !== lastTick.current) {
       lastTick.current = near;
       haptic();
     }
-    window.scrollTo({ top: pageOf(p, anchorTops()), behavior: 'instant' });
+    // At most one scroll per frame (a phone sends several moves per frame).
+    cancelAnimationFrame(frameReq.current);
+    frameReq.current = requestAnimationFrame(() => window.scrollTo({ top: pageOf(posRef.current, anchorTops()), behavior: 'auto' }));
   };
   const down = (e) => {
     if (e.pointerType === 'mouse') return; // a mouse clicks the icons
+    if (finger.current != null) return; // a second finger while one drags: ignored
     e.preventDefault();
-    ref.current.setPointerCapture(e.pointerId);
+    try {
+      ref.current.setPointerCapture(e.pointerId);
+    } catch {
+      /* the pointer is already gone */
+    }
     lock.current = null;
     lastTick.current = null;
+    railRect.current = ref.current.getBoundingClientRect();
+    finger.current = e.pointerId;
+    dragRef.current = true;
     setDrag(true);
     follow(posAt(e.clientY));
   };
   const move = (e) => {
-    if (drag) follow(posAt(e.clientY));
+    if (dragRef.current && e.pointerId === finger.current) follow(posAt(e.clientY));
   };
-  const up = () => {
-    if (!drag) return;
+  const up = (e) => {
+    if (!dragRef.current || e.pointerId !== finger.current) return;
+    finger.current = null;
+    // The oval snaps to the nearest icon; the page stays where the finger left it. Scroll events still on their way are ignored.
+    const snap = Math.round(posRef.current);
+    railRect.current = null;
+    haptic(); // the finger lifting is a real tap for Safari: the one tick an iPhone always gives
+    lock.current = snap;
+    setOval(snap);
     setDrag(false);
-    // The oval snaps to the nearest icon; the page stays where the finger left it.
-    lock.current = Math.round(pos);
-    setPos(Math.round(pos));
     setTimeout(() => {
-      lock.current = null;
-    }, 250);
+      dragRef.current = false;
+      if (lock.current === snap) lock.current = null;
+    }, 300);
   };
 
   const near = Math.round(pos);
@@ -199,7 +229,7 @@ export function SectionRail() {
       {drag && (
         <div
           className="section-rail pointer-events-none fixed right-16 z-30 -translate-y-1/2 rounded-full px-3.5 py-1.5 text-sm font-semibold lg:hidden"
-          style={{ top: (ref.current?.getBoundingClientRect().top ?? 0) + ovalTop + ITEM / 2 }}
+          style={{ top: (railRect.current?.top ?? ref.current?.getBoundingClientRect().top ?? 0) + ovalTop + ITEM / 2 }}
           data-testid="rail-bubble"
         >
           {t(RAIL[near][1])}
