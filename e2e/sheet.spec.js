@@ -1,4 +1,4 @@
-/* global document, MutationObserver, requestAnimationFrame, PointerEvent */
+/* global document, window, MutationObserver, requestAnimationFrame, PointerEvent */
 import { test, expect } from '@playwright/test';
 
 const uid = () => Math.random().toString(36).slice(2, 8);
@@ -421,6 +421,9 @@ test('the section rail: a finger sliding on it moves the oval smoothly without j
     const oval = document.querySelector('[data-testid="rail-oval"]');
     const tops = [];
     const mo = new MutationObserver(() => tops.push(parseFloat(oval.style.top)));
+    const ys = new Set();
+    const onScroll = () => ys.add(Math.round(window.scrollY));
+    window.addEventListener('scroll', onScroll);
     mo.observe(oval, { attributes: true, attributeFilter: ['style'] });
     const r = nav.getBoundingClientRect();
     const frame = () => new Promise((res) => requestAnimationFrame(() => res()));
@@ -448,10 +451,13 @@ test('the section rail: a finger sliding on it moves the oval smoothly without j
     for (let k = 0; k < 20; k++) await frame();
     await new Promise((res) => setTimeout(res, 400));
     mo.disconnect();
-    return { tops, final: nav.dataset.current };
+    window.removeEventListener('scroll', onScroll);
+    return { tops, final: nav.dataset.current, stops: ys.size };
   });
   // Down then up: the oval's positions only grow, then only shrink.
   expect(seen.final).toBe('counters');
+  // Like a phone's A-Z index: the page jumps from section start to section start (at most one place per section), never in between.
+  expect(seen.stops).toBeLessThanOrEqual(11);
   seen = seen.tops;
   const peak = seen.indexOf(Math.max(...seen));
   const jumps = [];

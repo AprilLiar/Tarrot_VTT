@@ -7,9 +7,9 @@ import { haptic } from '../../lib/haptics.js';
 // The section rail (see the README, "Section rail"): on a phone or tablet, where the sheet is one long column, a column of icons
 // floats on the right edge in frosted glass and takes the place of the page's scroll bar. A glass oval marks the section in view.
 // - Tap an icon: the sheet glides to that section.
-// - Slide a finger along the rail: the oval follows the finger and the sheet scrolls with it continuously (between two icons it is
-//   between their sections), with a haptic tick at each icon and the section's name in a bubble. On release the oval snaps to the
-//   nearest icon; the sheet stays where it is.
+// - Slide a finger along the rail (like the A-Z index of an iPhone's Contacts): the oval follows the finger, and each time it comes
+//   nearest to another icon the sheet jumps to the start of that section, with a haptic tick and the section's name in a bubble. The
+//   page never scrolls between sections, so its speed never depends on how long a section is. On release the oval snaps to that icon.
 // Sections are marked in the sheet with <RailAnchor id="..."/>.
 
 export const RAIL = [
@@ -43,26 +43,19 @@ function anchorTops() {
 }
 const maxScroll = () => document.documentElement.scrollHeight - window.innerHeight;
 
-// The rail position (0 = first icon, RAIL.length - 1 = last) of a page position, and back: linear between two sections.
-function railOf(y, tops) {
-  const pts = tops.map((v, i) => [i, v]).filter(([, v]) => v != null);
-  if (!pts.length) return 0;
-  if (y <= pts[0][1]) return pts[0][0];
-  for (let k = 0; k < pts.length - 1; k++) {
-    const [i, a] = pts[k];
-    const [j, b] = pts[k + 1];
-    if (y < b) return i + ((y - a) / Math.max(1, b - a)) * (j - i);
-  }
-  // Past the last section's start: the rest of the page leads to the last icon.
-  const [last, top] = pts[pts.length - 1];
-  return y >= maxScroll() - 2 ? RAIL.length - 1 : Math.min(RAIL.length - 1, last + (y - top) / Math.max(1, maxScroll() - top));
+// The section in view: the last one whose start the page has reached (a section whose start lies past the end of the page counts as
+// reached at the end).
+function sectionAt(y, tops) {
+  let i = 0;
+  tops.forEach((v, k) => {
+    if (v != null && Math.min(v, maxScroll()) <= y + 2) i = k;
+  });
+  return i;
 }
-function pageOf(pos, tops) {
-  const i = Math.max(0, Math.min(RAIL.length - 1, Math.floor(pos)));
-  const a = tops[i] ?? 0;
-  const b = i + 1 < RAIL.length ? (tops[i + 1] ?? maxScroll()) : maxScroll();
-  return Math.max(0, Math.min(maxScroll(), a + (pos - i) * (b - a)));
-}
+const jumpTo = (i) => {
+  const top = anchorTops()[i];
+  if (top != null) window.scrollTo({ top: Math.max(0, Math.min(maxScroll(), top)), behavior: 'auto' });
+};
 
 export function SectionRail() {
   const t = useT();
@@ -99,7 +92,7 @@ export function SectionRail() {
   // first icon).
   const fromScroll = useCallback(() => {
     if (dragRef.current || lock.current != null) return;
-    setOval(Math.round(railOf(window.scrollY, anchorTops())));
+    setOval(sectionAt(window.scrollY, anchorTops()));
   }, []);
   useLayoutEffect(() => {
     fromScroll();
@@ -143,12 +136,12 @@ export function SectionRail() {
     setOval(p);
     const near = Math.round(p);
     if (near !== lastTick.current) {
+      // A new icon: a tick, and the page jumps to that section's start (at most once per frame).
       lastTick.current = near;
       haptic();
+      cancelAnimationFrame(frameReq.current);
+      frameReq.current = requestAnimationFrame(() => jumpTo(near));
     }
-    // At most one scroll per frame (a phone sends several moves per frame).
-    cancelAnimationFrame(frameReq.current);
-    frameReq.current = requestAnimationFrame(() => window.scrollTo({ top: pageOf(posRef.current, anchorTops()), behavior: 'auto' }));
   };
   const down = (e) => {
     if (e.pointerType === 'mouse') return; // a mouse clicks the icons
@@ -173,7 +166,7 @@ export function SectionRail() {
   const up = (e) => {
     if (!dragRef.current || e.pointerId !== finger.current) return;
     finger.current = null;
-    // The oval snaps to the nearest icon; the page stays where the finger left it. Scroll events still on their way are ignored.
+    // The oval snaps to the icon whose section is shown. Scroll events still on their way are ignored.
     const snap = Math.round(posRef.current);
     railRect.current = null;
     haptic(); // the finger lifting is a real tap for Safari: the one tick an iPhone always gives
