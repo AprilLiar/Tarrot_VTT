@@ -49,7 +49,7 @@ export function SpellItemInfo({ s, spellId }) {
         </button>
       )}
       {tree && (
-        <Dialog title={sp.name}>
+        <Dialog title={sp.name} onClose={() => setTree(false)}>
           <div data-testid="spell-tree">
             <SchemeView scheme={scheme} />
           </div>

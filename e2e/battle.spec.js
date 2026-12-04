@@ -173,7 +173,6 @@ test('token size follows the character sheet, from 1x1 up to 6x6', async ({ brow
 
   await gm.getByTestId('nav-characters').click();
   await gm.getByTestId('character-row').filter({ hasText: npc }).click();
-  await gm.getByTestId('open-sheet').click();
   await expect(gm.getByTestId('movement-value')).toHaveValue('5'); // default Movement
   await gm.getByTestId('size-select').selectOption('3');
   await gm.getByTestId('nav-scene').click();
@@ -196,7 +195,6 @@ test('a token shows its statuses as icons: the first applied that fit, with the 
 
   await gm.getByTestId('nav-characters').click();
   await gm.getByTestId('character-row').filter({ hasText: npc }).click();
-  await gm.getByTestId('open-sheet').click();
   for (const name of ['Bleeding', 'Blinded', 'Prone', 'Hidden', 'Slowed']) {
     await gm.getByTestId('add-status').click();
     await gm.getByPlaceholder('Search').fill(name);
@@ -240,7 +238,6 @@ test('the GM\'s token menu shows the conditions; a tap on one takes one stack of
   await placeToken(gm, npc);
   await gm.getByTestId('nav-characters').click();
   await gm.getByTestId('character-row').filter({ hasText: npc }).click();
-  await gm.getByTestId('open-sheet').click();
   for (const name of ['Bleeding', 'Blinded']) {
     await gm.getByTestId('add-status').click();
     await gm.getByPlaceholder('Search').fill(name);
@@ -1023,7 +1020,6 @@ test('a character with a selected Tarot Card has a gold star on the map; the sta
   // The GM gives the character a card and selects it: the star appears.
   await gm.getByTestId('nav-characters').click();
   await gm.getByTestId('character-row').filter({ hasText: pc }).click();
-  await gm.getByTestId('open-sheet').click();
   await gm.getByTestId('view-arcane').click();
   await gm.getByTestId('arcane-tab-manifest').click();
   await gm.getByTestId('tarot-add').click();
@@ -1035,7 +1031,6 @@ test('a character with a selected Tarot Card has a gold star on the map; the sta
   await expect(token(gm, pc).getByTestId('tarot-star')).toHaveCount(0); // a card that is not selected shows nothing
   await gm.getByTestId('nav-characters').click();
   await gm.getByTestId('character-row').filter({ hasText: pc }).click();
-  await gm.getByTestId('open-sheet').click();
   await gm.getByTestId('view-arcane').click();
   await gm.getByTestId('arcane-tab-manifest').click();
   await gm.getByTestId('tarot-card').filter({ hasText: card }).getByTestId('tarot-tap').click();
@@ -1053,7 +1048,6 @@ test('a character with a selected Tarot Card has a gold star on the map; the sta
   // The GM hides the card: the Display is only told it is unknown, the GM still sees it.
   await gm.getByTestId('nav-characters').click();
   await gm.getByTestId('character-row').filter({ hasText: pc }).click();
-  await gm.getByTestId('open-sheet').click();
   await gm.getByTestId('view-arcane').click();
   await gm.getByTestId('arcane-tab-manifest').click();
   await gm.getByTestId('tarot-card').filter({ hasText: card }).getByTestId('tarot-hide').click();
@@ -1085,7 +1079,6 @@ test('a status with a Save: the player gets a prompt with the DC and their modif
   // The GM gives the character Dazed (a Mental Save) with a hard manual DC; nobody is selected, so it is for the actor.
   await gm.getByTestId('nav-characters').click();
   await gm.getByTestId('character-row').filter({ hasText: pc }).click();
-  await gm.getByTestId('open-sheet').click();
   await gm.getByTestId('view-arcane').click();
   await gm.getByTestId('spontaneous-open').click();
   await gm.getByTestId('spont-status').check();
@@ -1361,7 +1354,6 @@ test('a token is cut from the head of the character\'s picture, and a custom tok
   // A custom token set on the sheet is drawn instead; Use default brings the cut back.
   await gm.getByTestId('nav-characters').click();
   await gm.getByTestId('character-row').filter({ hasText: npc }).click();
-  await gm.getByTestId('open-sheet').click();
   await expect(gm.getByTestId('token-preview')).toHaveAttribute('data-kind', 'default');
   await gm.getByTestId('token-file').setInputFiles(await art(gm, 'face'));
   await expect(gm.getByTestId('token-preview')).toHaveAttribute('data-kind', 'custom');
@@ -1370,7 +1362,6 @@ test('a token is cut from the head of the character\'s picture, and a custom tok
   await expect(face).toHaveAttribute('data-kind', 'custom');
   await gm.getByTestId('nav-characters').click();
   await gm.getByTestId('character-row').filter({ hasText: npc }).click();
-  await gm.getByTestId('open-sheet').click();
   await gm.getByTestId('token-default').click();
   await expect(gm.getByTestId('token-preview')).toHaveAttribute('data-kind', 'default');
   await gm.getByTestId('nav-scene').click();
@@ -1460,7 +1451,6 @@ test('called shots and wounds: one target opens the popup, the GM card shows the
   await createCharacter(gm, npc, 'NPC');
   // The NPC gets 20 HP, so the hit has HP to take.
   await gm.getByTestId('character-row').filter({ hasText: npc }).click();
-  await gm.getByTestId('open-sheet').click();
   for (const id of ['hp-max', 'hp-current']) {
     await gm.getByTestId(id).fill('20');
     await gm.getByTestId(id).press('Enter');
@@ -1505,7 +1495,6 @@ test('called shots and wounds: one target opens the popup, the GM card shows the
   // On the NPC's sheet the Head carries the wound: its damage bar and its name.
   await gm.goto('/');
   await gm.getByTestId('character-row').filter({ hasText: npc }).click();
-  await gm.getByTestId('open-sheet').click();
   await gm.locator('[data-testid="body-section"] [data-testid="body-part"][data-part="head"]').click();
   await expect(gm.getByTestId('part-damage')).toHaveAttribute('data-total', /^(12|14)$/); // 10 + 2 for a Brutal Hit (+2 more on a natural 20)
   await expect(gm.getByTestId('part-wound')).toHaveCount(1);
@@ -1620,6 +1609,54 @@ test('targeting from the map: right click and T, markers in each user colour in 
   await p.getByTestId('settings-close').click();
   const mine = token(gm, npc).locator('[data-testid="target-mark"]').filter({ has: gm.locator('path[fill="#00ff00"]') });
   await expect(mine.first()).toBeVisible();
+  await ctx.close();
+  await gmCtx.close();
+});
+
+test('on a phone an area is placed on a clear map: everything hides, the drawn area can be dragged, Done sends it; a tap outside a pop-up closes it', async ({ browser }) => {
+  const pc = `Pal-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await battleScene(gm, `Field-${uid()}`);
+  await placeToken(gm, pc);
+  const ctx = await phone(browser);
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-gm').click();
+  await p.getByTestId('nav-scene').click();
+
+  // A new note opens over everything; a clean tap on the space around it closes it.
+  await p.getByTestId('scene-note-add').click();
+  await expect(p.getByTestId('note-dialog')).toBeVisible();
+  await p.mouse.click(200, 60);
+  await expect(p.getByTestId('note-dialog')).toHaveCount(0);
+
+  await pickTool(p, 'template');
+  await p.getByTestId('template-from-token').click(); // off: start where pressed
+  const before = await gm.getByTestId('battle-template').count();
+  await p.getByTestId('template-place').click();
+  await expect(p.getByTestId('battle-tools')).toBeHidden();
+  await expect(p.getByTestId('chat-toggle')).toBeHidden();
+  await expect(p.getByTestId('area-place-done')).toBeDisabled();
+  const map = await p.getByTestId('battle-map').boundingBox();
+  const x = map.x + map.width * 0.4;
+  const y = map.y + map.height * 0.5;
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + 12, y, { steps: 3 });
+  await p.mouse.up();
+  await expect(p.getByTestId('pending-area')).toHaveCount(1);
+  await expect(gm.getByTestId('battle-template')).toHaveCount(before); // only on this screen until Done
+  // Dragging moves it.
+  await p.mouse.move(x, y);
+  await p.mouse.down();
+  await p.mouse.move(x + map.width * 0.2, y, { steps: 4 });
+  await p.mouse.up();
+  await p.getByTestId('area-place-done').click();
+  await expect(gm.getByTestId('battle-template')).toHaveCount(before + 1);
+  await expect(p.getByTestId('battle-tools')).toBeVisible();
+
   await ctx.close();
   await gmCtx.close();
 });

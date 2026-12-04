@@ -40,7 +40,7 @@ export function HealDialog({ characterId, onClose }) {
   const d = menu ? partDamage(body, menu) : null;
   const shown = d && hover ? (hover === 'plain' ? null : d.wounds.find((w) => w.id === hover)) : null;
   return (
-    <Dialog title={t('Healing to place on {name}', { name: data.character.name })}>
+    <Dialog title={t('Healing to place on {name}', { name: data.character.name })} onClose={onClose}>
       <div className="flex flex-col gap-3" data-testid="heal-dialog" data-pool={pool}>
         <p className="text-sm opacity-70">{t('Tap a hurt part to place 1 point of healing there. A wound closes when all its damage is healed.')}</p>
         <div className="text-center text-lg font-semibold text-emerald-300" data-testid="heal-pool">

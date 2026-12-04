@@ -14,7 +14,7 @@ function Cube({ filled }) {
     ...FRONT.map((p, i) => line(p, BACK[i])),
   ];
   return (
-    <svg width="30" height="30" viewBox="0 0 28 28" data-testid="ap-cube" data-filled={filled ? 'true' : 'false'} aria-hidden="true">
+    <svg viewBox="0 0 28 28" className="block h-auto w-full" data-testid="ap-cube" data-filled={filled ? 'true' : 'false'} aria-hidden="true">
       {/* The outline of the whole cube carries the fill. */}
       <polygon points="3,25 3,9 10,2 26,2 26,18 19,25" fill={filled ? '#7c3aed' : 'none'} fillOpacity="0.85" />
       {edges.map((e, i) => (
@@ -37,7 +37,7 @@ export default function ApCubes({ current, max, onChange, arrows = true, testId 
       data-testid={id}
       disabled={disabled}
       aria-label={dir < 0 ? t('Less AP') : t('More AP')}
-      className="flex h-9 w-7 items-center justify-center rounded-md bg-white/10 active:bg-white/20 disabled:opacity-30"
+      className="flex h-9 w-7 shrink-0 items-center justify-center rounded-md bg-white/10 active:bg-white/20 disabled:opacity-30"
       onClick={() => onChange(current + dir)}
     >
       <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
@@ -46,17 +46,20 @@ export default function ApCubes({ current, max, onChange, arrows = true, testId 
     </button>
   );
   return (
-    <div className="flex items-center gap-1" role="group" aria-label={t('AP: {current} of {max}', { current, max })} data-testid={testId} data-current={current} data-max={max}>
+    <div className="flex min-w-0 max-w-full items-center gap-1" role="group" aria-label={t('AP: {current} of {max}', { current, max })} data-testid={testId} data-current={current} data-max={max}>
       {onChange && arrows && arrow(-1, current <= 0, 'ap-down')}
-      <div className="flex gap-0.5">
+      {/* The cubes share the room they have (each at most 34 px) and shrink rather than leave their tile or wrap. */}
+      <div className="grid min-w-0 shrink gap-0.5" style={{ width: Math.max(1, max) * 36, gridTemplateColumns: `repeat(${Math.max(1, max)}, minmax(0, 1fr))` }}>
         {Array.from({ length: max }, (_, i) =>
           onChange ? (
             // Tapping a cube fills the AP up to it (including it); this never sets 0, the arrows do that.
-            <button key={i} type="button" data-testid="ap-cube-set" aria-label={t('Set AP to {n}', { n: i + 1 })} className="rounded-md p-0.5 active:bg-white/15" onClick={() => onChange(i + 1)}>
+            <button key={i} type="button" data-testid="ap-cube-set" aria-label={t('Set AP to {n}', { n: i + 1 })} className="min-w-0 rounded-md p-0.5 active:bg-white/15" onClick={() => onChange(i + 1)}>
               <Cube filled={i < current} />
             </button>
           ) : (
-            <Cube key={i} filled={i < current} />
+            <div key={i} className="min-w-0 p-0.5">
+              <Cube filled={i < current} />
+            </div>
           ),
         )}
       </div>

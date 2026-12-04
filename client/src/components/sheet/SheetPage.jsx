@@ -1,7 +1,9 @@
 import { isPopout } from '../scene/PopOut.jsx';
+import { Segmented } from '../Segmented.jsx';
+import { ChevronLeft, Dices, ListChecks, Network, ScrollText, Sparkles, WandSparkles } from 'lucide-react';
 import { SectionHeading } from '../Heading.jsx';
 import { SheetSkeleton } from '../Skeleton.jsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { call, useApp } from '../../AppContext.jsx';
 import * as D from '../../../../shared/rules-data.js';
@@ -30,9 +32,9 @@ import { RestBar } from './RestBar.jsx';
 import { useFocusRequest } from '../../lib/searchFocus.js';
 import { RailAnchor, SectionRail } from './SectionRail.jsx';
 
-const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
+const card = 'group-card p-3';
 // A small block of the vitals: tight, so more of the sheet fits on the screen.
-const tile = 'rounded-xl border border-white/10 bg-white/5 px-3 py-2';
+const tile = 'group-card px-3 py-2';
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 
 const MASTERY_GLOW = {
@@ -63,6 +65,16 @@ export default function SheetPage({ characterId }) {
   }, [focus]);
   const [draft, setDraft] = useState(emptyDraft); // the attack being drafted in the Arcane tab
 
+  // The large name: when it has scrolled under the top bar, the compact title shows.
+  const titleRef = useRef(null);
+  const [compact, setCompact] = useState(false);
+  useEffect(() => {
+    const el = titleRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
+    const io = new IntersectionObserver(([e]) => setCompact(!e.isIntersecting && e.boundingClientRect.top < 80), { rootMargin: '-56px 0px 0px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  });
   // Loading, live updates, edits and rolls (shared with the combat card, see useSheet.js).
   const { data, error, set, list, roll, helpPrompt } = useSheet(characterId);
 
@@ -79,27 +91,38 @@ export default function SheetPage({ characterId }) {
 
   return (
     <main className="mx-auto flex w-full max-w-[2000px] flex-col gap-3 p-3 pb-24" data-testid="sheet">
-      {/* One header row: who, and the Sheet | Arcane switch. */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      {/* The compact title: once the large name has scrolled under the top bar, the name shows small in a glass strip there (phones and
+          tablets, like an iPhone's navigation bar). */}
+      <div className="sticky top-14 z-10 -mx-3 -mt-3 h-0 lg:hidden" aria-hidden={!compact}>
+        <div className={`glass-bar absolute inset-x-0 top-0 flex h-11 items-center justify-center px-14 text-[17px] font-semibold transition-opacity duration-200 ${compact ? 'opacity-100' : 'pointer-events-none opacity-0'}`} data-testid="sheet-compact-title">
+          <span className="truncate">{character.name}</span>
+        </div>
+      </div>
+      {/* The header: the way back, the large name and the Sheet | Arcane | Relations switch. */}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
         {identity.role === 'gm' && !isPopout() && (
-          <Link to="/" className="flex min-h-10 items-center gap-1 rounded-lg bg-white/10 pl-2 pr-3 text-sm active:bg-white/20" data-testid="back-to-roster">
-            <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden="true">
-              <path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+          <Link to="/" className="-ml-1 flex min-h-10 items-center gap-0.5 rounded-lg pr-2 text-[17px] text-violet-300 active:opacity-60 lg:ml-0 lg:bg-white/10 lg:pl-2 lg:pr-3 lg:text-sm lg:text-inherit" data-testid="back-to-roster">
+            <ChevronLeft className="h-6 w-6 lg:h-4 lg:w-4" strokeWidth={2.4} aria-hidden="true" />
             {t('Back to roster')}
           </Link>
         )}
-        <h1 className="min-w-0 truncate text-2xl font-semibold" data-testid="sheet-name">
-          {character.name}
-        </h1>
-        <span className="rounded bg-slate-700 px-2 py-0.5 text-xs">{character.type === 'pc' ? t('PC') : t('NPC')}</span>
-        <div className={`ml-auto grid w-full gap-2 sm:w-auto ${character.type === 'pc' ? 'max-w-sm grid-cols-3 sm:min-w-[22rem]' : 'max-w-xs grid-cols-2 sm:min-w-[16rem]'}`} role="tablist" aria-label={t('View')}>
-          {[['sheet', t('Sheet')], ['arcane', t('Arcane')], ...(character.type === 'pc' ? [['relations', t('Relations')]] : [])].map(([id, text]) => (
-            <button key={id} role="tab" aria-selected={view === id} data-testid={`view-${id}`} className={`${btn} min-h-10 ${view === id ? 'ring-2 ring-violet-400' : ''}`} onClick={() => setView(id)}>
-              {text}
-            </button>
-          ))}
+        <div className="flex w-full min-w-0 items-baseline gap-2 lg:w-auto">
+          <h1 ref={titleRef} className="min-w-0 truncate text-[34px] font-bold leading-tight tracking-tight lg:text-2xl lg:font-semibold" data-testid="sheet-name">
+            {character.name}
+          </h1>
+          <span className="shrink-0 rounded-md bg-slate-700/80 px-2 py-0.5 text-xs">{character.type === 'pc' ? t('PC') : t('NPC')}</span>
         </div>
+        <Segmented
+          className={`w-full lg:ml-auto lg:w-auto ${character.type === 'pc' ? 'lg:min-w-[22rem]' : 'lg:min-w-[16rem]'}`}
+          label={t('View')}
+          value={view}
+          onChange={setView}
+          options={[
+            ['sheet', t('Sheet'), ScrollText],
+            ['arcane', t('Arcane'), WandSparkles],
+            ...(character.type === 'pc' ? [['relations', t('Relations'), Network]] : []),
+          ]}
+        />
       </div>
 
       {view === 'relations' && character.type === 'pc' ? (
@@ -276,7 +299,7 @@ function Stats({ s }) {
   const { sheet, set, roll } = s;
   return (
     <section aria-label={t('Stats')}>
-      <SectionHeading as="h2" hint={t('On a phone, tapping opens the roll options. With a mouse, click rolls at once and right-click opens the options. Statuses apply automatically.')}>{t('Stats')}</SectionHeading>
+      <SectionHeading icon={Dices} as="h2" hint={t('On a phone, tapping opens the roll options. With a mouse, click rolls at once and right-click opens the options. Statuses apply automatically.')}>{t('Stats')}</SectionHeading>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {D.STATS.map((stat) => {
           const hasSave = D.SAVE_STATS.includes(stat);
@@ -387,7 +410,7 @@ function Masteries({ s }) {
   );
   return (
     <section aria-label={t('Combat Masteries')}>
-      <SectionHeading as="h2" hint={t('Tap a name to roll: d20 + the Mastery + your Experience Modifier.')}>{t('Combat Masteries')}</SectionHeading>
+      <SectionHeading icon={Sparkles} as="h2" hint={t('Tap a name to roll: d20 + the Mastery + your Experience Modifier.')}>{t('Combat Masteries')}</SectionHeading>
       <div className="grid grid-cols-3 gap-3 px-1 pb-2">
         {box('magic')}
         {box('stances')}
@@ -402,7 +425,7 @@ function Skills({ s }) {
   const { sheet, set, roll } = s;
   return (
     <section aria-label={t('Skills')}>
-      <h2 className={heading}>{t('Skills')}</h2>
+      <SectionHeading as="h2" icon={ListChecks}>{t('Skills')}</SectionHeading>
       <div className={`${card} divide-y divide-white/10 overflow-hidden p-0`}>
         {D.SKILLS.map((skill) => {
           const st = D.skillStat(sheet.stats, skill);

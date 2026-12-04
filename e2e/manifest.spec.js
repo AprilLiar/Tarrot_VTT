@@ -23,7 +23,6 @@ test('Manifest: the GM makes Tarot Cards and a Manifestation; the player swaps t
 
   // The GM works in the character's own Manifest tab.
   await gm.getByTestId('character-row').filter({ hasText: name }).click();
-  await gm.getByTestId('open-sheet').click();
   await gm.getByTestId('view-arcane').click();
   await gm.getByTestId('arcane-tab-manifest').click();
   for (const card of [fool, tower]) {

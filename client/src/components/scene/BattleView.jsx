@@ -1,4 +1,5 @@
 import { ScriptName } from '../names/ScriptName.jsx';
+import { Eraser, Move, Pencil, Radar, Ruler, Shapes } from 'lucide-react';
 import { T } from '../../../../shared/localization.js';
 import { useIsPhone } from '../../lib/useMedia.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -31,6 +32,7 @@ import { mayOpenCard, openCombatCard } from '../sheet/CombatCard.jsx';
 
 // The map tools, in tool bar order.
 const TOOL_LABELS = { select: T('Move'), draw: T('Draw'), ping: T('Ping'), ruler: T('Ruler'), template: T('Area'), erase: T('Erase') };
+const TOOL_ICONS = { select: Move, draw: Pencil, ping: Radar, ruler: Ruler, template: Shapes, erase: Eraser };
 const COLORS = ['#ef4444', '#f59e0b', '#22c55e', '#38bdf8', '#a78bfa', '#ffffff'];
 const RING = { pc: '#34d399', npc: '#f87171', prop: '#94a3b8' };
 const DRAG_THRESHOLD = 6;
@@ -256,6 +258,29 @@ export default function BattleView() {
   const [follow, setFollow] = useState(false);
   const [moveMode, setMoveMode] = useState(false); // Area tool: "Move" (drag areas around, turn the selected one with the wheel)
   const [selArea, setSelArea] = useState(null); // the area selected in Move mode
+  // Placing an area on a phone (see the README, "Areas on a phone"): every control is hidden; the area drawn is kept here, only on this
+  // screen, and can be dragged around until Done sends it (Cancel drops it).
+  const [areaPlace, setAreaPlace] = useState(false);
+  const [pending, setPending] = useState(null); // { x, y, size, angle, self, bonus }
+  const pendDrag = useRef(null);
+  useEffect(() => {
+    if (!areaPlace) return undefined;
+    document.documentElement.dataset.placingArea = 'true';
+    return () => {
+      delete document.documentElement.dataset.placingArea;
+    };
+  }, [areaPlace]);
+  const endPlacing = () => {
+    setAreaPlace(false);
+    setPending(null);
+  };
+  async function confirmArea() {
+    const d = pending;
+    endPlacing();
+    if (!d) return;
+    const r = await call('mark:add', { kind: 'template', data: { shape, x: d.x, y: d.y, size: d.size, angle: d.angle, color, selfTokenId: d.self, includeSelf, follow: follow && d.self != null } });
+    if (!r.ok) toast(r.error);
+  }
   const [edit, setEdit] = useState(null); // { id, x, y, angle }: an area being moved or turned, until the server has it
   const editRef = useRef(null);
   const editTimer = useRef(null);
@@ -414,6 +439,15 @@ export default function BattleView() {
       call('battle:add', { ...key, u: f.u, v: f.v }).then((r) => !r.ok && toast(r.error));
       return;
     }
+    if (areaPlace && pending && tools && tool === 'template' && e.button !== 2) {
+      // The area being placed: a press anywhere drags it (keeping where it was grabbed).
+      const f = toFractions(e);
+      const press = pointAt(f.u, f.v, battle.grid, aspect);
+      e.stopPropagation();
+      e.currentTarget.setPointerCapture?.(e.pointerId);
+      pendDrag.current = { offX: press.col - pending.x, offY: press.row - pending.y };
+      return;
+    }
     if (tools && tool === 'template' && moveMode) {
       // A press on the empty map in Move mode only drops the selection.
       if (e.button !== 2) setSelArea(null);
@@ -458,6 +492,14 @@ export default function BattleView() {
     }
   }
   function surfaceMove(e) {
+    if (pendDrag.current && pending) {
+      const f = toFractions(e);
+      const press = pointAt(f.u, f.v, battle.grid, aspect);
+      const x = snapHalf(press.col - pendDrag.current.offX, battle.showGrid);
+      const y = snapHalf(press.row - pendDrag.current.offY, battle.showGrid);
+      if (x !== pending.x || y !== pending.y) setPending({ ...pending, x, y, self: null, bonus: 0 });
+      return;
+    }
     const md = moveDrag.current;
     if (md) {
       const f = toFractions(e);
@@ -498,6 +540,10 @@ export default function BattleView() {
     }
   }
   async function surfaceUp() {
+    if (pendDrag.current) {
+      pendDrag.current = null;
+      return;
+    }
     if (moveDrag.current) {
       const md = moveDrag.current;
       moveDrag.current = null;
@@ -513,6 +559,10 @@ export default function BattleView() {
       if (!r.ok) toast(r.error);
     } else if (d.kind === 'template') {
       if (d.dead) return; // released in the Deadzone: the area is not created
+      if (areaPlace) {
+        setPending({ x: d.x, y: d.y, size: draftSize(d), angle: d.angle, self: d.self, bonus: d.bonus });
+        return;
+      }
       const r = await call('mark:add', { kind: 'template', data: { shape, x: d.x, y: d.y, size: draftSize(d), angle: d.angle, color, selfTokenId: d.self, includeSelf, follow: follow && d.self != null } });
       if (!r.ok) toast(r.error);
     }
@@ -645,7 +695,9 @@ export default function BattleView() {
   const inDraft =
     draft?.kind === 'template' && !draft.dead && battle
       ? new Set(membersOf({ shape, x: draft.x, y: draft.y, size: draftSize(draft), angle: draft.angle, selfTokenId: draft.self, includeSelf }, battle.tokens, battle.grid, aspect).map((tk) => tk.id))
-      : null;
+      : pending && battle
+        ? new Set(membersOf({ shape, x: pending.x, y: pending.y, size: pending.size, angle: pending.angle, selfTokenId: pending.self, includeSelf }, battle.tokens, battle.grid, aspect).map((tk) => tk.id))
+        : null;
 
   return (
     <div ref={ref} className="absolute inset-0 touch-none select-none overflow-hidden bg-black" data-testid="battle-view" {...bind}>
@@ -786,6 +838,19 @@ export default function BattleView() {
                         fillOpacity={draft.dead ? 1 : 0.6}
                         d={`M0 0H1V${1 / aspect}H0Z M${o.x - R} ${o.y} a${R} ${R} 0 1 0 ${2 * R} 0 a${R} ${R} 0 1 0 ${-2 * R} 0Z`}
                       />
+                      {sh.type === 'circle' && <circle {...c} cx={sh.cx} cy={sh.cy} r={sh.r} />}
+                      {sh.type === 'rect' && <rect {...c} x={sh.x} y={sh.y} width={sh.size} height={sh.size} />}
+                      {sh.type === 'polygon' && <polygon {...c} points={sh.points} />}
+                      {sh.type === 'path' && <path {...c} d={sh.d} />}
+                    </g>
+                  );
+                })()}
+              {pending && !draft &&
+                (() => {
+                  const sh = templateShape({ shape, x: pending.x, y: pending.y, size: pending.size, angle: pending.angle }, battle.grid, aspect);
+                  const c = { fill: color, fillOpacity: 0.3, stroke: '#ffffff', strokeWidth: unit * 0.08, strokeDasharray: `${unit * 0.2}` };
+                  return (
+                    <g data-testid="pending-area">
                       {sh.type === 'circle' && <circle {...c} cx={sh.cx} cy={sh.cy} r={sh.r} />}
                       {sh.type === 'rect' && <rect {...c} x={sh.x} y={sh.y} width={sh.size} height={sh.size} />}
                       {sh.type === 'polygon' && <polygon {...c} points={sh.points} />}
@@ -964,7 +1029,14 @@ export default function BattleView() {
                 ) : (
                   <>
                     <span className="text-[11px] opacity-80">{t('Tools')}</span>
-                    <span className="font-medium">{TOOL_LABELS[tool] ? t(TOOL_LABELS[tool]) : ''}</span>
+                    <span className="flex items-center gap-1 font-medium">
+                      {TOOL_ICONS[tool] &&
+                        (() => {
+                          const Icon = TOOL_ICONS[tool];
+                          return <Icon className="h-4 w-4" aria-hidden="true" />;
+                        })()}
+                      {TOOL_LABELS[tool] ? t(TOOL_LABELS[tool]) : ''}
+                    </span>
                   </>
                 )}
               </button>
@@ -974,7 +1046,7 @@ export default function BattleView() {
                 key={id}
                 data-testid={`tool-${id}`}
                 aria-pressed={tool === id}
-                className={`min-h-10 rounded-lg px-3 text-sm ${tool === id ? 'bg-violet-700' : 'bg-white/10 hover:bg-white/15 active:bg-white/20'}`}
+                className={`flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm ${tool === id ? 'bg-violet-700' : 'bg-white/10 hover:bg-white/15 active:bg-white/20'}`}
                 onClick={() => {
                   setTool(id);
                   setToolsOpen(false);
@@ -984,7 +1056,11 @@ export default function BattleView() {
                   }
                 }}
               >
-                {t(label)}
+                {(() => {
+                  const Icon = TOOL_ICONS[id];
+                  return <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />;
+                })()}
+                <span className="truncate">{t(label)}</span>
               </button>
             ))}
             {!folded && staff && (
@@ -1114,6 +1190,11 @@ export default function BattleView() {
                       ))}
                     </>
                   )}
+                  {phone && !moveMode && (
+                    <button type="button" className="min-h-11 rounded-lg bg-violet-600 px-3 text-sm font-semibold active:bg-violet-500" data-testid="template-place" onClick={() => setAreaPlace(true)}>
+                      {t('Place on the map')}
+                    </button>
+                  )}
                   <span className="opacity-70">
                     {moveMode ? t('Drag an area to move it. With an area selected, Ctrl + mouse wheel turns it by 1 degree and Shift + mouse wheel by 15.') : fromToken ? t('Press on a token to make the area from it, drag for the direction. Press elsewhere to start it there.') : t('Press for the start, drag for the direction.')}
                   </span>
@@ -1126,6 +1207,20 @@ export default function BattleView() {
             </div>
           )}
         </>
+      )}
+
+      {areaPlace && (
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-[60] flex items-start gap-2 p-2" data-testid="area-place-bar">
+          <button type="button" className="pointer-events-auto min-h-11 rounded-full bg-black/70 px-4 text-sm backdrop-blur" data-testid="area-place-cancel" onClick={endPlacing}>
+            {t('Cancel')}
+          </button>
+          <div className="mx-auto mt-1 rounded-full bg-black/60 px-3 py-2 text-center text-xs backdrop-blur" data-testid="area-place-hint">
+            {pending ? t('Drag to move the area. Done places it.') : t('Press for the start, drag for the direction.')}
+          </div>
+          <button type="button" disabled={!pending} className="pointer-events-auto min-h-11 rounded-full bg-violet-600 px-5 text-sm font-semibold shadow-lg disabled:opacity-40" data-testid="area-place-done" onClick={confirmArea}>
+            {t('Done')}
+          </button>
+        </div>
       )}
 
       {isGm && gridOpen && ready && <GridPanel scene={scene} battle={battle} natural={natural} onClose={() => setGridOpen(false)} />}

@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { MessageCircle } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useChatSlot } from '../lib/chatSlot.js';
 import { useScrollHide } from '../lib/useScrollHide.js';
+import { useBackdropClose } from '../lib/outsideClose.js';
 import { socket } from '../socket.js';
 import { call, useApp } from '../AppContext.jsx';
 import { useT, useParts } from '../i18n.jsx';
@@ -445,6 +447,7 @@ export default function ChatPanel() {
 
   // On the Arcane tab the button sits inside the footer row, like the other buttons there.
   const slot = useChatSlot();
+  const chatBackdrop = useBackdropClose(() => setChatOpen(false));
   // The floating button slides away while the page is scrolled down, so it never sits on what is being read (back on scroll up, and
   // when a new message arrives).
   const away = useScrollHide(unread) && !slot && !chatOpen;
@@ -460,7 +463,10 @@ export default function ChatPanel() {
       }
       onClick={() => setChatOpen(!chatOpen)}
     >
-      {t('Chat')}{unread > 0 ? ` (${unread})` : ''}
+      <span className="flex items-center gap-1.5">
+        <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" />
+        {t('Chat')}{unread > 0 ? ` (${unread})` : ''}
+      </span>
     </button>
   );
 
@@ -470,6 +476,8 @@ export default function ChatPanel() {
 
       <ChatPopups chatOpen={chatOpen} />
 
+      {/* On a phone the chat is a sheet over the page: a tap above it closes it. */}
+      {chatOpen && <div className="fixed inset-0 z-40 sm:hidden" data-testid="chat-backdrop" {...chatBackdrop} />}
       {chatOpen && (
         <aside
           data-testid="chat-panel"

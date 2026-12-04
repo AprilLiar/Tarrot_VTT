@@ -31,7 +31,7 @@ export function SpellZoom({ draft, onClose, onEdit, onAddCircle }) {
   }, [shown]);
 
   return (
-    <Dialog title={draft.name} wide>
+    <Dialog title={draft.name} wide onClose={onClose}>
       <div className="flex flex-col gap-3" data-testid="spell-zoom">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="rounded bg-white/10 px-2 py-0.5" data-testid="zoom-circles" data-circles={circles}>

@@ -1,4 +1,5 @@
 import { SCRIPTS, SCRIPT_LABELS } from '../../../../shared/scripts.js';
+import { useBackdropClose } from '../../lib/outsideClose.js';
 import { ListSkeleton } from '../Skeleton.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { socket } from '../../socket.js';
@@ -19,9 +20,10 @@ import { BATTLE_FITS, DEFAULT_FIT, FIT_LABELS, SCENE_FITS } from '../../../../sh
 // list takes about 60% of the width to leave some of the stage.
 function Drawer({ title, side, onClose, children, testId, modal = true }) {
   const t = useT();
+  const backdrop = useBackdropClose(onClose);
   return (
     <>
-      {modal && <div className="absolute inset-0 z-40 bg-black/30" data-no-pan />}
+      {modal && <div className="absolute inset-0 z-40 bg-black/30" data-no-pan data-testid="drawer-backdrop" {...backdrop} />}
       <aside
         data-no-pan
         data-testid={testId}

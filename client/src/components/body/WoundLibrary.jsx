@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { HeartCrack } from 'lucide-react';
 import { SectionHeading } from '../Heading.jsx';
 import { call } from '../../AppContext.jsx';
 import { socket } from '../../socket.js';
@@ -15,7 +16,7 @@ import { useT } from '../../i18n.jsx';
 import { woundColour } from './Wounds.jsx';
 
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
-const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
+const card = 'group-card p-3';
 // The ten lists: 1-5 by body part, 6-10 by damage type.
 const LISTS = [...PART_LISTS.map((l) => ({ key: l, label: PART_LIST_LABELS[l], range: [1, 2, 3, 4, 5] })), ...D.DAMAGE_TYPES.map((k) => ({ key: k, label: k.charAt(0).toUpperCase() + k.slice(1), range: [6, 7, 8, 9, 10] }))];
 
@@ -44,7 +45,7 @@ export function WoundLibrary() {
   const current = LISTS.find((l) => l.key === list);
   return (
     <section aria-label={t('Wounds')} data-testid="wound-library">
-      <SectionHeading as="h3" hint={t('A Heavy Hit or better opens a wound on the part it hits: 1-5 come from the part, 6-10 from the damage type (True damage uses Bludgeoning). A wound lasts until its damage is healed.')}>{t('Wounds')}</SectionHeading>
+      <SectionHeading icon={HeartCrack} as="h3" hint={t('A Heavy Hit or better opens a wound on the part it hits: 1-5 come from the part, 6-10 from the damage type (True damage uses Bludgeoning). A wound lasts until its damage is healed.')}>{t('Wounds')}</SectionHeading>
       <select className={`${select} mb-2 max-w-xs`} aria-label={t('Wound list')} data-testid="wound-list" value={list} onChange={(e) => setList(e.target.value)}>
         {LISTS.map((l) => (
           <option key={l.key} value={l.key}>

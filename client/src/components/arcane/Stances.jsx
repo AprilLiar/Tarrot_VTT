@@ -19,7 +19,7 @@ import { useT } from '../../i18n.jsx';
 // The Stances tab: the twelve signs, and for each a tree of Stances with a table of what each Stance roll does.
 // `s` is the character (its attack draft picks a Stance here); without it (the GM's general tab) it only edits.
 
-const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
+const card = 'group-card p-3';
 const label = 'flex flex-col gap-1 text-sm';
 const RING = 84; // distance between rings of the tree
 const NODE = 27; // radius of a circle in the tree

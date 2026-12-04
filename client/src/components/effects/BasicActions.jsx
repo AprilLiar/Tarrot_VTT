@@ -177,7 +177,7 @@ export function BasicActions({ s = null, panel = false }) {
             const isDefault = a.id.startsWith(DEFAULT_ACTION_PREFIX);
             const extra = gives(a);
             return (
-              <div key={a.id} className="self-start rounded-xl border border-white/10 bg-white/5 px-2 py-1" data-testid="basic-action" data-name={a.name}>
+              <div key={a.id} className="self-start group-card px-2 py-1" data-testid="basic-action" data-name={a.name}>
                 <div className="flex min-h-9 items-center gap-2">
                   <ActionIcon icon={a.icon} />
                   <button className="min-w-0 flex-1 truncate text-left text-sm font-medium" aria-expanded={shown === a.id} data-testid="action-name-toggle" onClick={() => setShown(shown === a.id ? null : a.id)}>

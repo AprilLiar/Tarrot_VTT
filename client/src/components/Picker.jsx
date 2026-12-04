@@ -10,10 +10,10 @@ function hue(name) {
   return h;
 }
 
-export function Initial({ name, size = 'h-12 w-12 text-xl' }) {
+export function Initial({ name, size = 'h-12 w-12 text-xl', square = false }) {
   return (
     <span
-      className={`flex shrink-0 items-center justify-center rounded-full font-semibold ${size}`}
+      className={`flex shrink-0 items-center justify-center ${square ? '' : 'rounded-full'} font-semibold ${size}`}
       style={{ background: `hsl(${hue(name)} 45% 35%)` }}
     >
       {(name.trim()[0] || '?').toUpperCase()}
@@ -22,7 +22,7 @@ export function Initial({ name, size = 'h-12 w-12 text-xl' }) {
 }
 
 const card =
-  'flex min-h-16 w-full items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3 text-left active:bg-white/15';
+  'flex min-h-16 w-full items-center gap-3 group-card p-3 text-left active:bg-white/15';
 
 export default function Picker({ onSettings }) {
   const t = useT();

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ShieldHalf, Activity } from 'lucide-react';
+import { SectionHeading } from '../Heading.jsx';
 import { btn, btnDanger, input } from '../Dialog.jsx';
 import { FormDialog } from './SheetLists.jsx';
 import { IntInput, isWholeNumber } from './fields.jsx';
@@ -8,7 +10,7 @@ import { DurationPicker } from '../StatusSetup.jsx';
 import { DURATION_LABELS, statusSave } from '../../../../shared/statuses.js';
 import { useT } from '../../i18n.jsx';
 
-const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
+const card = 'group-card p-3';
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 
 const label = (type) => type[0].toUpperCase() + type.slice(1);
@@ -127,7 +129,7 @@ export function Resistances({ s }) {
   const rows = D.DAMAGE_TYPES.filter((dt) => s.sheet.resistances[dt]);
   return (
     <section aria-label={t('Resistances')}>
-      <h2 className={heading}>{t('Resistances')}</h2>
+      <SectionHeading as="h2" icon={ShieldHalf}>{t('Resistances')}</SectionHeading>
       <div className={`${card} p-0`}>
         {rows.length === 0 && <p className="p-3 text-sm opacity-60">{t('No resistances.')}</p>}
         {rows.map((dt) => (
@@ -230,7 +232,7 @@ export function Statuses({ s }) {
 
   return (
     <section aria-label={t('Statuses')}>
-      <h2 className={heading}>{t('Statuses')}</h2>
+      <SectionHeading as="h2" icon={Activity}>{t('Statuses')}</SectionHeading>
       <div className="flex flex-col gap-2">
         {active.length === 0 && <p className="text-sm opacity-60">{t('No statuses.')}</p>}
         {active.map((st) => {

@@ -25,7 +25,6 @@ test('Help Dice: granted by a Spontaneous Action, asked before a roll, spent onc
 
   // The GM gives the character a Help Die and Temp HP with no targets (the actor gets them).
   await gm.getByTestId('character-row').filter({ hasText: name }).click();
-  await gm.getByTestId('open-sheet').click();
   await gm.getByTestId('view-arcane').click();
   await gm.getByTestId('spontaneous-open').click();
   await gm.getByTestId('spont-help').check();

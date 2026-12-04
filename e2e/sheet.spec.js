@@ -295,7 +295,6 @@ test('the GM can open any sheet and clear the chat; the player cannot', async ({
   // The GM opens the player's sheet from the roster.
   await gm.page.getByTestId('chat-panel').getByRole('button', { name: 'Close' }).click();
   await gm.page.getByTestId('character-row').filter({ hasText: name }).click();
-  await gm.page.getByTestId('open-sheet').click();
   await expect(gm.page.getByTestId('sheet-name')).toHaveText(name);
 
   await p.context.close();
@@ -311,7 +310,6 @@ test('counters: the GM adds one with Gates, the player fills it, a Gate reached 
   await expect(p.page.getByTestId('counters')).toHaveCount(0);
 
   await gm.page.getByTestId('character-row').filter({ hasText: name }).click();
-  await gm.page.getByTestId('open-sheet').click();
   await gm.page.getByTestId('counter-add').click();
   await gm.page.getByTestId('counter-name').fill('Ritual');
   await gm.page.getByTestId('counter-pips').fill('3');
@@ -396,7 +394,6 @@ test('the full sheet has a pop-out button on the portrait: the GM pops out any c
   await gm.getByRole('radio', { name: 'NPC', exact: true }).click();
   await gm.getByRole('button', { name: 'Create' }).click();
   await gm.getByTestId('character-row').filter({ hasText: name }).click();
-  await gm.getByTestId('open-sheet').click();
   const [win] = await Promise.all([ctx.waitForEvent('page'), gm.getByTestId('sheet-pop-out').click()]);
   await expect(win.getByTestId('popout')).toBeVisible();
   await expect(win.getByTestId('sheet-name')).toHaveText(name);

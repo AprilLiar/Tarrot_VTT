@@ -85,7 +85,7 @@ export default function EventsPage() {
       {boardData.lanes.length === 0 && <p className="text-sm opacity-60">{gm ? t('No lanes yet. Add one to start the board.') : t('The GM has not made the board yet.')}</p>}
       <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
         {boardData.lanes.map((lane, i) => (
-          <section key={lane.id} className="flex w-64 shrink-0 flex-col rounded-xl border border-white/10 bg-white/5" data-testid="lane" data-lane-id={lane.id} data-name={lane.name} data-visibility={lane.visibility}>
+          <section key={lane.id} className="flex w-64 shrink-0 flex-col group-card" data-testid="lane" data-lane-id={lane.id} data-name={lane.name} data-visibility={lane.visibility}>
             <header className="flex items-center gap-1 border-b border-white/10 p-2">
               <h2 className="min-w-0 flex-1 truncate font-semibold">{lane.name}</h2>
               {lane.visibility === 'gm' && <span className="rounded bg-amber-700/60 px-1.5 text-xs">{t('GM only')}</span>}
@@ -180,7 +180,7 @@ function LaneDialog({ lane, onClose }) {
     onClose();
   }
   return (
-    <Dialog title={lane ? t('Edit lane') : t('New lane')}>
+    <Dialog title={lane ? t('Edit lane') : t('New lane')} onClose={onClose}>
       <div className="flex flex-col gap-3" data-testid="lane-dialog">
         <label className="flex flex-col gap-1 text-sm">
           {t('Name')}
@@ -240,7 +240,7 @@ function NoteDialog({ note, laneId, editable, onClose }) {
   }
   if (!editable) {
     return (
-      <Dialog title={t('Note')}>
+      <Dialog title={t('Note')} onClose={onClose}>
         <div className={`whitespace-pre-wrap break-words rounded-lg p-3 ${NOTE_COLORS[note.color]}`} data-testid="event-note-view">
           {note.text}
         </div>
@@ -254,7 +254,7 @@ function NoteDialog({ note, laneId, editable, onClose }) {
     );
   }
   return (
-    <Dialog title={note ? t('Edit note') : t('New note')}>
+    <Dialog title={note ? t('Edit note') : t('New note')} onClose={onClose}>
       <div className="flex flex-col gap-3" data-testid="event-note-dialog">
         <textarea className={`${input} ${NOTE_COLORS[color]}`} rows={4} maxLength={NOTE_MAX} value={text} data-testid="event-note-input" onChange={(e) => setText(e.target.value)} />
         <div className="flex items-center gap-2">

@@ -114,7 +114,7 @@ export function AttackPresets({ s, onLoad, compact = false }) {
         {t('Attack Presets')} <span data-testid="preset-count">({presets.length})</span>
       </h3>
       {presets.length === 0 ? (
-        <p className="rounded-xl border border-white/10 bg-white/5 p-3 text-sm opacity-60">{compact ? t('No presets yet.') : t('No presets yet. Set up an attack in the Arcane tab and tap the star beside Options and Done to save it.')}</p>
+        <p className="group-card p-3 text-sm opacity-60">{compact ? t('No presets yet.') : t('No presets yet. Set up an attack in the Arcane tab and tap the star beside Options and Done to save it.')}</p>
       ) : (
         <div className="relative">
           <div ref={listRef} onScroll={checkMore} className="preset-list flex flex-col gap-1.5 overflow-y-auto" data-testid="preset-list">

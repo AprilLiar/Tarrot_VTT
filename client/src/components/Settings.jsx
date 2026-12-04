@@ -14,7 +14,7 @@ export function SettingRow({ settingKey, title, value, children }) {
     toast(r.ok ? t('Sent to everyone.') : r.error);
   }
   return (
-    <section aria-label={title} className="rounded-xl border border-white/10 bg-white/5 p-3" data-testid={`setting-${settingKey}`}>
+    <section aria-label={title} className="group-card p-3" data-testid={`setting-${settingKey}`}>
       <div className="mb-2 flex items-center gap-2">
         <h2 className="flex-1 text-sm uppercase tracking-wide opacity-60">{title}</h2>
         {identity?.role === 'gm' && (
@@ -122,7 +122,7 @@ function MyColorSetting() {
     if (!r.ok) toast(r.error);
   }
   return (
-    <section aria-label={t('Your colour')} className="rounded-xl border border-white/10 bg-white/5 p-3" data-testid="setting-my-color">
+    <section aria-label={t('Your colour')} className="group-card p-3" data-testid="setting-my-color">
       <h2 className="mb-2 text-sm uppercase tracking-wide opacity-60">{t('Your colour')}</h2>
       <p className="mb-2 text-sm opacity-70">{t('Your name in the chat and your target markers on the map, the same for everyone.')}</p>
       <label className={`${btn} inline-flex min-h-9 cursor-pointer items-center gap-2 px-3 text-sm`}>

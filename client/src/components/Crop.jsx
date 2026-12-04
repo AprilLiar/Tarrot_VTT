@@ -79,7 +79,7 @@ export function CropDialog({ characterId, which, imageId, crop: start, onClose }
   }
 
   return (
-    <Dialog title={which === 'portrait' ? t('Crop the Portrait') : t('Crop the token')}>
+    <Dialog title={which === 'portrait' ? t('Crop the Portrait') : t('Crop the token')} onClose={onClose}>
       <div className="flex flex-col items-center gap-3" data-testid="crop-dialog" data-which={which}>
         <div
           ref={frame}

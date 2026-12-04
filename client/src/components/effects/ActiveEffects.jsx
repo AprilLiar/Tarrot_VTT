@@ -1,10 +1,12 @@
 import { btnDanger } from '../Dialog.jsx';
+import { WandSparkles } from 'lucide-react';
+import { SectionHeading } from '../Heading.jsx';
 import { call } from '../../AppContext.jsx';
 import { DURATION_LABELS } from '../../../../shared/effects.js';
 import { effectSummary } from './effectText.js';
 import { useT } from '../../i18n.jsx';
 
-const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
+const card = 'group-card p-3';
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // The Effects running on a character, on its sheet (next to the Statuses): what each does, how long it lasts, its uses.
@@ -13,7 +15,7 @@ export function ActiveEffects({ s }) {
   const list = s.sheet.effects ?? [];
   return (
     <section aria-label={t('Effects')}>
-      <h2 className={heading}>{t('Effects')}</h2>
+      <SectionHeading as="h2" icon={WandSparkles}>{t('Effects')}</SectionHeading>
       <div className="flex flex-col gap-2">
         {list.length === 0 && <p className="text-sm opacity-60">{t('No Effects running.')}</p>}
         {list.map((e) => (

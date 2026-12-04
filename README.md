@@ -824,7 +824,12 @@ value is a vulnerability) and "Starts with". Three new levers are needed:
 - **No text selection on a double click (decided, 0.2.8):** a double or triple click never selects text anywhere in the app, except inside
   text fields (`client/src/main.jsx`); dragging to select text still works. Opening the combat card also lets go of any selection. (A
   double-click on a token used to open the card with the whole page selected.)
-- **Dialogs and panels close only with their own buttons (decided):** tapping or clicking outside a dialog, a drawer (Cast, Scenes) or the Music panel does **nothing**, so a stray tap never loses what was typed. (The token's round menu, a note's pop-up and the volume pop-over still close on an outside tap: they hold nothing.)
+- **Pop-ups close on an outside tap (decided, 0.2.16; replaces "close only with their own buttons"):** a tap or click on the empty
+  space around a dialog, a modal drawer (Scenes) or the Music panel closes it, on phones and computers. Only a clean one counts: the
+  press must start on that space and end there without dragging, so selecting text inside a window and letting go outside it never
+  closes it (`client/src/lib/outsideClose.js`). Dialogs are drawn above everything else (a portal into the page body), so the Chat
+  button, the Hide interface eye and the GM Tools never cover them. The Cast drawer is not modal (the map stays usable) and keeps its
+  Close button.
 - **Parameter icons:** Movement, Size and Experience Modifier on the sheet have a faint drawing behind their value (footsteps,
   a growing square, a star), large, semi-transparent and on the right, exactly like the shield and the brain behind the
   Defences.
@@ -844,12 +849,19 @@ findings to fix and how.
   tab it stays in the footer row, as before.
 - **Arcane footer:** the footer's height is measured (CSS variable `--footer-h`); the tab leaves that much room plus a margin at its
   bottom, so no card is hidden behind it, and the chat panel and chat pop-ups open above it.
-- **Section rail (phone and tablet sheet):** where the sheet is one column (narrower than 1024 px), a vertical row of 11 icons floats on
-  the right edge, vertically centred, in frosted glass (blur, light edge), like a phone's letter index: Vitals, Combat Masteries,
-  Attacks (Battle remote and Attack Presets), Stats, Skills, Features, Body, Inventory, Defences (Resistances, Statuses, Effects),
-  Counters, Appearance (Stage, Pictures, Token). A tap jumps to the section; sliding a finger along the rail scrolls the sheet with it,
-  with the section's name in a bubble beside the finger (and a tiny vibration where the phone supports it). The icon of the section in
-  view is lit. The sheet keeps a strip free on the right for it. Also in a narrow pop-out window.
+- **Section rail (phone and tablet sheet; reworked in 0.2.16):** where the sheet is one column (narrower than 1024 px), a vertical row
+  of 11 Lucide icons floats on the right edge, vertically centred, in frosted glass, and **replaces the page's scroll bar** (hidden
+  while the rail is shown): Vitals, Combat Masteries, Attacks (Battle remote and Attack Presets), Stats, Skills, Features, Body,
+  Inventory, Defences (Resistances, Statuses, Effects), Counters, Appearance (Stage, Pictures, Token).
+  - A **glass oval** marks the section in view. It is placed before the page is first drawn and stays on the tapped icon while the page
+    glides there, so it never flashes the first icon or the sections in between.
+  - **Tap** an icon: the page glides to that section.
+  - **Slide a finger** along the rail: the oval follows the finger exactly (a little larger) and the page scrolls **continuously** with
+    it: between two icons it is between their two sections, never jumping. The section's name shows in a bubble beside the finger.
+    Each icon passed gives a **haptic tick** (Android: vibration; iPhone with iOS 18 or later: the system tick of a switch; elsewhere
+    nothing).
+  - On release the **oval snaps** (with a little spring) to the nearest icon; the **page does not snap**, it stays where the finger left it.
+  The sheet keeps a strip free on the right for it. Also in a narrow pop-out window.
 - **Map tool bar on a phone:** narrower than 640 px, the tool bar folds into one button showing "Tools" and the tool in use; tapping it
   unfolds the column (its first button becomes Close), and picking a tool folds it again. Wider screens are unchanged.
 - **Hover and keyboard focus:** every button and link brightens under a mouse (only on devices that can hover), and keyboard focus (Tab)
@@ -864,9 +876,35 @@ findings to fix and how.
 - **One style for headings and labels:** section headings are small, upper case and spaced; labels inside the vitals tiles (Action
   Points, Hit Points, Temp HP, Rest Points, Blood Oxidization, Help Dice, the Defences) are small, normal case and a little brighter
   than before, all the same. "Back to roster" is a button with a back arrow, not an underlined link.
-- **Roster:** characters are **cards in a grid** that fills the width (portrait, name, PC/NPC tag), under their folders (a folder's
-  contents are indented under it with a line). On top: **Search characters** and **All / PCs / NPCs**; searching or filtering shows one
-  flat grid of the matches, each card with its folder's name. Tapping a card shows Open sheet, Rename, Move, Delete as before.
+- **Roster (reworked in 0.2.16):** characters are **square cards** in a grid (2 across on a phone, up to 8 on a wide screen), each
+  filled by the character's **Portrait** (or its coloured initial), with the name and PC/NPC over a dark fade at the bottom. **One tap
+  opens the sheet**; the **"..."** in the card's corner holds Rename, Move and Delete. **Folders** are rows with a folder icon, the
+  number of characters inside (subfolders included) and a turning chevron; a tap opens or closes one (its contents are indented under
+  it with a line), and its "..." holds Add character, Add subfolder, Rename, Move and Delete. **Every folder starts closed on every
+  visit** (nothing is remembered). On top: New character, New folder, **Search characters** (with a magnifier) and an **All / PCs /
+  NPCs** segmented switch; searching or filtering shows one flat grid of the matches, each card with its folder's name.
+
+### Phone polish (decided and implemented in 0.2.16)
+- **Icons (Lucide, ISC licence, `lucide-react`):** section headings on the sheet and in the Arcane tab carry an icon in the accent
+  colour (Stats: dice, Skills: checklist, Combat Masteries: sparkles, Battle: swords, Features: award, Body: figure, Inventory:
+  backpack, Resistances: half shield, Statuses: pulse, Effects: wand, Counters: hash, Pictures, Token, Scene, Weapons: sword,
+  Enhancements: bolt, Spell Stones: gem, Spell Fine Tuning: sliders, Wounds: broken heart). The top bar's sections have icons (on a
+  phone only the icon; the name stays for screen readers), as do Settings, Switch, the Chat button, the map tools and the roster.
+- **Phone sheet look** (the user chose all four):
+  - **System font:** the phone's own (SF Pro on an iPhone, Roboto on Android), smoothed; no grey flash on a tap.
+  - **Glass top bar:** translucent and blurred; the page scrolls under it.
+  - **Large title:** the character's name is large (34 px, bold) under a "< Back to roster" link; once it scrolls under the top bar a
+    compact glass strip with the name in the middle shows below the top bar (phones and tablets).
+  - **Inset grouped cards:** every card (`group-card`) has larger rounding, a hairline edge and a soft lift; Sheet | Arcane | Relations
+    is a **segmented control** with icons and a sliding lifted pill; on a touch screen every button gives way slightly when pressed and
+    springs back. Pop-ups rise into place with a short spring and have a grab handle on a phone.
+- **AP cubes** share the room their tile gives them (at most 34 px each) and shrink rather than leave it or wrap.
+- **The (i) help** is drawn above the page, centred under the (i) but kept inside the screen near an edge (above the (i) when there is
+  no room below); it follows the (i) on a scroll and closes once the (i) leaves the screen.
+- **Areas on a phone:** the Area options have a **Place on the map** button. It hides every control (top bar, tool bar, chat, the
+  eye, GM Tools) so the whole map is free; a hint, **Cancel** (top left) and **Done** (top right) stay. Press and drag to draw the
+  area (the Deadzone works as usual); once drawn it is only on this screen and **dragging anywhere moves it** (the characters inside
+  light up). **Done** sends it to everyone and brings the controls back; Cancel drops it. On a computer areas work as before.
 
 ### Settings and languages (implemented)
 Decided:
@@ -1545,6 +1583,9 @@ Stones, Spell Combinations, Spell Fine Tuning.
   (or None) that opens the same picker as the Battle remote (Individual/Area, the list, Clear targets) in a panel above the row. Open or
   folded is remembered on the device (`tarrot.footerTargets`). Without a target, the footer says "Select a target first (Targets, above
   Done)".
+  Since 0.2.16 this part of the footer is a box **tinted with the viewer's own colour** (Settings, "Your colour": the colour of their
+  target markers on the map; amber when none is set), with a **crosshair** icon and "Targets" in that colour, so it reads as targeting
+  at a glance.
 
 **How the Magic tab is built (answers and my defaults):**
 - **Sub-tabs of Magic:** Stones, Editor, Spell Drafts (the compendium) and Created Spells. The spell being edited

@@ -214,7 +214,6 @@ test('Magic: stones, a scheme with an arrow table and a note, drafts, crafting, 
 
   // The GM hides the signature: the player sees "Unknown author" but, as its maker, can still learn it.
   await gm.getByTestId('character-row').filter({ hasText: name }).click();
-  await gm.getByTestId('open-sheet').click();
   await gm.getByTestId('view-arcane').click();
   await gm.getByTestId('arcane-tab-magic').click();
   await gm.getByTestId('magic-spells').click();

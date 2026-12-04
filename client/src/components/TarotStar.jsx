@@ -43,7 +43,7 @@ export function TarotInfo() {
   );
   if (!info) return null;
   return (
-    <Dialog title={t('{name}: Tarot Card', { name: info.name })}>
+    <Dialog title={t('{name}: Tarot Card', { name: info.name })} onClose={() => setInfo(null)}>
       <div data-testid="tarot-info">
         {info.card ? (
           <>

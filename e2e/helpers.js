@@ -5,8 +5,9 @@ import { expect } from '@playwright/test';
 // goes back to the Scene page. `files` are Playwright file payloads.
 export async function addPicturesOnSheet(page, name, files) {
   await page.getByTestId('nav-characters').click();
+  // Folders start closed: find the character with the search.
+  await page.getByTestId('roster-search').fill(name);
   await page.getByTestId('character-row').filter({ hasText: name }).click();
-  await page.getByTestId('open-sheet').click();
   await expect(page.getByTestId('pictures')).toBeVisible();
   const before = await page.getByTestId('picture').count();
   await page.getByTestId('picture-file').setInputFiles(files);

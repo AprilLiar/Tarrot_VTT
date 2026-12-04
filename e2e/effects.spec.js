@@ -41,8 +41,12 @@ test('Effects: the GM builds one from parts, puts it on a character, a Basic Act
   await expect(iconOf('Grapple')).toHaveAttribute('data-icon', 'grappled');
   await gm.getByTestId('add-effect').click();
   await gm.getByTestId('effect-name').fill(effect);
-  // A tap outside the dialog does not close it (nothing typed is lost).
-  await gm.mouse.click(5, 5);
+  // Selecting inside the dialog and letting go outside it does not close it (only a clean tap outside does).
+  const box = await gm.getByTestId('effect-name').boundingBox();
+  await gm.mouse.move(box.x + 5, box.y + box.height / 2);
+  await gm.mouse.down();
+  await gm.mouse.move(5, 5, { steps: 4 });
+  await gm.mouse.up();
   await expect(gm.getByRole('dialog')).toBeVisible();
   await expect(gm.getByTestId('effect-name')).toHaveValue(effect);
   await gm.getByTestId('effect-duration-minute').click();
@@ -60,7 +64,6 @@ test('Effects: the GM builds one from parts, puts it on a character, a Basic Act
   // On the character: put it on, use Dodge, and see both on the sheet.
   await gm.getByTestId('nav-characters').click();
   await gm.getByTestId('character-row').filter({ hasText: name }).click();
-  await gm.getByTestId('open-sheet').click();
   await gm.getByTestId('view-arcane').click();
   await gm.locator(`[data-testid="effect-card"][data-name="${effect}"]`).getByTestId('effect-give').click();
   await gm.getByTestId('basic-actions-toggle').click();

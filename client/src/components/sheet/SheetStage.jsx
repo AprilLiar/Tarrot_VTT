@@ -1,4 +1,6 @@
 import { PopOutButton, isPopout } from '../scene/PopOut.jsx';
+import { Images, CircleUserRound, Clapperboard } from 'lucide-react';
+import { SectionHeading } from '../Heading.jsx';
 import { useRef, useState } from 'react';
 import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnPrimary } from '../Dialog.jsx';
@@ -16,8 +18,8 @@ export function PicturesSection({ s }) {
   const t = useT();
   return (
     <section aria-label={t('Pictures')}>
-      <h2 className={heading}>{t('Pictures')}</h2>
-      <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+      <SectionHeading as="h2" icon={Images}>{t('Pictures')}</SectionHeading>
+      <div className="group-card p-3">
         <PicturesManager owner={{ characterId: s.characterId }} portrait={s.character.portraitImageId ?? null} />
       </div>
     </section>
@@ -103,8 +105,8 @@ export function TokenSection({ s }) {
 
   return (
     <section aria-label={t('Token')}>
-      <h2 className={heading}>{t('Token')}</h2>
-      <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-white/5 p-3" data-testid="token-section">
+      <SectionHeading as="h2" icon={CircleUserRound}>{t('Token')}</SectionHeading>
+      <div className="flex items-center gap-3 group-card p-3" data-testid="token-section">
         <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-full bg-black/35" style={{ boxShadow: `0 0 0 3px ${ring}` }} data-testid="token-preview" data-kind={custom ? 'custom' : 'default'}>
           {custom || source ? <TokenFace imageId={source} tokenImageId={custom} crop={s.character.tokenCrop} alt={t('Token')} /> : null}
         </div>
@@ -157,8 +159,8 @@ export function StageSection({ s }) {
 
   return (
     <section aria-label={t('Stage')}>
-      <h2 className={heading}>{t('Scene')}</h2>
-      <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+      <SectionHeading as="h2" icon={Clapperboard}>{t('Scene')}</SectionHeading>
+      <div className="group-card p-3">
         {!stage.scene ? (
           <p className="text-sm opacity-70">{t('No scene is active right now.')}</p>
         ) : (

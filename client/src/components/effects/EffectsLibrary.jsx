@@ -1,3 +1,4 @@
+import { WandSparkles } from 'lucide-react';
 import { useState } from 'react';
 import { SectionHeading } from '../Heading.jsx';
 import { btn, btnDanger, btnPrimary } from '../Dialog.jsx';
@@ -8,7 +9,7 @@ import { effectCatalog, useEffectLibrary } from './useEffectLibrary.js';
 import { effectSummary } from './effectText.js';
 import { useT } from '../../i18n.jsx';
 
-const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
+const card = 'group-card p-3';
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // The Effects in the General tab of the Arcane tab. With a character (`s`): the global ones and the character's own, each with a
@@ -25,7 +26,7 @@ export function EffectsLibrary({ s = null }) {
   };
   return (
     <section aria-label={s ? t('Effects') : t('Effects for everyone')}>
-      <SectionHeading as="h3" hint={s ? t('Effects are modifiers a character has for a while. Put one on this character here; Basic Actions, Enhancements, Stances and weapons can put them on too.') : t('These are available to every PC and NPC. To make one for a single character, open its own Arcane tab.')}>{s ? t('Effects') : t('Effects for everyone')}</SectionHeading>
+      <SectionHeading as="h3" icon={WandSparkles} hint={s ? t('Effects are modifiers a character has for a while. Put one on this character here; Basic Actions, Enhancements, Stances and weapons can put them on too.') : t('These are available to every PC and NPC. To make one for a single character, open its own Arcane tab.')}>{s ? t('Effects') : t('Effects for everyone')}</SectionHeading>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {list.map((e) => (
           <div key={e.id} className={card} data-testid="effect-card" data-name={e.name} data-origin={e.origin}>

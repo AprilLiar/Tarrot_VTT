@@ -12,7 +12,7 @@ import { useT } from '../../i18n.jsx';
 // The Manifest tab: Tarot Cards and Manifestations. Players can only read and make a few choices; the GM makes
 // everything. It has the gold background of the Manifest Mastery.
 
-const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
+const card = 'group-card p-3';
 const label = 'flex flex-col gap-1 text-sm';
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 

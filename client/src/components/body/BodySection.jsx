@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { PersonStanding } from 'lucide-react';
 import { useT } from '../../i18n.jsx';
 import { BodyFigure } from './BodyFigure.jsx';
 import { PARTS, PART_LABELS, armorOn, partContents, equippedItems, partDamage } from '../../../../shared/body.js';
@@ -20,7 +21,7 @@ export function BodySection({ s, compact = false }) {
   return (
     <section aria-label={t('Body')} data-testid="body-section">
       <div className="mb-2 flex items-center gap-2">
-        <h2 className={`${heading} mb-0 flex-1`}>{t('Body')}</h2>
+        <h2 className={`${heading} mb-0 flex flex-1 items-center gap-1.5`}><PersonStanding className="h-4 w-4 shrink-0 text-violet-300" strokeWidth={2.2} aria-hidden="true" />{t('Body')}</h2>
         {pool > 0 && (
           <button className="rounded-full bg-emerald-600/80 px-3 py-1 text-xs font-semibold" data-testid="heal-badge" onClick={() => setHealing(true)}>
             {t('{n} healing to place', { n: pool })}
@@ -28,7 +29,7 @@ export function BodySection({ s, compact = false }) {
         )}
       </div>
       {healing && <HealDialog characterId={s.characterId} onClose={() => setHealing(false)} />}
-      <div className="flex gap-3 rounded-xl border border-white/10 bg-white/5 p-2">
+      <div className="flex gap-3 group-card p-2">
         <div className="shrink-0">
           <BodyFigure states={states} selected={part} onPart={(p) => setPart(part === p ? null : p)} size={compact ? 'h-44' : 'h-64'} testId={compact ? 'card-body-figure' : 'body-figure'} />
         </div>

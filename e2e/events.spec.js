@@ -132,7 +132,6 @@ test('the Relationships board: a player adds a made-up person and an arrow to it
 
   // The GM opens the PC's sheet and sees it, and can put an NPC on it.
   await gm.getByTestId('character-row').filter({ hasText: pc }).click();
-  await gm.getByTestId('open-sheet').click();
   await gm.getByTestId('view-relations').click();
   await expect(gm.getByTestId('rel-arrow-label')).toHaveText('loves');
   await gm.getByTestId('rel-add').click();

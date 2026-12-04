@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Hash } from 'lucide-react';
 import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
 import { useT } from '../../i18n.jsx';
@@ -37,7 +38,7 @@ export function Counters({ s }) {
   return (
     <section aria-label={t('Counters')} data-testid="counters">
       <div className="mb-2 flex items-center">
-        <h2 className={`${heading} mb-0 flex-1`}>{t('Counters')}</h2>
+        <h2 className={`${heading} mb-0 flex flex-1 items-center gap-1.5`}><Hash className="h-4 w-4 shrink-0 text-violet-300" strokeWidth={2.2} aria-hidden="true" />{t('Counters')}</h2>
         {gm && (
           <button className={`${btn} min-h-9 px-3`} data-testid="counter-add" onClick={() => setEditing('new')}>
             {t('Add')}
@@ -46,7 +47,7 @@ export function Counters({ s }) {
       </div>
       <div className="flex flex-col gap-2">
         {list.map((c) => (
-          <div key={c.id} className="rounded-xl border border-white/10 bg-white/5 p-3" data-testid="counter" data-name={c.name} data-value={c.value}>
+          <div key={c.id} className="group-card p-3" data-testid="counter" data-name={c.name} data-value={c.value}>
             <div className="mb-2 flex items-center gap-2">
               <span className="min-w-0 flex-1 truncate font-semibold">{c.name}</span>
               <span className="text-sm opacity-70" data-testid="counter-value">
@@ -131,7 +132,7 @@ function CounterDialog({ characterId, counter, onClose }) {
   const setGate = (i, patch) => setGates((list) => list.map((g, j) => (j === i ? { ...g, ...patch } : g)));
 
   return (
-    <Dialog title={counter ? t('Edit counter') : t('New counter')}>
+    <Dialog title={counter ? t('Edit counter') : t('New counter')} onClose={onClose}>
       <div className="flex flex-col gap-3" data-testid="counter-dialog">
         <label className="flex flex-col gap-1 text-sm">
           {t('Name')}

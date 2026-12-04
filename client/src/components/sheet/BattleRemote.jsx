@@ -1,4 +1,6 @@
 import { effectiveMovement, statMods } from '../../../../shared/effects.js';
+import { Swords } from 'lucide-react';
+import { SectionHeading } from '../Heading.jsx';
 import { useState } from 'react';
 import { TargetPicker, useTargets } from './TargetPicker.jsx';
 import ApCubes from './ApCubes.jsx';
@@ -8,7 +10,7 @@ import Dialog, { btn, btnPrimary } from '../Dialog.jsx';
 import { HeightControl } from '../scene/HeightControl.jsx';
 import { useT } from '../../i18n.jsx';
 
-const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
+const card = 'group-card p-3';
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // Directions of the D-pad, row by row. [dc, dr] is the step in columns and rows.
@@ -66,7 +68,7 @@ export function BattleRemote({ s, onAttack }) {
 
   return (
     <section aria-label={t('Battle controls')} data-testid="battle-remote">
-      <h2 className={heading}>{t('Battle')}</h2>
+      <SectionHeading as="h2" icon={Swords}>{t('Battle')}</SectionHeading>
       <div className={card}>
         {combat && (
           <div className="mb-3 rounded-lg bg-white/5 p-2 text-center text-sm" data-testid="remote-combat">

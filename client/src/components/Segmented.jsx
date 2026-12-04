@@ -1,0 +1,29 @@
+// A segmented control (see the README, "Phone sheet look"): one rounded track, the chosen segment lifted on a sliding pill, like an
+// iPhone's. `options`: [[value, label, Icon?]]. Each segment is a tab (role="tab"), so the chosen one is aria-selected.
+export function Segmented({ options, value, onChange, label, className = '', testPrefix = 'view' }) {
+  const i = Math.max(0, options.findIndex(([v]) => v === value));
+  const n = options.length;
+  return (
+    <div className={`relative grid rounded-xl bg-white/10 p-1 ${className}`} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }} role="tablist" aria-label={label}>
+      <span
+        aria-hidden="true"
+        className="segmented-pill absolute bottom-1 top-1 rounded-[0.6rem]"
+        style={{ left: 4, width: `calc((100% - 8px) / ${n})`, transform: `translateX(${i * 100}%)` }}
+      />
+      {options.map(([v, text, Icon]) => (
+        <button
+          key={v}
+          type="button"
+          role="tab"
+          aria-selected={v === value}
+          data-testid={`${testPrefix}-${v}`}
+          className={`relative z-[1] flex min-h-9 items-center justify-center gap-1.5 rounded-[0.6rem] px-2 text-sm font-medium transition-colors ${v === value ? 'text-white' : 'text-white/65'}`}
+          onClick={() => onChange(v)}
+        >
+          {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
+          <span className="truncate">{text}</span>
+        </button>
+      ))}
+    </div>
+  );
+}

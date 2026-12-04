@@ -65,8 +65,8 @@ test('deleting a character sends its player back to the picker with a notice', a
   await player.getByTestId('pick-pc').filter({ hasText: pc }).click();
   await expect(player.getByTestId('whoami')).toHaveText(pc);
 
-  await gm.getByTestId('character-row').filter({ hasText: pc }).click();
-  await gm.getByRole('button', { name: 'Delete', exact: true }).click();
+  await gm.getByTestId('character-row').filter({ hasText: pc }).locator('..').getByTestId('character-more').click();
+  await gm.getByRole('menuitem', { name: 'Delete' }).click();
   const confirm = gm.getByRole('button', { name: 'Delete forever' });
   await expect(confirm).toBeDisabled();
   await gm.getByLabel('Type the name to confirm').fill(pc);

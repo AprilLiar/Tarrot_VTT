@@ -530,7 +530,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A pass over the interface: a section rail on the phone sheet, a foldable map tool bar, targets beside Done, a roster grid with search, (i) help, loading placeholders and clearer hover, focus and touch targets. | Доработка интерфейса: панель разделов на листе в телефоне, сворачиваемая панель инструментов карты, цели рядом с «Готово», сетка персонажей с поиском, подсказки (i), заглушки при загрузке и более заметные наведение, фокус и зоны нажатия. |
+| A phone polish: an iPhone-style sheet with a smoother section rail, icons across the app, square portrait cards in the roster, areas placed on a clear map, and pop-ups that close on a tap outside. | Доработка для телефона: лист в стиле iPhone с более плавной панелью разделов, значки по всему приложению, квадратные карточки с портретами в списке персонажей, размещение областей на свободной карте и окна, закрывающиеся касанием снаружи. |
 
 ## Characters and roster (GM)
 
@@ -554,10 +554,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Type the name to confirm | Введите имя для подтверждения |
 | Delete folder | Удалить папку |
 | Delete the folder {name}? Only empty folders can be deleted. | Удалить папку {name}? Можно удалить только пустые папки. |
-| Open sheet | Открыть лист |
+| Open sheet: {name} | Открыть лист: {name} |
+| More for {name} | Ещё для {name} |
 | Loading roster... | Загрузка списка... |
 | Add character | Добавить персонажа |
 | Add subfolder | Добавить подпапку |
+| This folder is empty. | Папка пуста. |
 | Search characters | Поиск персонажей |
 | All | Все |
 | PCs | Игроки |
@@ -892,10 +894,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | From Token | От фишки |
 | Include Self | Включать себя |
 | Follow Token | Следовать за фишкой |
+| Place on the map | Разместить на карте |
 | Drag an area to move it. With an area selected, Ctrl + mouse wheel turns it by 1 degree and Shift + mouse wheel by 15. | Перетащите область, чтобы переместить её. Для выбранной области Ctrl + колесо мыши поворачивает её на 1 градус, Shift + колесо на 15. |
 | Press on a token to make the area from it, drag for the direction. Press elsewhere to start it there. | Нажмите на фишку, чтобы создать область от неё, и тяните для выбора направления. Нажмите в другом месте, чтобы начать там. |
 | Press for the start, drag for the direction. | Нажмите для начала, потяните для направления. |
 | Click a drawing or an area to remove it. | Щёлкните по рисунку или области, чтобы убрать их. |
+| Drag to move the area. Done places it. | Перетащите область, чтобы сдвинуть её. «Готово» размещает её. |
 | Token Settings | Настройки фишки |
 | Reveal | Показать |
 | Set Height | Высота |
@@ -1964,6 +1968,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| A pass over the interface: a section rail on the phone sheet, a foldable map tool bar, targets beside Done, a roster grid with search, (i) help, loading placeholders and clearer hover, focus and touch targets. | Доработка интерфейса: панель разделов на листе в телефоне, сворачиваемая панель инструментов карты, цели рядом с «Готово», сетка персонажей с поиском, подсказки (i), заглушки при загрузке и более заметные наведение, фокус и зоны нажатия. |
+| Open sheet | Открыть лист |
 | A pop-out button on the portrait of every sheet opens it in a window of its own, and a dropped token no longer jumps back before it moves. | Кнопка на портрете каждого листа открывает его в отдельном окне, а отпущенный токен больше не отскакивает назад перед перемещением. |
 | Select a target first (in General). | Сначала выберите цель (во вкладке «Общее»). |
 | Targeting from the map with right click and T, coloured target markers for every user, your own colour in Settings and the chat, targets on the small sheet, and centred numbers on the bars. | Выбор целей на карте правой кнопкой и клавишей T, цветные метки целей для каждого пользователя, свой цвет в настройках и в чате, цели на малом листе и выровненные числа на полосах. |

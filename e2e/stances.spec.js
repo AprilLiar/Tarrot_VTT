@@ -92,7 +92,6 @@ test('the Arcane cards fill the width: three to a row on a PC, one on a phone; t
   await gm.getByTestId('pick-gm').click();
   await createPc(gm, name);
   await gm.getByTestId('character-row').filter({ hasText: name }).click();
-  await gm.getByTestId('open-sheet').click();
 
   // Three columns on a PC.
   const cols = await gm.getByTestId('sheet-columns').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { Award, Backpack } from 'lucide-react';
+import { SectionHeading } from '../Heading.jsx';
 import { HANDS, PART_LABELS } from '../../../../shared/body.js';
 import { EquipFields, equipToForm, equipValid, formToEquip } from '../body/EquipFields.jsx';
 import { SpellItemInfo } from './SpellItemInfo.jsx';
@@ -12,7 +14,7 @@ import { OwnEffectsContext } from '../effects/ownEffects.js';
 import { defaultWeapon } from '../../../../shared/arcane.js';
 import { useT } from '../../i18n.jsx';
 
-const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
+const card = 'group-card p-3';
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // Shared shell: runs an async action, shows its error inline, closes on success.
@@ -113,7 +115,7 @@ export function Features({ s }) {
   const [dialog, setDialog] = useState(null); // null | 'new' | feature
   return (
     <section aria-label={t('Features')}>
-      <h2 className={heading}>{t('Features')}</h2>
+      <SectionHeading as="h2" icon={Award}>{t('Features')}</SectionHeading>
       <div className="flex flex-col gap-2">
         {s.sheet.features.map((f) => (
           <button
@@ -448,7 +450,7 @@ export function Inventory({ s }) {
   const [adding, setAdding] = useState(false);
   return (
     <section aria-label={t('Inventory')}>
-      <h2 className={heading}>{t('Inventory')}</h2>
+      <SectionHeading as="h2" icon={Backpack}>{t('Inventory')}</SectionHeading>
       <div className="flex flex-col gap-2">
         {s.sheet.items.map((item) => (
           <ItemCard key={item.id} s={s} item={item} />

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useBackdropClose } from '../lib/outsideClose.js';
 import { ListSkeleton } from '../components/Skeleton.jsx';
 import { socket } from '../socket.js';
 import { call, useApp } from '../AppContext.jsx';
@@ -72,7 +73,7 @@ function NowPlaying({ music }) {
   const repeatLabel = { off: t('Repeat: off'), one: t('Repeat: one'), all: t('Repeat: playlist') }[s?.repeatMode ?? 'off'];
 
   return (
-    <section className="rounded-xl border border-white/10 bg-white/5 p-3" data-testid="now-playing">
+    <section className="group-card p-3" data-testid="now-playing">
       <div className="truncate text-lg font-medium" data-testid="now-title">
         {has ? s.name : t('Nothing playing')}
       </div>
@@ -205,7 +206,7 @@ function PlaylistCard({ playlist, music }) {
   }
 
   return (
-    <section className="rounded-xl border border-white/10 bg-white/5 p-2" data-testid="playlist" data-name={playlist.name}>
+    <section className="group-card p-2" data-testid="playlist" data-name={playlist.name}>
       <div className="flex items-center gap-2">
         <button className="min-h-10 flex-1 truncate text-left font-medium" onClick={() => setOpen(!open)}>
           {playlist.name} <span className="text-xs opacity-60">({playlist.tracks.length})</span>
@@ -286,6 +287,7 @@ export function MusicPanel({ onClose }) {
   const music = useMusicContext();
   const { toast } = useApp();
   const playlists = useLibrary();
+  const backdrop = useBackdropClose(onClose);
   const [newList, setNewList] = useState('');
 
   useEffect(() => {
@@ -296,7 +298,7 @@ export function MusicPanel({ onClose }) {
 
   return (
     <>
-      <div className="fixed inset-0 z-[60] bg-black/40" />
+      <div className="fixed inset-0 z-[60] bg-black/40" data-testid="music-backdrop" {...backdrop} />
       <aside
         data-testid="music-panel"
         aria-label={t('Music')}

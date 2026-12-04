@@ -31,7 +31,6 @@ async function create(gm, name, type) {
 
 const openSheet = async (gm, name) => {
   await gm.getByTestId('character-row').filter({ hasText: name }).click();
-  await gm.getByTestId('open-sheet').click();
 };
 
 test('Portrait: big at the start of the sheet, shown in the roster and the picker, copied once to the Pictures, and changed by the player', async ({ browser }) => {
@@ -95,14 +94,11 @@ test('Portrait: big at the start of the sheet, shown in the roster and the picke
   await expect(gm.getByTestId('crop-dialog')).toHaveCount(0);
   await expect(gm.getByTestId('portrait-thumb').locator('img')).toHaveAttribute('data-crop', 'custom');
 
-  // The roster shows it small, only for the character that has one.
+  // The roster shows it on the character's card, only for the character that has one.
   await gm.getByText('Back to roster').click();
   const thumb = rosterPortrait(pc);
   await expect(thumb).toBeVisible();
   await expect(thumb.locator('img')).toHaveAttribute('data-crop', 'custom');
-  const small = await thumb.boundingBox();
-  expect(small.width).toBeLessThanOrEqual(52);
-  expect(small.height).toBeLessThanOrEqual(52);
   await expect(rosterPortrait(npc)).toHaveCount(0);
 
   // An NPC has a Portrait too.

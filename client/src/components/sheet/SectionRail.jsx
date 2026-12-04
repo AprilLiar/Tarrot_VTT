@@ -1,136 +1,208 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Activity, Award, Backpack, Dices, Hash, Heart, Images, ListChecks, PersonStanding, Sparkles, Swords } from 'lucide-react';
 import { useT } from '../../i18n.jsx';
 import { T } from '../../../../shared/localization.js';
+import { haptic } from '../../lib/haptics.js';
 
 // The section rail (see the README, "Section rail"): on a phone or tablet, where the sheet is one long column, a column of icons
-// floats on the right edge in frosted glass. Tapping an icon jumps to its section; sliding a finger along the rail scrolls the
-// sheet with it (like the letter index of a phone's contacts), with the section's name shown beside the finger. The icon of the
-// section in view is lit. Sections are marked in the sheet with <RailAnchor id="..."/>.
+// floats on the right edge in frosted glass and takes the place of the page's scroll bar. A glass oval marks the section in view.
+// - Tap an icon: the sheet glides to that section.
+// - Slide a finger along the rail: the oval follows the finger and the sheet scrolls with it continuously (between two icons it is
+//   between their sections), with a haptic tick at each icon and the section's name in a bubble. On release the oval snaps to the
+//   nearest icon; the sheet stays where it is.
+// Sections are marked in the sheet with <RailAnchor id="..."/>.
 
-const STROKE = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
-const ICONS = {
-  vitals: <path {...STROKE} d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />,
-  masteries: <path {...STROKE} d="M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z" />,
-  attacks: <path {...STROKE} d="M4 4l10 10M4 4h4M4 4v4M20 4L10 14M20 4h-4M20 4v4M7 17l3-3M17 17l-3-3M5 19l2-2M19 19l-2-2" />,
-  stats: <path {...STROKE} d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 3v18M4 7.5l16 9M20 7.5l-16 9" />,
-  skills: <path {...STROKE} d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01" />,
-  features: <path {...STROKE} d="M7 3h10v18l-5-4-5 4zM10 8h4M10 12h4" />,
-  body: <path {...STROKE} d="M12 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 9h12M12 9v6M9 21l3-6 3 6" />,
-  inventory: <path {...STROKE} d="M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2" />,
-  defences: <path {...STROKE} d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" />,
-  counters: <path {...STROKE} d="M9 4L7 20M17 4l-2 16M4 9h16M3 15h16" />,
-  appearance: <path {...STROKE} d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15 9h.01" />,
-};
 export const RAIL = [
-  ['vitals', T('Vitals')],
-  ['masteries', T('Combat Masteries')],
-  ['attacks', T('Attacks')],
-  ['stats', T('Stats')],
-  ['skills', T('Skills')],
-  ['features', T('Features')],
-  ['body', T('Body')],
-  ['inventory', T('Inventory')],
-  ['defences', T('Defences')],
-  ['counters', T('Counters')],
-  ['appearance', T('Appearance')],
+  ['vitals', T('Vitals'), Heart],
+  ['masteries', T('Combat Masteries'), Sparkles],
+  ['attacks', T('Attacks'), Swords],
+  ['stats', T('Stats'), Dices],
+  ['skills', T('Skills'), ListChecks],
+  ['features', T('Features'), Award],
+  ['body', T('Body'), PersonStanding],
+  ['inventory', T('Inventory'), Backpack],
+  ['defences', T('Defences'), Activity],
+  ['counters', T('Counters'), Hash],
+  ['appearance', T('Appearance'), Images],
 ];
+const ITEM = 34; // px per icon
+const PAD = 6;
+const OFFSET = 112; // a section counts as reached when its start is this far below the top of the window (under the bars)
 
 // Where a section starts. Zero height; its negative margin takes back the gap the column puts after it.
 export function RailAnchor({ id }) {
-  return <span data-rail-anchor={id} className="-mb-3 block h-0 scroll-mt-16" aria-hidden="true" />;
+  return <span data-rail-anchor={id} className="-mb-3 block h-0" aria-hidden="true" />;
 }
 
-const anchorOf = (id) => document.querySelector(`[data-rail-anchor="${id}"]`);
+// The page position (scrollY) that brings each section's start under the bars.
+function anchorTops() {
+  return RAIL.map(([id]) => {
+    const a = document.querySelector(`[data-rail-anchor="${id}"]`);
+    return a ? a.getBoundingClientRect().top + window.scrollY - OFFSET : null;
+  });
+}
+const maxScroll = () => document.documentElement.scrollHeight - window.innerHeight;
+
+// The rail position (0 = first icon, RAIL.length - 1 = last) of a page position, and back: linear between two sections.
+function railOf(y, tops) {
+  const pts = tops.map((v, i) => [i, v]).filter(([, v]) => v != null);
+  if (!pts.length) return 0;
+  if (y <= pts[0][1]) return pts[0][0];
+  for (let k = 0; k < pts.length - 1; k++) {
+    const [i, a] = pts[k];
+    const [j, b] = pts[k + 1];
+    if (y < b) return i + ((y - a) / Math.max(1, b - a)) * (j - i);
+  }
+  // Past the last section's start: the rest of the page leads to the last icon.
+  const [last, top] = pts[pts.length - 1];
+  return y >= maxScroll() - 2 ? RAIL.length - 1 : Math.min(RAIL.length - 1, last + (y - top) / Math.max(1, maxScroll() - top));
+}
+function pageOf(pos, tops) {
+  const i = Math.max(0, Math.min(RAIL.length - 1, Math.floor(pos)));
+  const a = tops[i] ?? 0;
+  const b = i + 1 < RAIL.length ? (tops[i + 1] ?? maxScroll()) : maxScroll();
+  return Math.max(0, Math.min(maxScroll(), a + (pos - i) * (b - a)));
+}
 
 export function SectionRail() {
   const t = useT();
   const ref = useRef(null);
-  const [current, setCurrent] = useState(RAIL[0][0]);
-  const [scrub, setScrub] = useState(null); // { id, y } while a finger slides on the rail
+  const [pos, setPos] = useState(0); // where the oval is, in icons (fractional while a finger drags it)
+  const [drag, setDrag] = useState(false);
+  const lock = useRef(null); // after a tap: the icon to keep lit while the page glides there
+  const lastTick = useRef(null);
 
-  // The lit icon: the last section whose start has passed the top bar.
-  useEffect(() => {
-    const onScroll = () => {
-      let id = RAIL[0][0];
-      for (const [key] of RAIL) {
-        const a = anchorOf(key);
-        if (a && a.getBoundingClientRect().top <= 140) id = key;
-      }
-      setCurrent(id);
+  // The page's scroll bar gives way to the rail while it is shown.
+  useLayoutEffect(() => {
+    document.documentElement.dataset.rail = 'true';
+    return () => {
+      delete document.documentElement.dataset.rail;
     };
-    onScroll();
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  const go = (id, smooth) => {
-    anchorOf(id)?.scrollIntoView({ block: 'start', behavior: smooth ? 'smooth' : 'auto' });
-    setCurrent(id);
-  };
-  // The icon under a point of the rail (the nearest one, so sliding past either end keeps the first or last).
-  const idAt = (clientY) => {
-    const items = [...ref.current.querySelectorAll('[data-rail-item]')];
-    let best = items[0];
-    for (const el of items) {
-      const r = el.getBoundingClientRect();
-      if (clientY >= r.top) best = el;
-    }
-    return { id: best.dataset.railItem, y: best.getBoundingClientRect().top + best.offsetHeight / 2 };
+  // The oval follows the page when it is scrolled by hand: snapped to the nearest icon, set before the first paint (no flash of the
+  // first icon).
+  const fromScroll = useCallback(() => {
+    if (drag) return;
+    if (lock.current != null) return;
+    setPos(Math.round(railOf(window.scrollY, anchorTops())));
+  }, [drag]);
+  useLayoutEffect(() => {
+    fromScroll();
+  }, [fromScroll]);
+  useEffect(() => {
+    let timer = null;
+    const onScroll = () => {
+      fromScroll();
+      // A glide started by a tap ends when the page stops moving.
+      if (lock.current != null) {
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          lock.current = null;
+        }, 140);
+      }
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      clearTimeout(timer);
+    };
+  }, [fromScroll]);
+
+  const tap = (i) => {
+    lock.current = i;
+    setPos(i);
+    const top = anchorTops()[i];
+    if (top != null) window.scrollTo({ top: Math.max(0, Math.min(maxScroll(), top)), behavior: 'smooth' });
+    setTimeout(() => {
+      if (lock.current === i) lock.current = null;
+    }, 1200);
   };
 
+  // A finger on the rail: its place along the icons, unrounded.
+  const posAt = (clientY) => {
+    const r = ref.current.getBoundingClientRect();
+    return Math.max(0, Math.min(RAIL.length - 1, (clientY - r.top - PAD - ITEM / 2) / ITEM));
+  };
+  const follow = (p) => {
+    setPos(p);
+    const near = Math.round(p);
+    if (near !== lastTick.current) {
+      lastTick.current = near;
+      haptic();
+    }
+    window.scrollTo({ top: pageOf(p, anchorTops()), behavior: 'instant' });
+  };
   const down = (e) => {
-    if (e.pointerType === 'mouse') return; // a mouse just clicks the buttons
+    if (e.pointerType === 'mouse') return; // a mouse clicks the icons
     e.preventDefault();
     ref.current.setPointerCapture(e.pointerId);
-    const hit = idAt(e.clientY);
-    setScrub(hit);
-    go(hit.id, false);
+    lock.current = null;
+    lastTick.current = null;
+    setDrag(true);
+    follow(posAt(e.clientY));
   };
   const move = (e) => {
-    if (!scrub) return;
-    const hit = idAt(e.clientY);
-    if (hit.id !== scrub.id) {
-      navigator.vibrate?.(5);
-      go(hit.id, false);
-    }
-    setScrub(hit);
+    if (drag) follow(posAt(e.clientY));
   };
-  const up = () => setScrub(null);
-  const label = scrub && RAIL.find(([id]) => id === scrub.id)?.[1];
+  const up = () => {
+    if (!drag) return;
+    setDrag(false);
+    // The oval snaps to the nearest icon; the page stays where the finger left it.
+    lock.current = Math.round(pos);
+    setPos(Math.round(pos));
+    setTimeout(() => {
+      lock.current = null;
+    }, 250);
+  };
 
+  const near = Math.round(pos);
+  const ovalTop = PAD + pos * ITEM;
   return (
     <>
       <nav
         ref={ref}
         aria-label={t('Jump to a section')}
         data-testid="section-rail"
-        className="section-rail ui-chrome fixed right-1.5 top-1/2 z-20 flex -translate-y-1/2 touch-none select-none flex-col gap-0.5 rounded-full p-1 lg:hidden"
+        data-current={RAIL[near][0]}
+        className="section-rail ui-chrome fixed right-1.5 top-1/2 z-20 -translate-y-1/2 touch-none select-none rounded-full lg:hidden"
+        style={{ width: ITEM + PAD * 2, padding: PAD }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
         onPointerCancel={up}
       >
-        {RAIL.map(([id, text]) => (
+        {/* The oval: follows the finger while dragging, glides (with a little spring) to an icon otherwise. */}
+        <span
+          aria-hidden="true"
+          data-testid="rail-oval"
+          className={`rail-oval absolute left-1 right-1 rounded-full ${drag ? 'rail-oval-drag' : ''}`}
+          style={{ top: ovalTop - 3, height: ITEM + 6, transition: drag ? 'none' : 'top 320ms cubic-bezier(0.3, 1.35, 0.5, 1)' }}
+        />
+        {RAIL.map(([id, text, Icon], i) => (
           <button
             key={id}
             type="button"
             data-rail-item={id}
             data-testid={`rail-${id}`}
             aria-label={t(text)}
-            aria-current={current === id ? 'location' : undefined}
+            aria-current={near === i ? 'location' : undefined}
             title={t(text)}
-            className={`flex h-8 w-8 items-center justify-center rounded-full transition-colors ${current === id ? 'bg-white/25 text-white' : 'text-white/70 hover:bg-white/10'}`}
-            onClick={() => go(id, true)}
+            className={`relative flex items-center justify-center rounded-full transition-[color,transform] duration-200 ${near === i ? 'scale-110 text-white' : 'text-white/60'}`}
+            style={{ width: ITEM, height: ITEM }}
+            onClick={() => tap(i)}
           >
-            <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" aria-hidden="true">
-              {ICONS[id]}
-            </svg>
+            <Icon className="h-[18px] w-[18px]" strokeWidth={near === i ? 2.4 : 2} aria-hidden="true" />
           </button>
         ))}
       </nav>
-      {label && (
-        <div className="section-rail pointer-events-none fixed right-14 z-30 -translate-y-1/2 rounded-full px-3 py-1.5 text-sm font-medium lg:hidden" style={{ top: scrub.y }} data-testid="rail-bubble">
-          {t(label)}
+      {drag && (
+        <div
+          className="section-rail pointer-events-none fixed right-16 z-30 -translate-y-1/2 rounded-full px-3.5 py-1.5 text-sm font-semibold lg:hidden"
+          style={{ top: (ref.current?.getBoundingClientRect().top ?? 0) + ovalTop + ITEM / 2 }}
+          data-testid="rail-bubble"
+        >
+          {t(RAIL[near][1])}
         </div>
       )}
     </>

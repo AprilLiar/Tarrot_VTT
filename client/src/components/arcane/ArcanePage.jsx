@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Sword, Zap } from 'lucide-react';
+import { ChevronUp, Crosshair } from 'lucide-react';
 import { SectionHeading } from '../Heading.jsx';
 import { isHeld, PART_LABELS } from '../../../../shared/body.js';
 import { useFocusRequest } from '../../lib/searchFocus.js';
@@ -34,7 +36,7 @@ import { useT } from '../../i18n.jsx';
 // footer that makes the attack. The GM can lock tabs and parts of them for the players (see Locks).
 // Without a character (the GM's general Arcane tab) it edits what is shared by every character.
 
-const card = 'rounded-xl border border-white/10 bg-white/5 p-3';
+const card = 'group-card p-3';
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
@@ -260,7 +262,7 @@ function General({ s, draft, setDraft }) {
       <AttackPresets s={s} onLoad={setDraft} />
 
       <section aria-label={t('Weapons')}>
-        <SectionHeading as="h3" hint={t('Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). A weapon is used only while held: hold it from the Inventory first.')}>{t('Weapons')}</SectionHeading>
+        <SectionHeading icon={Sword} as="h3" hint={t('Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). A weapon is used only while held: hold it from the Inventory first.')}>{t('Weapons')}</SectionHeading>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label={t('Weapons')}>
           {weapons.map((w) => (
             <div key={w.id} className={`${card} ${draft.weapon === w.id ? 'ring-2 ring-violet-400' : ''} ${w.item ? 'bg-amber-500/10' : ''} ${w.item && !isHeld(w.item) ? 'opacity-60' : ''}`}>
@@ -297,7 +299,7 @@ function General({ s, draft, setDraft }) {
       </section>
 
       <section aria-label={t('Enhancements')}>
-        <h3 className={heading}>{t('Enhancements')}</h3>
+        <SectionHeading as="h3" icon={Zap}>{t('Enhancements')}</SectionHeading>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {[...mine, ...own].map(renderEnhancement)}
           <button className={`${btn} col-span-full`} data-testid="add-enhancement" onClick={() => setDialog({ type: 'enhancement', enhancement: null })}>
@@ -343,6 +345,8 @@ function AttackFooter({ s, draft, setDraft }) {
     setAiming(!aiming);
   };
   const footerRef = useFooterHeight();
+  const { colors } = useApp();
+  const aimColor = (info && colors?.[info.key]) || '#f59e0b';
   const runner = useAttackRunner(s);
   const { busy } = runner;
 
@@ -372,20 +376,20 @@ function AttackFooter({ s, draft, setDraft }) {
     <>
       {/* The footer: what this attack is made of, and Done. */}
       <div ref={footerRef} className="fixed inset-x-0 bottom-0 z-20 border-t border-white/15 bg-[#14111d] px-3 py-2" data-testid="arcane-footer">
-        {/* Who the attack goes to, right beside Done: a one-line summary that opens the picker. */}
+        {/* Who the attack goes to, right beside Done: a one-line summary that opens the picker. Tinted with the viewer's own target
+            colour (the colour of their target markers on the map) and marked with a crosshair, so it reads as targeting at a glance. */}
         {info && (
-          <div className="mb-2 border-b border-white/10 pb-2">
-            <button type="button" className="flex min-h-10 w-full items-center gap-2 rounded-lg px-2 text-left text-sm hover:bg-white/5" aria-expanded={aiming} data-testid="footer-targets-toggle" onClick={toggleAiming}>
-              <span className="shrink-0 opacity-70">{t('Targets')}:</span>
+          <div className="mb-2 overflow-hidden rounded-xl border" style={{ borderColor: `${aimColor}66`, background: `color-mix(in srgb, ${aimColor} 14%, #14111d)` }} data-testid="footer-targets-box">
+            <button type="button" className="flex min-h-11 w-full items-center gap-2 px-3 text-left text-sm" aria-expanded={aiming} data-testid="footer-targets-toggle" onClick={toggleAiming}>
+              <Crosshair className="h-5 w-5 shrink-0" style={{ color: aimColor }} aria-hidden="true" />
+              <span className="shrink-0 font-medium" style={{ color: aimColor }}>{t('Targets')}</span>
               <span className="min-w-0 flex-1 truncate" data-testid="footer-targets">
                 {targets.length ? targets.map((tk) => tk.name).join(', ') : t('None')}
               </span>
-              <svg viewBox="0 0 12 12" className={`h-3 w-3 shrink-0 transition-transform ${aiming ? '' : 'rotate-180'}`} aria-hidden="true">
-                <path d="M2 4l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              </svg>
+              <ChevronUp className={`h-4 w-4 shrink-0 opacity-70 transition-transform ${aiming ? '' : 'rotate-180'}`} aria-hidden="true" />
             </button>
             {aiming && (
-              <div className="max-h-[40vh] overflow-y-auto pt-2" data-testid="footer-targets-panel">
+              <div className="max-h-[40vh] overflow-y-auto border-t px-3 pb-3 pt-2" style={{ borderColor: `${aimColor}33` }} data-testid="footer-targets-panel">
                 <TargetPicker characterId={characterId} info={info} />
               </div>
             )}
@@ -471,7 +475,7 @@ function GlobalGeneral() {
   const [dialog, setDialog] = useState(null); // { enhancement } to edit or add, or { remove }
   return (
     <section aria-label={t('Enhancements for everyone')}>
-      <SectionHeading as="h3" hint={t('These are available to every PC and NPC, on top of Power Attack and Precise Attack. To make one for a single character, open its own Arcane tab.')}>{t('Enhancements for everyone')}</SectionHeading>
+      <SectionHeading icon={Zap} as="h3" hint={t('These are available to every PC and NPC, on top of Power Attack and Precise Attack. To make one for a single character, open its own Arcane tab.')}>{t('Enhancements for everyone')}</SectionHeading>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {globals.map((e) => (
           <div key={e.id} className={card} data-testid="global-enhancement" data-name={e.name}>

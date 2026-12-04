@@ -225,7 +225,7 @@ function AddCardDialog({ choices, onAdd, onClose }) {
   const t = useT();
   const [name, setName] = useState('');
   return (
-    <Dialog title={t('Add a card')}>
+    <Dialog title={t('Add a card')} onClose={onClose}>
       <div className="flex flex-col gap-3" data-testid="rel-add-dialog">
         <div className="flex gap-2">
           <input className={input} placeholder={t('A made-up person')} value={name} maxLength={60} data-testid="rel-person-name" onChange={(e) => setName(e.target.value)} />
@@ -264,7 +264,7 @@ function CardDialog({ card, onClose }) {
     onClose();
   }
   return (
-    <Dialog title={card.name}>
+    <Dialog title={card.name} onClose={onClose}>
       <div className="flex flex-col gap-3" data-testid="rel-card-dialog">
         {card.kind === 'person' && (
           <label className="flex flex-col gap-1 text-sm">
@@ -315,7 +315,7 @@ function ArrowDialog({ pcId, arrow, from, to, onClose }) {
     onClose();
   }
   return (
-    <Dialog title={`${from?.name ?? '?'} -> ${to?.name ?? '?'}`}>
+    <Dialog title={`${from?.name ?? '?'} -> ${to?.name ?? '?'}`} onClose={onClose}>
       <div className="flex flex-col gap-3" data-testid="rel-arrow-dialog">
         <label className="flex flex-col gap-1 text-sm">
           {t('Name')}

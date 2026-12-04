@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router-dom';
+import { ArrowLeftRight, CalendarDays, Map as MapIcon, ScrollText, SlidersHorizontal, Sparkles, Users } from 'lucide-react';
 import { useApp } from '../AppContext.jsx';
 import { useIsDesktop } from '../lib/useMedia.js';
 import { Initial } from './Picker.jsx';
@@ -29,15 +30,16 @@ export default function Shell({ children }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   // The GM can view the scene on any device; players only on a desktop (phones stay on the controls).
   // The Events board is for everyone, on every device.
+  // Each section has an icon; on a phone only the icon shows (the name stays for screen readers), so the top bar fits.
   const links = isGm
-    ? [['/', 'Characters', t('Characters')], ['/scene', 'Scene', t('Scene')], ['/arcane', 'Arcane', t('Arcane')], ['/events', 'Events', t('Events')]]
+    ? [['/', 'Characters', t('Characters'), Users], ['/scene', 'Scene', t('Scene'), MapIcon], ['/arcane', 'Arcane', t('Arcane'), Sparkles], ['/events', 'Events', t('Events'), CalendarDays]]
     : desktop
-      ? [['/', 'Sheet', t('Sheet')], ['/scene', 'Scene', t('Scene')], ['/events', 'Events', t('Events')]]
-      : [['/', 'Sheet', t('Sheet')], ['/events', 'Events', t('Events')]];
+      ? [['/', 'Sheet', t('Sheet'), ScrollText], ['/scene', 'Scene', t('Scene'), MapIcon], ['/events', 'Events', t('Events'), CalendarDays]]
+      : [['/', 'Sheet', t('Sheet'), ScrollText], ['/events', 'Events', t('Events'), CalendarDays]];
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-white/10 bg-[#0f0d14] px-3 sm:gap-3 sm:px-4">
+      <header data-app-header className="glass-bar sticky top-0 z-20 flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-4">
         {isGm ? (
           <span className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-700 text-sm font-semibold">
             {t('GM')}
@@ -51,17 +53,19 @@ export default function Shell({ children }) {
         <MusicBar />
         {links.length > 0 && (
           <nav className="flex min-w-0 shrink gap-1 overflow-x-auto [scrollbar-width:none]" aria-label={t('Sections')}>
-            {links.map(([to, id, text]) => (
+            {links.map(([to, id, text, Icon]) => (
               <NavLink
                 key={to}
                 to={to}
                 end
                 data-testid={`nav-${id.toLowerCase()}`}
+                title={text}
                 className={({ isActive }) =>
-                  `flex min-h-10 shrink-0 items-center rounded-lg px-2.5 text-sm sm:px-3 ${isActive ? 'bg-violet-700' : 'bg-white/10 active:bg-white/20'}`
+                  `flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-2.5 text-sm sm:px-3 ${isActive ? 'bg-violet-700' : 'bg-white/10 active:bg-white/20'}`
                 }
               >
-                {text}
+                <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
+                <span className="sr-only sm:not-sr-only">{text}</span>
               </NavLink>
             ))}
           </nav>
@@ -75,22 +79,18 @@ export default function Shell({ children }) {
         {/* The GM and players: Settings (a player's own colour is set there; the Display has none). */}
         {(isGm || identity.role === 'player') && (
           <button data-testid="open-settings-gm" aria-label={t('Settings')} title={t('Settings')} className="flex min-h-11 shrink-0 items-center rounded-lg bg-white/10 px-2.5 text-sm active:bg-white/20 sm:px-3" onClick={() => setSettingsOpen(true)}>
-            {/* On a narrow screen only the sliders icon, so the top bar still fits. */}
-            <svg className="sm:hidden" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-              <path d="M2 4h14M2 9h14M2 14h14" />
-              <circle cx="6" cy="4" r="1.8" fill="currentColor" />
-              <circle cx="12" cy="9" r="1.8" fill="currentColor" />
-              <circle cx="7" cy="14" r="1.8" fill="currentColor" />
-            </svg>
+            <SlidersHorizontal className="h-[18px] w-[18px] sm:hidden" aria-hidden="true" />
             <span className="hidden sm:inline">{t('Settings')}</span>
           </button>
         )}
         <button
           data-testid="switch-identity"
-          className="min-h-11 rounded-lg bg-white/10 px-2.5 text-sm active:bg-white/20 sm:px-3"
+          title={t('Switch')}
+          className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl bg-white/10 px-2.5 text-sm active:bg-white/20 sm:px-3"
           onClick={switchIdentity}
         >
-          {t('Switch')}
+          <ArrowLeftRight className="h-[18px] w-[18px] sm:hidden" aria-hidden="true" />
+          <span className="sr-only sm:not-sr-only">{t('Switch')}</span>
         </button>
       </header>
       <div className="flex-1">{children}</div>

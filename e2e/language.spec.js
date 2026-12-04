@@ -39,7 +39,6 @@ test('Settings on the picker switch the whole app to Russian, and the choice is 
   await page.getByRole('button', { name: 'Создать' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await page.getByTestId('character-row').filter({ hasText: name }).click();
-  await page.getByTestId('open-sheet').click();
   await expect(page.getByText('Очки действий')).toBeVisible();
   await expect(page.getByText('Физическая защита').first()).toBeVisible();
   await expect(page.getByTestId('skill-awareness')).toContainText('Внимательность');
