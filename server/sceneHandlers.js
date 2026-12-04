@@ -432,33 +432,52 @@ export function registerSceneHandlers(ctx) {
     return result;
   });
 
-  // Targeting: the tokens a character has picked (any number). In memory only; used by attacks.
+  // Targeting: the tokens a user has picked (any number). In memory only; used by attacks. A list belongs to a user: each PC's player
+  // ('pc:<id>') and the GM ('gm', shared by every NPC). `characterId` names the list through its character (a PC's own, an NPC's: the
+  // GM's); with none, the caller's own (the GM's, or the player's PC). `only: true` makes the token the only target (the T key);
+  // otherwise one tap selects and the next deselects (right click, the lists). `tokenId: null` clears the list.
+  // targets.order remembers when each token joined each list, so the markers on a token show who targeted it first.
+  targets.order ??= new Map();
+  async function listKey(p) {
+    if (p.characterId != null) {
+      await requireControl(p.characterId);
+      return battle.targetKey(db, p.characterId);
+    }
+    if (isGm()) return 'gm';
+    if (isPlayer()) return `pc:${identity().characterId}`;
+    throw new AppError('forbidden', 'Only a player or the GM can target.');
+  }
+  const forget = (key, tokenIds) => tokenIds.forEach((id) => targets.order.delete(`${key}|${id}`));
   on('battle:target', { needsIdentity: true }, async (p) => {
-    const characterId = p.characterId;
-    await requireControl(characterId);
+    const key = await listKey(p);
     if (p.tokenId == null) {
-      targets.delete(characterId);
-      areaPicks.delete(characterId);
+      forget(key, targets.get(key) ?? []);
+      targets.delete(key);
+      areaPicks.delete(key);
     } else {
       const token = await battle.getToken(db, p.tokenId);
       if (token.hidden && !isGm()) throw new AppError('not_found', 'That token is not on the map.');
       const sceneId = await scenes.getActiveSceneId(db);
       if (token.sceneId !== sceneId) throw new AppError('not_found', 'That token is not on the active map.');
-      // One tap selects, the next tap on the same token deselects.
-      const set = targets.get(characterId) ?? new Set();
-      if (!set.delete(token.id)) set.add(token.id);
-      if (set.size) targets.set(characterId, set);
-      else targets.delete(characterId);
+      let set = targets.get(key) ?? new Set();
+      if (p.only === true) {
+        forget(key, [...set].filter((id) => id !== token.id));
+        const had = set.has(token.id);
+        set = new Set([token.id]);
+        if (!had) targets.order.set(`${key}|${token.id}`, (targets.seq = (targets.seq ?? 0) + 1));
+      } else if (set.delete(token.id)) forget(key, [token.id]);
+      else {
+        set.add(token.id);
+        targets.order.set(`${key}|${token.id}`, (targets.seq = (targets.seq ?? 0) + 1));
+      }
+      if (set.size) targets.set(key, set);
+      else targets.delete(key);
     }
     await broadcastStage();
   });
 
-  // Targeting by area is a one-time pick: pressing an area adds the characters inside it NOW to the character's targets (they can then be
-  // added or removed by hand, one by one). Pressing the same area again refreshes its part: whoever it added last time is taken off,
-  // whoever is inside now is added; picks made by hand stay. An area is no longer a standing target.
   on('battle:target_area', { needsIdentity: true }, async (p) => {
-    const characterId = p.characterId;
-    await requireControl(characterId);
+    const characterId = await listKey(p);
     if (p.markId == null) {
       areaPicks.delete(characterId);
     } else {
@@ -469,9 +488,9 @@ export function registerSceneHandlers(ctx) {
       const tokens = await battle.listTokens(db, sceneId, { forGm: true });
       const set = targets.get(characterId) ?? new Set();
       const picks = areaPicks.get(characterId) ?? new Map();
-      for (const id of picks.get(mark.id) ?? []) set.delete(id);
+      for (const id of picks.get(mark.id) ?? []) if (set.delete(id)) forget(characterId, [id]);
       const now = new Set(battle.tokensInArea(mark, tokens, scene.grid, scene.battleAspect).map((tk) => tk.id));
-      for (const id of now) set.add(id);
+      for (const id of now) if (!set.has(id)) (set.add(id), targets.order.set(`${characterId}|${id}`, (targets.seq = (targets.seq ?? 0) + 1)));
       picks.set(mark.id, now);
       areaPicks.set(characterId, picks);
       if (set.size) targets.set(characterId, set);

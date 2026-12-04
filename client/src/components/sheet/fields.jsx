@@ -7,7 +7,8 @@ import { T } from '../../../../shared/localization.js';
 // A number that is edited in place and saved when the field loses focus or
 // Enter is pressed. While focused it ignores incoming updates so typing is
 // never overwritten. Out-of-range or invalid input reverts.
-export function NumField({ value, onCommit, min, max, disabled, className = '', label, testId }) {
+// `align`: 'center' (default), or 'right' / 'left' for the two numbers either side of a "/" (see Ratio).
+export function NumField({ value, onCommit, min, max, disabled, className = '', label, testId, align = 'center' }) {
   const [draft, setDraft] = useState(String(value));
   const focused = useRef(false);
   // The digit pad on iOS has no minus key, so fields that can go negative open the full keyboard.
@@ -38,7 +39,7 @@ export function NumField({ value, onCommit, min, max, disabled, className = '', 
         data-testid={testId}
         disabled={disabled}
         value={draft}
-        className={`w-full min-w-0 rounded-md border border-transparent bg-transparent text-center focus:border-violet-400 focus:bg-black/40 focus:outline-none ${className}`}
+        className={`w-full min-w-0 rounded-md border border-transparent bg-transparent ${align === 'right' ? 'text-right' : align === 'left' ? 'text-left' : 'text-center'} focus:border-violet-400 focus:bg-black/40 focus:outline-none ${className}`}
         onFocus={(e) => {
           focused.current = true;
           e.target.select();
@@ -184,5 +185,17 @@ export function RollOptionsDialog({ title, sheet, kind, rkey, onClose, onRoll })
         </div>
       </form>
     </Dialog>
+  );
+}
+
+// Two numbers either side of a "/" (current / maximum) on a bar: the slash sits exactly in the middle, the left number hugs it from the
+// left and the right one from the right, whatever their lengths.
+export function Ratio({ left, right, className = '' }) {
+  return (
+    <div className={`relative grid h-full grid-cols-[1fr_auto_1fr] items-center gap-1 ${className}`}>
+      <div className="flex min-w-0 justify-end">{left}</div>
+      <span className="opacity-70">/</span>
+      <div className="flex min-w-0 justify-start">{right}</div>
+    </div>
   );
 }

@@ -156,7 +156,7 @@ describe('rolls and chat', () => {
 
     const late = await g.call('chat:get');
     expect(late.messages.map((m) => m.text)).toEqual(['hello']);
-    expect(late.messages[0].author).toEqual({ role: 'player', name: 'Aria' });
+    expect(late.messages[0].author).toMatchObject({ role: 'player', name: 'Aria', user: expect.stringMatching(/^pc:\d+$/) }); // `user` picks the colour of the name
 
     expect(await a.call('chat:clear')).toMatchObject({ ok: false, code: 'forbidden' });
     const cleared = new Promise((resolve) => a.once('chat:cleared', resolve));

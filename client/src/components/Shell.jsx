@@ -72,7 +72,8 @@ export default function Shell({ children }) {
           </span>
         )}
         <SearchBox />
-        {isGm && (
+        {/* The GM and players: Settings (a player's own colour is set there; the Display has none). */}
+        {(isGm || identity.role === 'player') && (
           <button data-testid="open-settings-gm" aria-label={t('Settings')} title={t('Settings')} className="flex min-h-11 shrink-0 items-center rounded-lg bg-white/10 px-2.5 text-sm active:bg-white/20 sm:px-3" onClick={() => setSettingsOpen(true)}>
             {/* On a narrow screen only the sliders icon, so the top bar still fits. */}
             <svg className="sm:hidden" width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">

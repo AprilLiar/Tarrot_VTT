@@ -139,7 +139,13 @@ function toToken(r, targets) {
     // A selected Tarot Card: a gold star beside the name (what the card says is asked for with `tarot:peek`).
     tarot: isChar ? hasSelectedCard(r.csheet) : false,
     // Characters that currently have this token targeted (set from the remote).
-    targetedBy: targets ? [...targets.entries()].filter(([, set]) => set.has(Number(r.id))).map(([who]) => who) : [],
+    // Who has this token targeted ('gm' or 'pc:<id>', see targetKey), in the order they targeted it (each shows a marker in their colour).
+    targetedBy: targets
+      ? [...targets.entries()]
+          .filter(([, set]) => set.has(Number(r.id)))
+          .map(([who]) => who)
+          .sort((a, b) => (targets.order?.get(`${a}|${r.id}`) ?? 0) - (targets.order?.get(`${b}|${r.id}`) ?? 0))
+      : [],
   };
 }
 
@@ -520,10 +526,16 @@ export async function clearMarks(db, kind) {
 // The characters (not props) standing in an area, by the rule of shared/templates.js.
 export const tokensInArea = membersOf;
 
+// Whose target list a character uses: a PC its own ('pc:<id>', its player's), every NPC the GM's one list ('gm').
+export async function targetKey(db, characterId) {
+  const c = await roster.getCharacter(db, characterId);
+  return c?.type === 'pc' ? `pc:${c.id}` : 'gm';
+}
+
 // Everything a character has selected as targets: the tokens picked one by one (picking an area adds the characters inside it at that
 // moment, see `battle:target_area`). Hidden tokens are included.
 export async function effectiveTargets(db, shared, characterId) {
-  return [...(shared.targets.get(characterId) ?? [])];
+  return [...(shared.targets.get(await targetKey(db, characterId)) ?? [])];
 }
 
 // The battle part of the stage. Hidden tokens are left out for everyone but the GM.

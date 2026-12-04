@@ -9,15 +9,23 @@ import { useT } from '../../i18n.jsx';
 // deselects it, so any number can be selected. Shown on the sheet's Battle remote and, mirrored, in the
 // Arcane tab so nobody has to leave the tab they attack from. A switch changes between picking characters one by one
 // (Individual) and picking areas drawn on the map (Area): an area stands for everyone inside it.
+// Whose target list a character uses (see server/battle.js, targetKey): a PC its player's ('pc:<id>'), every NPC the GM's ('gm').
+export function targetKeyOf(characterId, { pcs, roster }) {
+  const pc = (pcs ?? []).some((c) => c.id === characterId) || roster?.characters?.some((c) => c.id === characterId && c.type === 'pc');
+  return pc ? `pc:${characterId}` : 'gm';
+}
+
 export function useTargets(characterId) {
-  const { stage } = useApp();
+  const { stage, pcs, roster } = useApp();
   const battle = stage.battle;
   if (stage.mode !== 'battle' || !battle?.imageId) return null;
   const token = battle.tokens.find((tk) => tk.ownerKind === 'character' && tk.ownerId === characterId);
+  const key = targetKeyOf(characterId, { pcs, roster });
   return {
     token,
     battle,
-    targets: battle.tokens.filter((tk) => tk.targetedBy.includes(characterId)),
+    key,
+    targets: battle.tokens.filter((tk) => tk.targetedBy.includes(key)),
     others: battle.tokens.filter((tk) => tk !== token),
   };
 }

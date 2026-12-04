@@ -109,12 +109,37 @@ function AccentSetting() {
   );
 }
 
+// Your colour (server/colors.js): your name in the chat and your target markers, the same on every screen. Not a device setting: it is
+// kept on the server, and only for someone who has chosen who they are (the GM, or a player).
+function MyColorSetting() {
+  const t = useT();
+  const { identity, colors, toast } = useApp();
+  const key = identity?.role === 'gm' ? 'gm' : identity?.role === 'player' ? `pc:${identity.characterId}` : null;
+  if (!key) return null;
+  const value = colors[key] ?? '#a78bfa';
+  async function pick(color) {
+    const r = await call('colors:set', { color });
+    if (!r.ok) toast(r.error);
+  }
+  return (
+    <section aria-label={t('Your colour')} className="rounded-xl border border-white/10 bg-white/5 p-3" data-testid="setting-my-color">
+      <h2 className="mb-2 text-sm uppercase tracking-wide opacity-60">{t('Your colour')}</h2>
+      <p className="mb-2 text-sm opacity-70">{t('Your name in the chat and your target markers on the map, the same for everyone.')}</p>
+      <label className={`${btn} inline-flex min-h-9 cursor-pointer items-center gap-2 px-3 text-sm`}>
+        <input type="color" className="h-7 w-7 cursor-pointer border-0 bg-transparent p-0" value={value} data-testid="my-color-input" onChange={(e) => pick(e.target.value)} />
+        <span style={{ color: value }}>{t('Change')}</span>
+      </label>
+    </section>
+  );
+}
+
 // The settings themselves: used on the page of the picker and in the dialog the GM opens from the top bar.
 export function SettingsBody() {
   const t = useT();
   return (
     <div className="flex flex-col gap-4">
       <p className="text-sm opacity-70">{t('These settings are saved on this device only.')}</p>
+      <MyColorSetting />
       <LanguageSetting />
       <AccentSetting />
       <DeadzoneSetting />

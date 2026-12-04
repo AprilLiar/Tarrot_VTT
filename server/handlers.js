@@ -1,5 +1,6 @@
 import { takeRest, restSpendMax } from '../shared/rest.js';
 import { placeHeal, PARTS } from '../shared/body.js';
+import * as colors from './colors.js';
 import { oxState, oxOf, bleedProblem, BLEED_HP, BLEED_AP, OX_STATUS } from '../shared/oxidization.js';
 import { cleanCrop } from '../shared/crop.js';
 import { randomUUID, randomInt } from 'node:crypto';
@@ -148,10 +149,11 @@ export function registerHandlers(io, socket, db, shared) {
     return c;
   }
 
+  // Who wrote a chat message; `user` ('gm' or 'pc:<id>') picks the colour of their name (server/colors.js).
   async function authorName() {
-    if (isGm()) return { role: 'gm', name: 'GM' };
+    if (isGm()) return { role: 'gm', name: 'GM', user: 'gm' };
     const c = await roster.getCharacter(db, identity().characterId);
-    return { role: 'player', name: c?.name ?? 'Player' };
+    return { role: 'player', name: c?.name ?? 'Player', user: c ? `pc:${c.id}` : null };
   }
 
   // Error texts are shown in this socket's language (set by the client with lang:set).
@@ -219,6 +221,17 @@ export function registerHandlers(io, socket, db, shared) {
   on('identity:clear', {}, () => dropIdentity(socket));
 
   // ---- Roster -------------------------------------------------------------
+
+  // ---- Colours of the users (server/colors.js) ---------------------------------------------
+  // colors:list -> { colors: { gm, 'pc:<id>': '#rrggbb' } } (everyone); colors:set { color } changes the caller's own (the GM's, or
+  // the player's PC's) and tells everyone.
+  on('colors:list', { needsIdentity: true }, async () => ({ colors: await colors.listColors(db) }));
+  on('colors:set', { needsIdentity: true }, async ({ color }) => {
+    const key = isGm() ? 'gm' : identity()?.role === 'player' ? `pc:${identity().characterId}` : null;
+    if (!key) throw new AppError('forbidden', 'Only a player or the GM has a colour.');
+    await colors.setColor(db, key, color);
+    io.emit('colors:updated', { colors: await colors.listColors(db) });
+  });
 
   on('roster:get', { gmOnly: true }, async () => ({ roster: await roster.listRoster(db) }));
 

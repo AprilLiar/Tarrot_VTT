@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { call, useApp } from '../../AppContext.jsx';
 import { useT } from '../../i18n.jsx';
-import { NumField } from './fields.jsx';
+import { NumField, Ratio } from './fields.jsx';
 import { FormDialog } from './SheetLists.jsx';
 import { btn } from '../Dialog.jsx';
 import { restMax, restSpendMax } from '../../../../shared/rest.js';
@@ -28,12 +28,15 @@ export function RestBar({ s }) {
         <div className="text-[10px] uppercase tracking-wide opacity-60">{t('Rest Points')}</div>
         <div className="relative h-7 overflow-hidden rounded-md bg-teal-950/60">
           <div className="absolute inset-y-0 left-0 bg-teal-600/80 transition-[width] duration-300" style={{ width: `${(cur / max) * 100}%` }} />
-          <div className="relative flex h-full items-center justify-center gap-1 text-sm font-semibold">
-            <div className="w-10">
-              <NumField label={t('Rest Points')} testId="rest-current" value={cur} min={0} max={max} onCommit={(n) => s.set('rest.current', n)} className="text-sm" />
-            </div>
-            <span className="opacity-70">/ {max}</span>
-          </div>
+          <Ratio
+            className="text-sm font-semibold"
+            left={
+              <div className="w-10">
+                <NumField label={t('Rest Points')} testId="rest-current" value={cur} min={0} max={max} onCommit={(n) => s.set('rest.current', n)} className="text-sm" align="right" />
+              </div>
+            }
+            right={<span className="px-[3px]">{max}</span>}
+          />
         </div>
       </div>
       <button

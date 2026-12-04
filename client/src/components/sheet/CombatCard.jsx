@@ -7,7 +7,7 @@ import * as D from '../../../../shared/rules-data.js';
 import { DURATION_LABELS } from '../../../../shared/statuses.js';
 import { effectiveDefence, effectiveMaxHp, effectiveMovement, statMods } from '../../../../shared/effects.js';
 import { useSheet } from './useSheet.js';
-import { NumField, RollButton } from './fields.jsx';
+import { NumField, RollButton, Ratio } from './fields.jsx';
 import ApCubes from './ApCubes.jsx';
 import { RestBar } from './RestBar.jsx';
 import { OxBar } from './OxBar.jsx';
@@ -16,6 +16,7 @@ import { AddStatusDialog, describeResistance } from './SheetDefences.jsx';
 import { StatusIcon } from '../scene/StatusIcon.jsx';
 import { Avatar } from '../Avatar.jsx';
 import { AttackPresets } from '../arcane/AttackPresets.jsx';
+import { TargetPicker, useTargets } from './TargetPicker.jsx';
 import { BasicActions } from '../effects/BasicActions.jsx';
 
 // The combat card (see the README, "Combat card"): a double-click on a character's battle token or its row in the combat order opens a
@@ -156,13 +157,20 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
       <div className="grid grid-cols-[2fr_1fr] gap-2">
         <div className="relative h-8 overflow-hidden rounded-md bg-red-950/70" data-testid="card-hp">
           <div className="absolute inset-y-0 left-0 bg-red-600" style={{ width: `${fill * 100}%` }} />
-          <div className="relative flex h-full items-center justify-center gap-1 font-semibold">
-            <div className="w-12">
-              <NumField label={t('Current HP')} testId="card-hp-current" value={sheet.hp.current} min={-99} max={9999} onCommit={(n) => set('hp.current', n)} />
-            </div>
-            <span className="opacity-70">/ {maxHp}</span>
-            {(sheet.body?.heldHp ?? 0) > 0 && <span className="text-[10px] text-amber-300" data-testid="card-held-hp">{t('+{n} held by wounds', { n: sheet.body.heldHp })}</span>}
-          </div>
+          <Ratio
+            className="font-semibold"
+            left={
+              <div className="w-12">
+                <NumField label={t('Current HP')} testId="card-hp-current" value={sheet.hp.current} min={-99} max={9999} onCommit={(n) => set('hp.current', n)} align="right" />
+              </div>
+            }
+            right={
+              <span className="flex items-center gap-1 px-[3px]">
+                {maxHp}
+                {(sheet.body?.heldHp ?? 0) > 0 && <span className="text-[10px] text-amber-300" data-testid="card-held-hp">{t('+{n} held by wounds', { n: sheet.body.heldHp })}</span>}
+              </span>
+            }
+          />
         </div>
         <div className="relative flex h-8 items-center justify-center gap-1 rounded-md bg-sky-950/50 px-1">
           <span className={tiny}>{t('Temp')}</span>
@@ -172,8 +180,9 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
         </div>
       </div>
       <RestBar s={s} />
-      {/* The Attack Presets: Attack from here (editing is on the full sheet). */}
+      {/* The Attack Presets: Attack from here (editing is on the full sheet); below them, the usual targeting. */}
       <AttackPresets s={s} compact />
+      <CardTargets characterId={s.characterId} />
       {/* The body, tinted by damage: a tap on a part shows its armor, damage and wounds. */}
       {s.sheet.body && <BodySection s={s} compact />}
       <OxBar s={s} />
@@ -282,5 +291,18 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
         </div>
       )}
     </div>
+  );
+}
+
+// The targeting of the sheet's Battle remote (Individual or Area), on the card; only while the scene is in Battle mode.
+function CardTargets({ characterId }) {
+  const t = useT();
+  const info = useTargets(characterId);
+  if (!info) return null;
+  return (
+    <section aria-label={t('Targets')} data-testid="card-targets">
+      <div className={tiny}>{t('Targets')}</div>
+      <TargetPicker characterId={characterId} info={info} />
+    </section>
   );
 }

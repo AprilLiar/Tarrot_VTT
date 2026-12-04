@@ -113,7 +113,7 @@ function RollCard({ m }) {
     >
       <div className="flex items-center justify-between gap-2 text-xs opacity-70">
         <span className="truncate">
-          {m.author.role === 'gm' ? t(m.author.name) : m.author.name}
+          <AuthorName m={m} />
           {m.characterName !== m.author.name ? ` (${m.characterName})` : ''}
         </span>
       </div>
@@ -297,6 +297,18 @@ function diceExpression(m) {
   return parts.reduce((s, p, i) => (i === 0 ? p : `${s} ${i === parts.length - 1 && m.modifier < 0 ? '-' : '+'} ${p}`), '');
 }
 
+// A message's author in their user colour (server/colors.js); a line from the game itself (Rest, Combat...) has none and stays violet.
+function AuthorName({ m }) {
+  const t = useT();
+  const { colors } = useApp();
+  const color = m.author.user ? colors[m.author.user] : null;
+  return (
+    <span data-testid="chat-author" data-user={m.author.user ?? ''} className={!color && m.author.role === 'gm' ? 'text-violet-300' : ''} style={color ? { color } : undefined}>
+      {m.author.role === 'gm' ? t(m.author.name) : m.author.name}
+    </span>
+  );
+}
+
 const authorLabel = (m, t) => (m.author.role === 'gm' ? t(m.author.name) : m.author.name);
 
 // A picture or a GIF posted in the chat; a tap opens it full size.
@@ -377,7 +389,9 @@ function Message({ m }) {
   if (m.type === 'picture') return <PictureMessage m={m} />;
   return (
     <div data-testid="chat-text" className="rounded-lg bg-white/5 px-3 py-2 text-sm">
-      <span className={`font-semibold ${m.author.role === 'gm' ? 'text-violet-300' : ''}`}>{m.author.role === 'gm' ? t(m.author.name) : m.author.name}: </span>
+      <span className="font-semibold">
+        <AuthorName m={m} />:{' '}
+      </span>
       <span className="whitespace-pre-wrap break-words">{messageText(m, t)}</span>
     </div>
   );

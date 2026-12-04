@@ -239,3 +239,14 @@ html[data-hide-ui='true'] .ui-chrome {
    separate `translate` property (Tailwind's -translate-x-1/2), which must stay untouched or the bubble starts off to the left. */
 .note-bubble { animation: note-bubble 0.15s ease-out; }
 @keyframes note-bubble { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* Target markers on battle tokens: each row of triangles gently moves towards the token and back (see BattleView, TargetMarks). */
+@keyframes target-in-down { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(35%); } }
+@keyframes target-in-up { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-35%); } }
+@keyframes target-in-right { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(35%); } }
+@keyframes target-in-left { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-35%); } }
+.target-row-top { animation: target-in-down 2.4s ease-in-out infinite; }
+.target-row-bottom { animation: target-in-up 2.4s ease-in-out infinite; }
+.target-row-left { animation: target-in-right 2.4s ease-in-out infinite; }
+.target-row-right { animation: target-in-left 2.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .target-row { animation: none; } }

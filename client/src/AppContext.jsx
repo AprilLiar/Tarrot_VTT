@@ -54,6 +54,8 @@ export function AppProvider({ children }) {
   const [unread, setUnread] = useState(0);
   const [offers, setOffers] = useState([]);
   const [toasts, setToasts] = useState([]);
+  // Every user's colour ({ gm, 'pc:<id>': '#rrggbb' }; server/colors.js): their name in the chat and their target markers.
+  const [colors, setColors] = useState({});
 
   const toast = useCallback((text) => {
     const id = ++toastSeq;
@@ -226,7 +228,26 @@ export function AppProvider({ children }) {
     if (!r.ok) toast(r.error ?? tRef.current('That offer is no longer available.'));
   }, [toast]);
 
+  // The colours: loaded once someone is chosen, again when a PC is added, and kept live.
+  useEffect(() => {
+    if (!identity) return undefined;
+    let alive = true;
+    const load = () => call('colors:list').then((r) => alive && r.ok && setColors(r.colors));
+    const onColors = (p) => setColors(p.colors);
+    load();
+    socket.on('colors:updated', onColors);
+    socket.on('pcs:updated', load);
+    socket.on('connect', load);
+    return () => {
+      alive = false;
+      socket.off('colors:updated', onColors);
+      socket.off('pcs:updated', load);
+      socket.off('connect', load);
+    };
+  }, [identity]);
+
   const value = {
+    colors,
     identity,
     ready,
     connected,

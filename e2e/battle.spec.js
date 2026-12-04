@@ -142,7 +142,7 @@ test('dragging a token on the Display snaps it to a square for everyone; Hide re
   await expect(token(tv, npc)).toHaveAttribute('data-col', col);
   await expect(token(tv, npc)).toHaveAttribute('data-row', row);
 
-  await token(gm, npc).click({ button: 'right' });
+  await token(gm, npc).click(); // a click opens the menu (a right click targets)
   await gm.getByTestId('menu-hide').click();
   await expect(token(tv, npc)).toHaveCount(0);
   await expect(token(gm, npc)).toHaveAttribute('data-hidden', 'true');
@@ -240,7 +240,7 @@ test('the GM\'s token menu shows the conditions; a tap on one takes one stack of
   await gm.getByRole('button', { name: 'Increase Bleeding' }).click();
   await gm.getByTestId('nav-scene').click();
 
-  await token(gm, npc).click({ button: 'right' });
+  await token(gm, npc).click(); // a click opens the menu (a right click targets)
   const conditions = gm.getByTestId('token-conditions').getByTestId('condition-remove');
   await expect(conditions).toHaveCount(2);
   const bleeding = conditions.and(gm.locator('[data-status="bleeding"]'));
@@ -690,7 +690,7 @@ test('the token menu stands on both sides of the token; the Display has the whol
   await gm.mouse.move(map.x + map.width / 2, map.y + map.height / 2, { steps: 8 });
   await gm.mouse.up();
   await expect(token(gm, npc)).not.toHaveAttribute('data-col', '0');
-  await token(gm, npc).click({ button: 'right' });
+  await token(gm, npc).click(); // a click opens the menu (a right click targets)
   const t = await token(gm, npc).boundingBox();
   const left = await gm.getByTestId('token-menu-left').boundingBox();
   const right = await gm.getByTestId('token-menu-right').boundingBox();
@@ -728,7 +728,7 @@ test('the token menu stands on both sides of the token; the Display has the whol
   await tv.getByTestId('menu-hide').click();
   await expect(token(tv, npc)).toHaveCount(0);
   await expect(token(gm, npc)).toHaveAttribute('data-hidden', 'true');
-  await token(gm, npc).click({ button: 'right' });
+  await token(gm, npc).click(); // a click opens the menu (a right click targets)
   await gm.getByTestId('menu-hide').click(); // Reveal
   await expect(token(tv, npc)).toBeVisible();
   await token(tv, npc).click();
@@ -1547,6 +1547,60 @@ test('on a phone a double tap on a token opens the combat card, which fills the 
   // A tap on the thin margin closes it.
   await p.touchscreen.tap(4, view.height / 2);
   await expect(card).toHaveCount(0);
+  await ctx.close();
+  await gmCtx.close();
+});
+
+test('targeting from the map: right click and T, markers in each user colour in the order they targeted, and the user colour in Settings', async ({ browser }) => {
+  const pc = `Hunter-${uid()}`;
+  const npc = `Stag-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await createCharacter(gm, npc, 'NPC');
+  await battleScene(gm, `Hunt-${uid()}`);
+  await placeToken(gm, pc);
+  await placeToken(gm, npc);
+  const ctx = await desktop(browser);
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: pc }).click();
+  await p.getByTestId('nav-scene').click();
+
+  // The player right-clicks the Stag: everyone sees one row of markers per side in the player's colour.
+  await token(p, npc).click({ button: 'right' });
+  const marks = token(gm, npc).getByTestId('target-marks');
+  await expect(marks).toBeVisible();
+  await expect(token(gm, npc).getByTestId('target-row')).toHaveCount(4);
+  await expect(marks).toHaveAttribute('data-users', /^pc:\d+$/);
+  await expect(token(gm, npc).locator('[data-testid="target-row"][data-side="top"] [data-testid="target-mark"]')).toHaveCount(1);
+  await expect(gm.getByTestId('token-menu')).toHaveCount(0); // a right click no longer opens the menu
+
+  // The GM hovers the Stag and presses T: a second marker, after the player's (the order they targeted it).
+  await token(gm, npc).hover();
+  await gm.keyboard.press('t');
+  await expect(token(p, npc).getByTestId('target-marks')).toHaveAttribute('data-users', /^pc:\d+ gm$/);
+  await expect(token(p, npc).locator('[data-testid="target-row"][data-side="left"] [data-testid="target-mark"]')).toHaveCount(2);
+  // T on the Hunter: the GM's target moves there (T keeps only the last one); Shift+T on the Stag adds it again.
+  await token(gm, pc).hover();
+  await gm.keyboard.press('t');
+  await expect(token(p, npc).getByTestId('target-marks')).toHaveAttribute('data-users', /^pc:\d+$/);
+  await expect(token(p, pc).getByTestId('target-marks')).toHaveAttribute('data-users', 'gm');
+  await token(gm, npc).hover();
+  await gm.keyboard.press('Shift+T');
+  await expect(token(p, npc).getByTestId('target-marks')).toHaveAttribute('data-users', /^pc:\d+ gm$/);
+  await expect(token(p, pc).getByTestId('target-marks')).toHaveAttribute('data-users', 'gm');
+  // A second right click by the player deselects.
+  await token(p, npc).click({ button: 'right' });
+  await expect(token(gm, npc).getByTestId('target-marks')).toHaveAttribute('data-users', 'gm');
+
+  // The player changes their colour in Settings: their markers and their name in the chat take it, on every screen.
+  await token(p, npc).click({ button: 'right' });
+  await p.getByTestId('open-settings-gm').click();
+  await p.getByTestId('my-color-input').fill('#00ff00');
+  await p.getByTestId('settings-close').click();
+  const mine = token(gm, npc).locator('[data-testid="target-mark"]').filter({ has: gm.locator('path[fill="#00ff00"]') });
+  await expect(mine.first()).toBeVisible();
   await ctx.close();
   await gmCtx.close();
 });

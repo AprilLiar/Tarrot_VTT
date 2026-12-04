@@ -144,7 +144,7 @@ Decided. The same identity behaves differently by device.
 | Desktop GM | Full power: create and change scenes, characters, Hidden flags, all tools, and the music player (the GM hears it here). |
 
 - The scene fills the screen under the top bar. The GM's tools are two side drawers (Cast on the left, Scenes on the right); the Display Screen has none.
-- **Hidden:** the GM right-clicks a token or object to open a Foundry-style context menu of
+- **Hidden:** the GM clicks (since 0.2.13 a left click; a right click targets) a token or object to open a Foundry-style context menu of
   half-transparent circles at its side: **Token Settings** and **Hide/Reveal**. Hide makes the token
   fully disappear for players and the Display, including its name plaque; the GM still sees it,
   half-transparent. Reveal undoes it. On a touch screen a tap on a character opens the circles.
@@ -1122,8 +1122,22 @@ Decided:
   first counts as standing on its nearest square, so the step snaps it back.
   Outside the character's own turn (and before combat) steps are free.
 - **Targeting:** from the phone a player selects any number of visible tokens as targets (tap to
-  select, tap again to deselect). Targets live in server memory; each selected token shows a pulsing
-  ring on the map. Attacks use them (see Targeting and attacks).
+  select, tap again to deselect). Targets live in server memory. Attacks use them (see Targeting and attacks).
+- **Whose targets (decided, 0.2.13):** a target list belongs to a **user**: each PC's player (`pc:<id>`) and the GM (`gm`). **The GM has one
+  list of their own**, used by every NPC attack the GM makes (an NPC's sheet shows and changes the GM's list); the GM changing a PC's
+  targets from its sheet changes that PC's list.
+- **Targeting from the map (decided, 0.2.13):** on a computer, for the GM and players (not the Display), any token, one's own included:
+  - **Right click** selects a token as a target, and again deselects it: any number. (The token menu moved to a left click.)
+  - **T** targets the token under the mouse **alone**, deselecting every other target of that user.
+  - **Shift+T** adds or removes the token under the mouse, like a right click.
+- **Target markers (decided, 0.2.13):** every target is shown **to everyone**: four small triangles, one on each side of the token, pointing
+  at it, in the targeting user's colour, gently moving towards the token and back (2.4 s, calm; still with reduced motion). A token targeted
+  by several users shows on each side **a row** of triangles, **in the order they targeted it**, centred on that side so none overlap; the
+  name label moves down below the bottom row. They replace the old amber ring and dashed pulse.
+- **User colours (decided, 0.2.13):** every user (the GM, and each PC's player) has a colour, **random at first** (a bright hue far from those
+  taken; `user_colors`, `server/colors.js`). It colours their **name in the chat** and their **target markers**. Each user changes **only their
+  own**, in Settings ("Your colour"); players now have the Settings button in the top bar too. Lines from the game itself (Rest, Combat...)
+  keep the old violet.
 - Turn order, initiative, rounds and turn-start effects: see the Combat tracker below.
 
 #### Combat tracker (implemented in Phase 5b)
@@ -1926,6 +1940,11 @@ Added in 0.2.0 (all with the usual ack):
 - `search` `{ q }` -> `{ results: [{ kind, id, name, characterId?, owner?, library? }] }`.
 - Settings gain `accent` (`#rrggbb`).
 
+Added in 0.2.13: table `user_colors(key, color)`; `colors:list` -> `{ colors: { gm, 'pc:<id>': '#rrggbb' } }`, `colors:set { color }` (the
+caller's own), broadcast `colors:updated`. A chat author may carry `user` ('gm' or 'pc:<id>'). `battle:target` takes no `characterId` (the
+caller's own list) and `only: true` (that token alone); target lists are keyed by user, and a token's `targetedBy` lists those keys in the
+order they targeted it.
+
 Added in 0.2.11: `stage_summons.script` (`'regular' | 'human' | 'elven' | 'dwarven'`); `stage:summon` and `stage:update` take
 `script` (GM only; `bad_value` for anything else); every stage figure and battle token carries `script`.
 
@@ -1970,6 +1989,10 @@ the running **Effects** with how long they last, and **Resistances**, the **Atta
 of the Arcane tab stay on the full sheet.
 - **Attack Presets on the card (0.2.8, decided):** the same list as on the sheet, **Attack only** (with the same prompts: Help Dice, the
   called shot); no loading, renaming or deleting there.
+- **Targets on the card (0.2.13, decided):** under the presets, the usual targeting of the Battle remote (Individual or Area), while the scene is
+  in Battle mode.
+- **Numbers around "/" (0.2.13):** on every bar (HP, Rest Points, Blood Oxidization, the card's HP) the "/" sits exactly in the middle, the
+  current value right-aligned against it and the maximum left-aligned (`Ratio` in `client/src/components/sheet/fields.jsx`).
 - **Basic Actions panel (0.2.8, decided):** a violet **Basic Actions** tab on the card's right edge slides a panel out **beside the card**
   on a computer and **over the card** on a phone (with Close); each action has its **Use**. On a token
 the first tap still opens the token menu; the second tap within 0.4 s opens the card instead.

@@ -318,7 +318,7 @@ describe('tokens', () => {
     const gt = (await g.call('battle:add', { characterId: gob })).id;
     const p = await player(a);
     expect((await p.call('battle:target', { characterId: a, tokenId: gt })).ok).toBe(true);
-    expect((await stageOf(g)).battle.tokens.find((t) => t.id === gt).targetedBy).toEqual([a]);
+    expect((await stageOf(g)).battle.tokens.find((t) => t.id === gt).targetedBy).toEqual([`pc:${a}`]);
 
     const dSaw = stageWhere(d, (s) => s.battle?.tokens.length === 1);
     await g.call('battle:update', { id: gt, hidden: true });
@@ -471,7 +471,7 @@ describe('targeting', () => {
     const p = await player(a);
     expect(await p.call('battle:target', { characterId: b, tokenId: bt })).toMatchObject({ ok: false, code: 'forbidden' });
     expect((await p.call('battle:target', { characterId: a, tokenId: bt })).ok).toBe(true);
-    expect((await stageOf(g)).battle.tokens.find((t) => t.id === bt).targetedBy).toEqual([a]);
+    expect((await stageOf(g)).battle.tokens.find((t) => t.id === bt).targetedBy).toEqual([`pc:${a}`]);
     expect((await p.call('battle:target', { characterId: a, tokenId: null })).ok).toBe(true);
     expect((await stageOf(g)).battle.tokens.find((t) => t.id === bt).targetedBy).toEqual([]);
     expect((await g.call('battle:target', { characterId: b, tokenId: bt })).ok).toBe(true); // the GM can target for anyone
@@ -490,13 +490,28 @@ describe('targeting', () => {
     const by = async (id) => (await stageOf(g)).battle.tokens.find((t) => t.id === id).targetedBy;
     await p.call('battle:target', { characterId: a, tokenId: bt });
     await p.call('battle:target', { characterId: a, tokenId: ct });
-    expect(await by(bt)).toEqual([a]);
-    expect(await by(ct)).toEqual([a]);
+    expect(await by(bt)).toEqual([`pc:${a}`]);
+    expect(await by(ct)).toEqual([`pc:${a}`]);
     await p.call('battle:target', { characterId: a, tokenId: bt });
     expect(await by(bt)).toEqual([]);
-    expect(await by(ct)).toEqual([a]);
+    expect(await by(ct)).toEqual([`pc:${a}`]);
     await p.call('battle:target', { characterId: a, tokenId: null });
     expect(await by(ct)).toEqual([]);
+
+    // The new controls: no characterId means the caller's own list (the GM's one list for every NPC); `only` keeps just that token.
+    // A token targeted by several shows them in the order they targeted it.
+    await g.call('battle:target', { tokenId: ct });
+    await p.call('battle:target', { tokenId: ct });
+    await p.call('battle:target', { tokenId: bt });
+    expect(await by(ct)).toEqual(['gm', `pc:${a}`]);
+    await p.call('battle:target', { tokenId: bt, only: true });
+    expect(await by(ct)).toEqual(['gm']);
+    expect(await by(bt)).toEqual([`pc:${a}`]);
+    await p.call('battle:target', { tokenId: ct });
+    expect(await by(ct)).toEqual(['gm', `pc:${a}`]);
+    // The GM targeting for a PC changes that PC's list.
+    expect(await g.call('battle:target', { characterId: b, tokenId: bt })).toMatchObject({ ok: true });
+    expect(await by(bt)).toEqual([`pc:${a}`, `pc:${b}`]);
   });
 });
 

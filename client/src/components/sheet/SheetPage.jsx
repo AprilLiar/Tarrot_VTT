@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { call, useApp } from '../../AppContext.jsx';
 import * as D from '../../../../shared/rules-data.js';
-import { NumField, RollButton } from './fields.jsx';
+import { NumField, RollButton, Ratio } from './fields.jsx';
 import { Features, Inventory } from './SheetLists.jsx';
 import { Resistances, Statuses } from './SheetDefences.jsx';
 import { ActiveEffects } from '../effects/ActiveEffects.jsx';
@@ -126,15 +126,19 @@ export default function SheetPage({ characterId }) {
               <div className="mt-1 grid grid-cols-[2fr_1fr_2.25rem] gap-2">
                 <div className="relative h-11 overflow-hidden rounded-lg bg-red-950/70" data-testid="hp-bar" data-fill={Math.round(hpFill * 100)}>
                   <div className="absolute inset-y-0 left-0 bg-red-600 transition-[width] duration-300" style={{ width: `${hpFill * 100}%` }} />
-                  <div className="relative flex h-full items-center justify-center gap-1 text-xl font-semibold">
-                    <div className="w-14">
-                      <NumField label={t('Current HP')} testId="hp-current" value={sheet.hp.current} min={-99} max={9999} onCommit={(n) => set('hp.current', n)} className="text-xl" />
-                    </div>
-                    <span className="opacity-70">/</span>
-                    <div className="w-14">
-                      <NumField label={t('Max HP')} testId="hp-max" value={sheet.hp.max} min={0} max={9999} onCommit={(n) => set('hp.max', n)} className="text-xl" />
-                    </div>
-                  </div>
+                  <Ratio
+                    className="text-xl font-semibold"
+                    left={
+                      <div className="w-14">
+                        <NumField label={t('Current HP')} testId="hp-current" value={sheet.hp.current} min={-99} max={9999} onCommit={(n) => set('hp.current', n)} className="text-xl" align="right" />
+                      </div>
+                    }
+                    right={
+                      <div className="w-14">
+                        <NumField label={t('Max HP')} testId="hp-max" value={sheet.hp.max} min={0} max={9999} onCommit={(n) => set('hp.max', n)} className="text-xl" align="left" />
+                      </div>
+                    }
+                  />
                   {maxHp !== sheet.hp.max && (
                     <span className="absolute bottom-0 right-1 text-[10px] text-lime-300" data-testid="fx-hint">
                       {t('With Effects: {n}', { n: maxHp })}

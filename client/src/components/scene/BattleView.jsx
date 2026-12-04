@@ -218,7 +218,7 @@ const DOUBLE_TAP_MS = 400;
 
 export default function BattleView() {
   const t = useT();
-  const { identity, stage, toast } = useApp();
+  const { identity, stage, toast, colors } = useApp();
   const isGm = identity.role === 'gm';
   const isPlayer = identity.role === 'player';
   // The GM and the Display run the whole map; players (watching on a desktop) share their map tools (see the README, "Player tools").
@@ -523,6 +523,29 @@ export default function BattleView() {
     const f = toFractions(e);
     setDrag({ id: tk.id, u: f.u, v: f.v });
   }
+  // Targeting from the map (see the README, "Targeting"): a right click on a token selects it as a target, and again deselects it (any
+  // number); T targets the token under the mouse alone (deselecting the rest), Shift+T adds or removes it like a right click. The GM and
+  // players target (each with their own list: a player's PC's, the GM's for every NPC); the Display does not.
+  const canTarget = identity?.role === 'gm' || identity?.role === 'player';
+  const hovered = useRef(null);
+  async function target(tokenId, only) {
+    const r = await call('battle:target', { tokenId, only });
+    if (!r.ok) toast(r.error);
+  }
+  useEffect(() => {
+    if (!canTarget) return undefined;
+    const onKey = (e) => {
+      if (e.key !== 't' && e.key !== 'T') return;
+      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+      if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+      if (hovered.current == null) return;
+      e.preventDefault();
+      target(hovered.current, !e.shiftKey);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [canTarget]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // A second tap on the same token within DOUBLE_TAP_MS opens its combat card (the browser's own double-click is lost to the token's
   // pointer capture, and phones have none).
   const lastTap = useRef(null);
@@ -788,14 +811,18 @@ export default function BattleView() {
                   dragState.current = null;
                   setDrag(null);
                 }}
+                onPointerEnter={() => (hovered.current = tk.id)}
+                onPointerLeave={() => hovered.current === tk.id && (hovered.current = null)}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  if (canOpenMenu(tk)) setMenu({ id: tk.id, anchor: e.currentTarget });
+                  // A right click targets (the GM and players: select, and again to deselect); the Display still gets the menu.
+                  if (canTarget) target(tk.id, false);
+                  else if (canOpenMenu(tk)) setMenu({ id: tk.id, anchor: e.currentTarget });
                 }}
               >
                 <div
                   className="absolute inset-[6%] overflow-hidden rounded-full bg-black/35"
-                  style={{ boxShadow: `0 0 0 ${Math.max(2, ppu * unit * 0.06)}px ${tk.targetedBy.length ? '#fbbf24' : RING[tk.kind]}` }}
+                  style={{ boxShadow: `0 0 0 ${Math.max(2, ppu * unit * 0.06)}px ${RING[tk.kind]}` }}
                 >
                   <TokenFace imageId={tk.imageId} tokenImageId={tk.tokenImageId} crop={tk.tokenCrop} alt={tk.name} />
                 </div>
@@ -804,7 +831,7 @@ export default function BattleView() {
                     <path d="M1 1L9 9M9 1L1 9" stroke="#f87171" strokeWidth="1.6" strokeLinecap="round" />
                   </svg>
                 )}
-                {tk.targetedBy.length > 0 && <div className="pointer-events-none absolute inset-0 animate-pulse rounded-full border-2 border-dashed border-amber-300" />}
+                {tk.targetedBy.length > 0 && <TargetMarks keys={tk.targetedBy} colors={colors} px={tk.size * unit * ppu} />}
                 {inDraft?.has(tk.id) && <div data-testid="token-in-area" className="pointer-events-none absolute -inset-1 rounded-full border-4 border-cyan-300 shadow-[0_0_14px_6px_rgba(103,232,249,0.85)]" />}
                 {tk.height > 0 && (
                   <div
@@ -819,7 +846,8 @@ export default function BattleView() {
                 <div
                   data-testid="token-name"
                   className="pointer-events-none absolute left-1/2 top-full mt-px -translate-x-1/2 whitespace-nowrap rounded bg-black/70 px-1 text-white"
-                  style={{ fontSize: `calc(var(--map-w) * ${unit * 0.32})` }}
+                  // Below the target markers when there are some.
+                  style={{ fontSize: `calc(var(--map-w) * ${unit * 0.32})`, marginTop: tk.targetedBy.length ? markGap(tk.size * unit * ppu) : undefined }}
                 >
                   <ScriptName name={tk.name} script={tk.script} />
                   {tk.tarot && tk.ownerKind === 'character' && <TarotStar characterId={tk.ownerId} />}
@@ -1115,6 +1143,34 @@ export default function BattleView() {
         <HeightDialog token={battle.tokens.find((tk) => tk.id === heightFor)} onClose={() => setHeightFor(null)} />
       )}
       {settings && <TokenSettings token={battle.tokens.find((tk) => tk.id === settings.id) ?? settings} onClose={() => setSettings(null)} />}
+    </div>
+  );
+}
+
+// The target markers of a token (see the README, "Targeting"): on each of its four sides a row of small triangles pointing at it, one
+// per user who has it targeted, in their colour and in the order they targeted it; each row is centred on its side and gently moves
+// towards the token and back. `px` is the token's width in pixels.
+const markSize = (px) => Math.max(6, px * 0.16);
+const markGap = (px) => markSize(px) * 1.5;
+function TargetMarks({ keys, colors, px }) {
+  const s = markSize(px);
+  const tri = (color, dir, key, i) => (
+    <svg key={`${key}${i}`} width={s} height={s} viewBox="0 0 10 10" data-testid="target-mark" data-user={key} aria-hidden="true">
+      <path d={{ down: 'M0 1L10 1L5 9Z', up: 'M0 9L10 9L5 1Z', right: 'M1 0L1 10L9 5Z', left: 'M9 0L9 10L1 5Z' }[dir]} fill={color} stroke="rgba(0,0,0,0.55)" strokeWidth="0.8" strokeLinejoin="round" />
+    </svg>
+  );
+  const row = (side, dir, style) => (
+    <div className={`target-row target-row-${side} pointer-events-none absolute flex items-center justify-center`} style={{ gap: s * 0.25, ...style }} data-testid="target-row" data-side={side}>
+      {keys.map((k, i) => tri(colors[k] ?? '#fbbf24', dir, k, i))}
+    </div>
+  );
+  const off = -(s + s * 0.35);
+  return (
+    <div className="pointer-events-none absolute inset-0" data-testid="target-marks" data-users={keys.join(' ')}>
+      {row('top', 'down', { left: 0, right: 0, top: off, height: s })}
+      {row('bottom', 'up', { left: 0, right: 0, bottom: off, height: s })}
+      {row('left', 'right', { top: 0, bottom: 0, left: off, width: s, flexDirection: 'column' })}
+      {row('right', 'left', { top: 0, bottom: 0, right: off, width: s, flexDirection: 'column' })}
     </div>
   );
 }

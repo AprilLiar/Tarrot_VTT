@@ -1,3 +1,4 @@
+import { Ratio } from './fields.jsx';
 import { call, useApp } from '../../AppContext.jsx';
 import { useT } from '../../i18n.jsx';
 import { square } from './RestBar.jsx';
@@ -33,9 +34,7 @@ export function OxBar({ s }) {
           <div className="text-[10px] uppercase tracking-wide opacity-60">{t('Blood Oxidization')}</div>
           <div className="relative h-7 overflow-hidden rounded-md bg-lime-950/50">
             <div className={`absolute inset-y-0 left-0 transition-[width] duration-300 ${state === 'ok' ? 'bg-lime-500/70' : 'bg-red-600'}`} style={{ width: `${fill * 100}%` }} />
-            <span className="relative flex h-full items-center justify-center text-sm font-semibold" data-testid="ox-value">
-              {ox} / {limit}
-            </span>
+            <Ratio className="text-sm font-semibold" left={<span data-testid="ox-value" data-text={`${ox} / ${limit}`}>{ox}</span>} right={<span>{limit}</span>} />
           </div>
         </div>
         {ox > 0 ? (

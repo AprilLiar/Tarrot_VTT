@@ -127,6 +127,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Accent colour | Цвет акцента |
 | The colour of buttons and highlights on this device. | Цвет кнопок и выделений на этом устройстве. |
 | Other | Другой |
+| Your colour | Ваш цвет |
+| Your name in the chat and your target markers on the map, the same for everyone. | Ваше имя в чате и ваши метки целей на карте — одинаковые для всех. |
+| Change | Изменить |
 | These settings are saved on this device only. | Эти настройки сохраняются только на этом устройстве. |
 | Back | Назад |
 | Characters | Персонажи |
@@ -525,7 +528,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| The body figure is now the puppet picture itself, with its six parts traced over it. | Фигура тела теперь — сама картинка куклы, на которой обведены шесть частей тела. |
+| Targeting from the map with right click and T, coloured target markers for every user, your own colour in Settings and the chat, targets on the small sheet, and centred numbers on the bars. | Выбор целей на карте правой кнопкой и клавишей T, цветные метки целей для каждого пользователя, свой цвет в настройках и в чате, цели на малом листе и выровненные числа на полосах. |
 
 ## Characters and roster (GM)
 
@@ -1418,6 +1421,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Messages can be at most {max} characters. | Сообщение может содержать не более {max} символов. |
 | Choose from 1 to {max} dice. | Выберите от 1 до {max} кубиков. |
 | The modifier is a whole number from -99 to 99. | Модификатор — целое число от -99 до 99. |
+| Choose a colour. | Выберите цвет. |
 | There are no characters on the map to fight. | На карте нет персонажей для боя. |
 | That character is not in the combat. | Этого персонажа нет в бою. |
 | Initiative must be a whole number. | Инициатива должна быть целым числом. |
@@ -1481,6 +1485,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That character no longer exists. | Этого персонажа больше нет. |
 | You cannot change that character. | Вы не можете изменять этого персонажа. |
 | That character is not available. | Этот персонаж недоступен. |
+| Only a player or the GM has a colour. | Цвет есть только у игрока или мастера. |
 | Only the GM can change that. | Это может менять только ГМ. |
 | Choose a different character. | Выберите другого персонажа. |
 | The GM transfers items directly. | Мастер передаёт предметы напрямую. |
@@ -1561,6 +1566,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | You can only move your own character by dragging. | Перетаскивать можно только своего персонажа. |
 | That token is not on the active map. | Этой фишки нет на активной карте. |
 | You cannot move that. | Вы не можете это двигать. |
+| Only a player or the GM can target. | Выбирать цели может только игрок или мастер. |
 | That token is not on the map. | Этой фишки нет на карте. |
 | There is no combat. | Боя нет. |
 | A combat is already running. | Бой уже идёт. |
@@ -1947,6 +1953,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| The body figure is now the puppet picture itself, with its six parts traced over it. | Фигура тела теперь — сама картинка куклы, на которой обведены шесть частей тела. |
 | Names can be written in a race script: the GM picks Human (claw-scratched runes), Elven or Dwarven when summoning, and players see the name in that script on the stage and the battle token. | Имена можно писать письмом расы: мастер выбирает человеческое (руны, процарапанные когтем), эльфийское или гномье при призыве, и игроки видят имя этим письмом на сцене и на боевом токене. |
 | A double tap on a token opens the small sheet on phones again, and there it fills the screen but for a thin margin that closes it. | Двойное касание токена снова открывает малый лист на телефонах; там он занимает весь экран, кроме узкой полосы по краю, касание которой его закрывает. |
 | A Save against every wound: Physical, or Mental against Psychic, Soul, Sound and Decay, at DC 10 + twice the HP the hit took; a pass leaves plain damage. | Спасбросок против каждой раны: физический, или ментальный против психического урона, урона души, звука и распада, со СЛ 10 + удвоенные ОЗ, отнятые ударом; при успехе остаётся обычный урон. |
