@@ -6,9 +6,8 @@ import { ALL_CATEGORIES, MAX_CHAIN, runeInfo, runeSentence } from '../../../../s
 import { stoneInfo } from '../../../../shared/spells.js';
 import { BACKLASH_FROM, backlashDamage, circleBalance, extraOxidization, runeKind, runeValue, spellBalance } from '../../../../shared/fineTuning.js';
 
-// Logic (cyan) and Modifier (amber) runes are tinted everywhere: they are the only runes that act on the Fine Tuning balance.
-const TINT = { logic: 'text-cyan-300', modifier: 'text-amber-300', plain: '' };
-const TINT_BG = { logic: 'bg-cyan-400/10 ring-1 ring-cyan-400/40', modifier: 'bg-amber-400/10 ring-1 ring-amber-400/40', plain: 'bg-white/5' };
+// The brackets [ and ] are not runes but marks that group runes: drawn as thin plain lines, narrower than a rune, with no tile.
+const isBracket = (id) => id === 'open_bracket' || id === 'close_bracket';
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 import { useT } from '../../i18n.jsx';
 
@@ -16,6 +15,14 @@ import { useT } from '../../i18n.jsx';
 export function RuneGlyph({ id, size = 40 }) {
   const info = runeInfo(id);
   if (!info) return null;
+  if (isBracket(id)) {
+    const open = id === 'open_bracket';
+    return (
+      <svg width={size * 0.4} height={size} viewBox="0 0 16 40" aria-hidden="true" className="shrink-0 opacity-80" data-rune={id}>
+        <path d={open ? 'M11 5H6V35H11' : 'M5 5H10V35H5'} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
   if (info.sign) {
     return (
       <svg width={size} height={size} viewBox={RUNE_VIEWBOX} aria-hidden="true" className="shrink-0" data-rune={id}>
@@ -57,7 +64,7 @@ export function RuneChain({ runes, size = 40, selected = null, onPick = null, te
           const kind = runeKind(id);
           const v = !balance ? null : kind === 'plain' ? runeValue(id) : balance.ann[i];
           const value = balance && (
-            <span className={`block text-center text-[10px] font-semibold tabular-nums leading-none ${v == null ? 'opacity-0' : kind === 'plain' ? 'opacity-50' : TINT[kind]}`} data-testid="rune-value">
+            <span className={`block text-center text-[10px] font-semibold tabular-nums leading-none ${v == null ? 'opacity-0' : 'opacity-60'}`} data-testid="rune-value">
               {v == null ? '.' : signed(v)}
             </span>
           );
@@ -72,14 +79,14 @@ export function RuneChain({ runes, size = 40, selected = null, onPick = null, te
               aria-pressed={selected === i}
               title={name(id)}
               aria-label={name(id)}
-              className={`shrink-0 rounded-lg p-0.5 ${TINT[kind]} ${selected === i ? 'bg-violet-400/25 ring-2 ring-violet-300' : broken ? 'bg-red-500/20 ring-2 ring-red-400' : TINT_BG[kind]}`}
+              className={`shrink-0 rounded-lg p-0.5 ${selected === i ? 'bg-amber-400/25 ring-2 ring-amber-400' : broken ? 'bg-red-500/20 ring-2 ring-red-400' : isBracket(id) ? '' : 'bg-white/5'}`}
               onClick={() => onPick(i)}
             >
               <RuneGlyph id={id} size={size} />
               {value}
             </button>
           ) : (
-            <span key={i} data-testid="rune" data-rune={id} data-kind={kind} title={name(id)} className={`shrink-0 ${TINT[kind]}`}>
+            <span key={i} data-testid="rune" data-rune={id} data-kind={kind} title={name(id)} className="shrink-0">
               <RuneGlyph id={id} size={size} />
               {value}
             </span>
@@ -122,7 +129,7 @@ function RunePicker({ onAdd, full }) {
     <div data-testid="rune-picker">
       <div className="flex flex-wrap gap-1">
         {ALL_CATEGORIES.map((c) => (
-          <button key={c.id} type="button" data-testid={`rune-category-${c.id}`} aria-expanded={open === c.id} className={`${btn} min-h-9 px-3 text-xs ${c.id === 'logic' ? 'text-cyan-300 ring-1 ring-cyan-400/50' : c.id === 'modifiers' ? 'text-amber-300 ring-1 ring-amber-400/50' : ''} ${open === c.id ? '!ring-2 ring-blue-400' : ''}`} onClick={() => setOpen(open === c.id ? null : c.id)}>
+          <button key={c.id} type="button" data-testid={`rune-category-${c.id}`} aria-expanded={open === c.id} className={`${btn} min-h-9 px-3 text-xs ${open === c.id ? 'ring-2 ring-blue-400' : ''}`} onClick={() => setOpen(open === c.id ? null : c.id)}>
             {t(c.name)}
           </button>
         ))}
@@ -130,10 +137,8 @@ function RunePicker({ onAdd, full }) {
       {category && (
         <div className="mt-2 grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3" data-testid="rune-list" data-category={category.id}>
           {category.runes.map((r) => (
-            <button key={r.id} type="button" data-testid={`rune-pick-${r.id}`} disabled={full} title={name(r.id)} className={`flex min-h-12 items-center gap-2 rounded-lg px-2 text-left text-sm active:bg-white/15 disabled:opacity-40 ${TINT_BG[runeKind(r.id)]}`} onClick={() => onAdd(r.id)}>
-              <span className={TINT[runeKind(r.id)]}>
-                <RuneGlyph id={r.id} size={34} />
-              </span>
+            <button key={r.id} type="button" data-testid={`rune-pick-${r.id}`} disabled={full} title={name(r.id)} className="flex min-h-12 items-center gap-2 rounded-lg bg-white/5 px-2 text-left text-sm active:bg-white/15 disabled:opacity-40" onClick={() => onAdd(r.id)}>
+              <RuneGlyph id={r.id} size={34} />
               <span className="min-w-0 flex-1 leading-tight">{name(r.id)}</span>
               {runeKind(r.id) === 'plain' && <span className="text-xs font-semibold tabular-nums opacity-60">{signed(runeValue(r.id))}</span>}
             </button>

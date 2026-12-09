@@ -731,7 +731,7 @@ export function registerHandlers(io, socket, db, shared) {
   registerEventsHandlers({ io, db, on, isGm, isPlayer, identity, authorName });
   registerRelationshipHandlers({ io, db, on, isGm, requireControl, rooms: { GM_ROOM, charRoom } });
 
-  registerStanceHandlers({ io, db, on, isGm, identity });
+  registerStanceHandlers({ io, db, on, isGm, identity, requireControl, emitSheet, effects, saves, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
   registerEffectHandlers({ io, db, on, requireControl, emitSheet, effects });
   registerBasicHandlers({ io, db, on, requireControl, emitSheet, effects, saves, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
 

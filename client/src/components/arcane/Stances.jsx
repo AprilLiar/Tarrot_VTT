@@ -15,6 +15,8 @@ import { BANDS, SIGN_VIBES, blankEffect, groupTable } from '../../../../shared/s
 import { STONES, stoneInfo } from '../../../../shared/spells.js';
 import * as D from '../../../../shared/rules-data.js';
 import { useT } from '../../i18n.jsx';
+import { Segmented } from '../Segmented.jsx';
+import { T } from '../../../../shared/localization.js';
 
 // The Stances tab: the twelve signs, and for each a tree of Stances with a table of what each Stance roll does.
 // `s` is the character (its attack draft picks a Stance here); without it (the GM's general tab) it only edits.
@@ -186,11 +188,26 @@ function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
                 {t('Cost: {list}', { list: costParts(current.cost, t).join(', ') })}
               </p>
             )}
-            <BandTable table={current.table} />
+            <p className="mt-2 text-xs opacity-70" data-testid="stance-kind" data-kind={current.kind}>
+              {current.kind === 'action' ? t('An action on its own: roll, then the band reached applies.') : t('Used with an attack: the band reached joins the attack.')}
+            </p>
+            <BandTable table={current.table} action={current.kind === 'action'} />
             <div className="mt-3 flex flex-wrap gap-2">
-              {s && learned(current) && (
+              {s && learned(current) && current.kind !== 'action' && (
                 <button className={chosen ? btnPrimary : btn} data-testid="stance-use" aria-pressed={chosen} onClick={() => setDraft({ ...draft, stance: chosen ? null : current.id })}>
                   {chosen ? t('Chosen for the attack') : t('Use in attack')}
+                </button>
+              )}
+              {s && learned(current) && current.kind === 'action' && (
+                <button
+                  className={btnPrimary}
+                  data-testid="stance-act"
+                  onClick={async () => {
+                    const r = await call('stance:act', { characterId, stanceId: current.id });
+                    if (!r.ok) toast(r.error);
+                  }}
+                >
+                  {costParts(current.cost, t).length ? t('Use ({cost})', { cost: costParts(current.cost, t).join(', ') }) : t('Use')}
                 </button>
               )}
               {gm && (
@@ -237,7 +254,7 @@ function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
 }
 
 // The table of a Stance: one row per band; a "-" row is merged into the cell above it.
-function BandTable({ table }) {
+function BandTable({ table, action = false }) {
   const t = useT();
   const globals = useEffectLibrary();
   const own = useOwnEffects();
@@ -255,7 +272,7 @@ function BandTable({ table }) {
         {groups.flatMap((g) =>
           Array.from({ length: g.span }, (_, k) => {
             const i = g.from + k;
-            const parts = bandParts(g.effect, t, nameOf);
+            const parts = bandParts(g.effect, t, nameOf, action);
             return (
               <tr key={i} className="border-t border-white/10" data-testid="band-row" data-band={BANDS[i].id}>
                 <td className="py-1 pr-2 align-top opacity-80">{t(BANDS[i].label)}</td>
@@ -300,6 +317,7 @@ const rowToForm = (r) => ({
   range: String(r.effect?.range ?? 0),
   damage: String(r.effect?.damage ?? 0),
   statuses: r.effect?.statuses ?? [],
+  selfStatuses: r.effect?.selfStatuses ?? [],
   dice: r.effect?.dice ?? [],
   unique: r.effect?.unique ?? [],
   effects: r.effect?.effects ?? [],
@@ -308,110 +326,187 @@ const rowValid = (r) => r.same || (isNum(r.bonus, -99, 99) && isNum(r.advantage,
 const formToRow = (r) =>
   r.same
     ? { same: true }
-    : { same: false, effect: { bonus: Number(r.bonus), advantage: Number(r.advantage), range: Number(r.range), damage: Number(r.damage), statuses: r.statuses, dice: r.dice, unique: r.unique.filter((u) => u.name.trim()), effects: r.effects } };
+    : { same: false, effect: { bonus: Number(r.bonus), advantage: Number(r.advantage), range: Number(r.range), damage: Number(r.damage), statuses: r.statuses, selfStatuses: r.selfStatuses, dice: r.dice, unique: r.unique.filter((u) => u.name.trim()), effects: r.effects } };
 
+const STEPS = [
+  ['basics', T('Basics')],
+  ['knows', T('Known by')],
+  ['cost', T('Cost')],
+  ['bands', T('Bands')],
+];
+
+// The GM's Stance editor (see the README, "Stance editor"): a wide dialog in four steps, so each part has room: Basics (name, description,
+// colour, kind) | Known by | Cost | Bands (a chip per band, one band edited at a time, with "Same as above" and "Copy from").
 function StanceDialog({ sign, stance, parent, onClose, onDone }) {
   const t = useT();
   const { roster } = useApp();
+  const [step, setStep] = useState('basics');
   const [name, setName] = useState(stance?.name ?? '');
   const [description, setDescription] = useState(stance?.description ?? '');
   const [color, setColor] = useState(stance?.color ?? '#ffffff');
+  const [kind, setKind] = useState(stance?.kind ?? 'attack');
   const [known, setKnown] = useState(stance?.known ?? false);
   const [learned, setLearned] = useState(stance?.learned ?? []);
   const [find, setFind] = useState('');
   const [cost, setCost] = useState(() => costToForm(stance?.cost));
   const [rows, setRows] = useState(() => (stance?.table ?? BANDS.map(() => ({ same: false, effect: blankEffect() }))).map(rowToForm));
+  const [band, setBand] = useState(0);
   const people = (roster?.characters ?? []).filter((c) => !find.trim() || c.name.toLowerCase().includes(find.trim().toLowerCase()));
   const setRow = (i, patch) => setRows(rows.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const valid = name.trim() && costValid(cost) && rows.every(rowValid);
+  const action = kind === 'action';
+  const r = rows[band];
 
   async function run() {
-    const body = { name: name.trim(), description, color, known, learned: known ? learned : [], cost: formToCost(cost), table: rows.map(formToRow) };
-    const r = stance ? await call('stance:save', { id: stance.id, stance: body }) : await call('stance:save', { sign, parentId: parent.id, stance: body });
-    if (r.ok && !stance) onDone?.(r.stance);
-    return r;
+    const body = { name: name.trim(), description, color, kind, known, learned: known ? learned : [], cost: formToCost(cost), table: rows.map(formToRow) };
+    const res = stance ? await call('stance:save', { id: stance.id, stance: body }) : await call('stance:save', { sign, parentId: parent.id, stance: body });
+    if (res.ok && !stance) onDone?.(res.stance);
+    return res;
   }
 
   return (
-    <FormDialog title={stance ? t('Edit Stance') : t('New variation of {name}', { name: parent.name })} submitLabel={stance ? t('Save') : t('Add')} onClose={onClose} canSubmit={!!valid} run={run}>
-      <label className={label}>
-        {t('Name')}
-        <input className={input} data-testid="stance-edit-name" value={name} maxLength={D.NAME_MAX} autoFocus onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label className={label}>
-        {t('Description')}
-        <textarea className={`${input} min-h-16`} value={description} maxLength={D.TEXT_MAX} onChange={(e) => setDescription(e.target.value)} />
-      </label>
-      <label className="flex items-center gap-3 text-sm">
-        {t('Colour of the circle')}
-        <input type="color" data-testid="stance-color" aria-label={t('Colour of the circle')} value={color} onChange={(e) => setColor(e.target.value)} className="h-10 w-16 rounded" />
-      </label>
-      <label className="flex min-h-10 items-center gap-2 text-sm">
-        <input type="checkbox" className="h-5 w-5" data-testid="stance-known" checked={known} onChange={(e) => setKnown(e.target.checked)} />
-        {t('Character-Known (characters have seen it and can read it)')}
-      </label>
-      {known && (
-        <div className="flex flex-col gap-2 rounded-lg border border-white/10 p-2">
-          <div className="text-sm">{t('Learned by (can use it in attacks)')}</div>
-          <input className={input} type="search" aria-label={t('Search')} placeholder={t('Search')} value={find} onChange={(e) => setFind(e.target.value)} />
-          <div className="flex max-h-40 flex-col gap-1 overflow-y-auto" data-testid="stance-learned">
-            {people.map((c) => (
-              <label key={c.id} className="flex min-h-9 items-center gap-2 text-sm">
-                <input type="checkbox" className="h-5 w-5" data-testid="stance-learned-check" data-name={c.name} checked={learned.includes(c.id)} onChange={(e) => setLearned(e.target.checked ? [...learned, c.id] : learned.filter((x) => x !== c.id))} />
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                <span className="text-xs opacity-60">{c.type === 'pc' ? t('PC') : t('NPC')}</span>
-              </label>
-            ))}
-            {people.length === 0 && <span className="text-sm opacity-60">{t('Nobody found.')}</span>}
+    <FormDialog wide title={stance ? t('Edit Stance') : t('New variation of {name}', { name: parent.name })} submitLabel={stance ? t('Save') : t('Add')} onClose={onClose} canSubmit={!!valid} run={run}>
+      <Segmented options={STEPS.map(([id, text]) => [id, t(text)])} value={step} onChange={setStep} label={t('Stance editor')} testPrefix="stance-step" />
+
+      {step === 'basics' && (
+        <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+          <div className="flex flex-col gap-3">
+            <label className={label}>
+              {t('Name')}
+              <input className={input} data-testid="stance-edit-name" value={name} maxLength={D.NAME_MAX} autoFocus onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label className={label}>
+              {t('Description')}
+              <textarea className={`${input} min-h-32`} value={description} maxLength={D.TEXT_MAX} onChange={(e) => setDescription(e.target.value)} />
+            </label>
+          </div>
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2 text-sm">
+              {t('How it is used')}
+              <Segmented
+                options={[
+                  ['attack', t('With an attack')],
+                  ['action', t('An action on its own')],
+                ]}
+                value={kind}
+                onChange={setKind}
+                label={t('How it is used')}
+                testPrefix="stance-kind"
+              />
+              <p className="text-xs opacity-60">{action ? t('Used from the Stances tab: its Cost is paid, the Stance roll picks a band, and the band puts its statuses and Effects on the user or the targets.') : t('Chosen for an attack: its Cost is paid with the attack, and the band the Stance roll reaches joins the attack.')}</p>
+            </div>
+            <label className="flex items-center gap-3 text-sm">
+              <Glyph sign={sign} color={color} size={44} />
+              <span className="flex-1">{t('Colour of the circle')}</span>
+              <input type="color" data-testid="stance-color" aria-label={t('Colour of the circle')} value={color} onChange={(e) => setColor(e.target.value)} className="h-10 w-16 rounded" />
+            </label>
           </div>
         </div>
       )}
 
-      <CostFields f={cost} up={(patch) => setCost({ ...cost, ...patch })} items={[]} />
-      <p className="text-xs opacity-50">{t('This Stance\'s Cost is paid with the attack, like an Enhancement\'s (not for the whole Zodiac).')}</p>
+      {step === 'knows' && (
+        <div className="flex flex-col gap-3">
+          <label className="flex min-h-11 items-center gap-2 text-sm">
+            <input type="checkbox" className="h-5 w-5" data-testid="stance-known" checked={known} onChange={(e) => setKnown(e.target.checked)} />
+            {t('Character-Known (characters have seen it and can read it)')}
+          </label>
+          {known ? (
+            <div className="flex flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="flex-1">{t('Learned by (can use it)')}</span>
+                <span className="text-xs opacity-60">{t('{n} chosen', { n: learned.length })}</span>
+              </div>
+              <input className={input} type="search" aria-label={t('Search')} placeholder={t('Search')} value={find} onChange={(e) => setFind(e.target.value)} />
+              <div className="grid max-h-[50vh] gap-1 overflow-y-auto sm:grid-cols-2" data-testid="stance-learned">
+                {people.map((c) => (
+                  <label key={c.id} className="flex min-h-11 items-center gap-2 rounded-lg bg-white/5 px-2 text-sm">
+                    <input type="checkbox" className="h-5 w-5" data-testid="stance-learned-check" data-name={c.name} checked={learned.includes(c.id)} onChange={(e) => setLearned(e.target.checked ? [...learned, c.id] : learned.filter((x) => x !== c.id))} />
+                    <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                    <span className="text-xs opacity-60">{c.type === 'pc' ? t('PC') : t('NPC')}</span>
+                  </label>
+                ))}
+                {people.length === 0 && <span className="text-sm opacity-60">{t('Nobody found.')}</span>}
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm opacity-60">{t('Hidden from every character until it is Character-Known.')}</p>
+          )}
+        </div>
+      )}
 
-      <div className="text-sm">{t('What each Stance roll does')}</div>
-      {rows.map((r, i) => (
-        <details key={BANDS[i].id} className="rounded-lg border border-white/10 p-2" open={i === 0} data-testid="band-edit" data-band={BANDS[i].id}>
-          <summary className="cursor-pointer text-sm font-medium">
-            {t(BANDS[i].label)} {r.same ? '(-)' : ''}
-          </summary>
-          <div className="mt-2 flex flex-col gap-2">
-            {i > 0 && (
-              <label className="flex min-h-9 items-center gap-2 text-sm">
-                <input type="checkbox" className="h-5 w-5" data-testid="band-same" checked={r.same} onChange={(e) => setRow(i, { same: e.target.checked })} />
-                {t('Same as the band above (-)')}
-              </label>
-            )}
-            {!r.same && (
-              <>
-                <div className="grid grid-cols-2 gap-2">
-                  <label className={label}>
-                    {t('Roll bonus')}
-                    <IntInput label={t('Roll bonus')} value={r.bonus} onChange={(v) => setRow(i, { bonus: v })} />
-                  </label>
-                  <label className={label}>
-                    {t('Advantage')}
-                    <IntInput label={t('Advantage')} value={r.advantage} onChange={(v) => setRow(i, { advantage: v })} />
-                  </label>
-                  <label className={label}>
-                    {t('Range')}
-                    <IntInput label={t('Range')} value={r.range} onChange={(v) => setRow(i, { range: v })} />
-                  </label>
-                  <label className={label}>
-                    {t('Damage')}
-                    <IntInput label={t('Damage')} value={r.damage} onChange={(v) => setRow(i, { damage: v })} />
-                  </label>
-                </div>
-                <StatusList value={r.statuses} onChange={(v) => setRow(i, { statuses: v })} title={t('Adds these statuses to targets that are hit')} />
-                <DiceList value={r.dice} onChange={(v) => setRow(i, { dice: v })} title={t('Dice Roll Bonuses')} />
-                <UniqueList value={r.unique} onChange={(v) => setRow(i, { unique: v })} title={t('Unique Effects')} />
-                <EffectRefs value={r.effects} onChange={(v) => setRow(i, { effects: v })} title={t('Effects it puts on (whether or not it hits)')} />
-              </>
+      {step === 'cost' && (
+        <div className="flex flex-col gap-3">
+          <CostFields f={cost} up={(patch) => setCost({ ...cost, ...patch })} items={[]} />
+          <p className="text-xs opacity-60">{action ? t('Paid when the Stance is used.') : t("This Stance's Cost is paid with the attack, like an Enhancement's (not for the whole Zodiac).")}</p>
+        </div>
+      )}
+
+      {step === 'bands' && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm opacity-70">{t('What each Stance roll does')}</p>
+          <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t('Bands')}>
+            {BANDS.map((b, i) => (
+              <button key={b.id} type="button" role="tab" aria-selected={band === i} data-testid="band-chip" data-band={b.id} className={`min-h-10 rounded-full px-3 text-sm ${band === i ? 'bg-violet-700' : 'bg-white/10 active:bg-white/20'}`} onClick={() => setBand(i)}>
+                {t(b.label)}
+                {rows[i].same ? ' (-)' : ''}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-col gap-3 rounded-xl border border-white/10 p-3" data-testid="band-edit" data-band={BANDS[band].id}>
+            <div className="flex flex-wrap items-center gap-3">
+              {band > 0 && (
+                <label className="flex min-h-10 items-center gap-2 text-sm">
+                  <input type="checkbox" className="h-5 w-5" data-testid="band-same" checked={r.same} onChange={(e) => setRow(band, { same: e.target.checked })} />
+                  {t('Same as the band above (-)')}
+                </label>
+              )}
+              {!r.same && (
+                <label className="ml-auto flex items-center gap-2 text-sm">
+                  {t('Copy from')}
+                  <select
+                    className="min-h-10 rounded-lg border border-white/20 bg-black/30 px-2"
+                    data-testid="band-copy"
+                    value=""
+                    onChange={(e) => {
+                      const from = rows[Number(e.target.value)];
+                      if (from) setRow(band, { ...from, same: false });
+                    }}
+                  >
+                    <option value="">-</option>
+                    {BANDS.map((b, i) => (i !== band && !rows[i].same ? <option key={b.id} value={i}>{t(b.label)}</option> : null))}
+                  </select>
+                </label>
+              )}
+            </div>
+            {r.same ? (
+              <p className="text-sm opacity-60">{t('The effect of the band above continues here.')}</p>
+            ) : (
+              <div className="grid gap-4 lg:grid-cols-2">
+                {!action && (
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:col-span-2">
+                    {[
+                      ['bonus', t('Roll bonus')],
+                      ['advantage', t('Advantage')],
+                      ['range', t('Range')],
+                      ['damage', t('Damage')],
+                    ].map(([k, text]) => (
+                      <label key={k} className={label}>
+                        {text}
+                        <IntInput label={text} value={r[k]} onChange={(v) => setRow(band, { [k]: v })} />
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <StatusList value={r.statuses} onChange={(v) => setRow(band, { statuses: v })} title={action ? t('Statuses on the targets') : t('Adds these statuses to targets that are hit')} />
+                {action && <StatusList value={r.selfStatuses} onChange={(v) => setRow(band, { selfStatuses: v })} title={t('Statuses on the user')} />}
+                <EffectRefs value={r.effects} onChange={(v) => setRow(band, { effects: v })} title={action ? t('Effects it puts on') : t('Effects it puts on (whether or not it hits)')} />
+                {!action && <DiceList value={r.dice} onChange={(v) => setRow(band, { dice: v })} title={t('Dice Roll Bonuses')} />}
+                <UniqueList value={r.unique} onChange={(v) => setRow(band, { unique: v })} title={t('Unique Effects')} />
+              </div>
             )}
           </div>
-        </details>
-      ))}
+        </div>
+      )}
     </FormDialog>
   );
 }

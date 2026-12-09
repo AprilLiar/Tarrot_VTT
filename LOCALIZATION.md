@@ -354,8 +354,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Known by characters | Известна персонажам |
 | Hidden from players | Скрыта от игроков |
 | Cost: {list} | Цена: {list} |
+| An action on its own: roll, then the band reached applies. | Самостоятельное действие: бросок, затем срабатывает достигнутая полоса. |
+| Used with an attack: the band reached joins the attack. | Используется с атакой: достигнутая полоса добавляется к атаке. |
 | Chosen for the attack | Выбрана для атаки |
 | Use in attack | Использовать в атаке |
+| Use ({cost}) | Использовать ({cost}) |
+| Use | Использовать |
 | Add variation | Добавить вариацию |
 | Delete Stance | Удалить Стойку |
 | Delete {name} and every variation hanging from it? This cannot be undone. | Удалить «{name}» и все вариации, зависящие от неё? Это нельзя отменить. |
@@ -365,21 +369,39 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Vibe of {name} | Описание знака: {name} |
 | Vibe | Описание |
 | Empty brings back the default text. | Пустое поле возвращает стандартный текст. |
+| Basics | Основное |
+| Known by | Кому известна |
+| Cost | Цена |
+| Bands | Полосы |
 | Edit Stance | Изменить Стойку |
 | New variation of {name} | Новая вариация: {name} |
+| Stance editor | Редактор Стойки |
+| How it is used | Как используется |
+| With an attack | С атакой |
+| An action on its own | Самостоятельное действие |
+| Used from the Stances tab: its Cost is paid, the Stance roll picks a band, and the band puts its statuses and Effects on the user or the targets. | Используется со вкладки Стоек: оплачивается Цена, бросок Стойки выбирает полосу, и полоса накладывает свои состояния и Эффекты на пользователя или на цели. |
+| Chosen for an attack: its Cost is paid with the attack, and the band the Stance roll reaches joins the attack. | Выбирается для атаки: Цена оплачивается вместе с атакой, а полоса, достигнутая броском Стойки, добавляется к атаке. |
 | Colour of the circle | Цвет круга |
 | Character-Known (characters have seen it and can read it) | Известна персонажам (они видели её и могут читать) |
-| Learned by (can use it in attacks) | Изучили (могут использовать в атаках) |
+| Learned by (can use it) | Выучили (могут использовать) |
+| {n} chosen | Выбрано: {n} |
 | Nobody found. | Никого не найдено. |
+| Hidden from every character until it is Character-Known. | Скрыта от всех персонажей, пока не станет Известной персонажам. |
+| Paid when the Stance is used. | Оплачивается при использовании Стойки. |
 | This Stance's Cost is paid with the attack, like an Enhancement's (not for the whole Zodiac). | Цена этой стойки оплачивается вместе с атакой, как цена усиления (задаётся для каждой стойки, а не для всего знака зодиака). |
 | What each Stance roll does | Что делает каждый бросок Стойки |
 | Same as the band above (-) | Как в диапазоне выше (-) |
+| Copy from | Скопировать из |
+| The effect of the band above continues here. | Здесь продолжается эффект полосы выше. |
 | Roll bonus | Бонус к броску |
 | Range | Дальность |
+| Statuses on the targets | Состояния на целях |
 | Adds these statuses to targets that are hit | Накладывает эти статусы на поражённые цели |
+| Statuses on the user | Состояния на пользователе |
+| Effects it puts on | Накладываемые эффекты |
+| Effects it puts on (whether or not it hits) | Накладываемые эффекты (независимо от попадания) |
 | Dice Roll Bonuses | Бонусы кубиков |
 | Unique Effects | Уникальные эффекты |
-| Effects it puts on (whether or not it hits) | Накладываемые эффекты (независимо от попадания) |
 | Remove die | Убрать кость |
 | Add or subtract | Прибавить или вычесть |
 | Die size | Размер кости |
@@ -390,7 +412,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Add Unique Effect | Добавить уникальный эффект |
 | Attacks | Атакует |
 | Range in Spaces (empty for no range check) | Дальность в клетках (пусто — без проверки дальности) |
-| Cost | Цена |
 | AP | ОД |
 | You take damage | Вы получаете урон |
 | Damage taken | Получаемый урон |
@@ -478,14 +499,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | A Skill | Навык |
 | A Combat Mastery | Боевое мастерство |
 | Which one | Какой именно |
-| Effects it puts on | Накладываемые эффекты |
 | Statuses it puts on the user | Состояния, накладываемые на пользователя |
 | Statuses it puts on the selected targets | Состояния, накладываемые на выбранные цели |
 | Gives a Help Die to the selected targets | Даёт выбранным целям кубик помощи |
 | Help Die d{n} | Кубик помощи d{n} |
 | Basic Actions | Базовые действия |
 | The Basic Actions every character has (from DC20). Edit them, delete them or add your own. | Базовые действия, доступные каждому персонажу (из DC20). Меняйте их, удаляйте или добавляйте свои. |
-| Use | Использовать |
 | Delete Basic Action | Удалить базовое действие |
 | Remove part | Убрать часть |
 | Which rolls | Какие броски |
@@ -540,7 +559,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| The GM now types the Fine Tuning of granted spells, with a Spell Stone in every Circle, so granted spells carry Imbalance too. | Мастер теперь набирает Тонкую настройку выдаваемых заклинаний, с Камнем заклинания в каждом Круге, так что у выданных заклинаний тоже есть Дисбаланс. |
+| Stances can be actions on their own, the Stance editor is a roomy dialog in steps, runes have their plain look back and brackets are thin marks. | Стойки могут быть самостоятельными действиями, редактор Стоек стал просторным пошаговым окном, руны вернули прежний вид, а скобки стали тонкими пометками. |
 
 ## Characters and roster (GM)
 
@@ -1397,6 +1416,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That attack is no longer waiting. | Эта атака больше не ожидает. |
 | Select at least one target first. | Сначала выберите хотя бы одну цель. |
 | That Stance is not learned by this character. | Эта Стойка не изучена этим персонажем. |
+| That Stance is an action on its own, not part of an attack. | Эта Стойка — самостоятельное действие, а не часть атаки. |
 | A Spontaneous Action costs 1 or 2 AP. | Спонтанное действие стоит 1 или 2 ОД. |
 | Choose a die from d4 to d12. | Выберите кубик от d4 до d12. |
 | Choose at least one effect. | Выберите хотя бы один эффект. |
@@ -1692,6 +1712,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {label} {spell}. | {label} {spell}. |
 | {label} {spell}: a tattoo covering {n}% of the body. | {label} {spell}: татуировка покрывает {n}% тела. |
 | That Stance no longer exists. | Этой Стойки больше нет. |
+| That Stance goes with an attack. | Эта Стойка используется с атакой. |
+| Stance roll {total}: {band}. | Бросок Стойки {total}: {band}. |
 | Unknown sign. | Неизвестный знак. |
 | Too many Stances. | Слишком много Стоек. |
 | A base Stance cannot be deleted. | Базовую Стойку нельзя удалить. |
@@ -1994,6 +2016,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| The GM now types the Fine Tuning of granted spells, with a Spell Stone in every Circle, so granted spells carry Imbalance too. | Мастер теперь набирает Тонкую настройку выдаваемых заклинаний, с Камнем заклинания в каждом Круге, так что у выданных заклинаний тоже есть Дисбаланс. |
+| Learned by (can use it in attacks) | Изучили (могут использовать в атаках) |
 | A spell's backlash now goes through the caster's resistances to its damage type. | Отдача заклинания теперь учитывает сопротивления заклинателя к её типу урона. |
 | Fine Tuning is now balanced: runes have values, Logic and Modifiers combine them, every Circle must name a Spell Stone, and Imbalance makes spells harder to keep and can lash back. Older drafts and Created Spells were cleared. | Тонкая настройка теперь уравновешивается: у рун есть значения, Логика и Модификаторы их объединяют, в каждом Круге должен быть назван Камень заклинания, а Дисбаланс усложняет удержание заклинаний и может ударить отдачей. Старые черновики и созданные заклинания удалены. |
 | Sliding along the section rail now jumps from section to section, like the A-Z index of a phone's contacts. | Скольжение по панели разделов теперь перескакивает от раздела к разделу, как алфавитный указатель в контактах телефона. |

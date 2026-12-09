@@ -1508,8 +1508,9 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
     Recognition with nothing before it, an empty part between Separations, a Separation inside brackets) or a row that **names no Spell
     Stone** (every Circle must mention the Stone that recorded the effect it tunes; an empty row has none). The draft is still saved; the
     Craft button says why and is disabled, and the server refuses it.
-  - **Editor:** Logic and Modifiers are the **first two rune tabs**, tinted (Logic cyan, Modifiers amber) on the tabs, the rune buttons and
-    in the row, as they are the only runes that act on the balance; every plain rune shows its value in the picker. Under every rune of
+  - **Editor:** Logic and Modifiers are the **first two rune tabs**. Runes keep their plain look (no tints since 0.2.22: every rune acts
+    on the balance); every plain rune shows its value in the picker. The brackets **[ ]** are not drawn as runes but as thin plain
+    marks, narrower than a rune and without its tile. Under every rune of
     the row being typed is the number it adds (a plain rune its value, a Logic or Modifier rune what it produced); the rune where a row
     breaks is ringed red. A meter under the row shows Balance and Imbalance (green at 0, amber, red at 8+) or why it cannot be crafted;
     with several Circles each row in the list has its own meter. Under the editor the **Spell Imbalance** lists its penalties. Draft cards
@@ -1580,7 +1581,21 @@ roll when Done is pressed, before the attack; its band's effects then apply to t
   white; the GM picks any RGB colour for a variation). Tapping a circle shows the name, description and
   table. Two GM toggles: **Character-Known** (characters have seen it: readable, shown greyed out and
   half transparent, not usable) and, once Known is on, **Learned** (the GM picks the PCs and NPCs that
-  learned it: full colour, usable in attacks).
+  learned it: full colour, usable).
+- **Two kinds of Stance (0.2.22, the user's decision; one kind per Stance, the GM picks it in the editor):**
+  - **With an attack** (as before; every base Stance starts as one): chosen with "Use in attack", rolled when Done is pressed, its band
+    joins the attack. An action Stance cannot be chosen for an attack (the server refuses it).
+  - **An action on its own:** a learned one has a **Use** button (showing its Cost) in the Stances tab. Using it pays its Cost at once
+    (AP, damage taken through the user's resistances, statuses gained), makes the Stance roll, and the band reached applies: its
+    **statuses on the targets** and **statuses on the user** (each may ask for its Save, like a Basic Action's), its Effects (each set
+    "on the user" or "on the targets"), and its Unique Effects told in the card. Targets are needed only when the Stance can put
+    something on them. One chat card with Revert ("{name} uses {Stance}."), and the Stance roll in the chat (`stance:act`). Its bands
+    have no roll bonus, Advantage, Range, Damage or Dice Roll Bonuses (those belong to attacks).
+- **Stance editor (reworked in 0.2.22):** a wide dialog (nearly the whole screen on a computer, a full sheet on a phone) with Save and
+  Cancel always in view at the bottom, in four steps on a segmented switch: **Basics** (name, description, how it is used, the colour
+  with a preview of its circle) | **Known by** (Character-Known, then the characters who learned it in a searchable two-column list
+  with a count) | **Cost** | **Bands** (a chip per band, marked "(-)" when it continues the one above; one band edited at a time with
+  "Same as the band above" and **Copy from** another band; the fields shown follow the Stance's kind).
 
 **Manifest tab.** Background in the Manifest colour; players can only read and choose. Two sub-sections:
 - **Tarot Cards:** the character's cards (name, effect text); the selected card has a golden frame. **Tap a

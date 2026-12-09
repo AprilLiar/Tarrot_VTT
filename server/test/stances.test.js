@@ -217,3 +217,46 @@ describe('attacking with a Stance', () => {
     expect(server.shared.chat.history().filter((m) => m.type === 'roll')).toHaveLength(0);
   });
 });
+
+describe('an action Stance (used on its own)', () => {
+  async function scene() {
+    const g = await gm();
+    const id = (await g.call('character:create', { name: 'Mira', type: 'pc' })).id;
+    const p = await player(id);
+    const sc = (await g.call('scene:create', { name: 'Arena', data: png() })).id;
+    await g.call('scene:set_battle_image', { id: sc, data: png(), aspect: 2 });
+    await g.call('scene:set_grid', { id: sc, cell: 0.1, ox: 0, oy: 0 });
+    await g.call('scene:activate', { id: sc });
+    await g.call('battle:mode', { mode: 'battle' });
+    await g.call('picture:add', { characterId: id, data: png() });
+    await g.call('battle:add', { characterId: id });
+    const foe = (await g.call('character:create', { name: 'Ogre', type: 'npc' })).id;
+    await g.call('picture:add', { characterId: foe, data: png() });
+    const foeToken = (await g.call('battle:add', { characterId: foe })).id;
+    return { g, p, id, foe, foeToken };
+  }
+  const sheetOf = async (g, id) => (await g.call('sheet:get', { characterId: id })).sheet;
+
+  it('pays its Cost, rolls, and puts the band on the user and the targets; it cannot join an attack', async () => {
+    const { g, p, id, foe, foeToken } = await scene();
+    const band = { statuses: [{ key: 'burning', stacks: 1 }], selfStatuses: [{ key: 'hidden', stacks: 1 }], unique: [{ name: 'Glare', text: 'Everyone looks.' }] };
+    await g.call('stance:save', { id: 'base:leo', stance: { name: 'Roar', kind: 'action', learned: [id], cost: { ap: 1 }, table: sameEverywhere(band) } });
+    expect((await g.call('stance:list')).stances.find((s) => s.id === 'base:leo').kind).toBe('action');
+    // A band that puts something on the targets needs a target first.
+    expect(await p.call('stance:act', { characterId: id, stanceId: 'base:leo' })).toMatchObject({ ok: false, code: 'no_target' });
+    await p.call('battle:target', { characterId: id, tokenId: foeToken });
+    expect((await p.call('stance:act', { characterId: id, stanceId: 'base:leo' })).ok).toBe(true);
+    const mine = await sheetOf(g, id);
+    expect(mine.ap.current).toBe(3);
+    expect(mine.statuses.hidden).toBe(1);
+    expect((await sheetOf(g, foe)).statuses.burning).toBe(1);
+    expect(server.shared.chat.history().some((m) => m.type === 'roll' && m.roll.title === 'Stance roll')).toBe(true);
+    expect(texts().some((t) => /Roar: Glare\. Everyone looks\./.test(t))).toBe(true);
+    expect(await p.call('attack:roll', { characterId: id, weapon: { kind: 'unarmed' }, enhancements: [], stance: 'base:leo' })).toMatchObject({ ok: false, code: 'bad_value' });
+    // An attack Stance cannot be used on its own, and only who learned it can use it.
+    await g.call('stance:save', { id: 'base:aries', stance: { learned: [id] } });
+    expect(await p.call('stance:act', { characterId: id, stanceId: 'base:aries' })).toMatchObject({ ok: false, code: 'bad_value' });
+    await g.call('stance:save', { id: 'base:leo', stance: { learned: [] } });
+    expect(await p.call('stance:act', { characterId: id, stanceId: 'base:leo' })).toMatchObject({ ok: false, code: 'forbidden' });
+  });
+});

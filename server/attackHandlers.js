@@ -124,6 +124,7 @@ export function registerAttackHandlers(ctx) {
 
     if (stance && stancesLocked(locks, stance.sign)) throw lockedError();
     if (stance && !stance.learned.includes(c.id)) throw new AppError('forbidden', 'That Stance is not learned by this character.');
+    if (stance && stance.kind === 'action') throw new AppError('bad_value', 'That Stance is an action on its own, not part of an attack.');
 
     // Where the attacker stands, and how far each target is (the range is only a suggestion).
     const sceneId = await scenes.getActiveSceneId(db);

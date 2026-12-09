@@ -18,12 +18,13 @@ const card = 'group-card p-3';
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // Shared shell: runs an async action, shows its error inline, closes on success.
-export function FormDialog({ title, submitLabel, onClose, run, canSubmit = true, danger, children }) {
+// `wide`: a large dialog (nearly the whole screen on a computer) whose buttons stay in view at the bottom while its content scrolls.
+export function FormDialog({ title, submitLabel, onClose, run, canSubmit = true, danger, children, wide = false }) {
   const t = useT();
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   return (
-    <Dialog title={title} onClose={onClose}>
+    <Dialog title={title} onClose={onClose} wide={wide}>
       <form
         className="flex flex-col gap-3"
         onSubmit={async (e) => {
@@ -41,7 +42,7 @@ export function FormDialog({ title, submitLabel, onClose, run, canSubmit = true,
             {error}
           </p>
         )}
-        <div className="flex justify-end gap-2">
+        <div className={`flex justify-end gap-2 ${wide ? 'sticky -bottom-4 -mx-4 border-t border-white/10 bg-[#1a1626] px-4 py-3' : ''}`}>
           <button type="button" className={btn} onClick={onClose}>
             {t('Cancel')}
           </button>

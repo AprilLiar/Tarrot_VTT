@@ -31,10 +31,13 @@ test('Stances: the GM edits the tree and the table, teaches a Stance; the player
   await expect(gm.getByTestId('band-effect').last()).toContainText('Roll +6');
 
   // Teach the base Stance to the player, and make the band 10-14 continue the one below ("-": one merged cell).
+  // The editor is a wide dialog in steps: Basics, Who knows it, Cost, Bands (one band at a time).
   await gm.getByTestId('stance-edit').click();
+  await gm.getByTestId('stance-step-knows').click();
   await gm.getByTestId('stance-learned-check').and(gm.locator(`[data-name="${name}"]`)).check();
-  await gm.getByTestId('band-edit').nth(1).locator('summary').click();
-  await gm.getByTestId('band-edit').nth(1).getByTestId('band-same').check();
+  await gm.getByTestId('stance-step-bands').click();
+  await gm.getByTestId('band-chip').nth(1).click();
+  await gm.getByTestId('band-edit').getByTestId('band-same').check();
   await gm.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(gm.getByTestId('band-effect').first()).toHaveAttribute('data-span', '2');
   await expect(gm.getByTestId('band-effect')).toHaveCount(5);
@@ -43,6 +46,7 @@ test('Stances: the GM edits the tree and the table, teaches a Stance; the player
   const before = await gm.getByTestId('stance-node').count();
   await gm.getByTestId('stance-add').click();
   await gm.getByTestId('stance-edit-name').fill(variation);
+  await gm.getByTestId('stance-step-knows').click();
   await gm.getByTestId('stance-known').check();
   await gm.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
   await expect(gm.getByTestId('stance-node')).toHaveCount(before + 1);
@@ -117,6 +121,45 @@ test('the Arcane cards fill the width: three to a row on a PC, one on a phone; t
   await expect(p.locator('[data-testid^="stance-sign-"]')).toHaveCount(12);
   const lefts = await p.locator('[data-testid^="stance-sign-"]').evaluateAll((els) => els.slice(0, 2).map((e) => Math.round(e.getBoundingClientRect().left)));
   expect(lefts[0]).toBe(lefts[1]);
+  await ctx.close();
+  await gmCtx.close();
+});
+
+test('an action Stance: the GM makes it one in the editor, and a player who learned it uses it on its own', async ({ browser }) => {
+  const name = `Roarer-${Math.random().toString(36).slice(2, 8)}`;
+  const gmCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const gm = await gmCtx.newPage();
+  await gm.goto('/');
+  await gm.getByTestId('pick-gm').click();
+  await gm.getByTestId('new-character').click();
+  await gm.getByLabel('Name').fill(name);
+  await gm.getByRole('radio', { name: 'PC', exact: true }).click();
+  await gm.getByRole('button', { name: 'Create' }).click();
+  await expect(gm.getByRole('dialog')).toBeHidden();
+  await gm.getByTestId('nav-arcane').click();
+  await gm.getByTestId('arcane-tab-stances').click();
+  await gm.getByTestId('stance-sign-leo').click();
+  await gm.getByTestId('stance-edit').click();
+  await gm.getByTestId('stance-kind-action').click();
+  await gm.getByTestId('stance-step-knows').click();
+  await gm.getByTestId('stance-learned-check').and(gm.locator(`[data-name="${name}"]`)).check();
+  await gm.getByTestId('stance-step-bands').click();
+  await expect(gm.getByTestId('band-edit').getByText('Statuses on the user')).toBeVisible(); // an action's fields
+  await expect(gm.getByTestId('band-edit').getByText('Roll bonus')).toHaveCount(0);
+  await gm.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(gm.getByTestId('stance-kind')).toHaveAttribute('data-kind', 'action');
+
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: name }).click();
+  await p.getByTestId('view-arcane').click();
+  await p.getByTestId('arcane-tab-stances').click();
+  await p.getByTestId('stance-sign-leo').click();
+  await expect(p.getByTestId('stance-use')).toHaveCount(0); // not for an attack
+  await p.getByTestId('stance-act').click();
+  await gm.getByTestId('chat-toggle').click();
+  await expect(gm.getByTestId('chat-panel')).toContainText(`${name} uses Leo.`);
   await ctx.close();
   await gmCtx.close();
 });

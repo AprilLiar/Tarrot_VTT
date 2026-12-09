@@ -1,7 +1,21 @@
 import * as stances from './stances.js';
-import { visibleStances } from '../shared/stances.js';
-import { listLocks } from './locks.js';
+import * as sheets from './sheet.js';
+import * as battle from './battle.js';
+import * as attack from './attack.js';
+import * as library from './effectRuntime.js';
+import * as roster from './roster.js';
+import * as D from '../shared/rules-data.js';
+import { visibleStances, resolveBand, BANDS } from '../shared/stances.js';
+import { listLocks, lockedError } from './locks.js';
 import { stancesLocked } from '../shared/locks.js';
+import { buildRoll } from './rolls.js';
+import { createJournal } from './journal.js';
+import { AppError } from './errors.js';
+import { T } from '../shared/localization.js';
+import { autoDc } from '../shared/statuses.js';
+import { applyResistance } from '../shared/damage.js';
+import { takeDamage } from '../shared/hp.js';
+import { effectiveResistances, hpOf } from '../shared/effects.js';
 
 // Socket events for Stances (see the Stances tab in the README).
 //  - stance:list   { signs (the GM's vibe texts), stances }  the GM gets everything, a player only the Stances
@@ -9,9 +23,11 @@ import { stancesLocked } from '../shared/locks.js';
 //  - stance:save   (GM) { id } to change, or { sign, parentId } to add a variation, with `stance`
 //  - stance:delete (GM) { id }     a variation and everything hanging from it
 //  - stance:vibe   (GM) { sign, vibe }
+//  - stance:act    { characterId, stanceId }  uses an action Stance (kind 'action'): pays its Cost, makes the Stance roll, and puts the
+//                  band's statuses and Effects on the user and/or the selected targets; one chat card with Revert.
 // After every change all clients get `stances:changed` and ask again.
 export function registerStanceHandlers(ctx) {
-  const { io, db, on, isGm, identity } = ctx;
+  const { io, db, on, isGm, identity, requireControl, emitSheet, effects: cards, saves, authorName, shared, rooms } = ctx;
   const changed = () => io.emit('stances:changed');
 
   on('stance:list', { needsIdentity: true }, async () => {
@@ -34,5 +50,108 @@ export function registerStanceHandlers(ctx) {
   on('stance:vibe', { gmOnly: true }, async (p) => {
     await stances.setVibe(db, p.sign, p.vibe);
     changed();
+  });
+
+  on('stance:act', { needsIdentity: true }, async ({ characterId, stanceId }) => {
+    const c = await requireControl(characterId);
+    const stance = await stances.getStance(db, stanceId);
+    if (!stance) throw new AppError('not_found', 'That Stance no longer exists.');
+    if (stance.kind !== 'action') throw new AppError('bad_value', 'That Stance goes with an attack.');
+    if (!isGm() && stancesLocked(await listLocks(db), stance.sign)) throw lockedError();
+    if (!stance.learned.includes(c.id)) throw new AppError('forbidden', 'That Stance is not learned by this character.');
+    const sheet = await sheets.getSheet(db, c.id);
+    const cost = stance.cost;
+    if (sheet.ap.current < cost.ap) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: cost.ap, have: sheet.ap.current });
+
+    // Targets are needed only when some band puts something on them.
+    const rows = stance.table.filter((r) => !r.same).map((r) => r.effect);
+    const needsTargets = rows.some((e) => e.statuses.length || e.effects.some((x) => x.to !== 'self'));
+    const targets = [];
+    if (needsTargets) {
+      for (const id of await battle.effectiveTargets(db, shared, c.id)) {
+        try {
+          targets.push(await battle.getToken(db, id));
+        } catch {
+          // A token that has left the map is dropped.
+        }
+      }
+      if (!targets.some((tk) => tk.ownerKind === 'character')) throw new AppError('no_target', 'Select at least one target first.');
+    }
+
+    const journal = createJournal();
+    const own = { name: c.name, rows: [] };
+    const blocks = [own];
+    const blockOf = (tk) => {
+      let b = blocks.find((x) => x.tokenId === tk.id);
+      if (!b) blocks.push((b = { name: tk.name, hidden: tk.hidden, rows: [], tokenId: tk.id }));
+      return b;
+    };
+    // The Cost: AP, damage taken (through the user's resistances), statuses gained.
+    const paid = await journal.update(db, c.id, (s) => {
+      const next = structuredClone(s);
+      next.ap.current = Math.max(0, next.ap.current - cost.ap);
+      if (cost.ap) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: cost.ap, c: 'ap' } } });
+      if (cost.damage) {
+        const res = cost.damage.kind === 'true' ? { damage: cost.damage.amount, heal: 0 } : applyResistance(effectiveResistances(next)[cost.damage.kind], cost.damage.amount);
+        const before = next.hp.current;
+        const out = takeDamage(hpOf(next), res.damage, res.heal);
+        next.hp.current = out.current;
+        next.hp.temp = out.temp;
+        const kind = cost.damage.kind === 'true' ? 'True' : cost.damage.kind.charAt(0).toUpperCase() + cost.damage.kind.slice(1);
+        own.rows.push({ key: '{label} {n} {kind} damage as a cost (HP {from} to {to}).', params: { label: { t: 'Takes', c: 'damage' }, n: { v: res.damage, c: 'damage' }, kind: { t: kind, c: 'damage' }, from: before, to: next.hp.current } });
+      }
+      for (const st of cost.statuses) {
+        const info = D.STATUSES.find((x) => x.key === st.key);
+        if (!info) continue;
+        const have = next.statuses?.[st.key] ?? 0;
+        next.statuses = { ...next.statuses, [st.key]: info.stackable ? have + st.stacks : 1 };
+        own.rows.push({ key: '{label} {status} as a cost.', params: { label: { t: 'Gains', c: 'status' }, status: { t: info.name, c: 'status' } } });
+      }
+      return sheets.normalizeSheet(next);
+    });
+    emitSheet(c.id, paid);
+
+    // The Stance roll picks the band.
+    const roll = buildRoll(sheet, { kind: 'mastery', key: 'stances' });
+    roll.title = T('Stance roll');
+    const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
+    io.to(rooms.CHAT_ROOM).emit('chat:message', message);
+    const hit = resolveBand(stance.table, roll.total);
+    const band = hit.effect;
+    own.rows.push({ key: 'Stance roll {total}: {band}.', params: { total: { v: roll.total, c: 'num' }, band: { t: BANDS[hit.band].label, c: 'num' } } });
+
+    // The band: Effects (each on the user or the targets), statuses on the targets and on the user, Unique Effects told.
+    const cat = library.catalog(await library.listGlobal(db), sheet);
+    for (const r of band.effects) {
+      const def = cat.find((e) => e.id === r.id);
+      if (!def) continue;
+      if (r.to === 'self') {
+        own.rows.push(...(await library.giveEffect(db, journal, c.id, def, stance.name, emitSheet)).rows);
+        continue;
+      }
+      for (const tk of targets) {
+        if (tk.ownerKind !== 'character') continue;
+        blockOf(tk).rows.push(...(await library.giveEffect(db, journal, tk.ownerId, def, stance.name, emitSheet)).rows);
+      }
+    }
+    const rolls = [];
+    const put = async (apply, who, block) => {
+      const dc = apply.dc === 'auto' ? autoDc(sheet) : apply.dc;
+      const out = await saves.begin(journal, { characterId: who.id, name: who.name, hidden: who.hidden, apply, dc, source: stance.name });
+      block.rows.push(...out.rows);
+      for (const r of out.rolls) rolls.push({ ...r, characterId: who.id });
+    };
+    for (const st of band.selfStatuses) await put(st, { id: c.id, name: c.name, hidden: false }, own);
+    for (const st of band.statuses) {
+      for (const tk of targets) if (tk.ownerKind === 'character') await put(st, { id: tk.ownerId, name: tk.name, hidden: tk.hidden }, blockOf(tk));
+    }
+    for (const r of rolls) {
+      const m = shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: r.characterId, characterName: r.name, roll: r.roll });
+      io.to(rooms.CHAT_ROOM).emit('chat:message', m);
+    }
+    for (const u of band.unique) own.rows.push({ key: '{source}: {name}. {text}', params: { source: stance.name, name: u.name, text: u.text } });
+    const name = (await roster.getCharacter(db, c.id)).name;
+    cards.post({ kind: 'action', title: { key: '{name} uses {action}.', params: { name, action: { v: stance.name, c: 'effect' } } }, blocks, journal });
+    return { ok: true, band: hit.band, total: roll.total };
   });
 }

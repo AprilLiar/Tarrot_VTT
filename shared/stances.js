@@ -2,8 +2,11 @@ import { normalizeStatuses, normalizeDice, normalizeUnique, normalizeCost, norma
 import { SIGNS, stoneInfo } from './spells.js';
 import * as D from './rules-data.js';
 
-// Stances: one base Stance per Zodiac sign and variations the GM hangs on it as a tree. A Stance is a special
-// Enhancement: it needs its own roll, and the result picks a band of its table, whose effect joins the attack.
+// Stances: one base Stance per Zodiac sign and variations the GM hangs on it as a tree. A Stance is one of two kinds (the GM picks):
+//  - 'attack': a special Enhancement: it needs its own roll, and the result picks a band of its table, whose effect joins the attack;
+//  - 'action': used on its own (no attack): its Cost is paid, the Stance roll picks a band, and the band's statuses and Effects go on the
+//    user and/or the targets (`stance:act`).
+export const STANCE_KINDS = ['attack', 'action'];
 
 // The bands of a Stance roll, from the lowest result up.
 export const BANDS = [
@@ -40,7 +43,8 @@ const clampInt = (v, min, max, fallback) => (isInt(v) ? Math.min(max, Math.max(m
 const text = (v, max, fallback = '') => (typeof v === 'string' ? v.slice(0, max) : fallback);
 
 // The effect of one band: a roll bonus, Advantage levels, Range, extra Damage, statuses, Dice Roll Bonuses and Unique Effects.
-export const blankEffect = () => ({ bonus: 0, advantage: 0, range: 0, damage: 0, statuses: [], dice: [], unique: [], effects: [] });
+// `statuses` go on the targets (an attack: the targets hit); `selfStatuses` on the user (action Stances).
+export const blankEffect = () => ({ bonus: 0, advantage: 0, range: 0, damage: 0, statuses: [], selfStatuses: [], dice: [], unique: [], effects: [] });
 
 export function normalizeBandEffect(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -50,6 +54,7 @@ export function normalizeBandEffect(raw) {
     range: clampInt(r.range, -99, 99, 0),
     damage: clampInt(r.damage, -99, 99, 0),
     statuses: normalizeStatuses(r.statuses),
+    selfStatuses: normalizeStatuses(r.selfStatuses),
     dice: normalizeDice(r.dice),
     unique: normalizeUnique(r.unique),
     effects: normalizeEffectRefs(r.effects),
@@ -77,6 +82,7 @@ export function normalizeStance(raw, fallback) {
     name: text(r.name, D.NAME_MAX, fallback.name).trim() || fallback.name,
     description: text(r.description, D.TEXT_MAX, fallback.description),
     color: typeof r.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(r.color) ? r.color.toLowerCase() : fallback.color,
+    kind: STANCE_KINDS.includes(r.kind) ? r.kind : (fallback.kind ?? 'attack'),
     known: r.known === undefined ? fallback.known : r.known === true,
     learned: r.learned === undefined ? fallback.learned : learned,
     // What using this Stance costs (set by the GM for each unique Stance, not for the whole Zodiac), like an Enhancement's cost.
@@ -86,7 +92,7 @@ export function normalizeStance(raw, fallback) {
 }
 
 // What a base Stance is until the GM changes it.
-export const defaultBase = (sign) => ({ id: baseId(sign), sign, parentId: null, name: stoneInfo(sign).name, description: '', color: '#ffffff', known: true, learned: [], cost: normalizeCost(null), table: defaultTable() });
+export const defaultBase = (sign) => ({ id: baseId(sign), sign, parentId: null, name: stoneInfo(sign).name, description: '', color: '#ffffff', kind: 'attack', known: true, learned: [], cost: normalizeCost(null), table: defaultTable() });
 
 // The band a Stance roll total falls in, and the row whose effect applies (a "-" row follows the one above).
 // -> { band: index, source: index, effect }
