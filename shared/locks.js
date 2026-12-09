@@ -4,7 +4,11 @@ import { SIGNS } from './spells.js';
 // player characters only: the GM (and every NPC, which the GM controls) sees everything.
 export const TAB_LOCKS = ['tab:magic', 'tab:stances', 'tab:manifest'];
 export const PART_LOCKS = ['tarot', 'manifestations', 'stones', 'combinations', 'fine_tuning', ...SIGNS.map((s) => `stances:${s}`)];
-export const LOCK_KEYS = [...TAB_LOCKS, ...PART_LOCKS];
+// Hides that leave the sheets alone: `hide:<kind>` blurs what a Spell, Stance or Manifestation did on the chat cards (only the roll,
+// what it rolled against and hit or miss stay), `fine_tuning_values` hides the values under the runes and the Imbalance.
+export const SECRET_KINDS = ['spells', 'stances', 'manifestations'];
+export const HIDE_LOCKS = [...SECRET_KINDS.map((k) => `hide:${k}`), 'fine_tuning_values'];
+export const LOCK_KEYS = [...TAB_LOCKS, ...PART_LOCKS, ...HIDE_LOCKS];
 export const isLockKey = (k) => LOCK_KEYS.includes(k);
 
 const has = (locks, key) => locks.includes(key);
@@ -38,5 +42,40 @@ export function redactSheet(sheet, locks, holderId = null) {
   if (magicLocked(locks)) out.spells = [];
   if (tarotLocked(locks)) out.tarot = { cards: [], active: null };
   if (manifestationsLocked(locks)) out.manifestations = [];
+  return out;
+}
+
+export const fineTuningValuesHidden = (locks) => has(locks, 'fine_tuning_values');
+
+// A chat message as a player gets it. `message.secret` lists the kinds it is about (['spells', 'stances', ...]); when the GM hides
+// one of them the message keeps only the roll, what it rolled against and hit or miss (rows marked `keep`), and says `redacted`.
+// With the Fine Tuning values hidden, rows marked `secret: 'imbalance'` go (or become their `plain` form).
+export function redactMessage(m, locks) {
+  let out = m;
+  if (fineTuningValuesHidden(locks) && m.type === 'effects' && m.blocks.some((b) => b.rows.some((r) => r.secret === 'imbalance'))) {
+    out = { ...out, text: '', blocks: out.blocks.map((b) => ({ ...b, rows: b.rows.flatMap((r) => (r.secret !== 'imbalance' ? [r] : r.plain ? [r.plain] : [])) })) };
+  }
+  if (!(m.secret ?? []).some((k) => has(locks, `hide:${k}`))) return out;
+  if (m.type === 'roll') {
+    const r = m.roll;
+    return {
+      ...out,
+      redacted: true,
+      roll: { title: '', total: r.total, against: r.against ? { label: r.against.label, targets: r.against.targets.map((x) => ({ name: r.against.secretNames ? '' : x.name, value: x.value })) } : null, flags: r.flags ?? [], natural: r.natural, dice: [r.natural], terms: [], advantage: { net: 0, sources: [] } },
+    };
+  }
+  if (m.type === 'text') return { ...out, redacted: true, key: null, params: null, text: '' };
+  if (m.type === 'effects') {
+    return {
+      ...out,
+      redacted: true,
+      text: '',
+      title: m.secretTitle ?? null,
+      blocks: out.blocks.map((b) => {
+        const rows = b.rows.filter((r) => r.keep);
+        return rows.length === b.rows.length ? b : { ...b, rows, redacted: true };
+      }),
+    };
+  }
   return out;
 }

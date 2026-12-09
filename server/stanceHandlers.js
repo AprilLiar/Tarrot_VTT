@@ -114,8 +114,8 @@ export function registerStanceHandlers(ctx) {
     // The Stance roll picks the band.
     const roll = buildRoll(sheet, { kind: 'mastery', key: 'stances' });
     roll.title = T('Stance roll');
-    const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
-    io.to(rooms.CHAT_ROOM).emit('chat:message', message);
+    const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll, secret: ['stances'] });
+    shared.chat.send(message);
     const hit = resolveBand(stance.table, roll.total);
     const band = hit.effect;
     own.rows.push({ key: 'Stance roll {total}: {band}.', params: { total: { v: roll.total, c: 'num' }, band: { t: BANDS[hit.band].label, c: 'num' } } });
@@ -164,11 +164,11 @@ export function registerStanceHandlers(ctx) {
     }
     for (const r of rolls) {
       const m = shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: r.characterId, characterName: r.name, roll: r.roll });
-      io.to(rooms.CHAT_ROOM).emit('chat:message', m);
+      shared.chat.send(m);
     }
     for (const u of band.unique) own.rows.push({ key: '{source}: {name}. {text}', params: { source: stance.name, name: u.name, text: u.text } });
     const name = (await roster.getCharacter(db, c.id)).name;
-    cards.post({ kind: 'action', title: { key: '{name} uses {action}.', params: { name, action: { v: stance.name, c: 'effect' } } }, blocks, journal });
+    cards.post({ kind: 'action', title: { key: '{name} uses {action}.', params: { name, action: { v: stance.name, c: 'effect' } } }, blocks, journal, secret: ['stances'], secretTitle: { key: '{name} uses a Stance.', params: { name } } });
     return { ok: true, band: hit.band, total: roll.total };
   });
 }

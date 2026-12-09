@@ -49,6 +49,13 @@ export function LockIcon({ size = 16 }) {
   );
 }
 
+// True when this viewer must not see the Fine Tuning values (the numbers under the runes and the Imbalance): a player, with the GM's
+// hide on. The rules still use them on the server.
+export function useValuesHidden() {
+  const { has, gm } = useLocks();
+  return !gm && has('fine_tuning_values');
+}
+
 // What a player sees instead of a locked part: nothing real, just a blur.
 export function Blurred() {
   const t = useT();
@@ -76,7 +83,7 @@ export function Lockable({ id, children }) {
 }
 
 // A part of a tab that has nothing to show without a character, as a tile the GM can lock in locking mode.
-export function LockTile({ id, label }) {
+export function LockTile({ id, label, hide = false }) {
   const t = useT();
   const { has, locking, toggle } = useLocks();
   const on = has(id);
@@ -94,7 +101,7 @@ export function LockTile({ id, label }) {
         <LockIcon size={18} />
       </span>
       <span className="flex-1">{label}</span>
-      <span className="text-xs opacity-60">{on ? t('Locked') : t('Open')}</span>
+      <span className="text-xs opacity-60">{hide ? (on ? t('Hidden') : t('Shown')) : on ? t('Locked') : t('Open')}</span>
     </button>
   );
 }

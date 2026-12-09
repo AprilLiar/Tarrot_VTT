@@ -67,7 +67,7 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, e
       roll.title = `${action.name}: ${roll.title}`;
       await library.spendRollUses(db, c.id, roll, emitSheet);
       const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
-      io.to(rooms.CHAT_ROOM).emit('chat:message', message);
+      shared.chat.send(message);
     }
 
     // The Effects: the library resolves them (global, and the character's own).
@@ -109,7 +109,7 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, e
     }
     for (const r of rolls) {
       const message = shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: r.characterId, characterName: r.name, roll: r.roll });
-      io.to(rooms.CHAT_ROOM).emit('chat:message', message);
+      shared.chat.send(message);
     }
     if (action.help) {
       for (const t of targets) {

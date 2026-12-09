@@ -190,7 +190,9 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     // One row per fact, so each reader gets them in their own language.
     const rows = [
       {
+        // `keep`: the one row a player still sees when the GM hides what made the attack (shared/locks.js redactMessage).
         key: '{total} vs {defence} {value}: {result}.',
+        keep: true,
         params: {
           total: num(total, 'num'),
           defence: { t: `${capitalise(t.defenceKind)} Defence` },
@@ -319,14 +321,21 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
           const add = sp.circles + extraOxidization(imbalance);
           next.statuses = { ...next.statuses, [TATTOO_STATUS]: (next.statuses?.[TATTOO_STATUS] ?? 0) + add };
           own.rows.push({ key: '{spell} burns in the blood of {name}: Blood Oxidization +{add} ({n}).', params: { spell: kw(sp.name, 'spell'), name: attackerName, add: num(add, 'status'), n: num(next.statuses[TATTOO_STATUS], 'status') } });
-          if (extraOxidization(imbalance)) own.rows.push({ key: 'Imbalance {n}: +{add} of it.', params: { n: num(imbalance, 'num'), add: num(extraOxidization(imbalance), 'status') } });
+          if (extraOxidization(imbalance)) own.rows.push({ key: 'Imbalance {n}: +{add} of it.', params: { n: num(imbalance, 'num'), add: num(extraOxidization(imbalance), 'status') }, secret: 'imbalance' });
           continue;
         }
         const dc = sp.stabilization + imbalance;
         const roll = buildRoll(next, { kind: 'mastery', key: 'magic' });
-        roll.against = { label: 'Stabilization', targets: [{ name: sp.name, value: dc }] };
+        roll.against = { label: 'Stabilization', targets: [{ name: sp.name, value: dc }], secretNames: true };
         rolls.push({ roll, name: attackerName, characterId: pending.characterId });
-        if (imbalance) own.rows.push({ key: 'Imbalance {n}: {spell} rolls against {dc}.', params: { n: num(imbalance, 'num'), spell: kw(sp.name, 'spell'), dc: num(dc, 'num') } });
+        if (imbalance) {
+          own.rows.push({
+            key: 'Imbalance {n}: {spell} rolls against {dc}.',
+            params: { n: num(imbalance, 'num'), spell: kw(sp.name, 'spell'), dc: num(dc, 'num') },
+            secret: 'imbalance',
+            plain: { key: '{spell} rolls against {dc}.', params: { spell: kw(sp.name, 'spell'), dc: num(dc, 'num') } },
+          });
+        }
         if (roll.total >= dc) {
           sp.stabilization += STABILIZATION_STEP;
           own.rows.push({ key: '{spell} holds: Stabilization rises to {n}.', params: { spell: kw(sp.name, 'spell'), n: num(sp.stabilization, 'num') } });

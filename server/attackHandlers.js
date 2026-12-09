@@ -33,14 +33,17 @@ export function registerAttackHandlers(ctx) {
   const { GM_ROOM, CHAT_ROOM } = rooms;
   const pending = shared.attacks;
 
-  const say = (m) => {
-    const message = shared.chat.add({ type: 'text', author: { role: 'gm', name: T('Combat') }, ...chatLine(m) });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+  // What an attack used that the GM can hide from the players' chat (shared/locks.js redactMessage).
+  const secretOf = (entry) => [...(entry.spells?.length ? ['spells'] : []), ...(entry.stance ? ['stances'] : []), ...(entry.manifestations?.length ? ['manifestations'] : [])];
+  const tag = (secret) => (secret?.length ? { secret } : {});
+  const say = (m, secret = null) => {
+    const message = shared.chat.add({ type: 'text', author: { role: 'gm', name: T('Combat') }, ...chatLine(m), ...tag(secret) });
+    shared.chat.send(message);
   };
   // A roll made for the attacker as part of applying (a spell's durability check), as a roll card.
   const postRoll = ({ roll, name, characterId }) => {
-    const message = shared.chat.add({ type: 'roll', author: { role: 'player', name }, characterId, characterName: name, roll });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    const message = shared.chat.add({ type: 'roll', author: { role: 'player', name }, characterId, characterName: name, roll, secret: ['spells'] });
+    shared.chat.send(message);
   };
   // What the targets' Effects add to the one attack roll (only what every target shares), and the spending of Uses afterwards.
   const NONE = { levels: [], terms: [], used: [] };
@@ -219,12 +222,12 @@ export function registerAttackHandlers(ctx) {
     const author = await authorName();
     for (const n of against.notes) say({ key: '{effect} on {name} is not added to the roll: the targets differ. Use Edit on the card if it should count.', params: { effect: { t: n.label, c: 'effect' }, name: n.name } });
     if (stanceRoll) {
-      const card = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll: stanceRoll });
-      io.to(CHAT_ROOM).emit('chat:message', card);
-      say({ key: '{name} uses the {stance} Stance: rolled {total}, band {band}.', params: { name: c.name, stance: stance.name, total: stanceRoll.total, band: { t: stanceEntry.band } } });
+      const card = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll: stanceRoll, secret: ['stances'] });
+      shared.chat.send(card);
+      say({ key: '{name} uses the {stance} Stance: rolled {total}, band {band}.', params: { name: c.name, stance: stance.name, total: stanceRoll.total, band: { t: stanceEntry.band } } }, ['stances']);
     }
-    const message = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    const message = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, ...tag(secretOf(entry)) });
+    shared.chat.send(message);
     io.to(GM_ROOM).emit('attack:pending', entry);
     return { attackId, message };
   });
@@ -358,7 +361,7 @@ export function registerAttackHandlers(ctx) {
     pending.set(attackId, entry);
     while (pending.size > attack.MAX_PENDING) pending.delete(pending.keys().next().value);
     const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    shared.chat.send(message);
     io.to(GM_ROOM).emit('attack:pending', entry);
     return { attackId };
   });
@@ -408,8 +411,8 @@ export function registerAttackHandlers(ctx) {
     roll.title = T('Attack roll (set by the GM)');
     entry.roll = roll;
     delete entry.total;
-    const message = shared.chat.add({ type: 'roll', author: { role: 'gm', name: 'GM' }, characterId: entry.characterId, characterName: entry.characterName, roll });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    const message = shared.chat.add({ type: 'roll', author: { role: 'gm', name: 'GM' }, characterId: entry.characterId, characterName: entry.characterName, roll, ...tag(secretOf(entry)) });
+    shared.chat.send(message);
     io.to(GM_ROOM).emit('attack:pending', entry);
   });
 
@@ -469,6 +472,8 @@ export function registerAttackHandlers(ctx) {
         journal,
         entry,
         clean,
+        secret: secretOf(entry),
+        secretTitle: { key: '{name} attacks.', params: { name: entry.characterName } },
       });
     } catch (err) {
       pending.set(p.id, entry);

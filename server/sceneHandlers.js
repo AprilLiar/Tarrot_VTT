@@ -512,7 +512,7 @@ export function registerSceneHandlers(ctx) {
   function say(m, token) {
     if (token?.hidden) return;
     const message = shared.chat.add({ type: 'text', author: { role: 'gm', name: T('Combat') }, ...chatLine(typeof m === 'string' ? { key: m } : m) });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    shared.chat.send(message);
   }
 
   const requireCombat = () => {
@@ -574,7 +574,7 @@ export function registerSceneHandlers(ctx) {
     if (token.hidden) return;
     for (const r of rolls) {
       const message = shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: entry.ownerId, characterName: r.name, roll: r.roll });
-      io.to(CHAT_ROOM).emit('chat:message', message);
+      shared.chat.send(message);
     }
     if (rows.length) effects.post({ kind: 'turn', title: { key: 'End of turn', params: {} }, blocks: [{ name: token.name, rows }], journal });
   }
@@ -612,7 +612,7 @@ export function registerSceneHandlers(ctx) {
           characterName: token.name,
           roll: { ...roll, title: 'Initiative (Speed)' },
         });
-        io.to(CHAT_ROOM).emit('chat:message', message);
+        shared.chat.send(message);
       }
     } else {
       const n = rollD20();

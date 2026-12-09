@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { MessageCircle } from 'lucide-react';
+import { Lock, MessageCircle } from 'lucide-react';
 import { createPortal } from 'react-dom';
 import { useChatSlot } from '../lib/chatSlot.js';
 import { useScrollHide } from '../lib/useScrollHide.js';
@@ -102,6 +102,18 @@ function DiceLine({ roll }) {
   );
 }
 
+// What the GM hid from the players (the details of a Spell, Stance or Manifestation): a blurred bar with a lock.
+function HiddenText() {
+  const t = useT();
+  return (
+    <span className="inline-flex items-center gap-1.5 align-middle" data-testid="chat-hidden" title={t('Hidden by the GM')}>
+      <span aria-hidden="true" className="inline-block h-3 w-28 rounded bg-white/40 blur-[3px]" />
+      <Lock size={13} className="opacity-70" aria-hidden="true" />
+      <span className="sr-only">{t('Hidden by the GM')}</span>
+    </span>
+  );
+}
+
 function RollCard({ m }) {
   const t = useT();
   const { roll } = m;
@@ -121,7 +133,7 @@ function RollCard({ m }) {
         </span>
       </div>
       <div className="text-sm font-medium uppercase tracking-wide" data-testid="roll-title">
-        {t(roll.title)}
+        {m.redacted ? <HiddenText /> : t(roll.title)}
       </div>
       {roll.against ? (
         // A roll against something (an attack against a Defence): the number rolled next to the number to beat.
@@ -160,9 +172,11 @@ function RollCard({ m }) {
           {crit ? t('Critical') : t('Critical Failure')}
         </div>
       )}
-      <div className="mt-1 text-sm opacity-90" data-testid="roll-expression">
-        {formatExpression(roll.terms.map((x) => ({ ...x, label: t(x.label) })))}
-      </div>
+      {!m.redacted && (
+        <div className="mt-1 text-sm opacity-90" data-testid="roll-expression">
+          {formatExpression(roll.terms.map((x) => ({ ...x, label: t(x.label) })))}
+        </div>
+      )}
       {roll.dice.length > 1 && (
         <div className="mt-1" data-testid="roll-advantage">
           <div className="text-xs opacity-60">
@@ -247,6 +261,7 @@ function EffectsCard({ m }) {
                 <Rich message={r} />
               </div>
             ))}
+            {b.redacted && <HiddenText />}
           </div>
         ))}
       </div>
@@ -340,10 +355,10 @@ function popupText(m, t) {
   if (m.type === 'picture') return `${authorLabel(m, t)}: ${m.text || t('a picture')}`;
   if (m.type === 'roll') {
     const vs = m.roll.against ? ` ${t('vs')} ${m.roll.against.targets.map((x) => x.value).join(', ')}` : '';
-    return `${m.characterName}: ${t(m.roll.title)} ${m.roll.total}${vs}`;
+    return `${m.characterName}: ${m.redacted ? '' : `${t(m.roll.title)} `}${m.roll.total}${vs}`;
   }
   if (m.type === 'effects') return m.title ? t(m.title.key, m.title.params) : `${m.blocks[0].name}: ${t(KIND_TITLES[m.kind] ?? m.kind)}`;
-  return `${m.author.role === 'gm' ? t(m.author.name) : m.author.name}: ${messageText(m, t)}`;
+  return `${m.author.role === 'gm' ? t(m.author.name) : m.author.name}: ${m.redacted ? t('Hidden by the GM') : messageText(m, t)}`;
 }
 
 // New messages rise from the corner for two seconds while the chat is closed. Several at once stack
@@ -395,7 +410,7 @@ function Message({ m }) {
       <span className="font-semibold">
         <AuthorName m={m} />:{' '}
       </span>
-      <span className="whitespace-pre-wrap break-words">{messageText(m, t)}</span>
+      {m.redacted ? <HiddenText /> : <span className="whitespace-pre-wrap break-words">{messageText(m, t)}</span>}
     </div>
   );
 }

@@ -162,9 +162,14 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Spell Stones | Камни заклинаний |
 | Spell Combinations | Комбинации заклинаний |
 | Spell Fine Tuning | Тонкая настройка заклинания |
+| Spell details on chat cards | Подробности заклинаний в карточках чата |
+| Fine Tuning values and Imbalance | Значения Тонкой настройки и Дисбаланс |
+| Stance details on chat cards | Подробности Стоек в карточках чата |
 | Open a character's Arcane tab to work with its Tarot Cards and Manifestations. Here you can lock them for the players. | Откройте вкладку Аркана персонажа, чтобы работать с его картами Таро и Проявлениями. Здесь можно заблокировать их для игроков. |
 | Tarot Cards | Карты Таро |
 | Manifestations | Проявления |
+| Manifestation details on chat cards | Подробности Манифестаций в карточках чата |
+| Hide from the players (in locking mode): what made a roll is blurred on the chat cards; only the roll, what it rolled against and hit or miss stay. Their sheets stay as they are. | Скрыть от игроков (в режиме замков): то, что дало бросок, размыто в карточках чата; остаются только бросок, против чего он сделан, и попадание или промах. Их листы не меняются. |
 | Unarmed Attack | Атака без оружия |
 | Default | Стандартное |
 | This character | Этот персонаж |
@@ -210,6 +215,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Edit Preset | Изменить пресет |
 | Delete Preset | Удалить пресет |
 | You have not learned what this means for now | Вы пока не постигли, что это значит |
+| Hidden | Скрыт |
+| Shown | Виден |
 | Locked | Заблокировано |
 | Open | Открыто |
 | Stones | Камни |
@@ -293,7 +300,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Stabilization | Стабилизация |
 | Manifest | Проявление |
 | No Tarot Cards yet. | Карт Таро пока нет. |
-| Hidden | Скрыт |
 | Hide this card from the other players | Скрыть эту карту от остальных игроков |
 | Hide | Скрыть |
 | Transfer | Передать |
@@ -568,7 +574,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Stance bands show every option again and can hold Effects built with the full Effect editor; an action Stance keeps its attack numbers for the next attack; any Effect can Apply Once. | Полосы Стоек снова показывают все поля и могут содержать Эффекты, созданные полным редактором Эффектов; самостоятельная Стойка сохраняет свои числа атаки для следующей атаки; любой Эффект может срабатывать один раз. |
+| The GM can hide the details of Spells, Stances and Manifestations on the players' chat cards, and the Fine Tuning values and Imbalance; a long rune row no longer widens the page on phones. | Ведущий может скрыть подробности Заклинаний, Стоек и Манифестаций в карточках чата игроков, а также значения Тонкой настройки и Дисбаланс; длинный ряд рун больше не расширяет страницу на телефонах. |
 
 ## Characters and roster (GM)
 
@@ -821,6 +827,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | English | Russian |
 | --- | --- |
 | A GIF can be at most {mb} MB. | GIF может весить не больше {mb} МБ. |
+| Hidden by the GM | Скрыто ведущим |
 | Attack Value | Значение атаки |
 | Target Value | Значение цели |
 | Critical | Критический |
@@ -1414,6 +1421,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {spell} burns in the blood of {name}: Blood Oxidization +{add} ({n}). | {spell} жжёт кровь {name}: окисление крови +{add} ({n}). |
 | Imbalance {n}: +{add} of it. | Дисбаланс {n}: из них +{add}. |
 | Imbalance {n}: {spell} rolls against {dc}. | Дисбаланс {n}: {spell} бросает против {dc}. |
+| {spell} rolls against {dc}. | {spell}: бросок против {dc}. |
 | {spell} holds: Stabilization rises to {n}. | {spell} держится: Стабилизация растёт до {n}. |
 | {spell} falters and is destroyed. | {spell} даёт сбой и уничтожается. |
 | {spell} falters: Stabilization resets to {n} and it loses a use ({left} left). | {spell} даёт сбой: Стабилизация сбрасывается до {n}, теряется одно использование (осталось {left}). |
@@ -1436,6 +1444,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {name} uses the {stance} Stance: rolled {total}, band {band}. | {name} использует Стойку «{stance}»: выпало {total}, диапазон {band}. |
 | {name} uses a Spontaneous Action ({ap} AP). | {name} использует спонтанное действие ({ap} ОД). |
 | Attack by {name} | Атака: {name} |
+| {name} attacks. | {name} атакует. |
 | Invalid track. | Неверный трек. |
 | That track no longer exists. | Этого трека больше нет. |
 | Invalid playlist. | Неверный плейлист. |
@@ -1720,11 +1729,14 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Crafts | Создаёт |
 | Learns | Выучивает |
 | {label} {spell}. | {label} {spell}. |
+| {name} crafts a spell. | {name} создаёт заклинание. |
 | {label} {spell}: a tattoo covering {n}% of the body. | {label} {spell}: татуировка покрывает {n}% тела. |
+| {name} learns a spell. | {name} изучает заклинание. |
 | That Stance no longer exists. | Этой Стойки больше нет. |
 | That Stance goes with an attack. | Эта Стойка используется с атакой. |
 | Stance roll {total}: {band}. | Бросок Стойки {total}: {band}. |
 | Kept for the next attack this turn: {list}. | Сохранено для следующей атаки в этот ход: {list}. |
+| {name} uses a Stance. | {name} использует Стойку. |
 | Unknown sign. | Неизвестный знак. |
 | Too many Stances. | Слишком много Стоек. |
 | A base Stance cannot be deleted. | Базовую Стойку нельзя удалить. |
@@ -2027,6 +2039,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Stance bands show every option again and can hold Effects built with the full Effect editor; an action Stance keeps its attack numbers for the next attack; any Effect can Apply Once. | Полосы Стоек снова показывают все поля и могут содержать Эффекты, созданные полным редактором Эффектов; самостоятельная Стойка сохраняет свои числа атаки для следующей атаки; любой Эффект может срабатывать один раз. |
 | Stances can be actions on their own, the Stance editor is a roomy dialog in steps, runes have their plain look back and brackets are thin marks. | Стойки могут быть самостоятельными действиями, редактор Стоек стал просторным пошаговым окном, руны вернули прежний вид, а скобки стали тонкими пометками. |
 | The GM now types the Fine Tuning of granted spells, with a Spell Stone in every Circle, so granted spells carry Imbalance too. | Мастер теперь набирает Тонкую настройку выдаваемых заклинаний, с Камнем заклинания в каждом Круге, так что у выданных заклинаний тоже есть Дисбаланс. |
 | Learned by (can use it in attacks) | Изучили (могут использовать в атаках) |

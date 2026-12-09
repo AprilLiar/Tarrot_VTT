@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GLYPHS, RUNE_VIEWBOX } from './runeGlyphs.js';
 import { btn, btnDanger } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
@@ -10,6 +10,7 @@ import { BACKLASH_FROM, backlashDamage, circleBalance, extraOxidization, runeKin
 const isBracket = (id) => id === 'open_bracket' || id === 'close_bracket';
 const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
 import { useT } from '../../i18n.jsx';
+import { useValuesHidden } from './Locks.jsx';
 
 // The picture of one rune, drawn in the current text colour. A Spell Stone rune is the stone's symbol.
 export function RuneGlyph({ id, size = 40 }) {
@@ -56,6 +57,7 @@ export function useRuneName() {
 // produced. The rune the row breaks at is ringed in red.
 export function RuneChain({ runes, size = 40, selected = null, onPick = null, testId = 'rune-chain', sentence = true, balance = null }) {
   const name = useRuneName();
+  const hidden = useValuesHidden();
   if (!runes.length) return null;
   return (
     <div className="min-w-0 max-w-full">
@@ -63,7 +65,7 @@ export function RuneChain({ runes, size = 40, selected = null, onPick = null, te
         {runes.map((id, i) => {
           const kind = runeKind(id);
           const v = !balance ? null : kind === 'plain' ? runeValue(id) : balance.ann[i];
-          const value = balance && (
+          const value = balance && !hidden && (
             <span className={`block text-center text-[10px] font-semibold tabular-nums leading-none ${v == null ? 'opacity-0' : 'opacity-60'}`} data-testid="rune-value">
               {v == null ? '.' : signed(v)}
             </span>
@@ -123,6 +125,7 @@ export function RuneRows({ rows, size = 40, testId = 'rune-chain' }) {
 function RunePicker({ onAdd, full }) {
   const t = useT();
   const name = useRuneName();
+  const hidden = useValuesHidden();
   const [open, setOpen] = useState(null);
   const category = ALL_CATEGORIES.find((c) => c.id === open);
   return (
@@ -140,13 +143,27 @@ function RunePicker({ onAdd, full }) {
             <button key={r.id} type="button" data-testid={`rune-pick-${r.id}`} disabled={full} title={name(r.id)} className="flex min-h-12 items-center gap-2 rounded-lg bg-white/5 px-2 text-left text-sm active:bg-white/15 disabled:opacity-40" onClick={() => onAdd(r.id)}>
               <RuneGlyph id={r.id} size={34} />
               <span className="min-w-0 flex-1 leading-tight">{name(r.id)}</span>
-              {runeKind(r.id) === 'plain' && <span className="text-xs font-semibold tabular-nums opacity-60">{signed(runeValue(r.id))}</span>}
+              {runeKind(r.id) === 'plain' && !hidden && <span className="text-xs font-semibold tabular-nums opacity-60">{signed(runeValue(r.id))}</span>}
             </button>
           ))}
         </div>
       )}
     </div>
   );
+}
+
+// True on a phone-wide screen, where the runes of the editor are drawn smaller so more fit before the row scrolls.
+function useNarrow() {
+  const query = '(max-width: 639px)';
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia?.(query);
+    if (!m) return undefined;
+    const on = () => setNarrow(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return narrow;
 }
 
 // Spell Fine Tuning in the editor: a chain of runes typed one after another (at most 99). Backspace removes the last
@@ -156,13 +173,14 @@ export function RuneEditor({ runes, onChange }) {
   const [selected, setSelected] = useState(null);
   const [clearing, setClearing] = useState(false);
   const full = runes.length >= MAX_CHAIN;
+  const narrow = useNarrow();
   const add = (id) => {
     if (!full) onChange([...runes, id]);
   };
   return (
     <div className="flex flex-col gap-2">
       <div className="min-h-[3.5rem] rounded-xl bg-black/30 px-2" data-testid="rune-field">
-        {runes.length === 0 ? <p className="py-4 text-sm opacity-50">{t('No runes yet. Open a category and tap a rune to add it.')}</p> : <RuneChain runes={runes} size={44} selected={selected} onPick={(i) => setSelected(selected === i ? null : i)} testId="runes" balance={circleBalance(runes)} />}
+        {runes.length === 0 ? <p className="py-4 text-sm opacity-50">{t('No runes yet. Open a category and tap a rune to add it.')}</p> : <RuneChain runes={runes} size={narrow ? 32 : 44} selected={selected} onPick={(i) => setSelected(selected === i ? null : i)} testId="runes" balance={circleBalance(runes)} />}
       </div>
       <BalanceMeter row={runes} />
       <div className="flex flex-wrap items-center gap-2">
@@ -193,6 +211,7 @@ export function RuneEditor({ runes, onChange }) {
 export function BalanceMeter({ row, compact = false }) {
   const t = useT();
   const b = circleBalance(row);
+  const hidden = useValuesHidden();
   if (!b.ok) {
     return (
       <p className={`${compact ? 'text-xs' : 'text-sm'} font-medium text-red-400`} data-testid="balance-meter" data-ok="false">
@@ -200,6 +219,7 @@ export function BalanceMeter({ row, compact = false }) {
       </p>
     );
   }
+  if (hidden) return null;
   const tone = b.imbalance === 0 ? 'text-emerald-300' : b.imbalance >= BACKLASH_FROM ? 'text-red-400' : 'text-amber-200';
   return (
     <p className={`${compact ? 'text-xs' : 'text-sm'} tabular-nums`} data-testid="balance-meter" data-ok="true" data-imbalance={b.imbalance}>
@@ -214,6 +234,7 @@ export function BalanceMeter({ row, compact = false }) {
 export function SpellBalance({ rows, testId = 'spell-balance' }) {
   const t = useT();
   const b = spellBalance(rows);
+  const hidden = useValuesHidden();
   if (!b.ok) {
     const i = b.circles.findIndex((c) => !c.ok);
     return (
@@ -222,6 +243,7 @@ export function SpellBalance({ rows, testId = 'spell-balance' }) {
       </p>
     );
   }
+  if (hidden) return null;
   const n = b.imbalance;
   return (
     <div className="text-sm" data-testid={testId} data-ok="true" data-imbalance={n}>

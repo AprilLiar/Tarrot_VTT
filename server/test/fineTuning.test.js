@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { circleBalance, spellBalance, castImbalance, backlashDamage, extraOxidization, runeKind } from '../../shared/fineTuning.js';
 import { RUNE_CATEGORIES } from '../../shared/runes.js';
+import { redactMessage } from '../../shared/locks.js';
 import { createDb, initSchema } from '../db.js';
 import { clearPreBalanceSpells, getSheet } from '../sheet.js';
 
@@ -94,5 +95,42 @@ describe('clearing the spells made before Fine Tuning balance', () => {
     await db.execute({ sql: 'UPDATE characters SET sheet = ? WHERE id = ?', args: [JSON.stringify({ ...sheet, spellDrafts: [{ id: 'n', name: 'New' }] }), id] });
     expect(await clearPreBalanceSpells(db)).toBe(0);
     expect((await getSheet(db, id)).spellDrafts).toHaveLength(1);
+  });
+});
+
+describe('hiding from the players (shared/locks.js redactMessage)', () => {
+  const card = {
+    type: 'effects',
+    secret: ['spells'],
+    secretTitle: { key: '{name} attacks.', params: { name: 'Mira' } },
+    title: { key: '{name} attacks with {weapon}', params: { name: 'Mira', weapon: 'Fire Lance' } },
+    text: 'Mira attacks with Fire Lance',
+    blocks: [
+      { name: 'Ogre', rows: [{ keep: true, key: '{total} vs {defence} {value}: {result}.', params: {} }, { key: '{n} damage.', params: { n: 5 } }] },
+      { name: 'Mira', rows: [{ secret: 'imbalance', plain: { key: '{spell} rolls against {dc}.', params: { dc: 12 } }, key: 'Imbalance {n}: {spell} rolls against {dc}.', params: { n: 4, dc: 12 } }, { secret: 'imbalance', key: 'Imbalance {n}: +{add} of it.', params: { n: 4 } }] },
+    ],
+  };
+  it('leaves a message alone when nothing it is about is hidden', () => {
+    expect(redactMessage(card, [])).toBe(card);
+    expect(redactMessage(card, ['hide:stances'])).toBe(card);
+  });
+  it('keeps only the hit rows and the plain title when Spell details are hidden', () => {
+    const out = redactMessage(card, ['hide:spells']);
+    expect(out.redacted).toBe(true);
+    expect(out.title).toEqual(card.secretTitle);
+    expect(out.text).toBe('');
+    expect(out.blocks[0].rows).toHaveLength(1);
+    expect(out.blocks[0].redacted).toBe(true);
+    expect(out.blocks[1].rows).toEqual([]);
+  });
+  it('drops the Imbalance from the rows (keeping the plain total) when the Fine Tuning values are hidden', () => {
+    const out = redactMessage(card, ['fine_tuning_values']);
+    expect(out.redacted).toBeUndefined();
+    expect(out.blocks[1].rows).toEqual([{ key: '{spell} rolls against {dc}.', params: { dc: 12 } }]);
+  });
+  it('a roll keeps its total and what it rolled against; a spell\'s name there is dropped', () => {
+    const roll = { type: 'roll', secret: ['spells'], roll: { title: 'Magic Roll', total: 17, natural: 12, dice: [12, 4], flags: [], terms: [{ label: 'Magic', value: 5 }], against: { label: 'Stabilization', targets: [{ name: 'Fire Lance', value: 14 }], secretNames: true } } };
+    const out = redactMessage(roll, ['hide:spells']);
+    expect(out.roll).toMatchObject({ title: '', total: 17, terms: [], dice: [12], against: { label: 'Stabilization', targets: [{ name: '', value: 14 }] } });
   });
 });

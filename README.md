@@ -1477,7 +1477,8 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
   additional runes (symbols only, not the physical stones). In the editor the player opens a category (one at a time,
   all closed at first) and sees its runes with their names; **tapping a rune appends it to the end of the chain**. The
   same rune can be used any number of times. The chain holds **at most 99** runes, runs **left to right on one line**
-  and scrolls sideways only when it is wider than the screen. **Backspace** removes the last rune, tapping a rune in the
+  and scrolls sideways only when it is wider than the screen (inside its box: the page never grows sideways; on a phone the
+  editor draws the runes smaller, 0.2.24). **Backspace** removes the last rune, tapping a rune in the
   chain selects it and **Remove selected** takes it out, **Clear** empties the chain after a confirmation; runes cannot
   be reordered. The chain is saved with the draft, shown (small) on the draft's card in the compendium, and **shown large
   in a panel under the description of a crafted spell**. A crafted spell **always follows the chain of its draft**
@@ -1784,6 +1785,24 @@ Stones, Spell Combinations, Spell Fine Tuning.
   drafts, spells, Tarot Cards and Manifestations, and a locked Zodiac's Stances), and a player's actions on locked
   things are refused with `locked`: attacks with a locked spell, Manifestation or Stance, crafting, changing stones,
   drafts or spells, selecting a Tarot Card. The GM is never held back. Changing a lock re-sends the players' sheets.
+- **Hides (0.2.24, decided):** besides the locks, the GM's general Arcane tab has four **hide** tiles (set in locking mode like the
+  locks, shown as Hidden or Shown): **Spell details on chat cards** (Magic tab), **Stance details on chat cards** (Stances tab),
+  **Manifestation details on chat cards** (Manifest tab) and **Fine Tuning values and Imbalance** (Magic tab). Like the locks they are
+  one setting for everyone and apply to **players only**; the GM sees everything.
+  - **Details on chat cards:** a hide leaves the **sheets unchanged** (the owner still sees and uses everything). On the chat, every
+    message about a hidden kind is sent to the players blurred (a blurred bar with a lock): a roll keeps only its total, its natural die
+    and what it rolled against (a spell's name there is dropped), with no title, terms or Advantage; a text line is blurred whole; an
+    effect card gets a plain title ("Mira attacks.", "Mira uses a Stance.", "Mira crafts a spell.") and keeps only the hit-or-miss row
+    of each target ("17 vs Physical Defence 14: hit."), the rest of each block blurred. What counts: an attack with a spell, a Stance or
+    a Manifestation (its roll, the Stance roll and line, the applied card, a spell's Stabilization roll), an action Stance's roll and
+    card, a spell's crafting rolls and card and its learning card. Enforced by the server: the players' copies never carry the details.
+    Turning a hide on or off sends the players' whole chat again.
+  - **Spell Fine Tuning** keeps its own separate lock (above), so the details of spells can be hidden on the chat while players still
+    see and use Fine Tuning.
+  - **Fine Tuning values and Imbalance:** the players see the runes but not the number under each rune, the value of a rune in the
+    picker, the Balance and Imbalance line of a Circle or the spell's Imbalance and its penalties; a row that does not read still says
+    why. The rules still use the values on the server. On the chat the Imbalance lines go: a player sees the final Stabilization number
+    ("Fire Lance rolls against 12.") and the total Blood Oxidization, without the Imbalance part (decided: totals shown, no breakdown).
 
 **Build order (four PRs, each playtestable):** (1) General tab and the footer attack flow (weapon toggle,
 Unarmed Attack, Enhancements, range check, Stance-less attack from the footer, replaces the sheet's
@@ -2008,8 +2027,12 @@ Battle (Phase 5a):
   `already_in_combat`, `stale`.
 - Locks: `lock:list` returns `{ locks: [key] }` (anyone); GM only: `lock:toggle` `{ key }` flips one and everyone gets
   `locks:changed` `{ locks }`; the players' sheets are sent again. Keys: `tab:magic`, `tab:stances`, `tab:manifest`,
-  `stones`, `combinations`, `fine_tuning`, `tarot`, `manifestations`, `stances:<sign>`. Stored in the table
-  `arcane_locks`. Error code `locked`.
+  `stones`, `combinations`, `fine_tuning`, `tarot`, `manifestations`, `stances:<sign>`, and the hides `hide:spells`, `hide:stances`,
+  `hide:manifestations`, `fine_tuning_values`. Stored in the table `arcane_locks`. Error code `locked`. Changing a lock also sends
+  the players `chat:replaced` `{ messages }` (their whole chat, blurred as the hides now say). A chat message about a hideable kind
+  carries `secret: ['spells' | 'stances' | 'manifestations']` (an effect card also `secretTitle`); a row may carry `keep: true` (the
+  hit-or-miss row) or `secret: 'imbalance'` (with an optional `plain` row in its place). The players' copy says `redacted: true`, and
+  a block whose rows were cut says `redacted: true` too (`shared/locks.js` `redactMessage`).
 - Manifest (GM only unless noted; `characterId` is the character): `tarot:add` `{ card }`, `tarot:update` `{ id, card }`,
   `tarot:remove` `{ id }`, `tarot:select` `{ id }` (the owner may too, unless the Tarot is locked: selects the card, unselects it if it is the
   selected one, and does nothing while another card is selected), `tarot:peek` `{ characterId }` (anyone with an identity; replies

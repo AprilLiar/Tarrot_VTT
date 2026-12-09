@@ -192,7 +192,7 @@ function Editor({ s, work, setWork }) {
   const selStone = scheme.stones.find((x) => x.id === sel);
 
   return (
-    <div className="grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
       <div className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1">
       <div className="flex gap-2">
         <label className={`${label} flex-1`}>
@@ -375,7 +375,7 @@ function Drafts({ s, setWork, goEditor, goSpells }) {
   }
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
       <input className={`${input} col-span-full`} type="search" data-testid="draft-search" aria-label={t('Search')} placeholder={t('Search names and descriptions')} value={query} onChange={(e) => setQuery(e.target.value)} />
       <div className="col-span-full flex flex-wrap gap-2" aria-label={t('Stones used')}>
         {STONES.map((x) => (
@@ -499,7 +499,7 @@ function Spells({ s, draft, setDraft, learnedTab }) {
   const coverage = totalCoverage(s.sheet.spells);
   const mine = (sp) => sp.authorId === s.characterId || sp.authorSelf === true;
   return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {learnedTab && (
         <p className="col-span-full text-sm" data-testid="coverage-total" data-coverage={coverage}>
           {t('Spell tattoos cover {n}% of the body (at most 100%).', { n: coverage })}

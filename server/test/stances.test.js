@@ -259,6 +259,35 @@ describe('an action Stance (used on its own)', () => {
     await g.call('stance:save', { id: 'base:leo', stance: { learned: [] } });
     expect(await p.call('stance:act', { characterId: id, stanceId: 'base:leo' })).toMatchObject({ ok: false, code: 'forbidden' });
   });
+
+  it('with Stance details hidden the players get blurred chat cards and the GM the whole ones; turning it off sends the chat again', async () => {
+    const { g, p, id, foeToken } = await scene();
+    const band = { selfStatuses: [{ key: 'hidden', stacks: 1 }], unique: [{ name: 'Glare', text: 'Everyone looks.' }] };
+    await g.call('stance:save', { id: 'base:leo', stance: { name: 'Roar', kind: 'action', learned: [id], table: sameEverywhere(band) } });
+    await p.call('battle:target', { characterId: id, tokenId: foeToken });
+    expect((await g.call('lock:toggle', { key: 'hide:stances' })).locks).toContain('hide:stances');
+    const seen = { gm: [], player: [] };
+    g.on('chat:message', (m) => seen.gm.push(m));
+    p.on('chat:message', (m) => seen.player.push(m));
+    expect((await p.call('stance:act', { characterId: id, stanceId: 'base:leo' })).ok).toBe(true);
+    await new Promise((r) => setTimeout(r, 50));
+    const roll = (list) => list.find((m) => m.type === 'roll');
+    const card = (list) => list.find((m) => m.type === 'effects');
+    expect(roll(seen.gm).roll.title).toBe('Stance roll');
+    expect(roll(seen.gm).redacted).toBeUndefined();
+    expect(roll(seen.player)).toMatchObject({ redacted: true, roll: { title: '', terms: [], total: roll(seen.gm).roll.total } });
+    expect(JSON.stringify(card(seen.gm))).toContain('Roar');
+    expect(card(seen.player).redacted).toBe(true);
+    expect(JSON.stringify(card(seen.player))).not.toContain('Roar');
+    expect(JSON.stringify(card(seen.player))).not.toContain('Glare');
+    // The history a player loads is blurred too, the GM's is not.
+    expect(JSON.stringify((await p.call('chat:get')).messages)).not.toContain('Roar');
+    expect(JSON.stringify((await g.call('chat:get')).messages)).toContain('Roar');
+    // Turning the hide off sends the players their chat again, plain.
+    const replaced = new Promise((resolve) => p.once('chat:replaced', resolve));
+    await g.call('lock:toggle', { key: 'hide:stances' });
+    expect(JSON.stringify((await replaced).messages)).toContain('Roar');
+  });
 });
 
 describe('band Effects, the next attack, and Applies Once', () => {

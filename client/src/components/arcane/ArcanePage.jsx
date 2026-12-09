@@ -153,10 +153,11 @@ function Arcane({ s, draft, setDraft, locking, setLocking }) {
           {s ? (
             <Magic s={s} draft={draft} setDraft={setDraft} work={work} setWork={setWork} />
           ) : (
-            <LockParts note={t('Open a character\'s Arcane tab to work with its Magic. Here you can lock its parts for the players.')} parts={[['stones', t('Spell Stones')], ['combinations', t('Spell Combinations')], ['fine_tuning', t('Spell Fine Tuning')]]} />
+            <LockParts note={t('Open a character\'s Arcane tab to work with its Magic. Here you can lock its parts for the players.')} parts={[['stones', t('Spell Stones')], ['combinations', t('Spell Combinations')], ['fine_tuning', t('Spell Fine Tuning')]]} hides={[['hide:spells', t('Spell details on chat cards')], ['fine_tuning_values', t('Fine Tuning values and Imbalance')]]} />
           )}
         </Lockable>
       )}
+      {tab === 'stances' && canLock && <LockParts hides={[['hide:stances', t('Stance details on chat cards')]]} />}
       {tab === 'stances' && (
         <Lockable id="tab:stances">
           <Stances s={s} draft={draft} setDraft={setDraft} />
@@ -164,7 +165,7 @@ function Arcane({ s, draft, setDraft, locking, setLocking }) {
       )}
       {tab === 'manifest' && (
         <Lockable id="tab:manifest">
-          {s ? <Manifest s={s} draft={draft} setDraft={setDraft} /> : <LockParts note={t('Open a character\'s Arcane tab to work with its Tarot Cards and Manifestations. Here you can lock them for the players.')} parts={[['tarot', t('Tarot Cards')], ['manifestations', t('Manifestations')]]} />}
+          {s ? <Manifest s={s} draft={draft} setDraft={setDraft} /> : <LockParts note={t('Open a character\'s Arcane tab to work with its Tarot Cards and Manifestations. Here you can lock them for the players.')} parts={[['tarot', t('Tarot Cards')], ['manifestations', t('Manifestations')]]} hides={[['hide:manifestations', t('Manifestation details on chat cards')]]} />}
         </Lockable>
       )}
       {s && !(gm === false && has(`tab:${tab}`)) && <AttackFooter s={s} draft={draft} setDraft={setDraft} />}
@@ -173,12 +174,18 @@ function Arcane({ s, draft, setDraft, locking, setLocking }) {
 }
 
 // Parts of a tab that need a character to show anything: only their locks can be set here.
-function LockParts({ note, parts }) {
+// `hides`: what the GM can hide from the players without locking it (chat card details, the Fine Tuning values); the sheets stay as they are.
+function LockParts({ note = null, parts = [], hides = [] }) {
+  const t = useT();
   return (
     <div className="flex flex-col gap-2" data-testid="lock-parts">
-      <p className={`${card} text-sm opacity-70`}>{note}</p>
+      {note && <p className={`${card} text-sm opacity-70`}>{note}</p>}
       {parts.map(([id, text]) => (
         <LockTile key={id} id={id} label={text} />
+      ))}
+      {hides.length > 0 && <p className="mt-1 text-xs opacity-70">{t('Hide from the players (in locking mode): what made a roll is blurred on the chat cards; only the roll, what it rolled against and hit or miss stay. Their sheets stay as they are.')}</p>}
+      {hides.map(([id, text]) => (
+        <LockTile key={id} id={id} label={text} hide />
       ))}
     </div>
   );

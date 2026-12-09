@@ -149,6 +149,8 @@ export function AppProvider({ children }) {
     };
     // A card was marked Reverted or Replaced.
     const onUpdated = (m) => setMessages((list) => list.map((x) => (x.id === m.id ? m : x)));
+    // The GM changed what is hidden: the chat comes again, blurred or plain.
+    const onReplaced = (r) => setMessages(r.messages);
     const onCleared = () => {
       setMessages([]);
       setUnread(0);
@@ -180,6 +182,7 @@ export function AppProvider({ children }) {
     socket.on('chat:message', onMessage);
     socket.on('chat:updated', onUpdated);
     socket.on('chat:cleared', onCleared);
+    socket.on('chat:replaced', onReplaced);
     socket.on('trade:offered', onOffered);
     socket.on('trade:resolved', onResolved);
     if (socket.connected) claim();
@@ -195,6 +198,7 @@ export function AppProvider({ children }) {
       socket.off('chat:message', onMessage);
       socket.off('chat:updated', onUpdated);
       socket.off('chat:cleared', onCleared);
+      socket.off('chat:replaced', onReplaced);
       socket.off('trade:offered', onOffered);
       socket.off('trade:resolved', onResolved);
     };

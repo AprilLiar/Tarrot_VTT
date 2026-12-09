@@ -52,8 +52,8 @@ import { registerAudioHandlers, AUDIO_ROOM } from './audioHandlers.js';
 // stage without hidden tokens), 'chat' (GMs and players), `char:<id>` (sockets
 // playing that PC). Sheets are visible to the GM and the PC's owner.
 
-const GM_ROOM = 'gm';
-const CHAT_ROOM = 'chat';
+export const GM_ROOM = 'gm';
+export const CHAT_ROOM = 'chat';
 const VIEW_ROOM = 'view';
 const charRoom = (id) => `char:${id}`;
 
@@ -109,7 +109,7 @@ export function registerHandlers(io, socket, db, shared) {
     const c = await roster.getCharacter(db, characterId);
     if (!c) return;
     const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Blood Oxidization') }, ...chatLine({ key: OX_LINES[now], params: { name: c.name } }) });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    shared.chat.send(message);
   }
   const emitSheet = async (characterId, sheet) => {
     // Board animations: what changed on the sheet since it was last sent (HP lost or healed, statuses gained or lost).
@@ -416,19 +416,19 @@ export function registerHandlers(io, socket, db, shared) {
       characterName: c.name,
       roll,
     });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    shared.chat.send(message);
     return { message };
   });
 
   on('chat:get', { needsIdentity: true }, () => {
     requireChatSeat();
-    return { messages: chat.history() };
+    return { messages: isGm() ? chat.history() : chat.history().map(chat.forPlayers) };
   });
 
   on('chat:send', { needsIdentity: true }, async ({ text }) => {
     requireChatSeat();
     const message = chat.add({ type: 'text', author: await authorName(), text: cleanChatText(text) });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    shared.chat.send(message);
   });
 
   // A picture or a GIF in the chat, with an optional line of text.
@@ -437,7 +437,7 @@ export function registerHandlers(io, socket, db, shared) {
     const caption = typeof text === 'string' && text.trim() ? cleanChatText(text) : '';
     const imageId = await storeChatImage(db, data);
     const message = chat.add({ type: 'picture', author: await authorName(), imageId, text: caption });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    shared.chat.send(message);
   });
 
   // The Dice Tray: the dice and modifier chosen, rolled on the server and posted.
@@ -447,7 +447,7 @@ export function registerHandlers(io, socket, db, shared) {
     const rolled = tray.dice.map((sides) => ({ sides, value: randomInt(1, sides + 1) }));
     const total = rolled.reduce((sum, d) => sum + d.value, 0) + tray.modifier;
     const message = chat.add({ type: 'dice', author: await authorName(), dice: rolled, modifier: tray.modifier, total });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    shared.chat.send(message);
   });
 
   on('chat:clear', { gmOnly: true }, () => {
@@ -540,7 +540,7 @@ export function registerHandlers(io, socket, db, shared) {
       author: { role: 'gm', name: T('Blood Oxidization') },
       ...chatLine({ key: T('{name} lets blood: {hp} HP for 1 Blood Oxidization ({ox} left).'), params: { name: c.name, hp: BLEED_HP, ox: oxOf(sheet) } }),
     });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    shared.chat.send(message);
     return { sheet };
   });
 
@@ -563,7 +563,7 @@ export function registerHandlers(io, socket, db, shared) {
     await emitSheet(c.id, sheet);
     if (closed) {
       const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Healing') }, ...chatLine({ key: T('{name}: the wound {wound} is healed.'), params: { name: c.name, wound: { t: closed.name, c: 'status' } } }) });
-      io.to(CHAT_ROOM).emit('chat:message', message);
+      shared.chat.send(message);
     }
     return { sheet };
   });
@@ -589,7 +589,7 @@ export function registerHandlers(io, socket, db, shared) {
         ? T('{name} takes a Long Rest: {n} Rest Points spent for {n} HP, and 1 Rest Point back at the end ({rp} left).')
         : T('{name} takes a Short Rest: {n} Rest Points spent for {n} HP ({rp} left).');
     const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Rest') }, ...chatLine({ key, params: { name: c.name, n: spend, rp: done.rp } }) });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    shared.chat.send(message);
     return { sheet };
   });
 
@@ -653,7 +653,7 @@ export function registerHandlers(io, socket, db, shared) {
             : { key: T('{name} reached {gate} on {counter}.'), params: { name: c.name, gate: gate.name, counter: before.name } },
         ),
       });
-      io.to(CHAT_ROOM).emit('chat:message', message);
+      shared.chat.send(message);
     }
   });
 
@@ -727,7 +727,7 @@ export function registerHandlers(io, socket, db, shared) {
 
   registerSpellHandlers({ io, db, on, requireControl, emitSheet, effects, authorName, shared, isGm, rooms: { GM_ROOM, CHAT_ROOM } });
   registerManifestHandlers({ io, db, on, requireControl, emitSheet, isGm, identity });
-  registerLockHandlers({ io, db, on, emitSheet });
+  registerLockHandlers({ io, db, on, emitSheet, shared, rooms: { GM_ROOM, CHAT_ROOM } });
   registerEventsHandlers({ io, db, on, isGm, isPlayer, identity, authorName });
   registerRelationshipHandlers({ io, db, on, isGm, requireControl, rooms: { GM_ROOM, charRoom } });
 

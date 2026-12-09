@@ -6,9 +6,11 @@ import path from 'node:path';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Server } from 'socket.io';
-import { registerHandlers } from './handlers.js';
+import { registerHandlers, GM_ROOM, CHAT_ROOM } from './handlers.js';
 import { listPcs } from './roster.js';
 import { createChat } from './chat.js';
+import { listLocks } from './locks.js';
+import { redactMessage } from '../shared/locks.js';
 import { getImage } from './images.js';
 import { createPlayer } from './audio.js';
 import { createSceneMusic } from './sceneMusic.js';
@@ -77,6 +79,18 @@ export function createServer({ db, fetchTitle } = {}) {
   const shared = {
     chat: createChat({ onDrop: (gone) => deleteChatImages(db, gone.filter((m) => m.imageId).map((m) => m.imageId)).catch(() => {}) }), offers: new Map(), audio: createPlayer(), fetchTitle, targets: new Map(), areaPicks: new Map(), attacks: new Map() };
   shared.sceneMusic = createSceneMusic({ db, player: shared.audio, broadcast: () => io.to(AUDIO_ROOM).emit('audio:state', shared.audio.snapshot()) });
+  // Chat messages go to the GM whole and to the players with what the GM hides blurred (shared/locks.js redactMessage).
+  shared.locks = [];
+  listLocks(db)
+    .then((l) => (shared.locks = l))
+    .catch(() => {});
+  shared.chat.forPlayers = (m) => redactMessage(m, shared.locks);
+  shared.chat.send = (message, event = 'chat:message') => {
+    const players = shared.chat.forPlayers(message);
+    if (players === message) return io.to(CHAT_ROOM).emit(event, message);
+    io.to(GM_ROOM).emit(event, message);
+    io.to(CHAT_ROOM).except(GM_ROOM).emit(event, players);
+  };
   io.on('connection', (socket) => registerHandlers(io, socket, db, shared));
 
   return { app, httpServer, io, shared };

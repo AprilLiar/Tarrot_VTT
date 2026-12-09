@@ -15,7 +15,8 @@ export function createEffects({ io, db, shared, emitSheet, chatRoom }) {
   const store = (shared.effects ??= new Map());
 
   // `blocks`: [{ name, rows: [{ key, params }], hidden? }]; hidden ones are not shown (they would give a hidden token away).
-  function post({ kind, title = null, blocks, journal, entry = null, clean = null }) {
+  // `secret`: the kinds it is about (Spells, Stances, Manifestations) that the GM can hide from the players, with `secretTitle` shown then.
+  function post({ kind, title = null, blocks, journal, entry = null, clean = null, secret = null, secretTitle = null }) {
     const visible = blocks.filter((b) => !b.hidden && b.rows.length);
     if (!visible.length) return null;
     const reversible = !!journal && !journal.empty();
@@ -30,12 +31,13 @@ export function createEffects({ io, db, shared, emitSheet, chatRoom }) {
       status: 'applied',
       reversible,
       editable: reversible && kind === 'attack' && !!entry,
+      ...(secret?.length ? { secret, secretTitle } : {}),
     });
     if (reversible) {
       store.set(message.id, { kind, journal: journal.toJSON(), entry: entry ? structuredClone(entry) : null, clean });
       while (store.size > MAX_STORED) store.delete(store.keys().next().value);
     }
-    io.to(chatRoom).emit('chat:message', message);
+    shared.chat.send(message);
     return message;
   }
 
@@ -57,7 +59,7 @@ export function createEffects({ io, db, shared, emitSheet, chatRoom }) {
       emitSheet(Number(id), sheet);
     }
     const updated = shared.chat.update(messageId, { status, reversedAt: Date.now() });
-    io.to(chatRoom).emit('chat:updated', updated);
+    shared.chat.send(updated, 'chat:updated');
     return fx;
   }
 

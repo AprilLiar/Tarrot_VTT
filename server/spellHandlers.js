@@ -84,13 +84,15 @@ export function registerSpellHandlers(ctx) {
     for (let circle = 1; circle <= spell.circles; circle++) {
       const roll = buildRoll(sheet, { kind: 'mastery', key: 'magic' });
       roll.title = spell.circles > 1 ? CIRCLE_TITLES[circle] : T('Spell crafting (Magic Roll)');
-      const card = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll });
-      io.to(CHAT_ROOM).emit('chat:message', card);
+      const card = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, secret: ['spells'] });
+      shared.chat.send(card);
     }
     effects.post({
       kind: 'craft',
       blocks: [{ name: c.name, rows: [{ key: '{label} {spell}.', params: { label: { t: 'Crafts', c: 'spell' }, spell: { v: spell.name, c: 'spell' } } }] }],
       journal,
+      secret: ['spells'],
+      secretTitle: { key: '{name} crafts a spell.', params: { name: c.name } },
     });
     return { spell };
   });
@@ -150,6 +152,8 @@ export function registerSpellHandlers(ctx) {
       kind: 'craft',
       blocks: [{ name: c.name, rows: [{ key: '{label} {spell}: a tattoo covering {n}% of the body.', params: { label: { t: 'Learns', c: 'spell' }, spell: { v: learned.name, c: 'spell' }, n: learned.coverage } }] }],
       journal,
+      secret: ['spells'],
+      secretTitle: { key: '{name} learns a spell.', params: { name: c.name } },
     });
     return { sheet };
   });

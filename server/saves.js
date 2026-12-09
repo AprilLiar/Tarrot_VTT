@@ -127,7 +127,7 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
   const postRoll = (req, r, author) => {
     if (req.hidden) return;
     const message = shared.chat.add({ type: 'roll', author, characterId: req.characterId, characterName: req.name, roll: { ...r, title: r.title } });
-    io.to(CHAT_ROOM).emit('chat:message', message);
+    shared.chat.send(message);
   };
 
   return {
