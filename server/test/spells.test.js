@@ -475,6 +475,19 @@ describe('finished spells', () => {
     expect(texts().some((t) => /Physical Save against DC 20/.test(t))).toBe(true);
   });
 
+  it("the backlash goes through the caster's resistance to its element", async () => {
+    const { g, p, id } = await fight();
+    await g.call('sheet:set', { characterId: id, path: 'hp.max', value: 30 });
+    await g.call('sheet:set', { characterId: id, path: 'hp.current', value: 30 });
+    await g.call('sheet:set', { characterId: id, path: 'resistances.fire', value: { half: true } });
+    const spell = (await grant(g, id, { stabilization: 0, runes: [['stone_aries', 'fire', 'fire', 'fire', 'fire']] })).sheet.spells[0]; // Imbalance 10: 5 Fire
+    const seen = seenPending(g);
+    await p.call('attack:roll', { characterId: id, weapon: { kind: 'spell', spellId: spell.id }, enhancements: [] });
+    await apply(g, await seen);
+    expect((await sheetOf(g, id)).hp.current).toBe(27); // 5 halved, rounded: 3
+    expect(texts().some((t) => /After resistances: Half: 3/.test(t))).toBe(true);
+  });
+
   it('a Learned Spell with Imbalance adds 1 Blood Oxidization per 4 of it; a balanced one costs nothing more', async () => {
     const { g, p, id } = await fight();
     await g.call('sheet:set', { characterId: id, path: 'stats.strength', value: 7 });

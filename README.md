@@ -1503,7 +1503,7 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
       counting as a **Heavy Hit** (so it asks for a Save against a wound like any Heavy Hit). Its damage type is the Element rune used
       most in the spell (the first written on a tie): Fire to Fire, Water to Cold, Earth to Bludgeoning, Air to Sound, Energy to Lightning,
       Light to Psychic, Metal to Slashing, Wood to Piercing, Life to Poison, Darkness to Soul, Death to Decay; Bludgeoning when the spell
-      has no Element rune. It is not reduced by resistances.
+      has no Element rune. The caster's **resistances** to that type apply, as to any damage (0.2.20; the card shows the steps).
   - **Cannot be crafted:** a row that does not read (a [ without its ], an operator with nothing on a side, Then or Else without an If,
     Recognition with nothing before it, an empty part between Separations, a Separation inside brackets) or a row that **names no Spell
     Stone** (every Circle must mention the Stone that recorded the effect it tunes; an empty row has none). The draft is still saved; the

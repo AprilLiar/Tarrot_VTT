@@ -351,10 +351,13 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     const part = HANDS[Math.floor(bodyDice.rng() * HANDS.length) % HANDS.length];
     let lost = 0;
     let hp = null;
+    let res = null;
     const sheet = await journal.update(db, pending.characterId, (s) => {
       const next = structuredClone(s);
       const before = next.hp.current;
-      const out = takeDamage(hpOf(next), l.damage, 0);
+      // The caster's resistances to the spell's element apply, as to any damage of that type.
+      res = applyResistance(effectiveResistances(next)[l.kind], l.damage);
+      const out = takeDamage(hpOf(next), res.damage, res.heal);
       next.hp.current = out.current;
       next.hp.temp = out.temp;
       lost = Math.max(0, before - next.hp.current);
@@ -364,6 +367,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     });
     emitSheet(pending.characterId, sheet);
     own.rows.push({ key: '{spell} lashes back: {n} {kind} damage to the {part}.', params: { spell: kw(l.spell, 'spell'), n: num(l.damage, 'damage'), kind: kw(capitalise(l.kind), 'damage'), part: { t: PART_LABELS[part] } } });
+    if (res.steps.length) own.rows.push({ key: 'After resistances: {steps}.', params: { steps: { ...joinMsgs(res.steps), c: 'resist' } } });
     own.rows.push({ key: '{label} {from} to {to}.', params: { label: { t: 'HP', c: 'hp' }, from: num(hp.before, 'hp'), to: num(hp.after, 'hp') } });
     if (lost > 0) {
       const out = await saves.beginWound(journal, { characterId: pending.characterId, name: attackerName, part, kind: l.kind, damage: lost, result: { severity: 'heavy', critical: false, hit: true }, source: l.spell });
