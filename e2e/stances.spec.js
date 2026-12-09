@@ -144,9 +144,20 @@ test('an action Stance: the GM makes it one in the editor, and a player who lear
   await gm.getByTestId('stance-step-knows').click();
   await gm.getByTestId('stance-learned-check').and(gm.locator(`[data-name="${name}"]`)).check();
   await gm.getByTestId('stance-step-bands').click();
-  await expect(gm.getByTestId('band-edit').getByText('Statuses on the user')).toBeVisible(); // an action's fields
-  await expect(gm.getByTestId('band-edit').getByText('Roll bonus')).toHaveCount(0);
-  await gm.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  // Every field stays: the attack numbers wait for the next attack this turn.
+  await expect(gm.getByTestId('band-edit').getByText('For the next attack this turn')).toBeVisible();
+  await expect(gm.getByTestId('band-edit').getByText('Statuses on the user')).toBeVisible();
+  // An Effect made right in the band with the full Effect editor, lasting for one attack against the user.
+  await gm.getByTestId('band-effect-new').click();
+  await gm.getByTestId('effect-name').fill('Guard');
+  await gm.getByTestId('effect-once').check();
+  await gm.getByRole('dialog', { name: 'New Effect' }).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(gm.getByRole('dialog', { name: 'Edit Stance' })).toBeVisible(); // the Stance editor stays open
+  await expect(gm.getByTestId('band-effect-item')).toContainText('Applies Once');
+  await gm.getByTestId('band-effect-to').click(); // on the user
+  await expect(gm.getByTestId('band-effect-to')).toHaveText('On the user');
+  await gm.getByRole('dialog', { name: 'Edit Stance' }).getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(gm.getByTestId('band-effect').first()).toContainText('Guard (on the user)');
   await expect(gm.getByTestId('stance-kind')).toHaveAttribute('data-kind', 'action');
 
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

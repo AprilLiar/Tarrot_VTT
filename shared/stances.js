@@ -1,4 +1,5 @@
 import { normalizeStatuses, normalizeDice, normalizeUnique, normalizeCost, normalizeEffectRefs } from './arcane.js';
+import { normalizeDefinition } from './effects.js';
 import { SIGNS, stoneInfo } from './spells.js';
 import * as D from './rules-data.js';
 
@@ -43,8 +44,20 @@ const clampInt = (v, min, max, fallback) => (isInt(v) ? Math.min(max, Math.max(m
 const text = (v, max, fallback = '') => (typeof v === 'string' ? v.slice(0, max) : fallback);
 
 // The effect of one band: a roll bonus, Advantage levels, Range, extra Damage, statuses, Dice Roll Bonuses and Unique Effects.
-// `statuses` go on the targets (an attack: the targets hit); `selfStatuses` on the user (action Stances).
-export const blankEffect = () => ({ bonus: 0, advantage: 0, range: 0, damage: 0, statuses: [], selfStatuses: [], dice: [], unique: [], effects: [] });
+// `statuses` go on the targets (an attack: the targets hit); `selfStatuses` on the user (action Stances). `effects` are Effects of the
+// library put on (by reference); `inline` are Effects made in the band itself with the full Effect editor: [{ id, to, def }].
+// On an action Stance the attack numbers (bonus, advantage, range, damage, dice) carry over to the user's next attack this turn.
+export const blankEffect = () => ({ bonus: 0, advantage: 0, range: 0, damage: 0, statuses: [], selfStatuses: [], dice: [], unique: [], effects: [], inline: [] });
+export const MAX_INLINE = 10;
+let inlineSeq = 0;
+export function normalizeInline(raw) {
+  return (Array.isArray(raw) ? raw : []).slice(0, MAX_INLINE).map((r) => {
+    const id = typeof r?.id === 'string' && r.id ? r.id.slice(0, 60) : `inline-${Date.now().toString(36)}-${(inlineSeq++).toString(36)}`;
+    return { id, to: r?.to === 'self' ? 'self' : 'target', def: { ...normalizeDefinition(r?.def, id), id } };
+  });
+}
+// The attack numbers of a band, when there are any (what an action Stance carries over to the next attack).
+export const attackPart = (e) => (e && (e.bonus || e.advantage || e.range || e.damage || e.dice?.length) ? { bonus: e.bonus, advantage: e.advantage, range: e.range, damage: e.damage, dice: e.dice } : null);
 
 export function normalizeBandEffect(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -58,6 +71,7 @@ export function normalizeBandEffect(raw) {
     dice: normalizeDice(r.dice),
     unique: normalizeUnique(r.unique),
     effects: normalizeEffectRefs(r.effects),
+    inline: normalizeInline(r.inline),
   };
 }
 
@@ -129,4 +143,12 @@ export function stanceTermKeys() {
   const keys = ['Stance roll', ...Object.values(SIGN_VIBES)];
   for (const b of BANDS) keys.push(b.label);
   return keys;
+}
+
+// What an action Stance leaves for the user's next attack this turn: { name, effect: { bonus, advantage, range, damage, dice } } or null.
+export function normalizeNextAttack(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const e = normalizeBandEffect(raw.effect);
+  const part = attackPart(e);
+  return part ? { name: text(raw.name, D.NAME_MAX, 'Stance') || 'Stance', effect: { ...part, dice: e.dice } } : null;
 }

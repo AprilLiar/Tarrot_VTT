@@ -81,5 +81,6 @@ export function effectSummary(e, t) {
   const tail = [t(DURATION_LABELS[e.duration])];
   const uses = e.uses && typeof e.uses === 'object' ? e.uses.max : e.uses;
   if (uses) tail.push(t('{n} uses', { n: e.uses?.current != null ? e.uses.current : uses }));
+  if (e.once) tail.push(t('Applies Once'));
   return [...parts, ...tail].join('; ');
 }

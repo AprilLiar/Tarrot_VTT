@@ -5,7 +5,7 @@ import * as attack from './attack.js';
 import * as library from './effectRuntime.js';
 import * as roster from './roster.js';
 import * as D from '../shared/rules-data.js';
-import { visibleStances, resolveBand, BANDS } from '../shared/stances.js';
+import { visibleStances, resolveBand, BANDS, attackPart } from '../shared/stances.js';
 import { listLocks, lockedError } from './locks.js';
 import { stancesLocked } from '../shared/locks.js';
 import { buildRoll } from './rolls.js';
@@ -65,7 +65,7 @@ export function registerStanceHandlers(ctx) {
 
     // Targets are needed only when some band puts something on them.
     const rows = stance.table.filter((r) => !r.same).map((r) => r.effect);
-    const needsTargets = rows.some((e) => e.statuses.length || e.effects.some((x) => x.to !== 'self'));
+    const needsTargets = rows.some((e) => e.statuses.length || e.effects.some((x) => x.to !== 'self') || e.inline.some((x) => x.to !== 'self'));
     const targets = [];
     if (needsTargets) {
       for (const id of await battle.effectiveTargets(db, shared, c.id)) {
@@ -131,8 +131,25 @@ export function registerStanceHandlers(ctx) {
       }
       for (const tk of targets) {
         if (tk.ownerKind !== 'character') continue;
-        blockOf(tk).rows.push(...(await library.giveEffect(db, journal, tk.ownerId, def, stance.name, emitSheet)).rows);
+        blockOf(tk).rows.push(...(await library.giveEffect(db, journal, tk.ownerId, def, stance.name, emitSheet, c.id)).rows);
       }
+    }
+    // Effects made in the band itself (the full Effect editor), each on the user or the targets.
+    for (const g of band.inline) {
+      if (g.to === 'self') {
+        own.rows.push(...(await library.giveEffect(db, journal, c.id, g.def, stance.name, emitSheet)).rows);
+        continue;
+      }
+      for (const tk of targets) {
+        if (tk.ownerKind !== 'character') continue;
+        blockOf(tk).rows.push(...(await library.giveEffect(db, journal, tk.ownerId, g.def, stance.name, emitSheet, c.id)).rows);
+      }
+    }
+    // The band's attack numbers wait for the user's next attack this turn.
+    const carry = attackPart(band);
+    if (carry) {
+      emitSheet(c.id, await journal.update(db, c.id, (s) => sheets.normalizeSheet({ ...s, nextAttack: { name: stance.name, effect: carry } })));
+      own.rows.push({ key: 'Kept for the next attack this turn: {list}.', params: { list: { v: [carry.bonus && `Roll ${carry.bonus > 0 ? '+' : ''}${carry.bonus}`, carry.advantage && `Advantage ${carry.advantage}`, carry.range && `Range ${carry.range > 0 ? '+' : ''}${carry.range}`, carry.damage && `Damage ${carry.damage > 0 ? '+' : ''}${carry.damage}`, ...(carry.dice ?? []).map((d) => `${d.sign < 0 ? '-' : '+'}d${d.sides}`)].filter(Boolean).join(', '), c: 'effect' } } });
     }
     const rolls = [];
     const put = async (apply, who, block) => {

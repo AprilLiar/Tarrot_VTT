@@ -239,7 +239,7 @@ describe('an action Stance (used on its own)', () => {
 
   it('pays its Cost, rolls, and puts the band on the user and the targets; it cannot join an attack', async () => {
     const { g, p, id, foe, foeToken } = await scene();
-    const band = { statuses: [{ key: 'burning', stacks: 1 }], selfStatuses: [{ key: 'hidden', stacks: 1 }], unique: [{ name: 'Glare', text: 'Everyone looks.' }] };
+    const band = { statuses: [{ key: 'burning', stacks: 1, dc: 99 }], selfStatuses: [{ key: 'hidden', stacks: 1 }], unique: [{ name: 'Glare', text: 'Everyone looks.' }] };
     await g.call('stance:save', { id: 'base:leo', stance: { name: 'Roar', kind: 'action', learned: [id], cost: { ap: 1 }, table: sameEverywhere(band) } });
     expect((await g.call('stance:list')).stances.find((s) => s.id === 'base:leo').kind).toBe('action');
     // A band that puts something on the targets needs a target first.
@@ -258,5 +258,76 @@ describe('an action Stance (used on its own)', () => {
     expect(await p.call('stance:act', { characterId: id, stanceId: 'base:aries' })).toMatchObject({ ok: false, code: 'bad_value' });
     await g.call('stance:save', { id: 'base:leo', stance: { learned: [] } });
     expect(await p.call('stance:act', { characterId: id, stanceId: 'base:leo' })).toMatchObject({ ok: false, code: 'forbidden' });
+  });
+});
+
+describe('band Effects, the next attack, and Applies Once', () => {
+  async function arena() {
+    const g = await gm();
+    const id = (await g.call('character:create', { name: 'Mira', type: 'pc' })).id;
+    const p = await player(id);
+    const sc = (await g.call('scene:create', { name: 'Arena', data: png() })).id;
+    await g.call('scene:set_battle_image', { id: sc, data: png(), aspect: 2 });
+    await g.call('scene:set_grid', { id: sc, cell: 0.1, ox: 0, oy: 0 });
+    await g.call('scene:activate', { id: sc });
+    await g.call('battle:mode', { mode: 'battle' });
+    const add = async (cid) => {
+      await g.call('picture:add', { characterId: cid, data: png() });
+      return (await g.call('battle:add', { characterId: cid })).id;
+    };
+    const miraToken = await add(id);
+    const ogre = (await g.call('character:create', { name: 'Ogre', type: 'npc' })).id;
+    const ogreToken = await add(ogre);
+    const bat = (await g.call('character:create', { name: 'Bat', type: 'npc' })).id;
+    await add(bat);
+    return { g, p, id, miraToken, ogre, ogreToken, bat };
+  }
+  const sheetOf = async (g, id) => (await g.call('sheet:get', { characterId: id })).sheet;
+  const hitWith = async (s, attacker, tokenId) => {
+    await s.call('battle:target', { characterId: attacker, tokenId, only: true });
+    return s.call('attack:roll', { characterId: attacker, weapon: { kind: 'unarmed' }, enhancements: [] });
+  };
+
+  it('an Applies Once Effect on the user ends after the next attack against them', async () => {
+    const { g, p, id, miraToken, ogre } = await arena();
+    const guard = { name: 'Guard', once: true, parts: [{ type: 'defence', physical: 3 }] };
+    await g.call('stance:save', { id: 'base:leo', stance: { kind: 'action', learned: [id], table: sameEverywhere({ inline: [{ to: 'self', def: guard }] }) } });
+    expect((await p.call('stance:act', { characterId: id, stanceId: 'base:leo' })).ok).toBe(true);
+    expect((await sheetOf(g, id)).effects.find((e) => e.name === 'Guard')).toMatchObject({ once: { by: null } });
+    expect((await hitWith(g, ogre, miraToken)).ok).toBe(true);
+    expect((await sheetOf(g, id)).effects.some((e) => e.name === 'Guard')).toBe(false);
+  });
+
+  it("one put on a target by the user ends only after the user's next attack on it; the band's attack numbers wait for that attack", async () => {
+    const { g, p, id, ogre, ogreToken, bat } = await arena();
+    const mark = { name: 'Marked', once: true, parts: [{ type: 'defence', physical: -2 }] };
+    await g.call('stance:save', { id: 'base:leo', stance: { kind: 'action', name: 'Roar', learned: [id], table: sameEverywhere({ bonus: 2, inline: [{ to: 'target', def: mark }] }) } });
+    await p.call('battle:target', { characterId: id, tokenId: ogreToken, only: true });
+    expect((await p.call('stance:act', { characterId: id, stanceId: 'base:leo' })).ok).toBe(true);
+    expect((await sheetOf(g, ogre)).effects.find((e) => e.name === 'Marked')).toMatchObject({ once: { by: id } });
+    expect((await sheetOf(g, id)).nextAttack).toMatchObject({ name: 'Roar', effect: { bonus: 2 } });
+    // Somebody else's attack does not use it up.
+    await hitWith(g, bat, ogreToken);
+    expect((await sheetOf(g, ogre)).effects.some((e) => e.name === 'Marked')).toBe(true);
+    // The user's attack does, and takes the kept +2 with it.
+    const seen = new Promise((resolve) => g.once('attack:pending', resolve));
+    expect((await hitWith(p, id, ogreToken)).ok).toBe(true);
+    const pending = await seen;
+    expect(pending.roll.terms.some((t) => t.label === 'Roar' && t.value === 2)).toBe(true);
+    expect((await sheetOf(g, ogre)).effects.some((e) => e.name === 'Marked')).toBe(false);
+    expect((await sheetOf(g, id)).nextAttack).toBeNull();
+  });
+
+  it('an attack Stance puts the Effects made in its band on, like the library ones', async () => {
+    const { g, p, id, ogre, ogreToken } = await arena();
+    const daze = { name: 'Shaken', parts: [{ type: 'roll', scope: 'all', bonus: -1 }] };
+    await g.call('stance:save', { id: 'base:aries', stance: { learned: [id], table: sameEverywhere({ inline: [{ to: 'target', def: daze }] }) } });
+    const seen = new Promise((resolve) => g.once('attack:pending', resolve));
+    await p.call('battle:target', { characterId: id, tokenId: ogreToken, only: true });
+    expect((await p.call('attack:roll', { characterId: id, weapon: { kind: 'unarmed' }, enhancements: [], stance: 'base:aries' })).ok).toBe(true);
+    const pending = await seen;
+    expect(pending.effectGrants.map((x) => x.def.name)).toContain('Shaken');
+    await g.call('attack:apply', { id: pending.id, total: 20, base: pending.base, kind: pending.kind, ap: pending.ap, statuses: [] });
+    expect((await sheetOf(g, ogre)).effects.some((e) => e.name === 'Shaken')).toBe(true);
   });
 });

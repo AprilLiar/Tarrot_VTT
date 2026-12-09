@@ -51,10 +51,14 @@ export function enhancementSummary(e, items, t) {
 // The effect of a Stance band as short pieces of text, in the viewer's language.
 export function bandParts(e, t, nameOf = () => '?', action = false) {
   const parts = [];
-  if (e.bonus) parts.push(t('Roll {n}', { n: signed(e.bonus) }));
-  if (e.advantage) parts.push(t('Advantage {n}', { n: signed(e.advantage) }));
-  if (e.range) parts.push(t('Range {n}', { n: signed(e.range) }));
-  if (e.damage) parts.push(t('Damage {n}', { n: signed(e.damage) }));
+  // On an action Stance the attack numbers wait for the user's next attack this turn.
+  const atk = [];
+  if (e.bonus) atk.push(t('Roll {n}', { n: signed(e.bonus) }));
+  if (e.advantage) atk.push(t('Advantage {n}', { n: signed(e.advantage) }));
+  if (e.range) atk.push(t('Range {n}', { n: signed(e.range) }));
+  if (e.damage) atk.push(t('Damage {n}', { n: signed(e.damage) }));
+  if (action) for (const d of e.dice) atk.push(`${d.sign < 0 ? '-' : '+'}d${d.sides}`);
+  if (atk.length) parts.push(action ? t('Next attack: {list}', { list: atk.join(', ') }) : atk.join('; '));
   // An action Stance says who gets each status; with an attack the statuses go on the targets hit.
   const status = (st, to) => {
     const info = D.STATUSES.find((x) => x.key === st.key);
@@ -63,9 +67,10 @@ export function bandParts(e, t, nameOf = () => '?', action = false) {
   };
   for (const st of e.statuses) parts.push(status(st, action ? 'target' : null));
   for (const st of e.selfStatuses ?? []) parts.push(status(st, 'self'));
-  for (const d of e.dice) parts.push(`${d.sign < 0 ? '-' : '+'}d${d.sides}`);
+  if (!action) for (const d of e.dice) parts.push(`${d.sign < 0 ? '-' : '+'}d${d.sides}`);
   for (const u of e.unique) parts.push(u.name);
   // The Effects the band puts on (their names come from the library).
   for (const r of e.effects ?? []) parts.push(t('{effect} ({to})', { effect: nameOf(r.id), to: r.to === 'self' ? t('on the user') : t('on the targets') }));
+  for (const g of e.inline ?? []) parts.push(t('{effect} ({to})', { effect: g.def.name, to: g.to === 'self' ? t('on the user') : t('on the targets') }));
   return parts;
 }

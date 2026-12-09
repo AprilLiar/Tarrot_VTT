@@ -173,11 +173,12 @@ export function startOfTurn(sheet, name) {
   return { sheet: normalizeSheet(next), lines };
 }
 
-// End of a character's turn: AP refilled, Surprised wears off.
+// End of a character's turn: AP refilled, Surprised wears off, and an action Stance's numbers kept for the next attack are gone unused.
 export function endOfTurn(sheet) {
   const next = structuredClone(sheet);
   next.ap.current = apMax(next);
   if (next.statuses) delete next.statuses.surprised;
+  next.nextAttack = null;
   return normalizeSheet(next);
 }
 

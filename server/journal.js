@@ -49,6 +49,8 @@ export function sheetDelta(before, after) {
   num('hp', after.hp.current - before.hp.current);
   num('temp', (after.hp.temp ?? 0) - (before.hp.temp ?? 0));
   num('ap', after.ap.current - before.ap.current);
+  // An action Stance's numbers kept for the next attack: a revert puts back what was there before.
+  if (JSON.stringify(after.nextAttack ?? null) !== JSON.stringify(before.nextAttack ?? null)) delta.nextAttack = { was: before.nextAttack ?? null };
   // Statuses are followed as the groups they are kept in (shared/statuses.js), so a revert takes back exactly the stacks of
   // the Duration the card gave, whatever happened to the others.
   const groups = {};
@@ -144,6 +146,7 @@ export const isEmpty = (delta) => !delta || Object.keys(delta).length === 0;
 export function mergeDelta(a = {}, b = {}) {
   const out = { ...a };
   for (const k of ['hp', 'temp', 'ap']) if (b[k]) out[k] = (out[k] ?? 0) + b[k];
+  if (b.nextAttack && !a.nextAttack) out.nextAttack = b.nextAttack; // the earliest state is the one to go back to
   for (const k of ['stones', 'items']) if (b[k]) out[k] = sumMap(a[k], b[k]);
   if (b.groups) {
     out.groups = { ...a.groups };
@@ -185,6 +188,7 @@ export function revertDelta(sheet, delta) {
   if (delta.hp) next.hp.current = Math.max(0, Math.min(next.hp.max, next.hp.current - delta.hp));
   if (delta.temp) next.hp.temp = Math.max(0, (next.hp.temp ?? 0) - delta.temp);
   if (delta.ap) next.ap.current = Math.max(0, next.ap.current - delta.ap);
+  if (delta.nextAttack) next.nextAttack = delta.nextAttack.was;
   if (delta.groups) {
     let groups = (next.statusGroups ?? []).map((g) => ({ ...g }));
     for (const [id, d] of Object.entries(delta.groups)) {

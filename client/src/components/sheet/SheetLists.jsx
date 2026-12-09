@@ -29,6 +29,8 @@ export function FormDialog({ title, submitLabel, onClose, run, canSubmit = true,
         className="flex flex-col gap-3"
         onSubmit={async (e) => {
           e.preventDefault();
+          // A dialog opened from inside another (portals pass React events up the tree) must not submit the outer one too.
+          e.stopPropagation();
           setBusy(true);
           const r = await run();
           setBusy(false);

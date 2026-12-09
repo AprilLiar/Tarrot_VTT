@@ -84,7 +84,7 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, e
         if (token.ownerKind !== 'character') continue;
         let block = blocks.find((b) => b.tokenId === t.tokenId);
         if (!block) blocks.push((block = { name: token.name, hidden: token.hidden, rows: [], tokenId: t.tokenId }));
-        block.rows.push(...(await library.giveEffect(db, journal, token.ownerId, def, action.name, emitSheet)).rows);
+        block.rows.push(...(await library.giveEffect(db, journal, token.ownerId, def, action.name, emitSheet, c.id)).rows);
       }
     }
     // The statuses (conditions): each lands at once, or after the Save its status asks for.

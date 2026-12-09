@@ -245,6 +245,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
   const dice = w.cfg.dice.map((d) => ({ ...d, source: w.name }));
   const unique = w.cfg.unique.map((u) => ({ ...u, source: w.name }));
   const effectRefs = (w.cfg.effects ?? []).map((r) => ({ ...r }));
+  const inline = []; // Effects made inside a Stance band: [{ to, def }]
   const costs = { damage: [], statuses: [], items: [] };
   const bonuses = [];
 
@@ -278,6 +279,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     for (const d of x.effect.dice ?? []) dice.push({ ...d, source: x.name });
     for (const u of x.effect.unique ?? []) unique.push({ ...u, source: x.name });
     for (const r of x.effect.effects ?? []) effectRefs.push({ ...r });
+    for (const g of x.effect.inline ?? []) inline.push({ to: g.to, def: g.def });
   }
 
   // Each item must exist and have enough uses left for everything that spends from it.
@@ -315,6 +317,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     bonuses,
     unique,
     effectRefs: effectRefs.filter((r, i) => effectRefs.findIndex((x) => x.id === r.id && x.to === r.to) === i),
+    inline,
     costs,
     chosen: picked.map(({ e, count }) => ({ id: e.id, name: e.name, count })),
     // The spells this attack uses up a little of (durability is checked when the attack is applied).

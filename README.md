@@ -893,6 +893,14 @@ findings to fix and how.
   visit** (nothing is remembered). On top: New character, New folder, **Search characters** (with a magnifier) and an **All / PCs /
   NPCs** segmented switch; searching or filtering shows one flat grid of the matches, each card with its folder's name.
 
+### Applies Once (decided and implemented in 0.2.23)
+Any Effect (the Custom Effect editor, and Effects made in a Stance band) can be marked **Applies Once**: besides its duration it ends after
+the first attack that involves it. On its own maker, or put on by hand, it ends after the **next attack against its bearer** (a defensive
+reaction: "+2 Physical Defence against the next attack"); put on another character by someone (an attack, a Basic Action, a Stance), it
+ends after **that someone's next attack on the bearer** (others' attacks leave it). It ends when the attack is rolled (like an Effect's
+Uses), with a line "{Effect} ends (applied once).". Effect summaries say "Applies Once". The instance keeps `once: { by }` (`by` = who put
+it on, or null).
+
 ### Phone polish (decided and implemented in 0.2.16)
 - **Icons (Lucide, ISC licence, `lucide-react`):** section headings on the sheet and in the Arcane tab carry an icon in the accent
   colour (Stats: dice, Skills: checklist, Combat Masteries: sparkles, Battle: swords, Features: award, Body: figure, Inventory:
@@ -1589,13 +1597,18 @@ roll when Done is pressed, before the attack; its band's effects then apply to t
     (AP, damage taken through the user's resistances, statuses gained), makes the Stance roll, and the band reached applies: its
     **statuses on the targets** and **statuses on the user** (each may ask for its Save, like a Basic Action's), its Effects (each set
     "on the user" or "on the targets"), and its Unique Effects told in the card. Targets are needed only when the Stance can put
-    something on them. One chat card with Revert ("{name} uses {Stance}."), and the Stance roll in the chat (`stance:act`). Its bands
-    have no roll bonus, Advantage, Range, Damage or Dice Roll Bonuses (those belong to attacks).
+    something on them. One chat card with Revert ("{name} uses {Stance}."), and the Stance roll in the chat (`stance:act`).
+    **Its band's attack numbers** (roll bonus, Advantage, Range, Damage, Dice Roll Bonuses; 0.2.23, the user's decision) are **kept for
+    the user's next attack this turn** (`sheet.nextAttack`): the footer counts them ("Next attack: {Stance}"), the attack uses them up,
+    and they are gone unused at the end of the user's turn; a Revert puts back what was kept before.
 - **Stance editor (reworked in 0.2.22):** a wide dialog (nearly the whole screen on a computer, a full sheet on a phone) with Save and
   Cancel always in view at the bottom, in four steps on a segmented switch: **Basics** (name, description, how it is used, the colour
   with a preview of its circle) | **Known by** (Character-Known, then the characters who learned it in a searchable two-column list
   with a count) | **Cost** | **Bands** (a chip per band, marked "(-)" when it continues the one above; one band edited at a time with
-  "Same as the band above" and **Copy from** another band; the fields shown follow the Stance's kind).
+  "Same as the band above" and **Copy from** another band). Since 0.2.23 a band shows **every field for both kinds** (0.2.22 hid the
+  attack numbers of action Stances, so a base Stance's +1 roll bonus could no longer be changed): the attack numbers ("On the attack",
+  or "For the next attack this turn"), statuses on the targets, statuses on the user, **Effects made here** (built in the band with the
+  full Custom Effect editor, each "On the user" or "On the targets"; `band.inline`), Effects from the library, and Unique Effects.
 
 **Manifest tab.** Background in the Manifest colour; players can only read and choose. Two sub-sections:
 - **Tarot Cards:** the character's cards (name, effect text); the selected card has a golden frame. **Tap a

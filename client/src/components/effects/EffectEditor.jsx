@@ -52,6 +52,7 @@ export const effectToForm = (e) => ({
   duration: e?.duration ?? 'long',
   usesOn: e?.uses != null,
   uses: String(e?.uses ?? 1),
+  once: !!e?.once,
   parts: (e?.parts ?? []).map(partToForm),
 });
 export const formToEffect = (f) => ({
@@ -60,6 +61,7 @@ export const formToEffect = (f) => ({
   icon: f.icon,
   duration: f.duration,
   uses: f.usesOn ? Number(f.uses) : null,
+  once: !!f.once,
   parts: f.parts.map(formToPart),
 });
 const effectValid = (f) => f.name.trim().length > 0 && (!f.usesOn || isNum(f.uses, 1, MAX_USES)) && f.parts.every(partValid);
@@ -202,6 +204,13 @@ export function EffectDialog({ effect, onClose, onSave }) {
         {t('It ends after a number of attacks (Uses)')}
       </label>
       {f.usesOn && <IntInput label={t('Uses')} value={f.uses} onChange={(v) => up({ uses: v })} />}
+      <label className="flex min-h-10 items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" data-testid="effect-once" checked={f.once} onChange={(e) => up({ once: e.target.checked })} />
+        <span>
+          {t('Applies Once')}
+          <span className="block text-xs opacity-60">{t('Ends after the next attack against its bearer; when someone put it on another character, after their next attack on that character.')}</span>
+        </span>
+      </label>
       <label className={label}>
         {t('Icon on the token')}
         <select className={select} aria-label={t('Icon on the token')} data-testid="effect-icon" value={f.icon} onChange={(e) => up({ icon: e.target.value })}>

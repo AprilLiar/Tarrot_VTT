@@ -183,6 +183,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Not enough AP: this attack costs {cost} and you have {have}. | Не хватает ОД: атака стоит {cost}, а у вас {have}. |
 | The custom modifier must be a whole number from -99 to 99. | Свой модификатор должен быть целым числом от -99 до 99. |
 | Stance: {name} | Стойка: {name} |
+| Next attack: {list} | Следующая атака: {list} |
 | Targets | Цели |
 | Nothing chosen | Ничего не выбрано |
 | {n} AP | {n} ОД |
@@ -393,15 +394,20 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Same as the band above (-) | Как в диапазоне выше (-) |
 | Copy from | Скопировать из |
 | The effect of the band above continues here. | Здесь продолжается эффект полосы выше. |
+| For the next attack this turn | Для следующей атаки в этот ход |
+| On the attack | На атаку |
 | Roll bonus | Бонус к броску |
 | Range | Дальность |
+| Dice Roll Bonuses | Бонусы кубиков |
 | Statuses on the targets | Состояния на целях |
 | Adds these statuses to targets that are hit | Накладывает эти статусы на поражённые цели |
 | Statuses on the user | Состояния на пользователе |
-| Effects it puts on | Накладываемые эффекты |
-| Effects it puts on (whether or not it hits) | Накладываемые эффекты (независимо от попадания) |
-| Dice Roll Bonuses | Бонусы кубиков |
+| Effects from the library | Эффекты из библиотеки |
+| Effects from the library (whether or not it hits) | Эффекты из библиотеки (попала атака или нет) |
 | Unique Effects | Уникальные эффекты |
+| Effects made here (put on whether or not it hits) | Эффекты, созданные здесь (накладываются, попала атака или нет) |
+| Effects made here | Эффекты, созданные здесь |
+| New Effect | Новый эффект |
 | Remove die | Убрать кость |
 | Add or subtract | Прибавить или вычесть |
 | Die size | Размер кости |
@@ -412,6 +418,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Add Unique Effect | Добавить уникальный эффект |
 | Attacks | Атакует |
 | Range in Spaces (empty for no range check) | Дальность в клетках (пусто — без проверки дальности) |
+| Effects it puts on (whether or not it hits) | Накладываемые эффекты (независимо от попадания) |
 | AP | ОД |
 | You take damage | Вы получаете урон |
 | Damage taken | Получаемый урон |
@@ -499,6 +506,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | A Skill | Навык |
 | A Combat Mastery | Боевое мастерство |
 | Which one | Какой именно |
+| Effects it puts on | Накладываемые эффекты |
 | Statuses it puts on the user | Состояния, накладываемые на пользователя |
 | Statuses it puts on the selected targets | Состояния, накладываемые на выбранные цели |
 | Gives a Help Die to the selected targets | Даёт выбранным целям кубик помощи |
@@ -517,10 +525,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Statuses put on when it starts (they last as the Effect does) | Состояния, накладываемые в начале (длятся столько же, сколько эффект) |
 | A note for the table (not automated) | Заметка для стола (не автоматизируется) |
 | Edit Effect | Изменить эффект |
-| New Effect | Новый эффект |
 | How long it lasts | Сколько длится |
 | It ends after a number of attacks (Uses) | Заканчивается после нескольких атак (использования) |
 | Uses | Использования |
+| Applies Once | Срабатывает один раз |
+| Ends after the next attack against its bearer; when someone put it on another character, after their next attack on that character. | Заканчивается после следующей атаки по носителю; если кто-то наложил его на другого персонажа — после его следующей атаки по этому персонажу. |
 | Icon on the token | Значок на фишке |
 | What it does | Что делает |
 | Add Effect | Добавить эффект |
@@ -559,7 +568,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Stances can be actions on their own, the Stance editor is a roomy dialog in steps, runes have their plain look back and brackets are thin marks. | Стойки могут быть самостоятельными действиями, редактор Стоек стал просторным пошаговым окном, руны вернули прежний вид, а скобки стали тонкими пометками. |
+| Stance bands show every option again and can hold Effects built with the full Effect editor; an action Stance keeps its attack numbers for the next attack; any Effect can Apply Once. | Полосы Стоек снова показывают все поля и могут содержать Эффекты, созданные полным редактором Эффектов; самостоятельная Стойка сохраняет свои числа атаки для следующей атаки; любой Эффект может срабатывать один раз. |
 
 ## Characters and roster (GM)
 
@@ -1501,6 +1510,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {label} {effect} (started again). | {label} {effect} (начат заново). |
 | {label} {effect}. | {label} {effect}. |
 | {effect} ends (no uses left). | Эффект «{effect}» заканчивается (использования закончились). |
+| {effect} ends (applied once). | {effect} заканчивается (сработал один раз). |
 | That card can no longer be reverted. | Эту карточку больше нельзя отменить. |
 | That card has already been reverted. | Эта карточка уже отменена. |
 | Give the lane a name. | Назовите колонку. |
@@ -1714,6 +1724,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That Stance no longer exists. | Этой Стойки больше нет. |
 | That Stance goes with an attack. | Эта Стойка используется с атакой. |
 | Stance roll {total}: {band}. | Бросок Стойки {total}: {band}. |
+| Kept for the next attack this turn: {list}. | Сохранено для следующей атаки в этот ход: {list}. |
 | Unknown sign. | Неизвестный знак. |
 | Too many Stances. | Слишком много Стоек. |
 | A base Stance cannot be deleted. | Базовую Стойку нельзя удалить. |
@@ -2016,6 +2027,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Stances can be actions on their own, the Stance editor is a roomy dialog in steps, runes have their plain look back and brackets are thin marks. | Стойки могут быть самостоятельными действиями, редактор Стоек стал просторным пошаговым окном, руны вернули прежний вид, а скобки стали тонкими пометками. |
 | The GM now types the Fine Tuning of granted spells, with a Spell Stone in every Circle, so granted spells carry Imbalance too. | Мастер теперь набирает Тонкую настройку выдаваемых заклинаний, с Камнем заклинания в каждом Круге, так что у выданных заклинаний тоже есть Дисбаланс. |
 | Learned by (can use it in attacks) | Изучили (могут использовать в атаках) |
 | A spell's backlash now goes through the caster's resistances to its damage type. | Отдача заклинания теперь учитывает сопротивления заклинателя к её типу урона. |

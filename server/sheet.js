@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { normalizeNextAttack } from '../shared/stances.js';
 import { spellBalance } from '../shared/fineTuning.js';
 import * as D from '../shared/rules-data.js';
 import { T } from '../shared/localization.js';
@@ -163,6 +164,8 @@ export function normalizeSheet(raw) {
     stones: {},
     spellDrafts: (Array.isArray(r.spellDrafts) ? r.spellDrafts : []).slice(0, MAX_SPELLS).map((d) => normalizeDraft(d, randomUUID())),
     spells: (Array.isArray(r.spells) ? r.spells : []).slice(0, MAX_SPELLS).map((sp) => normalizeSpell(sp, randomUUID())),
+    // An action Stance's attack numbers, waiting for the next attack this turn (shared/stances.js).
+    nextAttack: normalizeNextAttack(r.nextAttack),
     // Manifest: Tarot Cards (one is active) and Manifestations, both made by the GM.
     tarot: normalizeTarot(r.tarot, randomUUID),
     manifestations: (Array.isArray(r.manifestations) ? r.manifestations : []).slice(0, MAX_MANIFESTATIONS).map((m) => normalizeManifestation(m, randomUUID())),

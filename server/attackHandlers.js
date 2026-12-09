@@ -51,6 +51,8 @@ export function registerAttackHandlers(ctx) {
       const t = infos[Number(i)];
       if (t?.ownerKind === 'character') await effectRuntime.spendUses(db, null, t.ownerId, ids, emitSheet);
     }
+    // Applies Once: the targets' Effects that last for one attack end with this one.
+    for (const t of infos) if (t?.ownerKind === 'character') await effectRuntime.endOnceEffects(db, t.ownerId, attackerId, emitSheet);
   }
   // The Effects an attack puts on somebody, resolved against the library (global and the attacker's own): [{ def, to }].
   async function grantsOf(sheet, refs) {
@@ -110,7 +112,9 @@ export function registerAttackHandlers(ctx) {
     const choice = { weapon: p.weapon, enhancements: p.enhancements };
     // A Stance must be learned by this character (a base Stance too); its Cost is part of the attack from the start.
     const stance = p.stance == null ? null : await stances.getStance(db, p.stance);
-    let plan = planAttack(sheet, catalog, choice, stance ? [{ name: stance.name, effect: blankEffect(), cost: stance.cost }] : []);
+    // What an action Stance left for this attack (its band's attack numbers), used up by it.
+    const carry = sheet.nextAttack ? [{ name: sheet.nextAttack.name, effect: { ...blankEffect(), ...sheet.nextAttack.effect } }] : [];
+    let plan = planAttack(sheet, catalog, choice, [...(stance ? [{ name: stance.name, effect: blankEffect(), cost: stance.cost }] : []), ...carry]);
     if (!plan.ok) throw new AppError('bad_value', plan.error, plan.params);
     // A player cannot use what the GM has locked (Magic, a Zodiac's Stances, Manifestations).
     const locks = isGm() ? [] : await listLocks(db);
@@ -147,7 +151,7 @@ export function registerAttackHandlers(ctx) {
       stanceRoll = buildRoll(sheet, { kind: 'mastery', key: 'stances' });
       stanceRoll.title = T('Stance roll');
       const hit = resolveBand(stance.table, stanceRoll.total);
-      plan = planAttack(sheet, catalog, choice, [{ name: stance.name, effect: hit.effect, cost: stance.cost }]);
+      plan = planAttack(sheet, catalog, choice, [{ name: stance.name, effect: hit.effect, cost: stance.cost }, ...carry]);
       if (!plan.ok) throw new AppError('bad_value', plan.error, plan.params);
       stanceEntry = { name: stance.name, band: BANDS[hit.band].label, total: stanceRoll.total };
     }
@@ -169,6 +173,7 @@ export function registerAttackHandlers(ctx) {
     });
     if (plan.weapon.mastery) roll.title = `${D.MASTERY_LABELS[plan.weapon.mastery]} attack`;
     await spendHelp(db, c.id, p.help, emitSheet);
+    if (carry.length) emitSheet(c.id, await sheets.updateSheet(db, c.id, (s) => sheets.normalizeSheet({ ...s, nextAttack: null })));
     await spendAfterRoll(c.id, roll, infos, against);
     // The attacker's own Effects: flat damage and the Critical Hit threshold.
     const mine = combatMods(sheet);
@@ -193,7 +198,7 @@ export function registerAttackHandlers(ctx) {
       stance: stanceEntry,
       base: Math.max(0, plan.base + mine.damageDealt),
       critThreshold: Math.max(2, 20 + mine.crit),
-      effectGrants: await grantsOf(sheet, plan.effectRefs),
+      effectGrants: [...(await grantsOf(sheet, plan.effectRefs)), ...plan.inline.filter((g) => g.def)],
       kind: plan.kind,
       statuses: plan.statuses,
       unique: plan.unique,
@@ -296,7 +301,7 @@ export function registerAttackHandlers(ctx) {
           for (const t of infos) {
             const token = await battle.getToken(db, t.tokenId);
             if (token.ownerKind !== 'character') continue;
-            blocks.push({ name: token.name, hidden: token.hidden, rows: (await effectRuntime.giveEffect(db, journal, token.ownerId, g.def, c.name, emitSheet)).rows });
+            blocks.push({ name: token.name, hidden: token.hidden, rows: (await effectRuntime.giveEffect(db, journal, token.ownerId, g.def, c.name, emitSheet, c.id)).rows });
           }
         }
       }

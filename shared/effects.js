@@ -181,9 +181,15 @@ export function normalizeDefinition(raw, id) {
     duration: DURATIONS.includes(r.duration) ? r.duration : DEFAULT_DURATION,
     // Optional: how many attacks the Effect lasts for (made against the bearer, or by it, whichever its parts touch).
     uses: r.uses == null || r.uses === '' ? null : clampInt(r.uses, 1, MAX_USES, 1),
+    // Applies Once (see the README, "Applies Once"): the Effect ends after the first attack it takes part in (as well as with its duration).
+    once: r.once === true || (r.once != null && typeof r.once === 'object'),
     parts: normalizeParts(r.parts),
   };
 }
+
+// The instance side of Applies Once: { by } = the character who put it on someone else (it ends after that character's next attack on
+// the bearer), or null when it is on its own maker or was put on by hand (it ends after the next attack against the bearer).
+const normalizeOnce = (raw) => (raw && typeof raw === 'object' ? { by: Number.isInteger(raw.by) ? raw.by : null } : raw === true ? { by: null } : null);
 
 // An instance on a sheet.
 export function normalizeInstance(raw, id) {
@@ -199,6 +205,7 @@ export function normalizeInstance(raw, id) {
     duration: def.duration,
     rounds: def.duration === 'minute' ? clampInt(r.rounds, 1, EFFECT_ROUNDS, EFFECT_ROUNDS) : null,
     uses: max == null ? null : { current: clampInt(r.uses.current, 0, max, max), max },
+    once: normalizeOnce(r.once),
     parts: def.parts,
     source: text(r.source, D.NAME_MAX),
     // An Effect that is on because an item is equipped (shared/body.js): { id: the item, trigger }. It lasts while the item is
@@ -215,7 +222,8 @@ export function normalizeInstances(raw, newId) {
 
 // ---- Putting an Effect on, and taking time off it ----------------------------------------------------------------------
 
-export function instantiate(def, source, newId) {
+// `by`: who puts it on (for an Applies Once Effect put on someone else).
+export function instantiate(def, source, newId, by = null) {
   const d = normalizeDefinition(def, newId());
   return {
     id: newId(),
@@ -226,9 +234,17 @@ export function instantiate(def, source, newId) {
     duration: d.duration,
     rounds: d.duration === 'minute' ? EFFECT_ROUNDS : null,
     uses: d.uses == null ? null : { current: d.uses, max: d.uses },
+    once: d.once ? { by: Number.isInteger(by) ? by : null } : null,
     parts: d.parts,
     source: text(source, D.NAME_MAX),
   };
+}
+
+// An attack by `attackerId` against the bearer: the Applies Once Effects it ends (on the bearer itself, or put on by that attacker).
+// -> { effects, ended }
+export function endOnce(effects, attackerId) {
+  const hit = (e) => e.once && (e.once.by == null || e.once.by === attackerId);
+  return { effects: effects.filter((e) => !hit(e)), ended: effects.filter(hit) };
 }
 
 // The same Effect put on again refreshes the running one (its duration and uses start over); it never stacks.

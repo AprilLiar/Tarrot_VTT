@@ -250,7 +250,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     for (const t of clean.targets) {
       const token = await battle.getToken(db, t.tokenId);
       if (token.ownerKind !== 'character') continue;
-      const out = await effectRuntime.giveEffect(db, journal, token.ownerId, g.def, attackerName, emitSheet);
+      const out = await effectRuntime.giveEffect(db, journal, token.ownerId, g.def, attackerName, emitSheet, pending.characterId);
       blocks.find((b) => b.tokenId === t.tokenId).rows.push(...out.rows);
     }
   }

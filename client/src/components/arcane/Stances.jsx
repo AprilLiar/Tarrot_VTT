@@ -7,6 +7,7 @@ import { IntInput } from '../sheet/fields.jsx';
 import { CostFields, DiceList, StatusList, UniqueList, costToForm, costValid, formToCost, isNum } from './editors.jsx';
 import { bandParts, costParts } from './summaries.js';
 import { EffectRefs } from '../effects/EffectRefs.jsx';
+import { EffectDialog, effectSummary } from '../effects/EffectEditor.jsx';
 import { useEffectLibrary } from '../effects/useEffectLibrary.js';
 import { useOwnEffects } from '../effects/ownEffects.js';
 import { useStances } from './useStances.js';
@@ -321,12 +322,13 @@ const rowToForm = (r) => ({
   dice: r.effect?.dice ?? [],
   unique: r.effect?.unique ?? [],
   effects: r.effect?.effects ?? [],
+  inline: r.effect?.inline ?? [],
 });
 const rowValid = (r) => r.same || (isNum(r.bonus, -99, 99) && isNum(r.advantage, -10, 10) && isNum(r.range, -99, 99) && isNum(r.damage, -99, 99));
 const formToRow = (r) =>
   r.same
     ? { same: true }
-    : { same: false, effect: { bonus: Number(r.bonus), advantage: Number(r.advantage), range: Number(r.range), damage: Number(r.damage), statuses: r.statuses, selfStatuses: r.selfStatuses, dice: r.dice, unique: r.unique.filter((u) => u.name.trim()), effects: r.effects } };
+    : { same: false, effect: { bonus: Number(r.bonus), advantage: Number(r.advantage), range: Number(r.range), damage: Number(r.damage), statuses: r.statuses, selfStatuses: r.selfStatuses, dice: r.dice, unique: r.unique.filter((u) => u.name.trim()), effects: r.effects, inline: r.inline } };
 
 const STEPS = [
   ['basics', T('Basics')],
@@ -481,9 +483,11 @@ function StanceDialog({ sign, stance, parent, onClose, onDone }) {
             {r.same ? (
               <p className="text-sm opacity-60">{t('The effect of the band above continues here.')}</p>
             ) : (
-              <div className="grid gap-4 lg:grid-cols-2">
-                {!action && (
-                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:col-span-2">
+              <div className="flex flex-col gap-4">
+                {/* The attack numbers: with an attack they join it; on an action Stance they wait for the user's next attack this turn. */}
+                <div className="flex flex-col gap-2 rounded-lg bg-white/5 p-2">
+                  <div className="text-sm font-medium">{action ? t('For the next attack this turn') : t('On the attack')}</div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                     {[
                       ['bonus', t('Roll bonus')],
                       ['advantage', t('Advantage')],
@@ -496,17 +500,61 @@ function StanceDialog({ sign, stance, parent, onClose, onDone }) {
                       </label>
                     ))}
                   </div>
-                )}
-                <StatusList value={r.statuses} onChange={(v) => setRow(band, { statuses: v })} title={action ? t('Statuses on the targets') : t('Adds these statuses to targets that are hit')} />
-                {action && <StatusList value={r.selfStatuses} onChange={(v) => setRow(band, { selfStatuses: v })} title={t('Statuses on the user')} />}
-                <EffectRefs value={r.effects} onChange={(v) => setRow(band, { effects: v })} title={action ? t('Effects it puts on') : t('Effects it puts on (whether or not it hits)')} />
-                {!action && <DiceList value={r.dice} onChange={(v) => setRow(band, { dice: v })} title={t('Dice Roll Bonuses')} />}
-                <UniqueList value={r.unique} onChange={(v) => setRow(band, { unique: v })} title={t('Unique Effects')} />
+                  <DiceList value={r.dice} onChange={(v) => setRow(band, { dice: v })} title={t('Dice Roll Bonuses')} />
+                </div>
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <StatusList value={r.statuses} onChange={(v) => setRow(band, { statuses: v })} title={action ? t('Statuses on the targets') : t('Adds these statuses to targets that are hit')} />
+                  <StatusList value={r.selfStatuses} onChange={(v) => setRow(band, { selfStatuses: v })} title={t('Statuses on the user')} />
+                </div>
+                <BandEffects value={r.inline} onChange={(v) => setRow(band, { inline: v })} attack={!action} />
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <EffectRefs value={r.effects} onChange={(v) => setRow(band, { effects: v })} title={action ? t('Effects from the library') : t('Effects from the library (whether or not it hits)')} />
+                  <UniqueList value={r.unique} onChange={(v) => setRow(band, { unique: v })} title={t('Unique Effects')} />
+                </div>
               </div>
             )}
           </div>
         </div>
       )}
     </FormDialog>
+  );
+}
+
+// Effects made inside a band with the full Effect editor (like the Custom Effects): each goes on the user or on the targets.
+function BandEffects({ value, onChange, attack }) {
+  const t = useT();
+  const [editing, setEditing] = useState(null); // { index } (-1: a new one)
+  const save = (def) => {
+    if (editing.index < 0) onChange([...value, { id: `inline-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, to: 'target', def }]);
+    else onChange(value.map((x, i) => (i === editing.index ? { ...x, def: { ...def, id: x.id } } : x)));
+    return { ok: true };
+  };
+  return (
+    <div className="flex flex-col gap-2 text-sm" data-testid="band-effects">
+      <div className="font-medium">{attack ? t('Effects made here (put on whether or not it hits)') : t('Effects made here')}</div>
+      {value.map((g, i) => (
+        <div key={g.id} className="flex flex-wrap items-center gap-2 rounded-lg bg-white/5 p-2" data-testid="band-effect-item">
+          <div className="min-w-0 flex-1">
+            <div className="truncate font-medium">{g.def.name}</div>
+            <div className="text-xs opacity-70">{effectSummary(g.def, t)}</div>
+          </div>
+          <button type="button" className={`${btn} min-h-9 px-3 text-xs`} data-testid="band-effect-to" onClick={() => onChange(value.map((x, j) => (j === i ? { ...x, to: x.to === 'self' ? 'target' : 'self' } : x)))}>
+            {g.to === 'self' ? t('On the user') : t('On the targets')}
+          </button>
+          <button type="button" className={`${btn} min-h-9 px-3 text-xs`} data-testid="band-effect-edit" onClick={() => setEditing({ index: i })}>
+            {t('Edit')}
+          </button>
+          <button type="button" className={`${btnDanger} min-h-9 px-3 text-xs`} onClick={() => onChange(value.filter((_, j) => j !== i))}>
+            {t('Remove')}
+          </button>
+        </div>
+      ))}
+      {value.length < 10 && (
+        <button type="button" className={`${btn} self-start`} data-testid="band-effect-new" onClick={() => setEditing({ index: -1 })}>
+          {t('New Effect')}
+        </button>
+      )}
+      {editing && <EffectDialog effect={editing.index < 0 ? null : value[editing.index].def} onClose={() => setEditing(null)} onSave={save} />}
+    </div>
   );
 }

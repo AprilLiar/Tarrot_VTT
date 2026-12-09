@@ -351,7 +351,9 @@ function AttackFooter({ s, draft, setDraft }) {
   const { busy } = runner;
 
   const request = attackRequest(draft);
-  const plan = planAttack(sheet, catalog, request, stance ? [{ name: stance.name, effect: blankEffect(), cost: stance.cost }] : []);
+  // What an action Stance left for the next attack this turn joins this one (shared/stances.js).
+  const carry = sheet.nextAttack ? [{ name: sheet.nextAttack.name, effect: { ...blankEffect(), ...sheet.nextAttack.effect } }] : [];
+  const plan = planAttack(sheet, catalog, request, [...(stance ? [{ name: stance.name, effect: blankEffect(), cost: stance.cost }] : []), ...carry]);
   const modifierOk = isWholeNumber(draft.modifier) && Math.abs(Number(draft.modifier)) <= 99;
   const manual = plan.ok ? Math.max(-MAX_MANUAL_LEVELS, Math.min(MAX_MANUAL_LEVELS, draft.advantage + plan.advantage)) : draft.advantage;
   // Basic weapons roll the Prime stat; a spell rolls the Magic Mastery.
@@ -370,7 +372,7 @@ function AttackFooter({ s, draft, setDraft }) {
   // Done: the Help Dice question, the roll, and the range warning; the parts are cleared once the attack has gone out.
   const done = () => runner.run(request, () => setDraft({ ...draft, counts: {}, stance: null }));
 
-  const chosenNames = plan.ok ? [plan.weapon.name, ...plan.chosen.map((e) => (e.count > 1 ? `${e.name} x${e.count}` : e.name)), ...(stance ? [t('Stance: {name}', { name: stance.name })] : [])] : [];
+  const chosenNames = plan.ok ? [plan.weapon.name, ...plan.chosen.map((e) => (e.count > 1 ? `${e.name} x${e.count}` : e.name)), ...(stance ? [t('Stance: {name}', { name: stance.name })] : []), ...(sheet.nextAttack ? [t('Next attack: {list}', { list: sheet.nextAttack.name })] : [])] : [];
 
   return (
     <>

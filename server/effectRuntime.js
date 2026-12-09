@@ -4,7 +4,7 @@ import { AppError } from './errors.js';
 import { ensureDefaults } from './defaults.js';
 import { putStatus, statusMsg } from './saves.js';
 import { gainTemp } from '../shared/hp.js';
-import { instantiate, normalizeDefinition, putEffect, grantDuration, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
+import { endOnce, instantiate, normalizeDefinition, putEffect, grantDuration, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
 
 // Effects at run time (the data and the numbers are in shared/effects.js): the GM's global library in the database, putting an
 // Effect on a character, and spending Uses. Everything that changes a sheet goes through a journal, so a card can Revert it.
@@ -59,9 +59,10 @@ const keyword = (name) => ({ t: name, c: 'effect' });
 
 // An Effect put on a sheet (a pure function): the instance joins the running ones (the same Effect again refreshes), and what the
 // Effect starts with is given: statuses (with the Effect's duration, no Save) and Temp HP. -> { sheet, rows }
-export function putOn(sheet, def, source) {
+// `by`: the character putting it on someone else (Applies Once ends after that character's next attack on the bearer); null for oneself.
+export function putOn(sheet, def, source, by = null) {
   let next = structuredClone(sheet);
-  const inst = instantiate(def, source, randomUUID);
+  const inst = instantiate(def, source, randomUUID, by);
   const { effects, replaced } = putEffect(next.effects ?? [], inst);
   next.effects = effects;
   const rows = [
@@ -102,10 +103,10 @@ export function addItemEffects(sheet, cat, itemIds = null) {
 }
 
 // Puts an Effect on a character and notes the change in `journal`. -> { rows }
-export async function giveEffect(db, journal, characterId, def, source, emitSheet) {
+export async function giveEffect(db, journal, characterId, def, source, emitSheet, by = null) {
   let rows = [];
   const out = await journal.update(db, characterId, (s) => {
-    const r = putOn(s, def, source);
+    const r = putOn(s, def, source, by === characterId ? null : by);
     rows = r.rows;
     return r.sheet;
   });
@@ -140,3 +141,17 @@ export async function spendUses(db, journal, characterId, ids, emitSheet) {
 export const spendRollUses = (db, characterId, roll, emitSheet) => spendUses(db, null, characterId, roll.effectsUsed, emitSheet);
 
 export const effectKeyword = keyword;
+
+// An attack by `attackerId` was rolled against a character: their Applies Once Effects that it ends are taken off (like spent uses,
+// without a card). -> { rows }
+export async function endOnceEffects(db, characterId, attackerId, emitSheet) {
+  const rows = [];
+  const out = await sheets.updateSheet(db, characterId, (s) => {
+    const { effects, ended } = endOnce(s.effects ?? [], attackerId);
+    if (!ended.length) return s;
+    for (const e of ended) rows.push({ key: '{effect} ends (applied once).', params: { effect: keyword(e.name) } });
+    return sheets.normalizeSheet({ ...s, effects });
+  });
+  if (rows.length) emitSheet(characterId, out);
+  return { rows };
+}
