@@ -623,13 +623,24 @@ function SpellDialog({ s, spell, gm, onClose }) {
   const [max, setMax] = useState(String(spell?.uses.max ?? 1));
   const [cur, setCur] = useState(String(spell?.uses.current ?? 1));
   const [stab, setStab] = useState(String(spell?.stabilization ?? 10));
-  const valid = name.trim() && (kind === 'weapon' ? weaponValid(weapon) : enhancementValid({ ...enh, name: name.trim() })) && (!gm || (isNum(max, 1, D.ITEM_USES_MAX) && isNum(cur, 0, D.ITEM_USES_MAX) && isNum(stab, 0, 999)));
+  // The Fine Tuning of a granted spell is the GM's to type (one row per Circle, a Spell Stone in each); a crafted spell's follows its draft.
+  const tuning = gm && !spell?.draftId;
+  const [circles, setCircles] = useState(spell?.circles ?? 1);
+  const [rows, setRows] = useState(() => normalizeRows(spell?.runes ?? [[]], spell?.circles ?? 1));
+  const [active, setActive] = useState(1);
+  const setCircleCount = (n) => {
+    setCircles(n);
+    setRows(normalizeRows(rows, n));
+    setActive(Math.min(active, n));
+  };
+  const tuned = !tuning || spellBalance(rows).ok;
+  const valid = tuned && name.trim() && (kind === 'weapon' ? weaponValid(weapon) : enhancementValid({ ...enh, name: name.trim() })) && (!gm || (isNum(max, 1, D.ITEM_USES_MAX) && isNum(cur, 0, D.ITEM_USES_MAX) && isNum(stab, 0, 999)));
 
   function run() {
     const effect = kind === 'weapon' ? { kind, weapon: formToWeapon(weapon) } : { kind, enhancement: formToEnhancement({ ...enh, name: name.trim() }) };
     const base = { name: name.trim(), description, icon, effect };
-    const extra = gm ? { authorHidden: hidden, ...(learned ? {} : { uses: { max: Number(max), current: Math.min(Number(cur), Number(max)) }, stabilization: Number(stab) }) } : {};
-    return spell ? call('spell:update', { characterId: s.characterId, id: spell.id, patch: { ...base, ...extra } }) : call('spell:grant', { characterId: s.characterId, spell: { ...base, ...extra } });
+    const extra = gm ? { authorHidden: hidden, ...(learned ? {} : { uses: { max: Number(max), current: Math.min(Number(cur), Number(max)) }, stabilization: Number(stab) }), ...(tuning ? { runes: rows } : {}) } : {};
+    return spell ? call('spell:update', { characterId: s.characterId, id: spell.id, patch: { ...base, ...extra } }) : call('spell:grant', { characterId: s.characterId, spell: { ...base, ...extra, circles } });
   }
 
   return (
@@ -678,6 +689,34 @@ function SpellDialog({ s, spell, gm, onClose }) {
               <input className={input} aria-label={t('Stabilization')} value={stab} onChange={(e) => setStab(e.target.value)} />
             </label>
           )}
+        </div>
+      )}
+      {tuning && (
+        <div className="flex flex-col gap-2 rounded-lg border border-white/10 p-2" data-testid="grant-tuning">
+          <div className="text-xs uppercase tracking-wide opacity-60">{t('Spell Fine Tuning')}</div>
+          {!spell && (
+            <label className="flex items-center gap-2 text-sm">
+              {t('Circles')}
+              <select className="min-h-10 rounded-lg border border-white/20 bg-black/30 px-2" data-testid="grant-circles" value={circles} onChange={(e) => setCircleCount(Number(e.target.value))}>
+                {Array.from({ length: MAX_CIRCLES }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {circles > 1 && (
+            <div className="flex flex-wrap gap-1" role="tablist" aria-label={t('Circles')}>
+              {rows.map((row, i) => (
+                <button key={i} type="button" role="tab" aria-selected={active === i + 1} data-testid="grant-circle" className={`${btn} min-h-9 px-3 text-xs ${active === i + 1 ? 'ring-2 ring-violet-400' : ''}`} onClick={() => setActive(i + 1)}>
+                  {t('Circle {n}', { n: i + 1 })}
+                </button>
+              ))}
+            </div>
+          )}
+          <RuneEditor key={active} runes={rows[active - 1] ?? []} onChange={(next) => setRows(rows.map((r, i) => (i === active - 1 ? next : r)))} />
+          <SpellBalance rows={rows} testId="grant-balance" />
         </div>
       )}
     </FormDialog>

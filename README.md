@@ -1474,7 +1474,7 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
   be reordered. The chain is saved with the draft, shown (small) on the draft's card in the compendium, and **shown large
   in a panel under the description of a crafted spell**. A crafted spell **always follows the chain of its draft**
   (it keeps a link to the draft; an edit of the draft updates the spell; if the draft is deleted the spell keeps the
-  last chain, and a draft edited into rows that cannot be crafted leaves its spells as they were; a spell granted by the GM has no chain). Since 0.2.19 the chain is **balanced**: see **Fine Tuning balance** below. The old
+  last chain, and a draft edited into rows that cannot be crafted leaves its spells as they were; the GM types the runes of a spell the GM grants). Since 0.2.19 the chain is **balanced**: see **Fine Tuning balance** below. The old
   placeholder runes "1, 2, 3" were dropped: existing drafts start with an empty chain. With Spell Fine Tuning locked a
   player cannot change the chain and sees none (drafts and spells).
   **Read as a sentence:** under every chain (the Editor, the draft cards, a crafted spell, the large view) the runes' names, in the reader's language, are
@@ -1514,7 +1514,10 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
     breaks is ringed red. A meter under the row shows Balance and Imbalance (green at 0, amber, red at 8+) or why it cannot be crafted;
     with several Circles each row in the list has its own meter. Under the editor the **Spell Imbalance** lists its penalties. Draft cards
     and the Craft dialog show it too; a crafted spell shows "Imbalance N".
-  - **A spell granted by the GM** has no rows, so no Imbalance.
+  - **A spell granted by the GM (0.2.21, the user's decision):** the Grant dialog has the same rune editor: a number of **Circles**
+    (1 to 9, chosen when granting), one row per Circle with its meter, and the Spell Imbalance; Grant stays disabled, and the server
+    refuses it, until every row reads and names a Spell Stone. The GM can retype the runes of a granted spell later (Edit). A spell
+    crafted from a draft keeps following its draft: its runes cannot be edited on the spell. Only the GM can send runes in a spell edit.
   - **Old spells cleared (the user's decision):** every Spell Draft and Created Spell made before 0.2.19 was deleted once, at the first
     start after the update (`clearPreBalanceSpells`, remembered in `meta` as `fine_tuning_v1_cleared`). Learned Spells, Spell Stones and
     everything else stay.

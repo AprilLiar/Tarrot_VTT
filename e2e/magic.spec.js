@@ -251,3 +251,35 @@ test('Magic: stones, a scheme with an arrow table and a note, drafts, crafting, 
   await ctx.close();
   await gmCtx.close();
 });
+
+test('the GM types the Fine Tuning of a granted spell: a Spell Stone in every Circle, and its Imbalance shows on the spell', async ({ browser }) => {
+  const name = `Gifted-${uid()}`;
+  const gmCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const gm = await gmCtx.newPage();
+  await gm.goto('/');
+  await gm.getByTestId('pick-gm').click();
+  await createPc(gm, name);
+  await gm.getByTestId('character-row').filter({ hasText: name }).click();
+  await gm.getByTestId('view-arcane').click();
+  await gm.getByTestId('arcane-tab-magic').click();
+  await gm.getByTestId('magic-spells').click();
+  await gm.getByTestId('spell-grant').click();
+  const dialog = gm.getByRole('dialog');
+  await dialog.getByTestId('spell-edit-name').fill('Gift');
+  const grantBtn = dialog.getByRole('button', { name: 'Grant', exact: true });
+  await expect(dialog.getByTestId('grant-balance')).toHaveAttribute('data-ok', 'false'); // no Spell Stone yet
+  await expect(grantBtn).toBeDisabled();
+  await dialog.getByTestId('grant-circles').selectOption('2');
+  await dialog.getByTestId('rune-category-spell_stones').click();
+  await dialog.getByTestId('rune-pick-stone_aries').click(); // Circle 1: +2
+  await expect(grantBtn).toBeDisabled(); // Circle 2 still names no Stone
+  await dialog.getByTestId('grant-circle').nth(1).click();
+  await dialog.getByTestId('rune-category-spell_stones').click();
+  await dialog.getByTestId('rune-pick-stone_taurus').click(); // Circle 2: -2
+  await expect(dialog.getByTestId('grant-balance')).toHaveAttribute('data-imbalance', '4');
+  await grantBtn.click();
+  const spell = gm.getByTestId('spell').filter({ hasText: 'Gift' });
+  await expect(spell.getByTestId('spell-imbalance')).toContainText('Imbalance 4');
+  await expect(spell.getByTestId('rune-row-view')).toHaveCount(2);
+  await gmCtx.close();
+});

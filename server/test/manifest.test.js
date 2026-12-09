@@ -298,7 +298,7 @@ describe('Manifestations', () => {
     await g.call('lock:toggle', { key: 'stances:aries' });
     expect(await p.call('attack:roll', { characterId: id, weapon: { kind: 'unarmed' }, enhancements: [], stance: 'base:aries' })).toMatchObject({ ok: false, code: 'locked' });
     await g.call('lock:toggle', { key: 'stances:aries' });
-    const spell = (await g.call('spell:grant', { characterId: id, spell: { name: 'Ember', effect: { kind: 'weapon', weapon: { base: 2, kind: 'fire' } } } })).sheet.spells[0];
+    const spell = (await g.call('spell:grant', { characterId: id, spell: { name: 'Ember', effect: { kind: 'weapon', weapon: { base: 2, kind: 'fire' } }, runes: [['stone_libra']] } })).sheet.spells[0];
     await g.call('lock:toggle', { key: 'tab:magic' });
     expect(await p.call('attack:roll', { characterId: id, weapon: { kind: 'spell', spellId: spell.id }, enhancements: [] })).toMatchObject({ ok: false, code: 'locked' });
   });

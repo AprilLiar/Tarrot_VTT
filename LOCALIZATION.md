@@ -540,7 +540,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A spell's backlash now goes through the caster's resistances to its damage type. | Отдача заклинания теперь учитывает сопротивления заклинателя к её типу урона. |
+| The GM now types the Fine Tuning of granted spells, with a Spell Stone in every Circle, so granted spells carry Imbalance too. | Мастер теперь набирает Тонкую настройку выдаваемых заклинаний, с Камнем заклинания в каждом Круге, так что у выданных заклинаний тоже есть Дисбаланс. |
 
 ## Characters and roster (GM)
 
@@ -1683,6 +1683,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That draft no longer exists. | Этого черновика больше нет. |
 | You need {need} {stone} stones and have {have}. | Нужно камней ({stone}): {need}, у вас {have}. |
 | A destroyed spell cannot be changed. | Уничтоженное заклинание изменить нельзя. |
+| This spell's runes follow its draft: change the draft instead. | Руны этого заклинания следуют его черновику: измените черновик. |
 | That spell is already learned. | Это заклинание уже выучено. |
 | Only the one who made a spell can learn it. | Выучить заклинание может только его создатель. |
 | The tattoo would cover {n}% of the body, over 100%. | Татуировка покрыла бы {n}% тела, больше 100%. |
@@ -1993,6 +1994,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| A spell's backlash now goes through the caster's resistances to its damage type. | Отдача заклинания теперь учитывает сопротивления заклинателя к её типу урона. |
 | Fine Tuning is now balanced: runes have values, Logic and Modifiers combine them, every Circle must name a Spell Stone, and Imbalance makes spells harder to keep and can lash back. Older drafts and Created Spells were cleared. | Тонкая настройка теперь уравновешивается: у рун есть значения, Логика и Модификаторы их объединяют, в каждом Круге должен быть назван Камень заклинания, а Дисбаланс усложняет удержание заклинаний и может ударить отдачей. Старые черновики и созданные заклинания удалены. |
 | Sliding along the section rail now jumps from section to section, like the A-Z index of a phone's contacts. | Скольжение по панели разделов теперь перескакивает от раздела к разделу, как алфавитный указатель в контактах телефона. |
 | The section rail stays steady while a finger drags it, and an iPhone ticks when the finger lifts. | Панель разделов больше не дёргается, пока её ведёт палец, а iPhone даёт отклик, когда палец отпускают. |

@@ -364,7 +364,9 @@ describe('rune chains', () => {
 });
 
 describe('finished spells', () => {
-  const grant = (g, id, extra = {}) => g.call('spell:grant', { characterId: id, spell: { name: 'Ember', description: 'Hot', icon: 'fire', effect: { kind: 'weapon', weapon: { base: 4, kind: 'fire', ap: 1 } }, uses: { max: 2 }, ...extra } });
+  // A granted spell's Fine Tuning must name a Spell Stone in every Circle too: Libra (0) keeps it balanced.
+  const stoneRows = (extra) => Array.from({ length: extra.circles ?? 1 }, () => ['stone_libra']);
+  const grant = (g, id, extra = {}) => g.call('spell:grant', { characterId: id, spell: { name: 'Ember', description: 'Hot', icon: 'fire', effect: { kind: 'weapon', weapon: { base: 4, kind: 'fire', ap: 1 } }, uses: { max: 2 }, runes: stoneRows(extra), ...extra } });
 
   it('the GM grants spells; the owner edits the effect but not the GM-only fields', async () => {
     const { g, p, id } = await setup();
@@ -524,7 +526,7 @@ describe('finished spells', () => {
 });
 
 describe('spell items, signatures and Learned Spells', () => {
-  const grant = (g, id, extra = {}) => g.call('spell:grant', { characterId: id, spell: { name: 'Ember', icon: 'fire', effect: { kind: 'weapon', weapon: { base: 4, kind: 'fire', ap: 1 } }, uses: { max: 2 }, ...extra } });
+  const grant = (g, id, extra = {}) => g.call('spell:grant', { characterId: id, spell: { name: 'Ember', icon: 'fire', effect: { kind: 'weapon', weapon: { base: 4, kind: 'fire', ap: 1 } }, uses: { max: 2 }, runes: Array.from({ length: extra.circles ?? 1 }, () => ['stone_libra']), ...extra } });
 
   it('the item mirrors the spell; deleting either deletes both; giving it moves the spell with its signature', async () => {
     const { g, p, id } = await setup();

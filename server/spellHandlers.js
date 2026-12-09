@@ -35,6 +35,12 @@ export function registerSpellHandlers(ctx) {
   const { io, db, on, requireControl, emitSheet, effects, authorName, shared, isGm, rooms } = ctx;
   const { CHAT_ROOM } = rooms;
 
+  // Every Circle's Fine Tuning must read and name a Spell Stone (see shared/fineTuning.js).
+  const checkRows = (rows, balance = spellBalance(rows)) => {
+    const broken = balance.circles.findIndex((x) => !x.ok);
+    if (broken >= 0) throw new AppError('unbalanced', 'Circle {n} cannot be crafted: {reason}', { n: broken + 1, reason: balance.circles[broken].error });
+  };
+
   const find = (sheet, id) => {
     const sp = sheet.spells.find((x) => x.id === id);
     if (!sp) throw new AppError('not_found', 'That spell no longer exists.');
@@ -51,10 +57,8 @@ export function registerSpellHandlers(ctx) {
     const draft = before.spellDrafts.find((d) => d.id === p.draftId);
     if (!draft) throw new AppError('not_found', 'That draft no longer exists.');
     if (!validateScheme(draft.scheme).ok) throw new AppError('illegal', 'This scheme is illegal, so it cannot be crafted.');
-    // Every Circle's Fine Tuning must read and name a Spell Stone (see shared/fineTuning.js).
     const balance = spellBalance(normalizeRows(draft.runes, draft.scheme.circles));
-    const broken = balance.circles.findIndex((x) => !x.ok);
-    if (broken >= 0) throw new AppError('unbalanced', 'Circle {n} cannot be crafted: {reason}', { n: broken + 1, reason: balance.circles[broken].error });
+    checkRows(normalizeRows(draft.runes, draft.scheme.circles), balance);
     if (before.spells.length >= MAX_SPELLS) throw new AppError('limit', 'Too many spells.');
 
     let spell;
@@ -96,7 +100,7 @@ export function registerSpellHandlers(ctx) {
     if (!isGm() && magicLocked(await listLocks(db))) throw lockedError();
     const patch = p.patch && typeof p.patch === 'object' ? p.patch : {};
     const gm = isGm();
-    const gmOnly = ['uses', 'stabilization', 'authorHidden'];
+    const gmOnly = ['uses', 'stabilization', 'authorHidden', 'runes'];
     if (!gm && gmOnly.some((k) => patch[k] !== undefined)) throw new AppError('forbidden', 'Only the GM can change that.');
     // The signature, learning and the tattoo are never typed in.
     for (const k of ['learned', 'tattoo', 'coverage', 'authorId', 'authorName', 'circles', 'draftId', 'scheme']) delete patch[k];
@@ -104,6 +108,12 @@ export function registerSpellHandlers(ctx) {
       const next = structuredClone(s);
       const sp = find(next, p.id);
       if (sp.destroyed && !gm) throw new AppError('destroyed', 'A destroyed spell cannot be changed.');
+      // The runes of a granted spell are the GM's to retype; a crafted spell's always follow its draft.
+      if (patch.runes !== undefined) {
+        if (sp.draftId) throw new AppError('follows_draft', "This spell's runes follow its draft: change the draft instead.");
+        patch.runes = normalizeRows(patch.runes, sp.circles);
+        checkRows(patch.runes);
+      }
       const merged = { ...sp, ...patch };
       if (patch.name !== undefined && (typeof patch.name !== 'string' || !patch.name.trim())) throw new AppError('bad_name', 'A name is required.');
       if (patch.effect !== undefined) merged.effect = normalizeEffect(patch.effect, sp.id);
@@ -148,11 +158,14 @@ export function registerSpellHandlers(ctx) {
     const c = await requireControl(p.characterId);
     const raw = p.spell && typeof p.spell === 'object' ? p.spell : {};
     if (typeof raw.name !== 'string' || !raw.name.trim()) throw new AppError('bad_name', 'A name is required.');
+    // The GM types the Fine Tuning of a granted spell like a player's (one row per Circle); it must read and name a Spell Stone.
+    const circles = normalizeSpell(raw, 'x').circles;
+    checkRows(normalizeRows(raw.runes, circles));
     const sheet = await sheets.updateSheet(db, c.id, (s) => {
       if (s.spells.length >= MAX_SPELLS) throw new AppError('limit', 'Too many spells.');
       const next = structuredClone(s);
       const id = randomUUID();
-      next.spells.push({ ...normalizeSpell(raw, id), id });
+      next.spells.push({ ...normalizeSpell({ ...raw, draftId: null }, id), id });
       return sheets.normalizeSheet(next);
     });
     emitSheet(c.id, sheet);
