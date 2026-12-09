@@ -1,5 +1,6 @@
 // Runes: the symbols of Spell Fine Tuning. A spell draft keeps a chain of them, typed left to right (at most MAX_CHAIN).
-// The rune reference (a PDF with each rune's picture, name and category) is ported here; the pictures are in
+// The rune reference (a PDF with each rune's picture, name and category) is ported here (plus the brackets [ and ], added for Fine
+// Tuning balance, see shared/fineTuning.js; Logic and Modifiers come first: they are the runes that act on the balance); the pictures are in
 // client/src/components/arcane/runeGlyphs.js. A last category, Spell Stones, offers the twelve stone symbols as
 // runes too (symbols only, not the physical stones). Names are English here and translated on screen.
 
@@ -20,6 +21,24 @@ export const RUNE_CATEGORIES = [
       { id: 'less_than', name: 'Less than' },
       { id: 'not', name: 'Not' },
       { id: 'where', name: 'Where' },
+      { id: 'open_bracket', name: '[' },
+      { id: 'close_bracket', name: ']' },
+    ],
+  },
+  {
+    id: 'modifiers',
+    name: 'Modifiers',
+    runes: [
+      { id: 'separation', name: 'Separation' },
+      { id: 'positive', name: 'Positive' },
+      { id: 'negative', name: 'Negative' },
+      { id: 'increase', name: 'Increase' },
+      { id: 'decrease', name: 'Decrease' },
+      { id: 'ignoring', name: 'Ignoring' },
+      { id: 'recognition', name: 'Recognition' },
+      { id: 'unification', name: 'Unification' },
+      { id: 'duration', name: 'Duration' },
+      { id: 'filling', name: 'Filling' },
     ],
   },
   {
@@ -41,22 +60,6 @@ export const RUNE_CATEGORIES = [
       { id: 'temperature', name: 'Temperature' },
       { id: 'emotion', name: 'Emotion' },
       { id: 'control', name: 'Control' },
-    ],
-  },
-  {
-    id: 'modifiers',
-    name: 'Modifiers',
-    runes: [
-      { id: 'separation', name: 'Separation' },
-      { id: 'positive', name: 'Positive' },
-      { id: 'negative', name: 'Negative' },
-      { id: 'increase', name: 'Increase' },
-      { id: 'decrease', name: 'Decrease' },
-      { id: 'ignoring', name: 'Ignoring' },
-      { id: 'recognition', name: 'Recognition' },
-      { id: 'unification', name: 'Unification' },
-      { id: 'duration', name: 'Duration' },
-      { id: 'filling', name: 'Filling' },
     ],
   },
   {

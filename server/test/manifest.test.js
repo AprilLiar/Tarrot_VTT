@@ -154,7 +154,7 @@ describe('locks', () => {
   it('a locked Magic tab stops crafting, and a locked Stance stops attacks that use it', async () => {
     const { g, p, id } = await setup();
     for (const sign of ['virgo', 'leo', 'aries']) await g.call('sheet:set', { characterId: id, path: `stones.${sign}`, value: 1 });
-    const draft = (await g.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'add', draft: { name: 'Bolt', scheme: good() } })).sheet.spellDrafts[0];
+    const draft = (await g.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'add', draft: { name: 'Bolt', scheme: good(), runes: ['stone_aries'] } })).sheet.spellDrafts[0];
     await g.call('lock:toggle', { key: 'tab:magic' });
     expect(await p.call('spell:craft', { characterId: id, draftId: draft.id })).toMatchObject({ ok: false, code: 'locked' });
     expect((await g.call('spell:craft', { characterId: id, draftId: draft.id })).ok).toBe(true);

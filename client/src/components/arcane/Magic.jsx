@@ -12,7 +12,8 @@ import { weaponSummary, enhancementSummary } from './summaries.js';
 import { KINDS, KIND_COLORS, MAX_CIRCLES, MAX_NOTE, MAX_STONE_COUNT, MAX_STONES_IN_SCHEME, STONES, circleOf, normalizeRows, normalizeScheme, stoneInfo, stonesNeeded, validateScheme, totalCoverage } from '../../../../shared/spells.js';
 import * as D from '../../../../shared/rules-data.js';
 import { Lockable } from './Locks.jsx';
-import { RuneChain, RuneEditor, RuneRows } from './Runes.jsx';
+import { BalanceMeter, RuneChain, RuneEditor, RuneRows, SpellBalance } from './Runes.jsx';
+import { BACKLASH_FROM, castImbalance, extraOxidization, spellBalance } from '../../../../shared/fineTuning.js';
 import { SpellZoom } from './SpellZoom.jsx';
 import { useStoneTip } from './StoneTip.jsx';
 import { useT } from '../../i18n.jsx';
@@ -290,13 +291,19 @@ function Editor({ s, work, setWork }) {
             {rows.map((row, i) => (
               <button key={i} type="button" data-testid="rune-row" data-circle={i + 1} aria-pressed={active === i + 1} className={`flex items-center gap-2 rounded-xl bg-black/30 px-2 py-1 text-left ${active === i + 1 ? 'ring-2 ring-violet-400' : ''}`} onClick={() => setWork({ ...work, circle: i + 1 })}>
                 <span className="w-16 shrink-0 text-xs opacity-60">{t('Circle {n}', { n: i + 1 })}</span>
-                {row.length ? <RuneChain runes={row} size={28} testId="rune-row-chain" sentence={false} /> : <span className="text-xs opacity-40">{t('No runes yet.')}</span>}
+                <span className="flex min-w-0 flex-1 flex-col">
+                  {row.length ? <RuneChain runes={row} size={28} testId="rune-row-chain" sentence={false} /> : <span className="text-xs opacity-40">{t('No runes yet.')}</span>}
+                  <BalanceMeter row={row} compact />
+                </span>
               </button>
             ))}
           </div>
         )}
         {circles > 1 && <p className="mb-1 text-xs">{t('Typing the runes of Circle {n}', { n: active })}</p>}
         <RuneEditor key={active} runes={rows[active - 1]} onChange={(next) => setWork({ ...work, runes: rows.map((r, i) => (i === active - 1 ? next : r)) })} />
+        <div className="mt-3 border-t border-white/10 pt-2">
+          <SpellBalance rows={rows} />
+        </div>
       </section>
       </Lockable>
 
@@ -407,6 +414,7 @@ function Drafts({ s, setWork, goEditor, goSpells }) {
               </button>
             </div>
             <RuneRows rows={normalizeRows(d.runes, d.scheme.circles)} size={28} testId="draft-runes" />
+            <SpellBalance rows={normalizeRows(d.runes, d.scheme.circles)} testId="draft-balance" />
             <div className="mt-2 flex flex-wrap gap-2">
               <button className={btn} data-testid="draft-edit" onClick={() => { setWork(workOf(d)); goEditor(); }}>
                 {t('Edit')}
@@ -443,11 +451,13 @@ function CraftDialog({ s, draft, onClose, onCraft }) {
   const t = useT();
   const need = stonesNeeded(draft.scheme);
   const legal = validateScheme(draft.scheme).ok;
+  const tuned = spellBalance(normalizeRows(draft.runes, draft.scheme.circles)).ok;
   const enough = Object.entries(need).every(([sign, n]) => s.sheet.stones[sign] >= n);
   const notes = draft.scheme.stones.filter((x) => x.note.trim());
   return (
-    <FormDialog title={t('Craft {name}', { name: draft.name })} submitLabel={t('Craft')} onClose={onClose} canSubmit={legal && enough} run={onCraft}>
+    <FormDialog title={t('Craft {name}', { name: draft.name })} submitLabel={t('Craft')} onClose={onClose} canSubmit={legal && enough && tuned} run={onCraft}>
       {!legal && <p className="text-sm text-red-400">{t('This scheme is illegal, so it cannot be crafted.')}</p>}
+      <SpellBalance rows={normalizeRows(draft.runes, draft.scheme.circles)} testId="craft-balance" />
       <ul className="flex flex-col gap-1 text-sm" data-testid="craft-needs">
         {Object.entries(need).map(([sign, n]) => (
           <li key={sign} className={s.sheet.stones[sign] >= n ? '' : 'text-red-400'} data-testid="craft-need" data-sign={sign}>
@@ -519,8 +529,14 @@ function Spells({ s, draft, setDraft, learnedTab }) {
                 </div>
                 <div className="text-xs opacity-70">
                   {sp.learned
-                    ? t('At will; Blood Oxidization +{n} per cast', { n: sp.circles })
+                    ? t('At will; Blood Oxidization +{n} per cast', { n: sp.circles + extraOxidization(castImbalance(sp.runes)) })
                     : `${sp.destroyed ? t('Destroyed') : t('Uses {cur}/{max}', { cur: sp.uses.current, max: sp.uses.max })} | ${t('Stabilization {n}', { n: sp.stabilization })}`}
+                  {castImbalance(sp.runes) > 0 && (
+                    <span data-testid="spell-imbalance" className={castImbalance(sp.runes) >= BACKLASH_FROM ? 'text-red-300' : ''}>
+                      {' | '}
+                      {t('Imbalance {n}', { n: castImbalance(sp.runes) })}
+                    </span>
+                  )}
                 </div>
                 <div className="text-xs italic text-sky-300/80" data-testid="spell-signature">
                   {sp.authorName ? t('Made by {name}', { name: sp.authorName }) : t('Unknown author')}

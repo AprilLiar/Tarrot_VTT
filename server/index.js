@@ -1,10 +1,12 @@
 import { createDb, initSchema } from './db.js';
 import { createServer } from './app.js';
 import { sweepChatImages } from './images.js';
+import { clearPreBalanceSpells } from './sheet.js';
 
 const db = createDb();
 await initSchema(db);
 await sweepChatImages(db); // the chat starts empty, so the pictures posted in it before are gone too
+await clearPreBalanceSpells(db); // once: the drafts and Created Spells made before Fine Tuning balance
 
 const { httpServer } = createServer({ db });
 const port = Number(process.env.PORT) || 3001;

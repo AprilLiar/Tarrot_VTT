@@ -1,4 +1,5 @@
 import { takeRest, restSpendMax } from '../shared/rest.js';
+import { spellBalance } from '../shared/fineTuning.js';
 import { placeHeal, PARTS } from '../shared/body.js';
 import * as colors from './colors.js';
 import { oxState, oxOf, bleedProblem, BLEED_HP, BLEED_AP, OX_STATUS } from '../shared/oxidization.js';
@@ -308,7 +309,7 @@ export function registerHandlers(io, socket, db, shared) {
         const after = next.spellDrafts.find((d) => d.id === rest.id);
         if (before && after) {
           after.runes = normalizeRows(before.runes, after.scheme.circles);
-          for (const sp of next.spells) if (sp.draftId === after.id) sp.runes = normalizeRows(before.runes, sp.circles);
+          for (const sp of next.spells) if (sp.draftId === after.id && spellBalance(normalizeRows(before.runes, sp.circles)).ok) sp.runes = normalizeRows(before.runes, sp.circles);
         }
       }
       return next;

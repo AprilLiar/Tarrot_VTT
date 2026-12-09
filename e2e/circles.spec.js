@@ -81,12 +81,16 @@ test('Spell Circles: a second Circle built on the Release of the first, a row of
 
   // Spell Fine Tuning: one row for each Circle, typed one Circle at a time.
   await expect(p.getByTestId('rune-row')).toHaveCount(2);
-  await p.getByTestId('rune-category-elements_essences').click();
-  await p.getByTestId('rune-pick-fire').click(); // into Circle 2 (the Circle being worked on)
+  await p.getByTestId('rune-category-spell_stones').click();
+  await p.getByTestId('rune-pick-stone_leo').click(); // into Circle 2 (the Circle being worked on)
   await p.getByTestId('rune-row').and(p.locator('[data-circle="1"]')).click();
-  await p.getByTestId('rune-category-logic').click();
-  await p.getByTestId('rune-pick-if').click();
-  await p.getByTestId('rune-pick-then').click();
+  await p.getByTestId('rune-category-spell_stones').click();
+  await p.getByTestId('rune-pick-stone_aries').click();
+  await p.getByTestId('rune-category-elements_essences').click();
+  await p.getByTestId('rune-pick-fire').click();
+  // Each Circle has its own balance; the spell's Imbalance is their sum (Circle 1: 4, Circle 2: 2).
+  await expect(p.getByTestId('rune-row').and(p.locator('[data-circle="1"]')).getByTestId('balance-meter')).toHaveAttribute('data-imbalance', '4');
+  await expect(p.getByTestId('spell-balance')).toHaveAttribute('data-imbalance', '6');
   const rowRunes = (n) => p.getByTestId('rune-row').and(p.locator(`[data-circle="${n}"]`)).getByTestId('rune');
   await expect(rowRunes(1)).toHaveCount(2);
   await expect(rowRunes(2)).toHaveCount(1);

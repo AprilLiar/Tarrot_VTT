@@ -268,6 +268,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Destroyed | Уничтожено |
 | Uses {cur}/{max} | Использования {cur}/{max} |
 | Stabilization {n} | Стабилизация {n} |
+| Imbalance {n} | Дисбаланс {n} |
 | Made by {name} | Создатель: {name} |
 | Unknown author | Неизвестный создатель |
 | hidden from players | скрыто от игроков |
@@ -312,6 +313,15 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Remove selected | Убрать выбранную |
 | Clear the runes | Очистить руны |
 | Remove every rune from the chain? | Убрать все руны из цепочки? |
+| Balance | Баланс |
+| Imbalance | Дисбаланс |
+| Circle {n} cannot be crafted: {reason} | Круг {n} нельзя создать: {reason} |
+| Cannot be crafted: {reason} | Нельзя создать: {reason} |
+| Spell Imbalance: {n} | Дисбаланс заклинания: {n} |
+| (no penalty) | (без штрафа) |
+| Created Spell: its Stabilization roll is {n} harder. | Созданное заклинание: бросок Стабилизации сложнее на {n}. |
+| Learned Spell: +{n} Blood Oxidization per cast. | Выученное заклинание: +{n} Окисления крови за каждое применение. |
+| Every cast lashes back: {n} {kind} damage to a random hand, as a Heavy Hit. | Каждое применение бьёт отдачей: {n} урона ({kind}) по случайной руке, как Сильное попадание. |
 | Bases | Сборы |
 | Modifiers and Links | Модификаторы и связи |
 | Release | Форма |
@@ -530,7 +540,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Sliding along the section rail now jumps from section to section, like the A-Z index of a phone's contacts. | Скольжение по панели разделов теперь перескакивает от раздела к разделу, как алфавитный указатель в контактах телефона. |
+| Fine Tuning is now balanced: runes have values, Logic and Modifiers combine them, every Circle must name a Spell Stone, and Imbalance makes spells harder to keep and can lash back. Older drafts and Created Spells were cleared. | Тонкая настройка теперь уравновешивается: у рун есть значения, Логика и Модификаторы их объединяют, в каждом Круге должен быть назван Камень заклинания, а Дисбаланс усложняет удержание заклинаний и может ударить отдачей. Старые черновики и созданные заклинания удалены. |
 
 ## Characters and roster (GM)
 
@@ -1260,6 +1270,17 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Less than | Меньше |
 | Not | Не |
 | Where | Где |
+| [ | [ |
+| ] | ] |
+| Separation | Разделение |
+| Positive | Положительное |
+| Negative | Отрицательное |
+| Increase | Увеличение |
+| Decrease | Уменьшение |
+| Ignoring | Игнорирование |
+| Recognition | Распознавание |
+| Unification | Объединение |
+| Filling | Наполнение |
 | Properties | Свойства |
 | Force / Strength | Сила / Мощь |
 | Counteraction | Противодействие |
@@ -1273,15 +1294,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Temperature | Температура |
 | Emotion | Эмоция |
 | Control | Контроль |
-| Separation | Разделение |
-| Positive | Положительное |
-| Negative | Отрицательное |
-| Increase | Увеличение |
-| Decrease | Уменьшение |
-| Ignoring | Игнорирование |
-| Recognition | Распознавание |
-| Unification | Объединение |
-| Filling | Наполнение |
 | Targeting & Geometry | Цели и геометрия |
 | Avoidance | Уклонение |
 | Chance | Шанс |
@@ -1372,9 +1384,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {label} {n} uses of {item}. | {label} {n} исп. предмета {item}. |
 | {label} 1 (natural 1). | {label} 1 (натуральная 1). |
 | {spell} burns in the blood of {name}: Blood Oxidization +{add} ({n}). | {spell} жжёт кровь {name}: окисление крови +{add} ({n}). |
+| Imbalance {n}: +{add} of it. | Дисбаланс {n}: из них +{add}. |
+| Imbalance {n}: {spell} rolls against {dc}. | Дисбаланс {n}: {spell} бросает против {dc}. |
 | {spell} holds: Stabilization rises to {n}. | {spell} держится: Стабилизация растёт до {n}. |
 | {spell} falters and is destroyed. | {spell} даёт сбой и уничтожается. |
 | {spell} falters: Stabilization resets to {n} and it loses a use ({left} left). | {spell} даёт сбой: Стабилизация сбрасывается до {n}, теряется одно использование (осталось {left}). |
+| {spell} lashes back: {n} {kind} damage to the {part}. | {spell} бьёт отдачей: {n} урона ({kind}) по части «{part}». |
 | {source}: {name}. {text} | {source}: {name}. {text} |
 | Combat | Бой |
 | Generic attack | Обычная атака |
@@ -1780,6 +1795,16 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Magic attacks | Магические атаки |
 | Manifest attacks | Атаки проявления |
 | Initiative | Инициатива |
+| This [ has no ]. | У этой [ нет ]. |
+| This ] has no [. | У этой ] нет [. |
+| {rune} needs something after it. | После «{rune}» должно что-то быть. |
+| {rune} needs something before it. | Перед «{rune}» должно что-то быть. |
+| If needs a Then. | «Если» требует «То». |
+| {rune} without an If. | «{rune}» без «Если». |
+| Recognition needs a unit before it to repeat. | «Распознавание» повторяет предыдущее, а перед ним ничего нет. |
+| An empty part between Separations. | Пустая часть между Разделениями. |
+| Separation cannot be inside [ ]. | Разделение не может стоять внутри [ ]. |
+| Every Circle must name a Spell Stone. | В каждом Круге должен быть назван Камень заклинания. |
 | Best Fit | Целиком |
 | Fill | Заполнить |
 | Stretch | Растянуть |
@@ -1968,6 +1993,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Sliding along the section rail now jumps from section to section, like the A-Z index of a phone's contacts. | Скольжение по панели разделов теперь перескакивает от раздела к разделу, как алфавитный указатель в контактах телефона. |
 | The section rail stays steady while a finger drags it, and an iPhone ticks when the finger lifts. | Панель разделов больше не дёргается, пока её ведёт палец, а iPhone даёт отклик, когда палец отпускают. |
 | A phone polish: an iPhone-style sheet with a smoother section rail, icons across the app, square portrait cards in the roster, areas placed on a clear map, and pop-ups that close on a tap outside. | Доработка для телефона: лист в стиле iPhone с более плавной панелью разделов, значки по всему приложению, квадратные карточки с портретами в списке персонажей, размещение областей на свободной карте и окна, закрывающиеся касанием снаружи. |
 | A pass over the interface: a section rail on the phone sheet, a foldable map tool bar, targets beside Done, a roster grid with search, (i) help, loading placeholders and clearer hover, focus and touch targets. | Доработка интерфейса: панель разделов на листе в телефоне, сворачиваемая панель инструментов карты, цели рядом с «Готово», сетка персонажей с поиском, подсказки (i), заглушки при загрузке и более заметные наведение, фокус и зоны нажатия. |

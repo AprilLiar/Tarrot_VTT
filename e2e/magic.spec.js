@@ -111,7 +111,7 @@ test('Magic: stones, a scheme with an arrow table and a note, drafts, crafting, 
   // Spell Fine Tuning is typed: open a category, tap runes to append them to the chain.
   await expect(p.getByTestId('rune')).toHaveCount(0);
   await p.getByTestId('rune-category-logic').click();
-  await expect(p.getByTestId('rune-list').getByTestId(/rune-pick-/)).toHaveCount(10);
+  await expect(p.getByTestId('rune-list').getByTestId(/rune-pick-/)).toHaveCount(12); // with [ and ]
   await p.getByTestId('rune-pick-if').click();
   await p.getByTestId('rune-pick-then').click();
   await p.getByTestId('rune-pick-if').click();
@@ -136,10 +136,21 @@ test('Magic: stones, a scheme with an arrow table and a note, drafts, crafting, 
   await p.getByTestId('rune-clear').click();
   await p.getByRole('dialog').getByRole('button', { name: 'Clear', exact: true }).click();
   await expect(chain).toHaveCount(0);
+  // Fine Tuning balance: the row must name a Spell Stone; Logic and Modifier runes are tinted, and every rune shows what it adds.
+  await p.getByTestId('rune-category-elements_essences').click();
+  await p.getByTestId('rune-pick-fire').click();
+  await expect(p.getByTestId('balance-meter')).toHaveAttribute('data-ok', 'false');
+  await expect(p.getByTestId('balance-meter')).toHaveText('Every Circle must name a Spell Stone.');
   await p.getByTestId('rune-category-logic').click();
-  await p.getByTestId('rune-pick-if').click();
   await p.getByTestId('rune-pick-and').click();
-  await p.getByTestId('rune-pick-or').click();
+  await expect(p.getByTestId('balance-meter')).toHaveText('And needs something after it.');
+  await expect(chain.nth(1)).toHaveAttribute('data-kind', 'logic');
+  await p.getByTestId('rune-category-spell_stones').click();
+  await p.getByTestId('rune-pick-stone_aries').click();
+  await expect(p.getByTestId('balance-meter')).toHaveAttribute('data-imbalance', '4'); // Fire 2 And Aries 2
+  await expect(chain.getByTestId('rune-value')).toHaveText(['+2', '+4', '+2']);
+  await expect(p.getByTestId('spell-balance')).toContainText('Spell Imbalance: 4');
+  await expect(p.getByTestId('spell-balance')).toContainText('Learned Spell: +1 Blood Oxidization per cast.');
 
   await p.getByTestId('spell-save').click();
 
@@ -232,7 +243,7 @@ test('Magic: stones, a scheme with an arrow table and a note, drafts, crafting, 
   const coverage = Number(await learned.getByTestId('spell-coverage').getAttribute('data-coverage'));
   expect(Math.abs(coverage - 10)).toBeGreaterThanOrEqual(1);
   expect(Math.abs(coverage - 10)).toBeLessThanOrEqual(5);
-  await expect(learned).toContainText('Blood Oxidization +1 per cast');
+  await expect(learned).toContainText('Blood Oxidization +2 per cast'); // 1 Circle + 1 for Imbalance 4
   await expect(p.getByTestId('coverage-total')).toHaveAttribute('data-coverage', String(coverage));
   await p.getByTestId('view-sheet').click();
   await expect(p.locator('[data-testid="item"][data-spell="true"]')).toHaveCount(0);

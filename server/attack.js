@@ -5,8 +5,9 @@ import { computeTarget, applyResistance, hitParam, DAMAGE_KINDS, DEFAULT_CRIT } 
 import { joinMsgs } from '../shared/localization.js';
 import { normalizeApply, autoDc } from '../shared/statuses.js';
 import { effectiveDefence, effectiveResistances, againstMods, combatMods, hpOf, onAttack, grantDuration } from '../shared/effects.js';
-import { PARTS, PART_LABELS, partArmor, recordDamage } from '../shared/body.js';
+import { HANDS, PARTS, PART_LABELS, bodyDice, partArmor, recordDamage } from '../shared/body.js';
 import { canWound } from './wounds.js';
+import { castImbalance, backlashDamage, extraOxidization, spellBalance } from '../shared/fineTuning.js';
 import { putStatus, statusMsg } from './saves.js';
 import { randomUUID } from 'node:crypto';
 import * as effectRuntime from './effectRuntime.js';
@@ -301,23 +302,32 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     if (clean.ap > 0) own.rows.unshift({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: num(clean.ap, 'ap') } });
     if (clean.exposed) own.rows.push({ key: '{label} 1 (natural 1).', params: { label: { t: 'Gains Exposed', c: 'status' } } });
   }
-  // Every Created Spell used loses a little durability: a Magic roll against its Stabilization. The spell itself worked either way.
-  // A Learned Spell has no durability: casting it adds Blood Oxidization equal to its Circles (shared/oxidization.js).
+  // Every Created Spell used loses a little durability: a Magic roll against its Stabilization, raised by the spell's Fine Tuning
+  // Imbalance (shared/fineTuning.js). The spell itself worked either way.
+  // A Learned Spell has no durability: casting it adds Blood Oxidization equal to its Circles (shared/oxidization.js), plus 1 per 4
+  // Imbalance. An Imbalance of 8 or more lashes back at the caster on every cast (below).
+  const lashes = []; // [{ spell, damage, kind }]
   if (pending.characterId != null && (pending.spells ?? []).length) {
     const sheet = await journal.update(db, pending.characterId, (s) => {
       const next = structuredClone(s);
       for (const id of pending.spells) {
         const sp = next.spells.find((x) => x.id === id);
         if (!sp || !usable(sp)) continue;
+        const imbalance = castImbalance(sp.runes);
+        if (backlashDamage(imbalance)) lashes.push({ spell: sp.name, damage: backlashDamage(imbalance), kind: spellBalance(sp.runes).kind });
         if (sp.learned) {
-          next.statuses = { ...next.statuses, [TATTOO_STATUS]: (next.statuses?.[TATTOO_STATUS] ?? 0) + sp.circles };
-          own.rows.push({ key: '{spell} burns in the blood of {name}: Blood Oxidization +{add} ({n}).', params: { spell: kw(sp.name, 'spell'), name: attackerName, add: num(sp.circles, 'status'), n: num(next.statuses[TATTOO_STATUS], 'status') } });
+          const add = sp.circles + extraOxidization(imbalance);
+          next.statuses = { ...next.statuses, [TATTOO_STATUS]: (next.statuses?.[TATTOO_STATUS] ?? 0) + add };
+          own.rows.push({ key: '{spell} burns in the blood of {name}: Blood Oxidization +{add} ({n}).', params: { spell: kw(sp.name, 'spell'), name: attackerName, add: num(add, 'status'), n: num(next.statuses[TATTOO_STATUS], 'status') } });
+          if (extraOxidization(imbalance)) own.rows.push({ key: 'Imbalance {n}: +{add} of it.', params: { n: num(imbalance, 'num'), add: num(extraOxidization(imbalance), 'status') } });
           continue;
         }
+        const dc = sp.stabilization + imbalance;
         const roll = buildRoll(next, { kind: 'mastery', key: 'magic' });
-        roll.against = { label: 'Stabilization', targets: [{ name: sp.name, value: sp.stabilization }] };
+        roll.against = { label: 'Stabilization', targets: [{ name: sp.name, value: dc }] };
         rolls.push({ roll, name: attackerName, characterId: pending.characterId });
-        if (roll.total >= sp.stabilization) {
+        if (imbalance) own.rows.push({ key: 'Imbalance {n}: {spell} rolls against {dc}.', params: { n: num(imbalance, 'num'), spell: kw(sp.name, 'spell'), dc: num(dc, 'num') } });
+        if (roll.total >= dc) {
           sp.stabilization += STABILIZATION_STEP;
           own.rows.push({ key: '{spell} holds: Stabilization rises to {n}.', params: { spell: kw(sp.name, 'spell'), n: num(sp.stabilization, 'num') } });
         } else {
@@ -334,6 +344,32 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       return sheets.normalizeSheet(next);
     });
     emitSheet(pending.characterId, sheet);
+  }
+  // The backlash: half the Imbalance as damage of the spell's element to a random hand of the caster, counting as a Heavy Hit (so it asks
+  // for a Save against a wound, server/saves.js).
+  for (const l of lashes) {
+    const part = HANDS[Math.floor(bodyDice.rng() * HANDS.length) % HANDS.length];
+    let lost = 0;
+    let hp = null;
+    const sheet = await journal.update(db, pending.characterId, (s) => {
+      const next = structuredClone(s);
+      const before = next.hp.current;
+      const out = takeDamage(hpOf(next), l.damage, 0);
+      next.hp.current = out.current;
+      next.hp.temp = out.temp;
+      lost = Math.max(0, before - next.hp.current);
+      if (lost > 0) recordDamage(next, part, lost);
+      hp = { before, after: next.hp.current };
+      return sheets.normalizeSheet(next);
+    });
+    emitSheet(pending.characterId, sheet);
+    own.rows.push({ key: '{spell} lashes back: {n} {kind} damage to the {part}.', params: { spell: kw(l.spell, 'spell'), n: num(l.damage, 'damage'), kind: kw(capitalise(l.kind), 'damage'), part: { t: PART_LABELS[part] } } });
+    own.rows.push({ key: '{label} {from} to {to}.', params: { label: { t: 'HP', c: 'hp' }, from: num(hp.before, 'hp'), to: num(hp.after, 'hp') } });
+    if (lost > 0) {
+      const out = await saves.beginWound(journal, { characterId: pending.characterId, name: attackerName, part, kind: l.kind, damage: lost, result: { severity: 'heavy', critical: false, hit: true }, source: l.spell });
+      own.rows.push(...out.rows);
+      for (const r of out.rolls) rolls.push({ ...r, characterId: pending.characterId });
+    }
   }
   // Unique Effects have no automation: they are only told to the table.
   for (const u of pending.unique ?? []) {

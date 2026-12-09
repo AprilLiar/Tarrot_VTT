@@ -199,7 +199,8 @@ async function setup() {
   const p = await player(id);
   return { g, p, id };
 }
-const addDraft = (s, id, scheme = good(), name = 'Fire Bolt') => s.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'add', draft: { name, description: 'A bolt', scheme } });
+// Every Circle's Fine Tuning must name a Spell Stone to be crafted (shared/fineTuning.js).
+const addDraft = (s, id, scheme = good(), name = 'Fire Bolt') => s.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'add', draft: { name, description: 'A bolt', scheme, runes: ['stone_aries'] } });
 
 describe('crafting', () => {
   it('spends the stones, makes a Magic roll and adds a spell with 5 uses because of Taurus', async () => {
@@ -262,8 +263,8 @@ describe('crafting a spell of several Circles', () => {
 
   it('spends the stones of every Circle at once, rolls Magic once per Circle in order, and gives one Circle 2 spell', async () => {
     const { g, p, id } = await setup();
-    const draft = (await addCircles(p, id, twoCircles(), [['fire'], ['if', 'then']])).sheet.spellDrafts[0];
-    expect(draft).toMatchObject({ runes: [['fire'], ['if', 'then']], scheme: { circles: 2 } });
+    const draft = (await addCircles(p, id, twoCircles(), [['stone_leo', 'fire'], ['stone_gemini']])).sheet.spellDrafts[0];
+    expect(draft).toMatchObject({ runes: [['stone_leo', 'fire'], ['stone_gemini']], scheme: { circles: 2 } });
     // Without the stones of Circle 2 nothing is spent.
     for (const [sign, n] of Object.entries({ virgo: 2, libra: 1, taurus: 1, aries: 1 })) await g.call('sheet:set', { characterId: id, path: `stones.${sign}`, value: n });
     expect(await p.call('spell:craft', { characterId: id, draftId: draft.id })).toMatchObject({ ok: false, code: 'not_enough_stones' });
@@ -272,7 +273,7 @@ describe('crafting a spell of several Circles', () => {
     expect((await p.call('spell:craft', { characterId: id, draftId: draft.id })).ok).toBe(true);
     const sheet = await sheetOf(g, id);
     expect(sheet.stones).toMatchObject({ virgo: 0, libra: 0, taurus: 0, aries: 0, leo: 0, gemini: 0 });
-    expect(sheet.spells[0]).toMatchObject({ name: 'Twin', circles: 2, uses: { current: 5, max: 5 }, runes: [['fire'], ['if', 'then']] });
+    expect(sheet.spells[0]).toMatchObject({ name: 'Twin', circles: 2, uses: { current: 5, max: 5 }, runes: [['stone_leo', 'fire'], ['stone_gemini']] });
     const titles = server.shared.chat.history().filter((m) => m.type === 'roll').map((m) => m.roll.title);
     expect(titles).toEqual(['Spell crafting, Circle 1 (Magic Roll)', 'Spell crafting, Circle 2 (Magic Roll)']);
   });
@@ -286,15 +287,15 @@ describe('crafting a spell of several Circles', () => {
 
   it('a spell crafted from a draft that later gets another Circle stays what it was and follows only the rows it has', async () => {
     const { g, p, id } = await setup();
-    const draft = (await addCircles(p, id, good(), [['fire']], 'Bolt')).sheet.spellDrafts[0];
+    const draft = (await addCircles(p, id, good(), [['stone_aries', 'fire']], 'Bolt')).sheet.spellDrafts[0];
     for (const [sign, n] of Object.entries({ virgo: 2, libra: 1, taurus: 1, aries: 1 })) await g.call('sheet:set', { characterId: id, path: `stones.${sign}`, value: n });
     await p.call('spell:craft', { characterId: id, draftId: draft.id });
-    expect((await sheetOf(g, id)).spells[0]).toMatchObject({ circles: 1, runes: [['fire']] });
+    expect((await sheetOf(g, id)).spells[0]).toMatchObject({ circles: 1, runes: [['stone_aries', 'fire']] });
     // The draft is upgraded in place to two Circles, with a rune row for each.
-    await p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'update', id: draft.id, draft: { name: 'Bolt', scheme: twoCircles(), runes: [['water'], ['if']] } });
+    await p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'update', id: draft.id, draft: { name: 'Bolt', scheme: twoCircles(), runes: [['stone_pisces', 'water'], ['if']] } });
     const sheet = await sheetOf(g, id);
-    expect(sheet.spellDrafts[0]).toMatchObject({ scheme: { circles: 2 }, runes: [['water'], ['if']] });
-    expect(sheet.spells[0]).toMatchObject({ circles: 1, runes: [['water']] });
+    expect(sheet.spellDrafts[0]).toMatchObject({ scheme: { circles: 2 }, runes: [['stone_pisces', 'water'], ['if']] });
+    expect(sheet.spells[0]).toMatchObject({ circles: 1, runes: [['stone_pisces', 'water']] });
   });
 
   it('a locked Fine Tuning leaves the rows of every Circle where they were', async () => {
@@ -347,15 +348,18 @@ describe('rune chains', () => {
 
   it('a crafted spell shows the chain of its draft and follows later edits of the draft', async () => {
     const { g, p, id } = await setup();
-    const draft = (await p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'add', draft: { name: 'Fire Bolt', description: '', scheme: good(), runes: ['fire', 'then', 'stone_aries'] } })).sheet.spellDrafts[0];
+    const draft = (await p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'add', draft: { name: 'Fire Bolt', description: '', scheme: good(), runes: ['fire', 'and', 'stone_aries'] } })).sheet.spellDrafts[0];
     for (const [sign, n] of Object.entries({ virgo: 3, libra: 1, taurus: 1, aries: 1 })) await g.call('sheet:set', { characterId: id, path: `stones.${sign}`, value: n });
     await p.call('spell:craft', { characterId: id, draftId: draft.id });
-    expect((await sheetOf(g, id)).spells[0]).toMatchObject({ draftId: draft.id, circles: 1, runes: [['fire', 'then', 'stone_aries']] });
+    expect((await sheetOf(g, id)).spells[0]).toMatchObject({ draftId: draft.id, circles: 1, runes: [['fire', 'and', 'stone_aries']] });
+    await p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'update', id: draft.id, draft: { name: 'Fire Bolt', scheme: good(), runes: ['stone_pisces', 'water'] } });
+    expect((await sheetOf(g, id)).spells[0].runes).toEqual([['stone_pisces', 'water']]);
+    // A draft edited into a row that cannot be crafted (no Spell Stone here) leaves its spells as they were.
     await p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'update', id: draft.id, draft: { name: 'Fire Bolt', scheme: good(), runes: ['water'] } });
-    expect((await sheetOf(g, id)).spells[0].runes).toEqual([['water']]);
+    expect((await sheetOf(g, id)).spells[0].runes).toEqual([['stone_pisces', 'water']]);
     // The spell keeps the last chain when its draft is deleted.
     await p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'remove', id: draft.id });
-    expect((await sheetOf(g, id)).spells[0].runes).toEqual([['water']]);
+    expect((await sheetOf(g, id)).spells[0].runes).toEqual([['stone_pisces', 'water']]);
   });
 });
 
@@ -449,6 +453,50 @@ describe('finished spells', () => {
     // A Learned Spell is not an object any more: no Inventory item.
     expect(sheet.items.some((i) => i.spellId)).toBe(false);
     expect(server.shared.chat.history().filter((m) => m.type === 'roll').some((m) => m.roll.against?.label === 'Stabilization')).toBe(false);
+  });
+
+  // Fine Tuning balance (shared/fineTuning.js): Aries +2 and four Fire +2 each = 10 off zero.
+  it('an Imbalance raises the Stabilization roll and at 8+ lashes back at a random hand as a Heavy Hit', async () => {
+    const { g, p, id } = await fight();
+    await g.call('sheet:set', { characterId: id, path: 'hp.max', value: 30 });
+    await g.call('sheet:set', { characterId: id, path: 'hp.current', value: 30 });
+    const spell = (await grant(g, id, { stabilization: 0, runes: [['stone_aries', 'fire', 'fire', 'fire', 'fire']] })).sheet.spells[0];
+    const seen = seenPending(g);
+    await p.call('attack:roll', { characterId: id, weapon: { kind: 'spell', spellId: spell.id }, enhancements: [] });
+    await apply(g, await seen);
+    const card = server.shared.chat.history().filter((m) => m.type === 'roll').find((m) => m.roll.against?.label === 'Stabilization');
+    expect(card.roll.against.targets[0].value).toBe(10); // Stabilization 0 + Imbalance 10
+    expect(texts().some((t) => /Imbalance 10: Ember rolls against 10/.test(t))).toBe(true);
+    expect(texts().some((t) => /Ember lashes back: 5 Fire damage to the Left Hand/.test(t))).toBe(true);
+    const sheet = await sheetOf(g, id);
+    expect(sheet.hp.current).toBe(25);
+    expect(sheet.body.damage.left_hand).toBe(5);
+    // A Heavy Hit asks the player for a Save against a wound.
+    expect(texts().some((t) => /Physical Save against DC 20/.test(t))).toBe(true);
+  });
+
+  it('a Learned Spell with Imbalance adds 1 Blood Oxidization per 4 of it; a balanced one costs nothing more', async () => {
+    const { g, p, id } = await fight();
+    await g.call('sheet:set', { characterId: id, path: 'stats.strength', value: 7 });
+    const spell = (await grant(g, id, { learned: true, circles: 1, runes: [['stone_aries', 'fire']] })).sheet.spells[0]; // 2 + 2 = 4
+    const seen = seenPending(g);
+    await p.call('attack:roll', { characterId: id, weapon: { kind: 'spell', spellId: spell.id }, enhancements: [] });
+    await apply(g, await seen);
+    expect((await sheetOf(g, id)).statuses.blood_oxidization).toBe(2); // 1 Circle + 1 for Imbalance 4
+    expect(texts().some((t) => /lashes back/.test(t))).toBe(false);
+  });
+
+  it('a draft whose Fine Tuning does not read or names no Spell Stone cannot be crafted', async () => {
+    const { g, p, id } = await setup();
+    for (const [sign, n] of Object.entries({ virgo: 3, libra: 1, taurus: 1, aries: 1 })) await g.call('sheet:set', { characterId: id, path: `stones.${sign}`, value: n });
+    const add = async (runes) => (await p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'add', draft: { name: `D${runes.length}`, scheme: good(), runes } })).sheet.spellDrafts.at(-1);
+    for (const runes of [[], ['fire'], ['stone_aries', 'open_bracket', 'fire'], ['stone_aries', 'then', 'fire']]) {
+      const d = await add(runes);
+      expect(await p.call('spell:craft', { characterId: id, draftId: d.id })).toMatchObject({ ok: false, code: 'unbalanced' });
+    }
+    expect((await sheetOf(g, id)).stones.virgo).toBe(3); // nothing spent
+    const ok = await add(['stone_aries', 'open_bracket', 'fire', 'close_bracket']);
+    expect((await p.call('spell:craft', { characterId: id, draftId: ok.id })).ok).toBe(true);
   });
 
   it('an Enhancement spell adds its effect to a weapon attack', async () => {

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { spellBalance } from '../shared/fineTuning.js';
 import * as sheets from './sheet.js';
 import { buildRoll } from './rolls.js';
 import { AppError } from './errors.js';
@@ -6,7 +7,7 @@ import { listLocks, lockedError } from './locks.js';
 import { magicLocked, stonesLocked, combinationsLocked } from '../shared/locks.js';
 import { createJournal } from './journal.js';
 import { T } from '../shared/localization.js';
-import { validateScheme, stonesNeeded, usesFor, stoneInfo, normalizeSpell, normalizeEffect, MAX_SPELLS, STABILIZATION_START, learnProblem, coverageFor, totalCoverage, COVERAGE_MAX } from '../shared/spells.js';
+import { normalizeRows, validateScheme, stonesNeeded, usesFor, stoneInfo, normalizeSpell, normalizeEffect, MAX_SPELLS, STABILIZATION_START, learnProblem, coverageFor, totalCoverage, COVERAGE_MAX } from '../shared/spells.js';
 
 // The roll card of each Circle of a spell with several Circles (the titles are texts to translate, so they are spelled out).
 const CIRCLE_TITLES = [
@@ -50,6 +51,10 @@ export function registerSpellHandlers(ctx) {
     const draft = before.spellDrafts.find((d) => d.id === p.draftId);
     if (!draft) throw new AppError('not_found', 'That draft no longer exists.');
     if (!validateScheme(draft.scheme).ok) throw new AppError('illegal', 'This scheme is illegal, so it cannot be crafted.');
+    // Every Circle's Fine Tuning must read and name a Spell Stone (see shared/fineTuning.js).
+    const balance = spellBalance(normalizeRows(draft.runes, draft.scheme.circles));
+    const broken = balance.circles.findIndex((x) => !x.ok);
+    if (broken >= 0) throw new AppError('unbalanced', 'Circle {n} cannot be crafted: {reason}', { n: broken + 1, reason: balance.circles[broken].error });
     if (before.spells.length >= MAX_SPELLS) throw new AppError('limit', 'Too many spells.');
 
     let spell;

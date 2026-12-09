@@ -1464,7 +1464,7 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
   small "1" at its top right; a press shows the note in a pop-up tied to the "1"; double-tap edits it.
 - **Spell Fine Tuning (decided):** (one chain **for each Circle**, see Spell Circles) a chain of **runes**, typed like text. The runes come from the rune reference PDF (61
   runes with a hand-drawn picture, a name and a category), ported as vector pictures drawn in the text colour. The
-  categories are **Logic** (10), **Properties** (15), **Modifiers** (10), **Targeting & Geometry** (9), **Actions** (6)
+  categories are **Logic** (10, plus the brackets **[** and **]** added in 0.2.19), **Modifiers** (10), **Properties** (15), **Targeting & Geometry** (9), **Actions** (6)
   and **Elements & Essences** (11), plus a last special category **Spell Stones**: the twelve stones' symbols as
   additional runes (symbols only, not the physical stones). In the editor the player opens a category (one at a time,
   all closed at first) and sees its runes with their names; **tapping a rune appends it to the end of the chain**. The
@@ -1474,13 +1474,50 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
   be reordered. The chain is saved with the draft, shown (small) on the draft's card in the compendium, and **shown large
   in a panel under the description of a crafted spell**. A crafted spell **always follows the chain of its draft**
   (it keeps a link to the draft; an edit of the draft updates the spell; if the draft is deleted the spell keeps the
-  last chain; a spell granted by the GM has no chain). The chain has no effect on the rules (no legality check). The old
+  last chain, and a draft edited into rows that cannot be crafted leaves its spells as they were; a spell granted by the GM has no chain). Since 0.2.19 the chain is **balanced**: see **Fine Tuning balance** below. The old
   placeholder runes "1, 2, 3" were dropped: existing drafts start with an empty chain. With Spell Fine Tuning locked a
   player cannot change the chain and sees none (drafts and spells).
   **Read as a sentence:** under every chain (the Editor, the draft cards, a crafted spell, the large view) the runes' names, in the reader's language, are
   written as one sentence in small letters, very close to the runes (`runeSentence` in `shared/runes.js`): the names in order, separated by spaces, all lower case
   except the first letter, ending with a full stop ("If then fire."); a rune with two names ("Force / Strength") is read by the first. It is one line of text
   under the whole chain, not a caption under each rune. The Editor's list of Circle rows (a picker, several Circles) shows only the runes, to stay short.
+- **Fine Tuning balance (decided with the user, implemented in 0.2.19; `shared/fineTuning.js`).** Each Circle's row of runes is read as one
+  sum, and the goal is 0. The design was tried out on a calculator page first.
+  - **Values:** every rune that is not Logic or a Modifier has a value: **+** for chaotic, weird or massive, **-** for calm, controlled or
+    small, **0** for neutral. Properties: Force +2, Emotion +2; Speed, Time, Space, Sound, Pressure +1; Weight, Size, Form, Temperature 0;
+    Counteraction, Hardness, Consciousness -1; Control -2. Targeting & Geometry: all 0. Actions: Summon +2, Create +1, Apply 0, Transform 0,
+    Find -1, Enchant -2. Elements: Fire +2, Energy +2; Earth, Life, Light, Air, Wood, Darkness -1; Metal -2, Water -2; Death -3 (the only
+    -3). Spell Stones: Aries +2, Leo +2; Gemini, Scorpio, Sagittarius, Aquarius +1; Libra 0; Cancer, Pisces -1; Taurus, Virgo, Capricorn -2.
+  - **Reading a row:** runes side by side add up; a **[ ]** group counts as what is inside. **Logic** runes are operators with the usual
+    precedence, tightest first: **Not x** = -x; **a Greater than b** = a - b, **a Less than b** = b - a, **a Equal to b** = 0 when a = b,
+    otherwise -|a - b|; **a And b** = a + b (two units with nothing between them are added too); **a Or b** = the smaller of the two in size;
+    **If c Then a Else b** = a when c > 0, otherwise b (no Else: 0); **a Where c** = a when c is not 0, otherwise 0. Without brackets an If
+    takes in everything after its Else. **Modifiers** change the next unit (a run of runes or a group): Increase x2, Decrease x1/2 (toward
+    0), Positive +|x|, Negative -|x|, Ignoring x0, Unification 1 with the sign of x, Duration one bigger in size, Filling up to the next
+    even size; **Recognition** is a unit of its own that repeats the previous unit; **Separation** splits the row into parts balanced on
+    their own (the Circle's result is the sum of their distances from 0).
+  - **Imbalance:** a Circle's distance from 0; the spell's is the sum over its Circles. It **only costs; 0 gives nothing**:
+    - Created Spell: its Stabilization roll is against Stabilization + Imbalance.
+    - Learned Spell: each cast adds 1 extra Blood Oxidization per 4 Imbalance.
+    - Imbalance 8 or more: every cast **lashes back**: half the Imbalance (rounded down) as damage to a **random hand** of the caster,
+      counting as a **Heavy Hit** (so it asks for a Save against a wound like any Heavy Hit). Its damage type is the Element rune used
+      most in the spell (the first written on a tie): Fire to Fire, Water to Cold, Earth to Bludgeoning, Air to Sound, Energy to Lightning,
+      Light to Psychic, Metal to Slashing, Wood to Piercing, Life to Poison, Darkness to Soul, Death to Decay; Bludgeoning when the spell
+      has no Element rune. It is not reduced by resistances.
+  - **Cannot be crafted:** a row that does not read (a [ without its ], an operator with nothing on a side, Then or Else without an If,
+    Recognition with nothing before it, an empty part between Separations, a Separation inside brackets) or a row that **names no Spell
+    Stone** (every Circle must mention the Stone that recorded the effect it tunes; an empty row has none). The draft is still saved; the
+    Craft button says why and is disabled, and the server refuses it.
+  - **Editor:** Logic and Modifiers are the **first two rune tabs**, tinted (Logic cyan, Modifiers amber) on the tabs, the rune buttons and
+    in the row, as they are the only runes that act on the balance; every plain rune shows its value in the picker. Under every rune of
+    the row being typed is the number it adds (a plain rune its value, a Logic or Modifier rune what it produced); the rune where a row
+    breaks is ringed red. A meter under the row shows Balance and Imbalance (green at 0, amber, red at 8+) or why it cannot be crafted;
+    with several Circles each row in the list has its own meter. Under the editor the **Spell Imbalance** lists its penalties. Draft cards
+    and the Craft dialog show it too; a crafted spell shows "Imbalance N".
+  - **A spell granted by the GM** has no rows, so no Imbalance.
+  - **Old spells cleared (the user's decision):** every Spell Draft and Created Spell made before 0.2.19 was deleted once, at the first
+    start after the update (`clearPreBalanceSpells`, remembered in `meta` as `fine_tuning_v1_cleared`). Learned Spells, Spell Stones and
+    everything else stay.
 - **Compendium drawer:** all saved spells (drafts) with name, description and a visual snapshot of the
   scheme; filters: any number of stones of chosen Zodiacs used, and a search over names and
   descriptions. From it a spell can be **edited** (loaded into the editor) or **crafted**. The snapshot of the scheme on
@@ -1622,8 +1659,9 @@ Stones, Spell Combinations, Spell Fine Tuning.
   **Magic Mastery**: d20 + Magic + Experience) and an Enhancement spell with "Add to attack". A destroyed spell is
   greyed out and can only be deleted (the GM can also edit it).
 - **Durability at Apply:** when the GM applies an attack that used a spell, the attacker makes a Magic roll against
-  its Stabilization (posted as a roll card): success +3; failure resets it to 10 and removes 1 use, and at 0 uses
-  the spell is destroyed. A **Learned Spell** makes no roll: each cast adds Blood Oxidization equal to its Circles.
+  its Stabilization **+ its Fine Tuning Imbalance** (posted as a roll card): success +3; failure resets it to 10 and removes 1 use, and at 0 uses
+  the spell is destroyed. A **Learned Spell** makes no roll: each cast adds Blood Oxidization equal to its Circles, **+1 per 4 Imbalance**.
+  An Imbalance of 8 or more also **lashes back** on every cast (see Fine Tuning balance).
 
 **Spell items, signatures and Learned Spells (decided):**
 - **Spell items:** every Created Spell is also an **Inventory item**, made with it: its name glows **blue** (a glow used for nothing

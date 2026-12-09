@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { spellBalance } from '../shared/fineTuning.js';
 import * as D from '../shared/rules-data.js';
 import { T } from '../shared/localization.js';
 import { AppError } from './errors.js';
@@ -553,8 +554,9 @@ export function applyList(sheet, list, action, p = {}) {
       const i = find(arr, p.id);
       name(p.draft?.name);
       arr[i] = { ...normalizeDraft(p.draft, p.id), id: p.id };
-      // A crafted spell always shows the rows of the draft it came from, for the Circles the spell has.
-      for (const sp of next.spells) if (sp.draftId === p.id) sp.runes = normalizeRows(arr[i].runes, sp.circles);
+      // A crafted spell always shows the rows of the draft it came from, for the Circles the spell has, as long as they still read and
+      // name a Spell Stone (see shared/fineTuning.js): a draft edited into a broken row leaves its spells as they were.
+      for (const sp of next.spells) if (sp.draftId === p.id && spellBalance(normalizeRows(arr[i].runes, sp.circles)).ok) sp.runes = normalizeRows(arr[i].runes, sp.circles);
     } else if (action === 'remove') {
       arr.splice(find(arr, p.id), 1);
     } else throw bad('Unknown action.', 'bad_action');
@@ -642,4 +644,28 @@ export function updateSheet(db, id, fn) {
     await saveSheet(db, id, next);
     return next;
   });
+}
+
+// Fine Tuning balance (0.2.19, see the README) made every earlier Spell Draft and Created Spell invalid, so they are deleted once, at the
+// first boot after the update (a row in `meta` remembers it). Learned Spells, stones and everything else stay.
+const FT_CLEAR_KEY = 'fine_tuning_v1_cleared';
+export async function clearPreBalanceSpells(db) {
+  const have = await db.execute({ sql: 'SELECT value FROM meta WHERE key = ?', args: [FT_CLEAR_KEY] });
+  if (have.rows.length) return 0;
+  const rows = await db.execute('SELECT id, sheet FROM characters');
+  let changed = 0;
+  for (const r of rows.rows) {
+    let raw = {};
+    try {
+      raw = JSON.parse(r.sheet ?? '{}');
+    } catch {}
+    const drafts = Array.isArray(raw.spellDrafts) ? raw.spellDrafts.length : 0;
+    const spells = Array.isArray(raw.spells) ? raw.spells : [];
+    const keep = spells.filter((sp) => sp?.learned);
+    if (!drafts && keep.length === spells.length) continue;
+    await saveSheet(db, r.id, normalizeSheet({ ...raw, spellDrafts: [], spells: keep }));
+    changed++;
+  }
+  await db.execute({ sql: 'INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)', args: [FT_CLEAR_KEY, '1'] });
+  return changed;
 }
