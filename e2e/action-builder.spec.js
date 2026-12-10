@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
 
+// Every window a test opens is closed after it: a GM window left open keeps its music player running and upsets later tests (the music
+// test failed after these, its GM panel closed by the leftover screen).
+test.afterEach(async ({ browser }) => {
+  for (const c of browser.contexts()) await c.close();
+});
+
 const uid = () => Math.random().toString(36).slice(2, 7);
 
 async function createPc(gm, name) {

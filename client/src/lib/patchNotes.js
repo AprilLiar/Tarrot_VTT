@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.30',
-  note: T('The healing popup shows HP and what it will reach, every wound beside the figure with a line to its part, damage on each part, Place all and Undo last point.'),
+  version: '0.2.31',
+  note: T('A called shot is now -2 and a generic attack has no bonus; Exposed gives attackers Advantage; hands show what they hold; the healing bar fills as points are placed.'),
 };

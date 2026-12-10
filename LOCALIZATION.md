@@ -494,11 +494,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Nothing equipped. Equip items from the Inventory; tap a part to see it. | Ничего не надето. Надевайте предметы из инвентаря; нажмите на часть тела, чтобы её осмотреть. |
 | Equipped | Надето |
 | Where do you strike {name}? | Куда вы бьёте {name}? |
-| Pick a part for a called shot, or make a generic attack: +2 to hit, it lands on a random part. Armor on a part makes it harder to hit. | Выберите часть тела для прицельного удара или проведите обычную атаку: +2 к попаданию, она приходится в случайную часть тела. Броня на части тела затрудняет попадание. |
+| Pick a part for a called shot (-2 to hit), or make a generic attack: no bonus, it lands on a random part. Armor on a part makes it harder to hit. | Выберите часть тела для прицельного удара (-2 к попаданию) или проведите обычную атаку: без бонуса, она приходится в случайную часть тела. Броня на части тела затрудняет попадание. |
 | Armored | Защищено бронёй |
 | No armor | Без брони |
 | Tap a part | Нажмите на часть тела |
-| Generic attack (+2) | Обычная атака (+2) |
+| Generic attack | Обычная атака |
 | Strike the {part} | Ударить: {part} |
 | Strike | Ударить |
 | Equips to | Надевается на |
@@ -616,7 +616,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| The healing popup shows HP and what it will reach, every wound beside the figure with a line to its part, damage on each part, Place all and Undo last point. | Окно лечения показывает ОЗ и до скольки они дойдут, все раны рядом с фигурой с линией к их части тела, урон на каждой части, «Распределить всё» и «Отменить последний пункт». |
+| A called shot is now -2 and a generic attack has no bonus; Exposed gives attackers Advantage; hands show what they hold; the healing bar fills as points are placed. | Прицельный удар теперь -2, а обычная атака без бонуса; статус «Раскрыт» даёт атакующим Преимущество; на руках видно, что в них; полоса лечения заполняется по мере распределения. |
 
 ## Characters and roster (GM)
 
@@ -912,8 +912,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | no sheet | нет листа |
 | Body part | Часть тела |
 | Called shot | Прицельный удар |
-| no bonus | без бонуса |
-| generic +2 | обычная +2 |
+| called -2 | прицельный -2 |
+| generic, no bonus | обычная, без бонуса |
 | Total {n} | Итог {n} |
 | opens a wound | открывает рану |
 | heals {n} | лечит на {n} |
@@ -1465,7 +1465,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {spell} lashes back: {n} {kind} damage to the {part}. | {spell} бьёт отдачей: {n} урона ({kind}) по части «{part}». |
 | {source}: {name}. {text} | {source}: {name}. {text} |
 | Combat | Бой |
-| Generic attack | Обычная атака |
 | Attack roll (set by the GM) | Бросок атаки (задан ГМ) |
 | That attack is no longer waiting. | Эта атака больше не ожидает. |
 | Select at least one target first. | Сначала выберите хотя бы одну цель. |
@@ -2084,6 +2083,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| The healing popup shows HP and what it will reach, every wound beside the figure with a line to its part, damage on each part, Place all and Undo last point. | Окно лечения показывает ОЗ и до скольки они дойдут, все раны рядом с фигурой с линией к их части тела, урон на каждой части, «Распределить всё» и «Отменить последний пункт». |
+| Pick a part for a called shot, or make a generic attack: +2 to hit, it lands on a random part. Armor on a part makes it harder to hit. | Выберите часть тела для прицельного удара или проведите обычную атаку: +2 к попаданию, она приходится в случайную часть тела. Броня на части тела затрудняет попадание. |
+| Generic attack (+2) | Обычная атака (+2) |
+| no bonus | без бонуса |
+| generic +2 | обычная +2 |
 | On the combat card a tap on a status or a running Effect shows what it does. | На боевой карточке нажатие на состояние или действующий Эффект показывает, что он делает. |
 | Tap a hurt part to place 1 point of healing there. A wound closes when all its damage is healed. | Нажмите на раненую часть тела, чтобы направить туда 1 очко лечения. Рана закрывается, когда весь её урон вылечен. |
 | Which wound? Tap its part of the bar. | Какую рану? Нажмите на её часть полосы. |

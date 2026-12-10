@@ -59,7 +59,7 @@ export async function targetInfo(db, tokenId, part = null) {
 }
 
 // Where each target is hit, from the GM's card (`input`) or as rolled: [{ tokenId, part, called }]. A called shot has no bonus; a
-// generic attack has +2, so a target switched between the two moves its total by 2 against the roll as it was made (`generic`).
+// called shot has -2, so a target switched between the two moves its total by 2 against the roll as it was made (`generic`).
 export function cleanHits(pending, input) {
   const sent = Array.isArray(input) ? input : [];
   return (pending.targets ?? []).map((tokenId) => {
@@ -94,7 +94,7 @@ export function cleanApply(pending, input, targets, hits = []) {
     statuses,
     targets: targets.map((t) => {
       const hit = hits.find((h) => h.tokenId === t.tokenId) ?? { part: t.part ?? null, called: false };
-      const shift = (hit.called ? 0 : 2) - (pending.generic ? 2 : 0);
+      const shift = (hit.called ? -2 : 0) - (pending.generic ? 0 : -2);
       return { tokenId: t.tokenId, defenceKind: pending.defenceKind, defence: t.defence[pending.defenceKind], armor: t.armor?.[pending.defenceKind] ?? 0, override: null, part: t.part ?? null, called: !!hit.called, shift };
     }),
   };
@@ -294,7 +294,11 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     const sheet = await journal.update(db, pending.characterId, (s) => {
       const next = structuredClone(s);
       next.ap.current = Math.max(0, next.ap.current - clean.ap);
-      if (clean.exposed) next.statuses = { ...next.statuses, exposed: (next.statuses?.exposed ?? 0) + 1 };
+      // A natural 1 exposes the attacker: one stack of Exposed that ends after the first attack roll against them (`once`).
+      if (clean.exposed) {
+        next.statuses = { ...next.statuses, exposed: (next.statuses?.exposed ?? 0) + 1 };
+        next.statusGroups = [...(next.statusGroups ?? []), { id: randomUUID(), key: 'exposed', stacks: 1, duration: 'long', once: true }];
+      }
       for (const d of costs.damage) {
         const res = d.kind === 'true' ? { damage: d.amount, heal: 0 } : applyResistance(effectiveResistances(next)[d.kind], d.amount);
         const before = next.hp.current;

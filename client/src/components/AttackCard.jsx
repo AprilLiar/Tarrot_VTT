@@ -93,8 +93,8 @@ function AttackCard({ attack, onClose }) {
   }, [attack.id, attack.targets, partsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const hitOf = (tokenId) => hits.find((h) => h.tokenId === tokenId) ?? { tokenId, part: null, called: false };
   const setHit = (tokenId, change) => setHits(hits.map((h) => (h.tokenId === tokenId ? { ...h, ...change } : h)));
-  // A generic attack has +2 to hit: a target switched from how the roll was made moves its total by 2.
-  const shiftOf = (tokenId) => (hitOf(tokenId).called ? 0 : 2) - (attack.generic ? 2 : 0);
+  // A called shot has -2 to hit: a target switched from how the roll was made moves its total by 2.
+  const shiftOf = (tokenId) => (hitOf(tokenId).called ? -2 : 0) - (attack.generic ? 0 : -2);
 
   // The roll was changed (Advantage or Disadvantage): the Total follows it.
   useEffect(() => {
@@ -285,7 +285,7 @@ function AttackCard({ attack, onClose }) {
                       <input type="checkbox" data-testid="attack-called" checked={hitOf(tg.tokenId).called} onChange={(e) => setHit(tg.tokenId, { called: e.target.checked })} />
                       {t('Called shot')}
                     </label>
-                    <span className="text-xs opacity-60">{hitOf(tg.tokenId).called ? t('no bonus') : t('generic +2')}</span>
+                    <span className="text-xs opacity-60">{hitOf(tg.tokenId).called ? t('called -2') : t('generic, no bonus')}</span>
                     {shiftOf(tg.tokenId) !== 0 && <span className="text-xs text-amber-300">{t('Total {n}', { n: num(total) == null ? '-' : num(total) + shiftOf(tg.tokenId) })}</span>}
                   </div>
                 )}

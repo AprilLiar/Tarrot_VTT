@@ -78,6 +78,8 @@ test('equipment: a breastplate is worn with its armor, a two-handed sword is hel
   await item(p, 'Greatsword').getByTestId('item-name').click();
   await item(p, 'Greatsword').getByTestId('item-equip').click();
   await expect(item(p, 'Greatsword').getByTestId('item-equipped')).toHaveAttribute('data-parts', 'left_hand right_hand');
+  // Both hands now show a badge by the palm: they hold something.
+  await expect(p.locator('[data-testid="body-figure"] [data-testid="body-part-gear"][data-held="true"]')).toHaveCount(2);
   await part(p, 'right_hand').click();
   await expect(p.getByTestId('part-details')).toContainText('Greatsword');
   await p.getByTestId('view-arcane').click();

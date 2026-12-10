@@ -131,7 +131,8 @@ export function registerAttackHandlers(ctx) {
     }
     return { infos, hits, generic: !hits.some((h) => h.called) };
   }
-  const GENERIC = { label: T('Generic attack'), value: 2 };
+  // A called shot (a part picked in the popup) has -2 to hit; a generic attack (a random part) has nothing (0.2.31, decided).
+  const CALLED = { label: T('Called shot'), value: -2 };
 
   const get = (id) => {
     const p = pending.get(id);
@@ -212,7 +213,7 @@ export function registerAttackHandlers(ctx) {
         if (!made.ok) throw new AppError('bad_value', made.error, made.params);
         stanceEntry = { name: stance.name, band: BANDS[hit.band].label, total: stanceRoll.total };
       }
-      // Basic weapons roll the Prime stat; a spell rolls the Magic Mastery. A generic attack has +2; wounds on the hand holding the
+      // Basic weapons roll the Prime stat; a spell rolls the Magic Mastery. A called shot has -2; wounds on the hand holding the
       // weapon weigh on it.
       const h = made.weapon.itemId ? handWoundMods(sheet, made.weapon.itemId) : { terms: [], levels: [] };
       const roll = under('attack', () =>
@@ -223,7 +224,7 @@ export function registerAttackHandlers(ctx) {
           against,
           advantage: Math.max(-MAX_MANUAL_LEVELS, Math.min(MAX_MANUAL_LEVELS, (p.advantage ?? 0) + made.advantage)),
           modifier: p.modifier ?? 0,
-          bonuses: [...made.bonuses, ...h.terms, ...(generic ? [GENERIC] : [])],
+          bonuses: [...made.bonuses, ...h.terms, ...(generic ? [] : [CALLED])],
           levels: h.levels,
           dice: [...made.dice, ...helpDiceFor(sheet, p.help)],
         }),
@@ -424,7 +425,7 @@ export function registerAttackHandlers(ctx) {
     const mastery = p.roll === 'weapon' ? null : p.roll;
     const dice = helpDiceFor(sheet, p.help);
     const against = againstOf(infos);
-    const roll = buildRoll(sheet, { kind: mastery ? 'mastery' : 'weapon', key: mastery ?? 'prime', attack: mastery === 'stances' ? undefined : (mastery ?? 'weapon'), against, dice, bonuses: [GENERIC] });
+    const roll = buildRoll(sheet, { kind: mastery ? 'mastery' : 'weapon', key: mastery ?? 'prime', attack: mastery === 'stances' ? undefined : (mastery ?? 'weapon'), against, dice });
     await spendHelp(db, c.id, p.help, emitSheet);
     await spendAfterRoll(c.id, roll, infos, against);
     const mine = combatMods(sheet);

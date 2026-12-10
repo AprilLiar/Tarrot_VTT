@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { PersonStanding } from 'lucide-react';
 import { useT } from '../../i18n.jsx';
 import { BodyFigure } from './BodyFigure.jsx';
-import { PARTS, PART_LABELS, armorOn, partContents, equippedItems, partDamage } from '../../../../shared/body.js';
+import { handGear, PARTS, PART_LABELS, armorOn, partContents, equippedItems, partDamage } from '../../../../shared/body.js';
 import { DamageBar, WoundList } from './Wounds.jsx';
 import { HealDialog } from './HealDialog.jsx';
 
@@ -17,7 +17,8 @@ export function BodySection({ s, compact = false }) {
   const [healing, setHealing] = useState(false);
   const pool = s.sheet.body?.heal ?? 0;
   const max = Math.max(1, s.sheet.hp?.max ?? 1);
-  const states = Object.fromEntries(PARTS.map((p) => [p, { armored: armorOn(s.sheet, p).length > 0, tint: Math.min(1, (partDamage(s.sheet.body, p).total * 2) / max) }]));
+  // Each part: armored, how hurt it is, and on a hand what is equipped there (a badge by the palm).
+  const states = Object.fromEntries(PARTS.map((p) => [p, { armored: armorOn(s.sheet, p).length > 0, tint: Math.min(1, (partDamage(s.sheet.body, p).total * 2) / max), gear: handGear(s.sheet, p) }]));
   return (
     <section aria-label={t('Body')} data-testid="body-section">
       <div className="mb-2 flex items-center gap-2">

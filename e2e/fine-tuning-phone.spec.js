@@ -1,5 +1,11 @@
 import { test, expect } from '@playwright/test';
 
+// Every window a test opens is closed after it: a GM window left open keeps its music player running and upsets later tests (the music
+// test failed after these, its GM panel closed by the leftover screen).
+test.afterEach(async ({ browser }) => {
+  for (const c of browser.contexts()) await c.close();
+});
+
 // Spell Fine Tuning on a phone: a long row of runes scrolls inside its box (the page never grows sideways), and the GM can hide the
 // values under the runes and the Imbalance from the players (the rules still use them).
 test('a long rune row stays inside a phone screen, and the GM hides the Fine Tuning values', async ({ browser }) => {

@@ -115,6 +115,13 @@ export function planEquip(sheet, item, hand = null) {
   return { parts };
 }
 
+// What is equipped on a hand, for the figure's badge: { held: bool, names: [item names] } or null (nothing there).
+export function handGear(sheet, hand) {
+  const items = (sheet?.items ?? []).filter((o) => o.equipped && o.equipped.parts.includes(hand));
+  if (!items.length) return null;
+  return { held: items.some(isHeld), names: items.map((o) => o.name) };
+}
+
 // The item held in a hand (ignoring `exceptId`), or null.
 export function heldIn(sheet, hand, exceptId = null) {
   return (sheet?.items ?? []).find((o) => o.id !== exceptId && isHeld(o) && o.equipped.parts.includes(hand)) ?? null;

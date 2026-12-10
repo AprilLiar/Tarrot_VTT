@@ -5,7 +5,7 @@ import { PARTS, PART_LABELS } from '../../../../shared/body.js';
 import { useT } from '../../i18n.jsx';
 
 // The called-shot popup (see the README, "Attacks and hit location"): with one target that has a body, the attacker picks a part
-// (a called shot, no bonus) or makes a generic attack (+2 to hit, a random part). Armored parts are shaded gold; only the GM sees the
+// (a called shot, -2 to hit) or makes a generic attack (no bonus, a random part). Armored parts are shaded gold; only the GM sees the
 // numbers.
 function CalledShotDialog({ aim, onPick, onCancel }) {
   const t = useT();
@@ -15,7 +15,7 @@ function CalledShotDialog({ aim, onPick, onCancel }) {
   return (
     <Dialog title={t('Where do you strike {name}?', { name: aim.name })} onClose={onCancel}>
       <div className="flex flex-col gap-3" data-testid="called-shot-dialog">
-        <p className="text-sm opacity-70">{t('Pick a part for a called shot, or make a generic attack: +2 to hit, it lands on a random part. Armor on a part makes it harder to hit.')}</p>
+        <p className="text-sm opacity-70">{t('Pick a part for a called shot (-2 to hit), or make a generic attack: no bonus, it lands on a random part. Armor on a part makes it harder to hit.')}</p>
         <div className="flex items-center justify-center gap-4">
           <BodyFigure states={states} selected={part} onPart={(p) => setPart(part === p ? null : p)} size="h-72" testId="called-shot-figure" />
           <div className="w-32 text-sm" data-testid="called-shot-part">
@@ -35,7 +35,7 @@ function CalledShotDialog({ aim, onPick, onCancel }) {
             {t('Cancel')}
           </button>
           <button className={btn} data-testid="called-shot-generic" onClick={() => onPick(null)}>
-            {t('Generic attack (+2)')}
+            {t('Generic attack')}
           </button>
           <button className={btnPrimary} data-testid="called-shot-strike" disabled={!part} onClick={() => onPick({ part })}>
             {part ? t('Strike the {part}', { part: t(PART_LABELS[part]) }) : t('Strike')}

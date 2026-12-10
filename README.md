@@ -733,10 +733,14 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
 **Called shots and hit location (implemented in 0.2.6):**
 - **One target with a body:** after the setup and the Help Dice prompt, the attacker gets a popup with the target's figure ("Where do you
   strike X?"). Players see which parts are armored but no numbers; the GM also sees each part's P/M armor. The attacker taps a part and
-  **Strike** (a **called shot, +0**), picks **Generic attack (+2)**, or Cancel (no attack). This is asked by `body:aim` before the roll.
+  **Strike** (a **called shot, -2 to hit**), picks **Generic attack (no bonus)**, or Cancel (no attack). (Until 0.2.31 a called shot was +0 and a
+  generic attack +2; changed by decision.) This is asked by `body:aim` before the roll.
 - **Two or more targets, an area, a temporary NPC, or an Improvised Action:** no popup; every target is a generic attack.
+- **What a hand holds shows on the figure (0.2.31):** a small badge by the palm of each hand: amber with a blade when it holds
+  something, blue with a ring when something is only worn there (gloves, a ring); hovering it names the items. On the sheet and the
+  combat card.
 - A generic attack still lands on a **weighted random part, rolled per target** (Head 1, Chest 5, each Hand 3, each Leg 2). That
-  part's armor raises the Defence just like a called shot. The +2 is a roll term labelled "Generic attack".
+  part's armor raises the Defence just like a called shot. A called shot's -2 is a roll term labelled "Called shot".
 - The GM's confirm card shows each target's part, with a picker to change it and a "Called shot" box. Changing the part asks the server
   for that part's Defence again; switching a target between called and generic moves that target's total by 2 ("Total 22"). A hit that
   will open a wound says "(opens a wound)".
@@ -798,6 +802,9 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
     - **Undo last point** (`body:heal_undo`) takes the last placing (one point, or a Place all) back: the server remembers the HP and
       body before and after each placing (in memory, the last 20) and refuses once anything else has changed them.
     - The popup no longer closes by itself when the last point is placed (so it can still be undone); its button reads Done then.
+    - **The bar fills as points are placed (0.2.31, decided by the user's report):** HP rises at once when healed, but the bar (and "HP
+      x / y") counts only what is placed so far: HP less the points still waiting. Each point placed fills it by one; the faint glow runs
+      to where it ends once all are placed, the bright one to where this point takes it.
   - A wound closes when all it needs is healed; the chat says "X: the wound Y is healed." A hurt part is tinted red; an unhurt one is dimmed
     in the popup.
   - The combat card shows the same Body section, smaller, with the figure tinted by damage.
@@ -1371,7 +1378,11 @@ Decided:
   Advantage or Disadvantage (statuses, manual levels) is forgotten; the modifiers and Dice Roll Bonuses stay as rolled.
   The Total follows the new natural roll, and the adjusted roll is posted as a new roll card ("Attack roll (set by
   the GM)"). Used again, it starts from the d20 that counts now.
-- **Not yet:** automatic Exposed from a natural 1 on other rolls, statuses that change attack rolls
+- **Exposed on the target (0.2.31):** an attack against a character with **Exposed X** has **Advantage X** (a roll level labelled
+  "Exposed X", from `againstMods` in `shared/effects.js`). The Exposed a natural 1 gives is a status group marked `once`: it ends after
+  the first attack roll made against that character (with the Applies Once Effects, `endOnceEffects`); Exposed put on any other way
+  lasts as its Duration says.
+- **Not yet:** automatic Exposed from a natural 1 on other rolls, other statuses that change attack rolls
   (Blinded, Prone and so on), reactions, and stored attacks and abilities.
 
 ### Mobile remote (implemented in Phase 5a)

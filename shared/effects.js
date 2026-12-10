@@ -322,6 +322,9 @@ export function rollMods(sheet, req) {
 // -> { levels: [{ label, levels, id }], terms: [{ label, value }], used: [id] }
 export function againstMods(sheet) {
   const out = { levels: [], terms: [], used: [] };
+  // Exposed X: attacks against the character have Advantage X (rules-data.js).
+  const exposed = sheet?.statuses?.exposed ?? 0;
+  if (exposed > 0) out.levels.push({ label: `Exposed ${exposed}`, levels: exposed });
   for (const e of list(sheet)) {
     let touched = false;
     for (const p of e.parts) {

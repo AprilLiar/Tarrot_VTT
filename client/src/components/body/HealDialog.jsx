@@ -77,6 +77,11 @@ export function HealDialog({ characterId, onClose }) {
   const scale = Math.max(1, maxNow, all?.max ?? 0, one?.max ?? 0);
   const pct = (n) => `${(Math.max(0, Math.min(scale, n)) / scale) * 100}%`;
   const hp = sheet.hp.current;
+  // The bar fills as points are placed: solid up to HP less the points still waiting, a faint glow up to HP once all are placed, a
+  // bright one for the point being picked (one more, and what a wound that closes gives back).
+  const placed = Math.max(0, hp - pool);
+  const allEnd = all ? Math.max(hp, all.hp) : hp;
+  const oneEnd = one ? Math.min(allEnd, placed + 1 + Math.max(0, one.hp - hp)) : null;
 
   const place = async (e) => {
     const r = await call('body:heal', { characterId, part: e.part, wound: e.choice });
@@ -106,24 +111,24 @@ export function HealDialog({ characterId, onClose }) {
         <div data-testid="heal-hp">
           <div className="mb-1 flex flex-wrap items-baseline gap-x-3 text-sm">
             <span className="font-semibold" data-testid="heal-hp-now">
-              {t('HP {hp} / {max}', { hp, max: maxNow })}
+              {t('HP {hp} / {max}', { hp: placed, max: maxNow })}
             </span>
             {(body.heldHp ?? 0) > 0 && <span className="text-xs text-amber-300">{t('+{n} held by wounds', { n: body.heldHp })}</span>}
-            {all && (all.hp !== hp || all.max !== maxNow) && (
+            {all && (
               <span className="text-xs text-emerald-300/80" data-testid="heal-hp-all">
-                {t('All placed: {hp} / {max}', { hp: all.hp, max: all.max })}
+                {t('All placed: {hp} / {max}', { hp: allEnd, max: all.max })}
               </span>
             )}
             {one && (
               <span className="text-xs font-semibold text-emerald-200" data-testid="heal-hp-one">
-                {t('This point: {hp} / {max}', { hp: one.hp, max: one.max })}
+                {t('This point: {hp} / {max}', { hp: oneEnd, max: one.max })}
               </span>
             )}
           </div>
           <div className="relative h-5 overflow-hidden rounded-md bg-red-950/70">
-            {all && all.hp > hp && <div className="absolute inset-y-0 bg-emerald-400/25" style={{ left: pct(hp), width: `calc(${pct(all.hp)} - ${pct(hp)})` }} />}
-            {one && one.hp > hp && <div className="absolute inset-y-0 bg-emerald-300/70 shadow-[0_0_10px_2px_rgba(110,231,183,0.7)]" style={{ left: pct(hp), width: `calc(${pct(one.hp)} - ${pct(hp)})` }} data-testid="heal-glow" />}
-            <div className="absolute inset-y-0 left-0 bg-red-600" style={{ width: pct(hp) }} />
+            {allEnd > placed && <div className="absolute inset-y-0 bg-emerald-400/25" style={{ left: pct(placed), width: `calc(${pct(allEnd)} - ${pct(placed)})` }} data-testid="heal-glow-all" />}
+            {oneEnd != null && oneEnd > placed && <div className="absolute inset-y-0 bg-emerald-300/70 shadow-[0_0_10px_2px_rgba(110,231,183,0.7)]" style={{ left: pct(placed), width: `calc(${pct(oneEnd)} - ${pct(placed)})` }} data-testid="heal-glow" />}
+            <div className="absolute inset-y-0 left-0 bg-red-600 transition-[width] duration-300" style={{ width: pct(placed) }} data-testid="heal-bar-placed" data-value={placed} />
             {/* The maximum now, and where it goes once the wounds that lower it close. */}
             <div className="absolute inset-y-0 w-0.5 bg-white/80" style={{ left: pct(maxNow) }} />
             {all && all.max > maxNow && <div className="absolute inset-y-0 w-0.5 bg-emerald-300/70" style={{ left: `calc(${pct(all.max)} - 2px)` }} />}

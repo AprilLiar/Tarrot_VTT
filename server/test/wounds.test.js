@@ -254,16 +254,16 @@ const rollAt = (ctx, extra = {}) => {
 };
 
 describe('called shots, armor and wounds', () => {
-  it('a called shot has no bonus and meets the part armor; a generic attack has +2 and lands on a random part', async () => {
+  it('a called shot has -2 and meets the part armor; a generic attack has no bonus and lands on a random part', async () => {
     const ctx = await setup();
     const called = await rollAt(ctx, { calledShot: { part: 'head' } });
     expect(called.hits).toEqual([{ tokenId: ctx.o.token, part: 'head', called: true }]);
-    expect(called.roll.terms.some((t) => t.label === 'Generic attack')).toBe(false);
+    expect(called.roll.terms).toContainEqual({ label: 'Called shot', value: -2 });
     expect(called.roll.against.targets[0].value).toBe(15); // 12 + the helm's 3
     bodyDice.rng = () => 0.2; // the chest
     const generic = await rollAt(ctx);
     expect(generic.hits[0]).toMatchObject({ part: 'chest', called: false });
-    expect(generic.roll.terms).toContainEqual({ label: 'Generic attack', value: 2 });
+    expect(generic.roll.terms.some((t) => t.label === 'Called shot' || t.label === 'Generic attack')).toBe(false);
     expect(generic.roll.against.targets[0].value).toBe(12);
     const aim = (await ctx.p.call('body:aim', { characterId: ctx.a.id })).aim;
     expect(aim).toMatchObject({ tokenId: ctx.o.token, name: 'Ogre', armored: ['head'], armor: null });

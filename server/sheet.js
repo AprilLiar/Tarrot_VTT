@@ -122,6 +122,8 @@ function normalizeGroups(raw) {
     if (g.duration === 'minute') group.rounds = clampInt(g.rounds, 1, MINUTE_ROUNDS, MINUTE_ROUNDS);
     if (g.duration === 'repeated') group.dc = clampInt(g.dc, 1, 99, 10);
     if (PARTS.includes(g.part)) group.part = g.part;
+    // `once`: the stacks end after the first attack roll made against the character (the Exposed a natural 1 gives).
+    if (g.once === true) group.once = true;
     out.push(group);
   }
   return out;

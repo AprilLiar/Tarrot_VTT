@@ -1531,8 +1531,11 @@ test('called shots and wounds: one target opens the popup, the GM card shows the
   await expect(heal.getByTestId('heal-line')).toBeVisible();
   await expect(heal.getByTestId('heal-hp-one')).toBeVisible();
   await expect(heal.locator('[data-testid="body-part-label"]')).toHaveCount(1); // only the Head is hurt
+  const placedBefore = Number(await heal.getByTestId('heal-bar-placed').getAttribute('data-value'));
   await heal.locator('[data-testid="body-part"][data-part="head"]').click();
   await expect(heal).toHaveAttribute('data-pool', '1');
+  // The bar fills by the point just placed.
+  await expect(heal.getByTestId('heal-bar-placed')).toHaveAttribute('data-value', String(placedBefore + 1));
   // Undo takes the point back; Place all places both.
   await heal.getByTestId('heal-undo').click();
   await expect(heal).toHaveAttribute('data-pool', '2');

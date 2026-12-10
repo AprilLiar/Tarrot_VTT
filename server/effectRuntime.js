@@ -148,9 +148,13 @@ export async function endOnceEffects(db, characterId, attackerId, emitSheet) {
   const rows = [];
   const out = await sheets.updateSheet(db, characterId, (s) => {
     const { effects, ended } = endOnce(s.effects ?? [], attackerId);
-    if (!ended.length) return s;
+    // Status stacks that last for one attack against the character (the Exposed of a natural 1) end too.
+    const gone = (s.statusGroups ?? []).filter((g) => g.once);
+    if (!ended.length && !gone.length) return s;
     for (const e of ended) rows.push({ key: '{effect} ends (applied once).', params: { effect: keyword(e.name) } });
-    return sheets.normalizeSheet({ ...s, effects });
+    const statuses = { ...s.statuses };
+    for (const g of gone) statuses[g.key] = Math.max(0, (statuses[g.key] ?? 0) - g.stacks);
+    return sheets.normalizeSheet({ ...s, effects, statuses, statusGroups: (s.statusGroups ?? []).filter((g) => !g.once) });
   });
   if (rows.length) emitSheet(characterId, out);
   return { rows };

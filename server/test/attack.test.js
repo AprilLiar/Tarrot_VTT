@@ -532,3 +532,31 @@ describe('Help Dice added afterwards (one of the last 5 rolls)', () => {
     expect((await ctx.g.call('help:holders')).holders.map((h) => h.name)).toEqual(['Ogre']);
   });
 });
+
+describe('Exposed on the target', () => {
+  it('gives attackers Advantage X; the stack a natural 1 gave ends after the first attack roll against them', async () => {
+    const ctx = await setup();
+    await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.exposed', value: 2 });
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    const seen = nextPending(ctx.g);
+    await roll(ctx);
+    const pending = await seen;
+    expect(pending.roll.advantage.net).toBe(2);
+    expect(pending.roll.advantage.sources.map((x) => x.label).join(' ')).toContain('Exposed 2');
+    expect(pending.roll.dice).toHaveLength(3);
+    // A natural 1: the attacker gains one Exposed that lasts for one attack against them.
+    await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.exposed', value: 0 });
+    server.shared.attacks.get(pending.id).roll.natural = 1;
+    await ctx.g.call('attack:apply', { id: pending.id, total: 5, base: 1, kind: 'fire', ap: 1, statuses: [] });
+    let aria = (await ctx.g.call('sheet:get', { characterId: ctx.a.id })).sheet;
+    expect(aria.statuses.exposed).toBe(1);
+    expect(aria.statusGroups.find((g) => g.key === 'exposed').once).toBe(true);
+    // The Ogre attacks Aria: Advantage 1 from it, then it is gone.
+    await ctx.g.call('battle:target', { characterId: ctx.o.id, tokenId: ctx.a.token });
+    const next = nextPending(ctx.g);
+    await ctx.g.call('attack:roll', { characterId: ctx.o.id, weapon: { kind: 'unarmed' }, enhancements: [] });
+    expect((await next).roll.advantage.net).toBe(1);
+    aria = (await ctx.g.call('sheet:get', { characterId: ctx.a.id })).sheet;
+    expect(aria.statuses.exposed ?? 0).toBe(0);
+  });
+});
