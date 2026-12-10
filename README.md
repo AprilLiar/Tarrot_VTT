@@ -2252,6 +2252,9 @@ of the Arcane tab stay on the full sheet.
 - **Attack Presets on the card (0.2.8, decided):** the same list as on the sheet, **Attack only** (with the same prompts: Help Dice, the
   called shot); no loading, renaming or deleting there. Since 0.2.25 the rows are **smaller and two to a row** (four rows show before it
   scrolls), and above them sit two buttons: **Improvised Action** and **Action Builder** (see Action Builder).
+- **Reading what things do (0.2.29):** a tap on a status chip (its icon or name, dotted underline) or on a running Effect opens a small
+  window with what it does (the status text with its stacks filled in, or the Effect's description and parts) and, for a status, how
+  each part of it lasts (stacks, Duration, rounds left, the Repeated Save's DC). The wounds were already readable from the Body.
 - **Targets on the card (0.2.13, decided):** under the presets, the usual targeting of the Battle remote (Individual or Area), while the scene is
   in Battle mode.
 - **Numbers around "/" (0.2.13):** on every bar (HP, Rest Points, Blood Oxidization, the card's HP) the "/" sits exactly in the middle, the

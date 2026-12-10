@@ -19,6 +19,8 @@ import { Avatar } from '../Avatar.jsx';
 import { AttackPresets } from '../arcane/AttackPresets.jsx';
 import { TargetPicker, useTargets } from './TargetPicker.jsx';
 import { BasicActions } from '../effects/BasicActions.jsx';
+import Dialog, { btn } from '../Dialog.jsx';
+import { effectSummary } from '../effects/effectText.js';
 
 // The combat card (see the README, "Combat card"): a double-click on a character's battle token or its row in the combat order opens a
 // small window with everything about it that matters in a fight, editable as on the full sheet: AP, HP and Temp HP, Rest Points, Blood
@@ -133,9 +135,28 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
   const prime = D.skillStat(sheet.stats, { scaling: { prime: true } });
   const statuses = D.STATUSES.filter((st) => sheet.statuses[st.key]);
   const resist = Object.entries(sheet.resistances ?? {});
+  // What a tapped status or Effect does: { title, text, groups? }.
+  const [reading, setReading] = useState(null);
 
   return (
     <div className="flex flex-col gap-2">
+      {reading && (
+        <Dialog title={reading.title} onClose={() => setReading(null)}>
+          <div className="flex flex-col gap-2 text-sm" data-testid="card-reading">
+            <p className="whitespace-pre-wrap">{reading.text || t('No description.')}</p>
+            {(reading.groups ?? []).map((g) => (
+              <p key={g.id} className="text-xs opacity-70" data-testid="card-reading-group">
+                {[g.stacks > 1 ? `${g.stacks}x` : null, t(DURATION_LABELS[g.duration]), g.duration === 'minute' && g.rounds != null ? t('{n} rounds left', { n: g.rounds }) : null, g.duration === 'repeated' && g.dc != null ? t('Save DC {n} at the end of each turn', { n: g.dc }) : null].filter(Boolean).join(', ')}
+              </p>
+            ))}
+            <div className="flex justify-end">
+              <button className={btn} data-testid="card-reading-close" onClick={() => setReading(null)}>
+                {t('Close')}
+              </button>
+            </div>
+          </div>
+        </Dialog>
+      )}
       <header className="flex items-center gap-2">
         <Avatar name={character.name} imageId={character.portraitImageId} crop={character.portraitCrop} size="h-9 w-9 text-base" />
         <h2 className="min-w-0 flex-1 truncate text-base font-semibold" data-testid="combat-card-name">
@@ -247,11 +268,16 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
             const n = sheet.statuses[st.key];
             return (
               <span key={st.key} className="flex items-center gap-1 rounded-full bg-white/10 py-0.5 pl-0.5 pr-1 text-xs" title={t(st.text).replaceAll(/\bX\b/g, String(n))} data-testid="card-status" data-key={st.key}>
-                <span className="relative h-5 w-5">
-                  <StatusIcon statusKey={st.key} stacks={0} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
-                </span>
-                {t(st.name)}
-                {st.stackable ? ` ${n}` : ''}
+                {/* A tap on the icon or name shows what the status does. */}
+                <button type="button" className="flex items-center gap-1" data-testid="card-status-info" onClick={() => setReading({ title: st.stackable ? `${t(st.name)} ${n}` : t(st.name), text: t(st.text).replaceAll(/\bX\b/g, String(n)), status: st.key, groups: (sheet.statusGroups ?? []).filter((g) => g.key === st.key) })}>
+                  <span className="relative h-5 w-5">
+                    <StatusIcon statusKey={st.key} stacks={0} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />
+                  </span>
+                  <span className="underline decoration-dotted underline-offset-2">
+                    {t(st.name)}
+                    {st.stackable ? ` ${n}` : ''}
+                  </span>
+                </button>
                 {st.stackable && (
                   <button className="rounded px-1 opacity-70 hover:opacity-100" aria-label={t('Decrease {name}', { name: { t: st.name } })} onClick={() => set(`statuses.${st.key}`, n - 1)}>
                     -
@@ -271,9 +297,16 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
           <div className={`${tiny} mb-1`}>{t('Effects')}</div>
           <div className="flex flex-wrap gap-1" data-testid="card-effects">
             {sheet.effects.map((e) => (
-              <span key={e.id} className="rounded-full bg-lime-900/40 px-2 py-0.5 text-xs" data-testid="card-effect">
-                {e.name} <span className="opacity-60">({t(DURATION_LABELS[e.duration])}{e.duration === 'minute' ? `, ${t('{n} rounds left', { n: e.rounds })}` : ''})</span>
-              </span>
+              <button
+                type="button"
+                key={e.id}
+                className="rounded-full bg-lime-900/40 px-2 py-0.5 text-left text-xs"
+                data-testid="card-effect"
+                onClick={() => setReading({ title: e.name, text: [e.description, effectSummary(e, t)].filter(Boolean).join('\n\n'), effect: e })}
+              >
+                <span className="underline decoration-dotted underline-offset-2">{e.name}</span>{' '}
+                <span className="opacity-60">({t(DURATION_LABELS[e.duration])}{e.duration === 'minute' ? `, ${t('{n} rounds left', { n: e.rounds })}` : ''})</span>
+              </button>
             ))}
           </div>
         </div>

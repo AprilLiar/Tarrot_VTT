@@ -606,7 +606,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A wound that lowers max HP now takes that HP off with the maximum (10/10 hit for 3 with -2 max is 5/8; healing the 3 leaves 8/10); the Action Builder shows what each card does and the damage of a hit. | Рана, снижающая макс. ОЗ, теперь отнимает эти ОЗ вместе с максимумом (10/10, удар на 3 с -2 к максимуму даёт 5/8; лечение этих 3 оставляет 8/10); Конструктор действий показывает, что делает каждая карточка, и урон при попадании. |
+| On the combat card a tap on a status or a running Effect shows what it does. | На боевой карточке нажатие на состояние или действующий Эффект показывает, что он делает. |
 
 ## Characters and roster (GM)
 
@@ -682,6 +682,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Yes | Да |
 | Height (Spaces in the air, shown above the token) | Высота (клеток над землёй, показывается над фишкой) |
 | Combat card | Боевая карточка |
+| No description. | Нет описания. |
+| Save DC {n} at the end of each turn | Спасбросок Сл {n} в конце каждого хода |
 | Full sheet | Полный лист |
 | Current HP | Текущие ОЗ |
 | +{n} held by wounds | +{n} удержано ранами |
@@ -2071,6 +2073,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| A wound that lowers max HP now takes that HP off with the maximum (10/10 hit for 3 with -2 max is 5/8; healing the 3 leaves 8/10); the Action Builder shows what each card does and the damage of a hit. | Рана, снижающая макс. ОЗ, теперь отнимает эти ОЗ вместе с максимумом (10/10, удар на 3 с -2 к максимуму даёт 5/8; лечение этих 3 оставляет 8/10); Конструктор действий показывает, что делает каждая карточка, и урон при попадании. |
 | Spontaneous Action is now Improvised Action; Heal and Temp HP (fixed or rolled against a DC) can be given by Improvised Actions, Stance bands, Enhancements and weapons. | Спонтанное действие теперь называется Импровизированным действием; лечение и врем. ОЗ (фиксированные или по броску против Сл) дают Импровизированные действия, полосы Стоек, Усиления и оружие. |
 | A Help Die can be added afterwards to one of the last 5 rolls in the chat, and whatever that roll decided is redone as if it had been rolled that way. | Кубик помощи можно добавить задним числом к одному из последних 5 бросков в чате, и всё, что решал этот бросок, переигрывается, как будто он сразу так и выпал. |
 | Temp HP value | Значение врем. ОЗ |

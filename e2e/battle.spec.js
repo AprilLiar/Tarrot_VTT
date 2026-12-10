@@ -1403,6 +1403,15 @@ test('a double-click on a token or a combat row opens the combat card: the GM an
   await expect(card.getByTestId('ox-block')).toBeVisible();
   await card.getByTestId('card-hp-current').fill('-3');
   await card.getByTestId('card-hp-current').press('Enter');
+  // A status on the card: a tap on it shows what it does.
+  await card.getByTestId('card-add-status').click();
+  await gm.locator('[data-testid="status-option"][data-key="blinded"]').click();
+  await gm.getByRole('dialog').getByRole('button', { name: 'Add status', exact: true }).click();
+  await expect(card.getByTestId('card-status').filter({ hasText: 'Blinded' })).toBeVisible();
+  await card.getByTestId('card-status-info').first().click();
+  await expect(gm.getByTestId('card-reading')).toContainText('Cannot see');
+  await gm.getByTestId('card-reading-close').click();
+  await expect(gm.getByTestId('card-reading')).toHaveCount(0);
   // The card has the Attack Presets (Attack only) and, on its edge, the Basic Actions panel: Use spends AP.
   await expect(card.getByTestId('presets')).toBeVisible();
   await expect(card.getByTestId('preset-edit')).toHaveCount(0);

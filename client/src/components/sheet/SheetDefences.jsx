@@ -211,6 +211,7 @@ export function AddStatusDialog({ s, onClose }) {
             type="button"
             key={st.key}
             data-testid="status-option"
+            data-key={st.key}
             className="min-h-16 w-full shrink-0 rounded-lg bg-white/10 px-3 py-2 text-left active:bg-white/20"
             onClick={() => setChoice(st.key)}
           >
