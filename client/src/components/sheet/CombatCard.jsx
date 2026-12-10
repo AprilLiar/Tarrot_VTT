@@ -182,7 +182,7 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
       </div>
       <RestBar s={s} />
       {/* The Attack Presets: Attack from here (editing is on the full sheet); below them, the usual targeting. */}
-      <AttackPresets s={s} compact />
+      <AttackPresets s={s} compact builder improvised />
       <CardTargets characterId={s.characterId} />
       {/* The body, tinted by damage: a tap on a part shows its armor, damage and wounds. */}
       {s.sheet.body && <BodySection s={s} compact />}

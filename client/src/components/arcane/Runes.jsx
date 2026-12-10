@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useIsPhone } from '../../lib/useMedia.js';
 import { GLYPHS, RUNE_VIEWBOX } from './runeGlyphs.js';
 import { btn, btnDanger } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
@@ -152,20 +153,6 @@ function RunePicker({ onAdd, full }) {
   );
 }
 
-// True on a phone-wide screen, where the runes of the editor are drawn smaller so more fit before the row scrolls.
-function useNarrow() {
-  const query = '(max-width: 639px)';
-  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && window.matchMedia?.(query).matches);
-  useEffect(() => {
-    const m = window.matchMedia?.(query);
-    if (!m) return undefined;
-    const on = () => setNarrow(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, []);
-  return narrow;
-}
-
 // Spell Fine Tuning in the editor: a chain of runes typed one after another (at most 99). Backspace removes the last
 // one, a tapped rune can be removed, Clear empties the chain.
 export function RuneEditor({ runes, onChange }) {
@@ -173,7 +160,7 @@ export function RuneEditor({ runes, onChange }) {
   const [selected, setSelected] = useState(null);
   const [clearing, setClearing] = useState(false);
   const full = runes.length >= MAX_CHAIN;
-  const narrow = useNarrow();
+  const narrow = useIsPhone(); // smaller runes on a phone, so more fit before the row scrolls
   const add = (id) => {
     if (!full) onChange([...runes, id]);
   };

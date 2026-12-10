@@ -306,8 +306,10 @@ do not ask. Gaining a die with a **full track** (5): a die larger than the small
 otherwise the new die is lost (decided).
 
 ### Spontaneous Action
-A core rule (decided): a one-time action the GM makes up on the spot, stored nowhere. A button **Spontaneous
-Action** in the **General tab** of a character's Arcane tab (GM only) opens the menu: **1 or 2 AP**; there is **no
+A core rule (decided): a one-time action made up on the spot, stored nowhere (the user also calls it the **Improvised Action**). A
+button **Spontaneous Action** in the **General tab** of a character's Arcane tab, and on the combat card above the Attack Presets, opens
+the menu. Since 0.2.25 **players** have it too, for their own character (decided), and it works exactly as the GM's (a Help Die or Temp
+HP alone is given at once; Damage or a Status goes through the roll and the GM's confirm card). The menu: **1 or 2 AP**; there is **no
 setting for the number of targets**: it goes to **all the selected targets** (chosen in the Targets list of the General
 tab; with none selected it is for the acting character itself); any
 combination of the effects **Damage** (value and type), **Help** (a Help Die of a chosen size), **Status** (any
@@ -540,11 +542,14 @@ Experience Modifier, Physical/Mental Defence, X Defences and max HP are editable
 
 **Layout (decided after the second playtest):** the interface fills the whole width of the screen, and the same
 goes for every page: unused space is filled, not left empty.
-- **Sheet on a PC (1024 px and wider):** **three columns**. Left: the vitals (AP cubes, HP, Physical and Mental
-  Defence, Movement, Size, Experience Modifier, Height), the Combat Masteries (three in a row), the Battle remote and,
-  right under it at the end of the column, the **Attack Presets**.
-  Middle: Stats and Skills. Right: Features, Inventory, Resistances, Statuses, Stage and Pictures. The name, the
-  Back link and the Sheet | Arcane switch share one row. On a phone it stays one column.
+- **Sheet on a PC (1024 px and wider):** **three equal columns** (0.2.25, decided, to make them about as long as each other). Left:
+  the Portrait, the vitals (AP cubes, HP, Rest Points, Blood Oxidization, Help Dice, Physical and Mental Defence, Movement, Size,
+  Experience Modifier, Height), the Battle remote and, at the end of the column, the **Attack Presets** (with the **Action Builder**
+  button). Middle: Stats, the **Combat Masteries** (three in a row), Skills, then **Resistances, Statuses and Effects**. Right: Features,
+  Body, Inventory, Counters, Scene, Pictures and Token. Measured on an empty sheet the columns were about 1205, 910 and 1400 px before
+  and about 1070, 1350 and 1000 px after; the right column grows with features and items, so it evens out in play. The name, the
+  Back link and the Sheet | Arcane switch share one row. On a phone it stays one column, in the old order (vitals, Combat Masteries,
+  attacks, Stats, Skills, Features, Body, Inventory, Resistances, Statuses, Effects, Counters, appearance).
 - **Defences:** Physical Defence has a faint shield and Mental Defence a faint brain drawn behind the value.
 - **Tints (20% transparent):** every Stat card and every Skill row is tinted by its stat: Strength red, Dexterity
   green, Intelligence blue, Spirit purple, Luck yellow. A skill that takes the better of two stats has a gradient from
@@ -2157,6 +2162,31 @@ signature emptied, with `authorSelf` saying whether they made it. Players may no
 HTTP: `GET /api/pcs` returns `[{ id, name, portraitImageId, portraitCrop }]` (PCs only) for the picker. `GET /api/images/:id`
 serves an image with a one-year immutable cache header.
 
+### Action Builder (0.2.25, decided, implemented)
+A full-screen window to put together what a character does, opened by an **Action Builder** button in three places: the Arcane tab's
+General tab (beside Spontaneous Action), the Attack Presets on the full sheet, and the combat card (beside Spontaneous Action). GM and
+players alike.
+- **Two parts:** **Actions** (pick exactly one; another tap replaces it) and **Enhancements** (pick any). On a **phone** they are
+  collapsible sections, one under the other: Actions open first; picking an Action folds Actions and opens Enhancements. On a
+  **computer** (1024 px and wider) they sit side by side, **Actions 2/5 and Enhancements 3/5** of the width, each scrolling on its own.
+- **Actions**, in groups in this order: **Weapons** (Unarmed and weapon items; one not held is shown greyed), **Spells** set up as a
+  weapon, **Stances** that are **action Stances**, **Manifestations** set up as a weapon. Nothing else (decided).
+- **Enhancements**, in groups: **Enhancements** (the default ones, everyone's and the character's own), **Spells** set up as an
+  Enhancement, **Stances** that are **attack Stances** (at most one; another tap replaces it), **Manifestations** set up as an
+  Enhancement. A repeatable Enhancement: the first tap picks it once, then a small **- / +** counter shows on its card. Picking an
+  **action Stance** leaves the Enhancements unavailable (it is used on its own).
+- **Cards** are tinted by group in the Arcane tab colours: Weapons grey, Spells blue, Stances red, Manifestations yellow, plain
+  Enhancements violet. The name is on the left; the **cost** on the right as **icons with numbers**: AP (a cube), HP taken (a heart,
+  with the damage type's icon), each status by its own icon with its stacks, item uses (a bag) and Blood Oxidization of a learned spell
+  (a drop: its Circles plus the Imbalance's extra). Hovering shows the words.
+- **The bar at the bottom:** the targets (a fold-out picker, as in the Arcane footer), the **total cost** as icons, the roll ("d20 +5,
+  3 AP"), **Advantage** - / + and a **modifier**, a **star** that saves it as an **Attack Preset** (filled once saved) and **Attack**
+  (or **Use** for an action Stance), which makes it at once with everything Done does (Help Dice, called shot, AP, targets and range
+  checks, the GM's confirm card) and closes the builder. Why it cannot be made yet shows under the bar.
+- **Presets of an action Stance (decided):** a preset can also hold an action Stance (`weapon: { kind: 'stance', name }`, no
+  Enhancements or attack Stance). Its row says "Stance" and its cost, and its button is **Use** (as the Stance's own Use); it cannot be
+  loaded into the footer. It is found again by name among the action Stances the character may use.
+
 ### Combat card (decided, implemented)
 A **double-click** (or a quick double tap) on a character's **battle token** or its **row in the combat order** opens a small **combat
 card**: the GM opens anyone's, a player only their own character's (the Display none). It is the character's fight at a glance, editable
@@ -2167,7 +2197,8 @@ and **Temp HP**, **Rest Points** (with the rest button) and **Blood Oxidization*
 the running **Effects** with how long they last, and **Resistances**, the **Attack Presets** and the **Body**. Skills, items and the rest
 of the Arcane tab stay on the full sheet.
 - **Attack Presets on the card (0.2.8, decided):** the same list as on the sheet, **Attack only** (with the same prompts: Help Dice, the
-  called shot); no loading, renaming or deleting there.
+  called shot); no loading, renaming or deleting there. Since 0.2.25 the rows are **smaller and two to a row** (four rows show before it
+  scrolls), and above them sit two buttons: **Spontaneous Action** and **Action Builder** (see Action Builder).
 - **Targets on the card (0.2.13, decided):** under the presets, the usual targeting of the Battle remote (Individual or Area), while the scene is
   in Battle mode.
 - **Numbers around "/" (0.2.13):** on every bar (HP, Rest Points, Blood Oxidization, the card's HP) the "/" sits exactly in the middle, the

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useApp } from '../../AppContext.jsx';
+import { Hammer, Wand2 } from 'lucide-react';
+import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { useTargets } from '../sheet/TargetPicker.jsx';
@@ -11,6 +12,9 @@ import { enhancementCatalog, planAttack } from '../../../../shared/arcane.js';
 import { blankEffect } from '../../../../shared/stances.js';
 import { MAX_PRESET_NAME, presetFromDraft, presetKey, resolvePreset } from '../../../../shared/presets.js';
 import { useT } from '../../i18n.jsx';
+import ActionBuilder from './ActionBuilder.jsx';
+import Spontaneous from './Spontaneous.jsx';
+import { costParts } from './summaries.js';
 
 // Attack Presets (see the README): saved attack setups, found again by the NAMES of their parts. The star in the Arcane footer
 // saves the attack being drafted; the list below lives in the General tab and on the sheet under the Battle remote.
@@ -33,9 +37,9 @@ export function usePresetContext(s) {
 }
 
 // The name a preset gets when it is saved: its parts, in the language of whoever saves it.
-function autoName(preset, t) {
+export function autoName(preset, t) {
   const parts = [
-    preset.weapon.kind === 'unarmed' ? t('Unarmed Attack') : preset.weapon.name,
+    preset.weapon.kind === 'unarmed' ? t('Unarmed Attack') : preset.weapon.name, // an action Stance: just its name
     ...preset.enhancements.map((e) => {
       const name = e.origin === 'default' ? t(e.name) : e.name;
       return e.count > 1 ? `${name} x${e.count}` : name;
@@ -75,11 +79,14 @@ export function PresetStar({ s, draft, ctx }) {
 }
 
 // The list of presets: five rows high, then it scrolls (with the interface's thin bar on a computer, and by swiping, with no bar
-// at all, on a touch screen). `onLoad(draft)` puts a preset's parts in the footer. `compact` (the combat card): only Attack on each row,
-// no loading or editing.
-export function AttackPresets({ s, onLoad, compact = false }) {
+// at all, on a touch screen). `onLoad(draft)` puts a preset's parts in the footer. `compact` (the combat card): small rows, two in a row,
+// only Attack on each, no loading or editing. `builder`: an Action Builder button above the list; `improvised`: an Improvised
+// (Spontaneous) Action button beside it.
+export function AttackPresets({ s, onLoad, compact = false, builder = false, improvised = false }) {
   const t = useT();
+  const { toast } = useApp();
   const { sheet, characterId } = s;
+  const [open, setOpen] = useState(null); // 'builder' | 'improvised'
   const ctx = usePresetContext(s);
   const info = useTargets(characterId);
   const runner = useAttackRunner(s);
@@ -91,7 +98,12 @@ export function AttackPresets({ s, onLoad, compact = false }) {
   const rows = useMemo(
     () =>
       presets.map((preset) => {
-        const { draft, missing } = resolvePreset(preset, ctx);
+        const { draft, missing, action } = resolvePreset(preset, ctx);
+        // An action Stance used on its own: Use pays its Cost and rolls it.
+        if (preset.weapon.kind === 'stance') {
+          const st = action ? ctx.stances.find((x) => x.id === action) : null;
+          return { preset, draft: null, missing, stance: st, valid: !!st };
+        }
         const stance = draft.stance ? ctx.stances.find((x) => x.id === draft.stance) : null;
         const request = attackRequest(draft);
         const plan = planAttack(sheet, ctx.catalog, request, stance ? [{ name: stance.name, effect: blankEffect(), cost: stance.cost }] : []);
@@ -110,6 +122,22 @@ export function AttackPresets({ s, onLoad, compact = false }) {
 
   return (
     <section aria-label={t('Attack Presets')} data-testid="presets">
+      {(builder || improvised) && (
+        <div className={`mb-2 grid gap-1.5 ${builder && improvised ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {improvised && (
+            <button type="button" className={`${compact ? 'h-9 rounded-md px-2 text-xs' : 'min-h-11 rounded-lg px-3 text-sm'} flex items-center justify-center gap-1.5 bg-white/10 font-medium active:bg-white/20`} data-testid="open-improvised" onClick={() => setOpen('improvised')}>
+              <Wand2 size={compact ? 14 : 16} aria-hidden="true" />
+              {t('Spontaneous Action')}
+            </button>
+          )}
+          {builder && (
+            <button type="button" className={`${compact ? 'h-9 rounded-md px-2 text-xs' : 'min-h-11 rounded-lg px-3 text-sm'} flex items-center justify-center gap-1.5 bg-violet-600 font-medium active:bg-violet-500`} data-testid="open-builder" onClick={() => setOpen('builder')}>
+              <Hammer size={compact ? 14 : 16} aria-hidden="true" />
+              {t('Action Builder')}
+            </button>
+          )}
+        </div>
+      )}
       <h3 className={`mb-2 uppercase tracking-wide opacity-60 ${compact ? 'text-[10px]' : 'text-sm'}`}>
         {t('Attack Presets')} <span data-testid="preset-count">({presets.length})</span>
       </h3>
@@ -117,34 +145,44 @@ export function AttackPresets({ s, onLoad, compact = false }) {
         <p className="group-card p-3 text-sm opacity-60">{compact ? t('No presets yet.') : t('No presets yet. Set up an attack in the Arcane tab and tap the star beside Options and Done to save it.')}</p>
       ) : (
         <div className="relative">
-          <div ref={listRef} onScroll={checkMore} className="preset-list flex flex-col gap-1.5 overflow-y-auto" data-testid="preset-list">
-            {rows.map(({ preset, draft, missing, request, plan, valid }) => {
-              const canAttack = valid && !!info && targets.length > 0 && sheet.ap.current >= plan.ap && !runner.busy && Number.isFinite(request.modifier);
+          <div ref={listRef} onScroll={checkMore} className={`preset-list overflow-y-auto ${compact ? 'compact grid grid-cols-2 gap-1' : 'flex flex-col gap-1.5'}`} data-testid="preset-list">
+            {rows.map(({ preset, draft, missing, request, plan, valid, stance }) => {
+              const isStance = preset.weapon.kind === 'stance';
+              const canAttack = isStance ? valid && sheet.ap.current >= (stance.cost?.ap ?? 0) : valid && !!info && targets.length > 0 && sheet.ap.current >= plan.ap && !runner.busy && Number.isFinite(request.modifier);
               const line = !valid
                 ? t('Missing: {list}', { list: missing.map((m) => m.name || t('Weapon')).join(', ') || t('Weapon') })
-                : t('{base} {kind}, {ap} AP', { base: plan.base, kind: { t: cap(plan.kind) }, ap: plan.ap });
+                : isStance
+                  ? [t('Stance'), ...costParts(stance.cost, t, sheet.items)].join(', ')
+                  : t('{base} {kind}, {ap} AP', { base: plan.base, kind: { t: cap(plan.kind) }, ap: plan.ap });
+              const use = isStance
+                ? async () => {
+                    const r = await call('stance:act', { characterId, stanceId: stance.id });
+                    if (!r.ok) toast(r.error);
+                  }
+                : () => runner.run(request);
               return (
                 <div
                   key={preset.id}
                   data-testid="preset"
                   data-name={preset.name}
                   data-valid={valid ? 'true' : 'false'}
-                  className={`preset-row flex shrink-0 items-center gap-2 rounded-xl border px-2.5 ${valid ? 'border-white/10 bg-white/5' : 'border-red-400/30 bg-red-500/10'}`}
+                  data-kind={isStance ? 'stance' : 'attack'}
+                  className={`preset-row flex shrink-0 items-center rounded-xl border ${compact ? 'gap-1.5 px-2' : 'gap-2 px-2.5'} ${!valid ? 'border-red-400/30 bg-red-500/10' : isStance ? 'border-red-400/30 bg-red-500/5' : 'border-white/10 bg-white/5'}`}
                 >
                   <div className="min-w-0 flex-1">
-                    <div className="line-clamp-2 break-words text-sm font-medium leading-tight" data-testid="preset-name">
+                    <div className={`${compact ? 'line-clamp-1 text-xs' : 'line-clamp-2 text-sm'} break-words font-medium leading-tight`} data-testid="preset-name" title={preset.name}>
                       {preset.name}
                     </div>
-                    <div className={`truncate text-xs ${valid ? 'opacity-70' : 'text-red-300'}`} data-testid="preset-line">
+                    <div className={`truncate ${compact ? 'text-[10px]' : 'text-xs'} ${valid ? 'opacity-70' : 'text-red-300'}`} data-testid="preset-line">
                       {line}
                     </div>
                   </div>
-                  <button className={`${btnPrimary} min-w-16 !px-3`} data-testid="preset-attack" disabled={!canAttack} onClick={() => runner.run(request)}>
-                    {t('Attack')}
+                  <button className={compact ? 'h-8 shrink-0 rounded-md bg-violet-600 px-2 text-xs font-medium active:bg-violet-500 disabled:opacity-50' : `${btnPrimary} min-w-16 !px-3`} data-testid="preset-attack" disabled={!canAttack} onClick={use}>
+                    {isStance ? t('Use') : t('Attack')}
                   </button>
                   {!compact && (
                   <>
-                  <button className={`${btn} w-11 !px-0`} data-testid="preset-load" aria-label={t('Load into the footer')} title={t('Load into the footer')} onClick={() => onLoad(draft)}>
+                  <button className={`${btn} w-11 !px-0`} data-testid="preset-load" aria-label={t('Load into the footer')} title={t('Load into the footer')} disabled={isStance} onClick={() => onLoad(draft)}>
                     <span className="flex justify-center">
                       <Svg>
                         <path d="M12 3v11" />
@@ -171,6 +209,8 @@ export function AttackPresets({ s, onLoad, compact = false }) {
       )}
 
       {runner.dialogs}
+      {open === 'builder' && <ActionBuilder s={s} onClose={() => setOpen(null)} />}
+      {open === 'improvised' && <Spontaneous s={s} onClose={() => setOpen(null)} />}
       {dialog?.type === 'edit' && <EditPreset s={s} preset={dialog.preset} onDelete={() => setDialog({ type: 'delete', preset: dialog.preset })} onClose={() => setDialog(null)} />}
       {dialog?.type === 'delete' && (
         <FormDialog title={t('Delete Preset')} submitLabel={t('Delete')} danger onClose={() => setDialog(null)} run={() => s.list('attackPresets', 'remove', { id: dialog.preset.id })}>

@@ -79,9 +79,13 @@ async function fight() {
 const act = (g, ctx, extra = {}) => g.call('spontaneous:do', { characterId: ctx.a, ap: 1, roll: 'magic', defence: 'physical', effects: { help: { sides: 6 } }, ...extra });
 
 describe('Spontaneous Action', () => {
-  it('is GM only and checks what it is given', async () => {
+  it('a player makes one for their own character only, and what it is given is checked', async () => {
     const ctx = await fight();
-    expect(await act(ctx.p, ctx)).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(await act(ctx.p, { a: ctx.ally })).toMatchObject({ ok: false, code: 'forbidden' });
+    expect((await act(ctx.p, ctx)).ok).toBe(true);
+    // Like the GM's: a Help Die alone is given at once.
+    expect((await ctx.g.call('sheet:get', { characterId: ctx.a })).sheet.helpDice).toHaveLength(1);
+    await ctx.g.call('sheet:set', { characterId: ctx.a, path: 'ap.current', value: 4 });
     expect(await act(ctx.g, ctx, { ap: 3 })).toMatchObject({ ok: false, code: 'bad_value' });
     expect(await act(ctx.g, ctx, { effects: {} })).toMatchObject({ ok: false, code: 'bad_value' });
     expect(await act(ctx.g, ctx, { effects: { help: { sides: 20 } } })).toMatchObject({ ok: false, code: 'bad_value' });

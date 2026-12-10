@@ -140,3 +140,16 @@ describe('the preset list of a sheet', () => {
     expect(normalizeSheet({}).attackPresets).toEqual([]);
   });
 });
+
+describe('a preset of an action Stance (made in the Action Builder)', () => {
+  const roar = { id: 'st9', name: 'Roar', sign: 'leo', kind: 'action', learned: ['c1'], cost: { ap: 1, damage: null, statuses: [], item: null } };
+  it('keeps only the Stance\'s name, and is found again by it while the character may use it', () => {
+    const p = normalizePreset({ name: 'Roar', weapon: { kind: 'stance', name: 'Roar' }, enhancements: [{ name: 'Sharpen', count: 2 }], stance: { name: 'Charge' } }, 'x');
+    expect(p).toMatchObject({ weapon: { kind: 'stance', name: 'Roar' }, enhancements: [], stance: null });
+    const sheet = sheetWith();
+    expect(resolvePreset(p, ctxFor(sheet, [...stances, roar]))).toEqual({ draft: null, action: 'st9', missing: [] });
+    expect(resolvePreset(p, ctxFor(sheet, [...stances, { ...roar, learned: [] }]))).toEqual({ draft: null, action: null, missing: [{ kind: 'stance', name: 'Roar' }] });
+    // An attack Stance of that name is not an action Stance.
+    expect(resolvePreset(p, ctxFor(sheet, [...stances, { ...roar, kind: 'attack' }])).action).toBeNull();
+  });
+});

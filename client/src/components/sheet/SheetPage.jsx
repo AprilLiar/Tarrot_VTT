@@ -31,6 +31,7 @@ import { BodySection } from '../body/BodySection.jsx';
 import { RestBar } from './RestBar.jsx';
 import { useFocusRequest } from '../../lib/searchFocus.js';
 import { RailAnchor, SectionRail } from './SectionRail.jsx';
+import { useIsDesktop } from '../../lib/useMedia.js';
 
 const card = 'group-card p-3';
 // A small block of the vitals: tight, so more of the sheet fits on the screen.
@@ -77,6 +78,7 @@ export default function SheetPage({ characterId }) {
   });
   // Loading, live updates, edits and rolls (shared with the combat card, see useSheet.js).
   const { data, error, set, list, roll, helpPrompt } = useSheet(characterId);
+  const wide = useIsDesktop(); // three columns
 
   if (error) return <p className="p-4 text-red-400">{error}</p>;
   if (!data) return <SheetSkeleton />;
@@ -88,6 +90,21 @@ export default function SheetPage({ characterId }) {
   const hpFill = maxHp > 0 ? Math.max(0, Math.min(1, sheet.hp.current / maxHp)) : 0;
   // What the running Effects make of the numbers the sheet holds (shown under them when they differ).
   const withFx = { physical: effectiveDefence(sheet).physical, mental: effectiveDefence(sheet).mental, movement: effectiveMovement(sheet), maxHp };
+  // Parts that change column on a computer (rendered once, in the column the screen calls for).
+  const masteries = (
+    <>
+      <RailAnchor id="masteries" />
+      <Masteries s={s} />
+    </>
+  );
+  const defences = (
+    <>
+      <RailAnchor id="defences" />
+      <Resistances s={s} />
+      <Statuses s={s} />
+      <ActiveEffects s={s} />
+    </>
+  );
 
   return (
     <main className="mx-auto flex w-full max-w-[2000px] flex-col gap-3 p-3 pb-24" data-testid="sheet">
@@ -134,7 +151,9 @@ export default function SheetPage({ characterId }) {
       ) : (
         <>
       <SectionRail />
-      <div className="grid gap-3 pr-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_minmax(0,1fr)] lg:items-start lg:pr-0" data-testid="sheet-columns">
+      {/* Three equal columns on a computer (see the README, Layout): Combat Masteries and the Resistances, Statuses and Effects sit in the
+          middle there, so the columns come out about as long as each other; on a phone everything stays in one column in the usual order. */}
+      <div className="grid gap-3 pr-10 lg:grid-cols-3 lg:items-start lg:pr-0" data-testid="sheet-columns">
         <div className="flex min-w-0 flex-col gap-3">
           <RailAnchor id="vitals" />
           <PortraitSection s={s} />
@@ -248,12 +267,12 @@ export default function SheetPage({ characterId }) {
             </div>
             <SheetHeight characterId={characterId} />
           </section>
-          <RailAnchor id="masteries" />
-          <Masteries s={s} />
+          {!wide && masteries}
           <RailAnchor id="attacks" />
           <BattleRemote s={s} onAttack={() => setView('arcane')} />
           <AttackPresets
             s={s}
+            builder
             onLoad={(d) => {
               setDraft(d);
               setView('arcane');
@@ -264,8 +283,10 @@ export default function SheetPage({ characterId }) {
         <div className="flex min-w-0 flex-col gap-3">
           <RailAnchor id="stats" />
           <Stats s={s} />
+          {wide && masteries}
           <RailAnchor id="skills" />
           <Skills s={s} />
+          {wide && defences}
         </div>
 
         <div className="flex min-w-0 flex-col gap-3">
@@ -275,10 +296,7 @@ export default function SheetPage({ characterId }) {
           <BodySection s={s} />
           <RailAnchor id="inventory" />
           <Inventory s={s} />
-          <RailAnchor id="defences" />
-          <Resistances s={s} />
-          <Statuses s={s} />
-          <ActiveEffects s={s} />
+          {!wide && defences}
           <RailAnchor id="counters" />
           <Counters s={s} />
           <RailAnchor id="appearance" />

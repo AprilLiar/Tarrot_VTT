@@ -7,24 +7,24 @@ import { useFocusRequest } from '../../lib/searchFocus.js';
 import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnDanger, btnPrimary } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
-import { IntInput, isWholeNumber } from '../sheet/fields.jsx';
+import { IntInput } from '../sheet/fields.jsx';
 import { TargetPicker, useTargets } from '../sheet/TargetPicker.jsx';
 import Magic, { emptyWork } from './Magic.jsx';
 import Stances from './Stances.jsx';
 import Spontaneous from './Spontaneous.jsx';
+import ActionBuilder from './ActionBuilder.jsx';
 import Manifest from './Manifest.jsx';
 import { LockProvider, Lockable, LockIcon, LockTile, useLocks } from './Locks.jsx';
 import { EnhancementDialog, WeaponFields, weaponToForm, weaponValid, formToWeapon } from './editors.jsx';
 import { useGlobalEnhancements } from './useGlobalEnhancements.js';
 import { weaponSummary, enhancementSummary } from './summaries.js';
-import { enhancementCatalog, planAttack, MAX_COUNT } from '../../../../shared/arcane.js';
-import { blankEffect } from '../../../../shared/stances.js';
-import { planRoll, MAX_MANUAL_LEVELS } from '../../../../shared/roll-plan.js';
+import { enhancementCatalog, MAX_COUNT } from '../../../../shared/arcane.js';
+import { MAX_MANUAL_LEVELS } from '../../../../shared/roll-plan.js';
 import * as D from '../../../../shared/rules-data.js';
 import { setChatSlot } from '../../lib/chatSlot.js';
 import { AttackPresets, PresetStar, usePresetContext } from './AttackPresets.jsx';
 import { useAttackRunner } from './useAttackRunner.jsx';
-import { attackRequest } from './attackDraft.js';
+import { draftPlan, rollLine } from './draftPlan.js';
 import { EffectsLibrary } from '../effects/EffectsLibrary.jsx';
 import { WoundLibrary } from '../body/WoundLibrary.jsx';
 import { BasicActions } from '../effects/BasicActions.jsx';
@@ -39,7 +39,6 @@ import { useT } from '../../i18n.jsx';
 const card = 'group-card p-3';
 const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const signed = (n) => (n > 0 ? `+${n}` : String(n));
 const readFlag = (k) => {
   try {
     return localStorage.getItem(k) === '1';
@@ -256,13 +255,15 @@ function General({ s, draft, setDraft }) {
 
   return (
     <>
-      {identity.role === 'gm' && (
-        <section aria-label={t('Spontaneous Action')}>
-          <button className={`${btnPrimary} w-full sm:w-auto`} data-testid="spontaneous-open" onClick={() => setDialog({ type: 'spontaneous' })}>
-            {t('Spontaneous Action')}
-          </button>
-        </section>
-      )}
+      {/* Improvised (Spontaneous) Action and the Action Builder, for the GM and the player alike. */}
+      <section aria-label={t('Spontaneous Action')} className="grid grid-cols-2 gap-2 sm:flex">
+        <button className={btn} data-testid="spontaneous-open" onClick={() => setDialog({ type: 'spontaneous' })}>
+          {t('Spontaneous Action')}
+        </button>
+        <button className={btnPrimary} data-testid="builder-open" onClick={() => setDialog({ type: 'builder' })}>
+          {t('Action Builder')}
+        </button>
+      </section>
 
       <BasicActions s={s} />
 
@@ -318,6 +319,7 @@ function General({ s, draft, setDraft }) {
       {identity.role === 'gm' && <EffectsLibrary s={s} />}
 
       {dialog?.type === 'spontaneous' && <Spontaneous s={s} onClose={() => setDialog(null)} />}
+      {dialog?.type === 'builder' && <ActionBuilder s={s} onClose={() => setDialog(null)} />}
       {dialog?.type === 'weapon' && <UnarmedDialog s={s} onClose={() => setDialog(null)} />}
       {dialog?.type === 'enhancement' && (
         <EnhancementDialog
@@ -342,7 +344,7 @@ function AttackFooter({ s, draft, setDraft }) {
   const { sheet, characterId } = s;
   const info = useTargets(characterId);
   const presetCtx = usePresetContext(s);
-  const { catalog, stances } = presetCtx;
+  const { stances } = presetCtx;
   const stance = draft.stance ? stances.find((x) => x.id === draft.stance) : null;
   const [options, setOptions] = useState(false);
   // The targets panel above the footer row: folded to one line until opened (remembered on this device).
@@ -357,24 +359,8 @@ function AttackFooter({ s, draft, setDraft }) {
   const runner = useAttackRunner(s);
   const { busy } = runner;
 
-  const request = attackRequest(draft);
-  // What an action Stance left for the next attack this turn joins this one (shared/stances.js).
-  const carry = sheet.nextAttack ? [{ name: sheet.nextAttack.name, effect: { ...blankEffect(), ...sheet.nextAttack.effect } }] : [];
-  const plan = planAttack(sheet, catalog, request, [...(stance ? [{ name: stance.name, effect: blankEffect(), cost: stance.cost }] : []), ...carry]);
-  const modifierOk = isWholeNumber(draft.modifier) && Math.abs(Number(draft.modifier)) <= 99;
-  const manual = plan.ok ? Math.max(-MAX_MANUAL_LEVELS, Math.min(MAX_MANUAL_LEVELS, draft.advantage + plan.advantage)) : draft.advantage;
-  // Basic weapons roll the Prime stat; a spell rolls the Magic Mastery.
-  const rollKind = plan.ok && plan.weapon.mastery ? { kind: 'mastery', key: plan.weapon.mastery, attack: plan.weapon.mastery } : { kind: 'weapon', key: 'prime', attack: 'weapon' };
-  const rp = planRoll(sheet, { ...rollKind, advantage: manual, modifier: modifierOk ? Number(draft.modifier) : 0, dice: plan.ok ? plan.dice : [] });
-  const totalMod = rp.ok ? rp.terms.reduce((n, x) => n + x.value, 0) : 0;
-  const targets = info?.targets ?? [];
-
-  let blocked = null;
-  if (!plan.ok) blocked = t(plan.error, plan.params);
-  else if (!info) blocked = t('Attacks need a Battle map.');
-  else if (targets.length === 0) blocked = t('Select a target first (Targets, above Done).');
-  else if (sheet.ap.current < plan.ap) blocked = t('Not enough AP: this attack costs {cost} and you have {have}.', { cost: plan.ap, have: sheet.ap.current });
-  else if (!modifierOk) blocked = t('The custom modifier must be a whole number from -99 to 99.');
+  const planned = draftPlan({ sheet, draft, ctx: presetCtx, info, t });
+  const { request, plan, modifierOk, rp, targets, blocked } = planned;
 
   // Done: the Help Dice question, the roll, and the range warning; the parts are cleared once the attack has gone out.
   const done = () => runner.run(request, () => setDraft({ ...draft, counts: {}, stance: null }));
@@ -410,10 +396,7 @@ function AttackFooter({ s, draft, setDraft }) {
               {chosenNames.length ? chosenNames.join(' + ') : t('Nothing chosen')}
             </div>
             <div className="text-xs opacity-70" data-testid="arcane-modifier">
-              {rp.ok ? `d20 ${signed(totalMod)}` : ''}
-              {plan.ok && plan.dice.length > 0 ? ` ${plan.dice.map((d) => `${d.sign < 0 ? '-' : '+'}d${d.sides}`).join(' ')}` : ''}
-              {manual !== 0 ? `, ${manual > 0 ? t('Advantage {n}', { n: manual }) : t('Disadvantage {n}', { n: -manual })}` : ''}
-              {plan.ok ? `, ${t('{n} AP', { n: plan.ap })}` : ''}
+              {rollLine(planned, t)}
             </div>
           </div>
           <button className={btn} data-testid="arcane-options" onClick={() => setOptions(true)}>

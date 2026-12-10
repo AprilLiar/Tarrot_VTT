@@ -243,7 +243,7 @@ export function registerAttackHandlers(ctx) {
     if (!Number.isInteger(v) || v < min || v > max) throw new AppError('bad_value', '{what} must be a whole number from {min} to {max}.', { what: { t: what }, min, max });
     return v;
   };
-  on('spontaneous:do', { gmOnly: true }, async (p) => {
+  on('spontaneous:do', { needsIdentity: true }, async (p) => {
     const c = await requireControl(p.characterId);
     if (p.ap !== 1 && p.ap !== 2) throw new AppError('bad_value', 'A Spontaneous Action costs 1 or 2 AP.');
     const fx = p.effects && typeof p.effects === 'object' ? p.effects : {};

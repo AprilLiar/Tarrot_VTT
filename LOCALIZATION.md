@@ -19,6 +19,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | on the user | на пользователя |
 | on the targets | на цели |
 | Advantage levels | Уровни преимущества |
+| Total | Итог |
 | Base damage | Базовый урон |
 | Damage type | Тип урона |
 | True (ignores resistances) | Чистый (игнорирует сопротивления) |
@@ -156,6 +157,33 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {name}: Tarot Card | {name}: карта Таро |
 | This character has an unknown Tarot Card | У этого персонажа неизвестная карта Таро |
 | This character has no Tarot Card selected. | У этого персонажа не выбрана карта Таро. |
+| {n} AP | {n} ОД |
+| {n} {kind} damage to you | {n} урона ({kind}) вам |
+| {n} uses of {item} | {n} исп. предмета {item} |
+| {n} Blood Oxidization | {n} Окисления крови |
+| Unarmed Attack | Атака без оружия |
+| Choose an Action. | Выберите Действие. |
+| Not enough AP: this costs {cost} and you have {have}. | Не хватает ОД: это стоит {cost}, а у вас {have}. |
+| Action Builder | Конструктор действий |
+| Actions | Действия |
+| Weapons | Оружие |
+| Not held | Не в руке |
+| Spells | Заклинания |
+| Stances | Стойки |
+| Used on its own | Используется отдельно |
+| Manifestations | Проявления |
+| Enhancements | Усиления |
+| An action Stance is used on its own: it takes no Enhancements. | Стойка-действие используется отдельно: Усиления к ней не добавляются. |
+| Fewer | Меньше |
+| One Stance per attack | Одна Стойка на атаку |
+| Targets | Цели |
+| Fewer levels | Меньше уровней |
+| More levels | Больше уровней |
+| Modifier | Модификатор |
+| Custom modifier | Свой модификатор |
+| Saved as a preset | Сохранено как пресет |
+| Save as a preset | Сохранить как пресет |
+| Use | Использовать |
 | Locking mode | Режим блокировки |
 | Locking mode: tap an open tab again to lock it, and tap a part to lock it. Players see a blur where something is locked; you see everything. | Режим блокировки: коснитесь открытой вкладки ещё раз, чтобы заблокировать её, и коснитесь части, чтобы заблокировать её. Игроки видят размытие на месте заблокированного; вы видите всё. |
 | Open a character's Arcane tab to work with its Magic. Here you can lock its parts for the players. | Откройте вкладку Аркана персонажа, чтобы работать с его Магией. Здесь можно заблокировать её части для игроков. |
@@ -167,44 +195,27 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Stance details on chat cards | Подробности Стоек в карточках чата |
 | Open a character's Arcane tab to work with its Tarot Cards and Manifestations. Here you can lock them for the players. | Откройте вкладку Аркана персонажа, чтобы работать с его картами Таро и Проявлениями. Здесь можно заблокировать их для игроков. |
 | Tarot Cards | Карты Таро |
-| Manifestations | Проявления |
-| Manifestation details on chat cards | Подробности Манифестаций в карточках чата |
+| Manifestation details on chat cards | Подробности Проявлений в карточках чата |
 | Hide from the players (in locking mode): what made a roll is blurred on the chat cards; only the roll, what it rolled against and hit or miss stay. Their sheets stay as they are. | Скрыть от игроков (в режиме замков): то, что дало бросок, размыто в карточках чата; остаются только бросок, против чего он сделан, и попадание или промах. Их листы не меняются. |
-| Unarmed Attack | Атака без оружия |
 | Default | Стандартное |
 | This character | Этот персонаж |
-| Fewer | Меньше |
 | Chosen | Выбрано |
 | Choose | Выбрать |
-| Weapons | Оружие |
 | Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). A weapon is used only while held: hold it from the Inventory first. | Выберите одно оружие. Оружие — это предметы с включённым переключателем «Оружие» (см. инвентарь на листе). Оружие используется, только когда его держат: сначала возьмите его в руку в инвентаре. |
-| Not held | Не в руке |
-| Enhancements | Усиления |
 | New Enhancement | Новое усиление |
 | Delete Enhancement | Удалить усиление |
 | Delete {name}? This cannot be undone. | Удалить: {name}? Это нельзя отменить. |
-| Attacks need a Battle map. | Для атаки нужна карта боя. |
-| Select a target first (Targets, above Done). | Сначала выберите цель («Цели», над «Готово»). |
-| Not enough AP: this attack costs {cost} and you have {have}. | Не хватает ОД: атака стоит {cost}, а у вас {have}. |
-| The custom modifier must be a whole number from -99 to 99. | Свой модификатор должен быть целым числом от -99 до 99. |
 | Stance: {name} | Стойка: {name} |
 | Next attack: {list} | Следующая атака: {list} |
-| Targets | Цели |
 | Nothing chosen | Ничего не выбрано |
-| {n} AP | {n} ОД |
 | Options | Настройки |
 | Done | Готово |
 | Attack options | Параметры атаки |
 | Extra Advantage levels | Дополнительные уровни преимущества |
-| Fewer levels | Меньше уровней |
-| More levels | Больше уровней |
-| Custom modifier | Свой модификатор |
 | Edit Unarmed Attack | Изменить атаку без оружия |
 | Enhancements for everyone | Усиления для всех |
 | These are available to every PC and NPC, on top of Power Attack and Precise Attack. To make one for a single character, open its own Arcane tab. | Они доступны каждому ПИ и НИП, помимо Мощной и Точной атаки. Чтобы создать усиление для одного персонажа, откройте его вкладку Аркана. |
 | None yet | Пока нет |
-| Saved as a preset | Сохранено как пресет |
-| Save as a preset | Сохранить как пресет |
 | Attack Presets | Пресеты атак |
 | No presets yet. | Пресетов пока нет. |
 | No presets yet. Set up an attack in the Arcane tab and tap the star beside Options and Done to save it. | Пресетов пока нет. Составьте атаку во вкладке «Аркана» и нажмите звезду рядом с «Настройки» и «Готово», чтобы сохранить её. |
@@ -352,6 +363,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Defence it is rolled against | Защита, против которой бросок |
 | vs Physical Defence | против физической защиты |
 | vs Mental Defence | против ментальной защиты |
+| Not enough AP: this attack costs {cost} and you have {have}. | Не хватает ОД: атака стоит {cost}, а у вас {have}. |
 | Variations: {n} | Вариаций: {n} |
 | Edit vibe | Изменить описание знака |
 | You have not seen this Stance yet. | Вы ещё не видели эту Стойку. |
@@ -366,7 +378,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Chosen for the attack | Выбрана для атаки |
 | Use in attack | Использовать в атаке |
 | Use ({cost}) | Использовать ({cost}) |
-| Use | Использовать |
 | Add variation | Добавить вариацию |
 | Delete Stance | Удалить Стойку |
 | Delete {name} and every variation hanging from it? This cannot be undone. | Удалить «{name}» и все вариации, зависящие от неё? Это нельзя отменить. |
@@ -414,6 +425,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Effects made here (put on whether or not it hits) | Эффекты, созданные здесь (накладываются, попала атака или нет) |
 | Effects made here | Эффекты, созданные здесь |
 | New Effect | Новый эффект |
+| Attacks need a Battle map. | Для атаки нужна карта боя. |
+| Select a target first (Targets, above Done). | Сначала выберите цель («Цели», над «Готово»). |
+| The custom modifier must be a whole number from -99 to 99. | Свой модификатор должен быть целым числом от -99 до 99. |
 | Remove die | Убрать кость |
 | Add or subtract | Прибавить или вычесть |
 | Die size | Размер кости |
@@ -436,8 +450,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Edit Enhancement | Изменить усиление |
 | {base} {kind}, {defence}, {ap} AP | {base} ({kind}), {defence}, {ap} ОД |
 | Range {n} | Дальность {n} |
-| {n} {kind} damage to you | {n} урона ({kind}) вам |
-| {n} uses of {item} | {n} исп. предмета {item} |
 | Damage {n} | Урон {n} |
 | Effect: {list} | Эффект: {list} |
 | Roll {n} | Бросок {n} |
@@ -574,7 +586,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| The GM can hide the details of Spells, Stances and Manifestations on the players' chat cards, and the Fine Tuning values and Imbalance; a long rune row no longer widens the page on phones. | Ведущий может скрыть подробности Заклинаний, Стоек и Манифестаций в карточках чата игроков, а также значения Тонкой настройки и Дисбаланс; длинный ряд рун больше не расширяет страницу на телефонах. |
+| New Action Builder (Arcane tab, sheet and combat card) with costs as icons and presets of action Stances; players can make Spontaneous Actions; smaller presets on the combat card; Combat Masteries and the Resistances, Statuses and Effects moved to the middle column on a computer. | Новый Конструктор действий (вкладка Аркана, лист и боевая карточка) с затратами в виде значков и заготовками Стоек-действий; игроки могут совершать Спонтанные действия; заготовки на боевой карточке стали меньше; Боевые мастерства, Сопротивления, Состояния и Эффекты на компьютере перенесены в средний столбец. |
 
 ## Characters and roster (GM)
 
@@ -865,7 +877,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Roll with Disadvantage | Бросить с помехой |
 | Roll with Advantage | Бросить с преимуществом |
 | Dice: {list} | Кубики: {list} |
-| Total | Итог |
 | Attack total | Итог атаки |
 | armor {n} | броня {n} |
 | no sheet | нет листа |
@@ -1139,7 +1150,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Mastery: Magic | Мастерство: Магия |
 | Magic (Combat Mastery Roll) | Магия (проверка боевого мастерства) |
 | Magic attack | Атака: Магия |
-| Stances | Стойки |
 | Mastery: Stances | Мастерство: Стойки |
 | Stances (Combat Mastery Roll) | Стойки (проверка боевого мастерства) |
 | Stances attack | Атака: Стойки |
@@ -1292,7 +1302,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Aquarius | Водолей |
 | Precise, targeted release that grows stronger the more restrictions are placed on it. | Точечное высвобождение, которое становится сильнее с каждым наложенным ограничением. |
 | Base | Сбор |
-| Modifier | Модификатор |
 | Link | Связь |
 | Logic | Логика |
 | If | Если |
@@ -1334,7 +1343,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Chance | Шанс |
 | Radius | Радиус |
 | Surround | Окружение |
-| Actions | Действия |
 | Transform | Преобразовать |
 | Find | Найти |
 | Enchant | Зачаровать |
@@ -2039,6 +2047,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| The GM can hide the details of Spells, Stances and Manifestations on the players' chat cards, and the Fine Tuning values and Imbalance; a long rune row no longer widens the page on phones. | Ведущий может скрыть подробности Заклинаний, Стоек и Проявлений в карточках чата игроков, а также значения Тонкой настройки и Дисбаланс; длинный ряд рун больше не расширяет страницу на телефонах. |
 | Stance bands show every option again and can hold Effects built with the full Effect editor; an action Stance keeps its attack numbers for the next attack; any Effect can Apply Once. | Полосы Стоек снова показывают все поля и могут содержать Эффекты, созданные полным редактором Эффектов; самостоятельная Стойка сохраняет свои числа атаки для следующей атаки; любой Эффект может срабатывать один раз. |
 | Stances can be actions on their own, the Stance editor is a roomy dialog in steps, runes have their plain look back and brackets are thin marks. | Стойки могут быть самостоятельными действиями, редактор Стоек стал просторным пошаговым окном, руны вернули прежний вид, а скобки стали тонкими пометками. |
 | The GM now types the Fine Tuning of granted spells, with a Spell Stone in every Circle, so granted spells carry Imbalance too. | Мастер теперь набирает Тонкую настройку выдаваемых заклинаний, с Камнем заклинания в каждом Круге, так что у выданных заклинаний тоже есть Дисбаланс. |

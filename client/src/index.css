@@ -40,6 +40,12 @@ body { margin: 0; background: #0f0d14; color: #e8e4f0; }
 .preset-row {
   height: var(--preset-row);
 }
+/* The combat card's presets: smaller rows, two in a row, four rows before it scrolls. */
+.preset-list.compact {
+  --preset-row: 3rem;
+  --preset-gap: 0.25rem;
+  max-height: calc(var(--preset-row) * 4 + var(--preset-gap) * 3);
+}
 @media (pointer: coarse) {
   .preset-list {
     scrollbar-width: none;

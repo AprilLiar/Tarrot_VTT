@@ -8,7 +8,8 @@ import { MAX_MANUAL_LEVELS } from './roll-plan.js';
 export const MAX_PRESETS = 50;
 export const MAX_PRESET_NAME = 60;
 const MAX_PRESET_ENHANCEMENTS = 40;
-const WEAPON_KINDS = ['unarmed', 'item', 'spell', 'manifestation'];
+// 'stance': the preset is an action Stance used on its own (made in the Action Builder); it has no Enhancements or attack Stance.
+const WEAPON_KINDS = ['unarmed', 'item', 'spell', 'manifestation', 'stance'];
 const ORIGINS = ['default', 'global', 'character', 'spell', 'manifestation'];
 
 const str = (v, max) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -26,14 +27,15 @@ export function normalizePreset(raw, id) {
   if (kind !== 'unarmed' && !weaponName) return null;
   const seen = new Set();
   const enhancements = [];
-  for (const e of Array.isArray(raw.enhancements) ? raw.enhancements.slice(0, MAX_PRESET_ENHANCEMENTS) : []) {
+  const alone = kind === 'stance';
+  for (const e of !alone && Array.isArray(raw.enhancements) ? raw.enhancements.slice(0, MAX_PRESET_ENHANCEMENTS) : []) {
     const name = str(e?.name, MAX_PRESET_NAME);
     const count = clampInt(e?.count, 1, MAX_COUNT, 0);
     if (!name || !count || seen.has(name.toLowerCase())) continue;
     seen.add(name.toLowerCase());
     enhancements.push({ name, origin: ORIGINS.includes(e?.origin) ? e.origin : 'default', count });
   }
-  const stanceName = str(raw.stance?.name, MAX_PRESET_NAME);
+  const stanceName = alone ? '' : str(raw.stance?.name, MAX_PRESET_NAME);
   const name = str(raw.name, MAX_PRESET_NAME);
   return {
     id: typeof raw.id === 'string' && raw.id ? raw.id : id,
@@ -101,12 +103,17 @@ export function presetFromDraft(draft, ctx) {
 // Finds a preset's parts again by name. `ctx` = { sheet, catalog, stances, canUse(stance) } (`canUse`: this character may use the
 // Stance). Returns { draft, missing: [{ kind: 'weapon' | 'enhancement' | 'stance', name }] }: `draft` holds every part that was found
 // (a weapon that was not found leaves the draft with no weapon chosen), and `missing` lists the names that were not.
+// An action-Stance preset gives { draft: null, action: stanceId | null, missing }.
 export function resolvePreset(preset, ctx) {
   const { sheet, catalog, stances, canUse } = ctx;
   const missing = [];
   const draft = { weapon: '', counts: {}, stance: null, advantage: preset.advantage, modifier: String(preset.modifier) };
 
   const w = preset.weapon;
+  if (w.kind === 'stance') {
+    const st = stances.find((x) => x.kind === 'action' && sameName(x.name, w.name) && canUse(x));
+    return { draft: null, action: st?.id ?? null, missing: st ? [] : [{ kind: 'stance', name: w.name }] };
+  }
   if (w.kind === 'unarmed') draft.weapon = 'unarmed';
   else if (w.kind === 'item') {
     const item = sheet.items.find((i) => i.weapon && sameName(i.name, w.name));
