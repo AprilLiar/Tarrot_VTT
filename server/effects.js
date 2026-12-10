@@ -63,5 +63,13 @@ export function createEffects({ io, db, shared, emitSheet, chatRoom }) {
     return fx;
   }
 
-  return { post, revert, store };
+  // Takes a card back to make it again (a redo, server/retro.js): reverted when it changed sheets, otherwise only marked Replaced.
+  async function replace(messageId) {
+    if (store.has(messageId)) return revert(messageId, 'replaced');
+    const updated = shared.chat.update(messageId, { status: 'replaced', reversedAt: Date.now() });
+    if (updated) shared.chat.send(updated, 'chat:updated');
+    return null;
+  }
+
+  return { post, revert, replace, store };
 }

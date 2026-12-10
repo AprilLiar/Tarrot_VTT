@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.25',
-  note: T('New Action Builder (Arcane tab, sheet and combat card) with costs as icons and presets of action Stances; players can make Spontaneous Actions; smaller presets on the combat card; Combat Masteries and the Resistances, Statuses and Effects moved to the middle column on a computer.'),
+  version: '0.2.26',
+  note: T('A Help Die can be added afterwards to one of the last 5 rolls in the chat, and whatever that roll decided is redone as if it had been rolled that way.'),
 };

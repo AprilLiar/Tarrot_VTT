@@ -9,8 +9,8 @@ import * as rewind from './rewind.js';
 import { buildRoll, rollD20 } from './rolls.js';
 import { helpDiceFor, spendHelp } from './help.js';
 import { createJournal } from './journal.js';
-import { statusMsg } from './saves.js';
-import { tickGroups, totalsOf } from '../shared/statuses.js';
+import { dropRepeated, statusMsg } from './saves.js';
+import { statusInfo, tickGroups, totalsOf } from '../shared/statuses.js';
 import { tickEnd } from '../shared/effects.js';
 import { spendRollUses } from './effectRuntime.js';
 import { storeImage, deleteImageIfUnused } from './images.js';
@@ -28,7 +28,7 @@ import { T } from '../shared/localization.js';
 //  - Hidden summons are filtered out on the server for everyone but the GM.
 
 export function registerSceneHandlers(ctx) {
-  const { io, socket, db, on, identity, isGm, isPlayer, isDisplay, requireControl, emitSheet, effects, saves, shared, rooms, fx } = ctx;
+  const { io, socket, db, on, identity, isGm, isPlayer, isDisplay, requireControl, emitSheet, effects, saves, retro, shared, rooms, fx } = ctx;
   const targets = shared.targets;
   const areaPicks = shared.areaPicks; // per character: the characters each area added to their targets last time it was picked
   const { GM_ROOM, VIEW_ROOM, CHAT_ROOM, charRoom } = rooms;
@@ -568,13 +568,27 @@ export function registerSceneHandlers(ctx) {
       const done = await saves.repeat(journal, { characterId: entry.ownerId, name: token.name, hidden: token.hidden, key, dc });
       if (done) {
         rows.push(...done.rows);
-        rolls.push(...done.rolls);
+        rolls.push(...done.rolls.map((x) => ({ ...x, key })));
       }
     }
     if (token.hidden) return;
     for (const r of rolls) {
       const message = shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: entry.ownerId, characterName: r.name, roll: r.roll });
       shared.chat.send(message);
+      // A Help Die added afterwards that makes a failed Repeated Save pass ends the status then (its own small card).
+      const dc = r.roll.against?.targets?.[0]?.value;
+      const key = r.key;
+      let total = r.roll.total;
+      retro?.link(message.id, async (term) => {
+        const was = total;
+        total += term.value;
+        if (dc == null || !key || was >= dc || total < dc) return false;
+        const fix = createJournal();
+        const out = await fix.update(db, entry.ownerId, (s) => sheets.normalizeSheet(dropRepeated(s, key)));
+        emitSheet(entry.ownerId, out);
+        effects.post({ kind: 'turn', title: { key: '{name}: {status}', params: { name: token.name, status: { t: statusInfo(key).name, c: 'status' } } }, blocks: [{ name: token.name, rows: [{ key: 'With the Help Die the Save is made: {status} ends.', params: { status: { t: statusInfo(key).name, c: 'status' } } }] }], journal: fix });
+        return false;
+      });
     }
     if (rows.length) effects.post({ kind: 'turn', title: { key: 'End of turn', params: {} }, blocks: [{ name: token.name, rows }], journal });
   }
@@ -613,6 +627,16 @@ export function registerSceneHandlers(ctx) {
           roll: { ...roll, title: 'Initiative (Speed)' },
         });
         shared.chat.send(message);
+        // A Help Die added afterwards raises the Initiative too (the order follows as when the GM sets it).
+        retro?.link(message.id, async (term) => {
+          const now = shared.combat;
+          const mine = now ? (now.order ?? []).find((x) => x.tokenId === entry.tokenId) : null;
+          if (mine && mine.initiative != null) {
+            combat.setInitiative(now, entry.tokenId, Math.min(999, mine.initiative + term.value));
+            await broadcastStage();
+          }
+          return false; // the roll card itself is updated as any roll
+        });
       }
     } else {
       const n = rollD20();

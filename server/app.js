@@ -10,6 +10,8 @@ import { registerHandlers, GM_ROOM, CHAT_ROOM } from './handlers.js';
 import { listPcs } from './roster.js';
 import { createChat } from './chat.js';
 import { listLocks } from './locks.js';
+import { draw } from './tape.js';
+import { bodyDice } from '../shared/body.js';
 import { redactMessage } from '../shared/locks.js';
 import { getImage } from './images.js';
 import { createPlayer } from './audio.js';
@@ -79,6 +81,12 @@ export function createServer({ db, fetchTitle } = {}) {
   const shared = {
     chat: createChat({ onDrop: (gone) => deleteChatImages(db, gone.filter((m) => m.imageId).map((m) => m.imageId)).catch(() => {}) }), offers: new Map(), audio: createPlayer(), fetchTitle, targets: new Map(), areaPicks: new Map(), attacks: new Map() };
   shared.sceneMusic = createSceneMusic({ db, player: shared.audio, broadcast: () => io.to(AUDIO_ROOM).emit('audio:state', shared.audio.snapshot()) });
+  // Where hits land and which wounds open go through the tape too (server/tape.js), so a redone card lands them the same way.
+  if (!bodyDice.taped) {
+    const base = bodyDice.rng;
+    bodyDice.rng = () => draw(() => base());
+    bodyDice.taped = true;
+  }
   // Chat messages go to the GM whole and to the players with what the GM hides blurred (shared/locks.js redactMessage).
   shared.locks = [];
   listLocks(db)

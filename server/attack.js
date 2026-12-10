@@ -1,4 +1,5 @@
 import * as D from '../shared/rules-data.js';
+import { under } from './tape.js';
 import { takeDamage, gainTemp } from '../shared/hp.js';
 import { addHelpDie } from '../shared/help.js';
 import { computeTarget, applyResistance, hitParam, DAMAGE_KINDS, DEFAULT_CRIT } from '../shared/damage.js';
@@ -220,7 +221,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       if (hp) rows.push({ key: '{label} {from} to {to}.', params: { label: { t: 'HP', c: 'hp' }, from: num(hp.before, 'hp'), to: num(hp.after, 'hp') } });
       // The Save against a wound: a non-player character rolls now, a player is asked (see server/saves.js).
       if (wound) {
-        const out = await saves.beginWound(journal, { characterId: token.ownerId, name: token.name, hidden: token.hidden, part: t.part, kind: clean.kind, damage: wound.damage, result: { severity: result.severity, critical: result.critical, hit: true }, source: sourceName });
+        const out = await under(`hit:${t.tokenId}`, () => saves.beginWound(journal, { characterId: token.ownerId, name: token.name, hidden: token.hidden, part: t.part, kind: clean.kind, damage: wound.damage, result: { severity: result.severity, critical: result.critical, hit: true }, source: sourceName }));
         rows.push(...out.rows);
         for (const r of out.rolls) rolls.push({ ...r, characterId: token.ownerId });
       }
@@ -230,7 +231,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       if (isChar) {
         for (const st of clean.statuses) {
           const dc = st.dc === 'auto' ? (attackerSheet ? autoDc(attackerSheet) : 10) : st.dc;
-          const out = await saves.begin(journal, { characterId: token.ownerId, name: token.name, hidden: token.hidden, apply: t.part ? { ...st, part: t.part } : st, dc, source: sourceName });
+          const out = await under(`hit:${t.tokenId}`, () => saves.begin(journal, { characterId: token.ownerId, name: token.name, hidden: token.hidden, apply: t.part ? { ...st, part: t.part } : st, dc, source: sourceName }));
           rows.push(...out.rows);
           for (const r of out.rolls) rolls.push({ ...r, characterId: token.ownerId });
         }
@@ -325,7 +326,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
           continue;
         }
         const dc = sp.stabilization + imbalance;
-        const roll = buildRoll(next, { kind: 'mastery', key: 'magic' });
+        const roll = under(`stab:${sp.id}`, () => buildRoll(next, { kind: 'mastery', key: 'magic' }));
         roll.against = { label: 'Stabilization', targets: [{ name: sp.name, value: dc }], secretNames: true };
         rolls.push({ roll, name: attackerName, characterId: pending.characterId });
         if (imbalance) {
@@ -357,7 +358,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
   // The backlash: half the Imbalance as damage of the spell's element to a random hand of the caster, counting as a Heavy Hit (so it asks
   // for a Save against a wound, server/saves.js).
   for (const l of lashes) {
-    const part = HANDS[Math.floor(bodyDice.rng() * HANDS.length) % HANDS.length];
+    const part = HANDS[Math.floor(under(`lash:${l.spell}`, () => bodyDice.rng()) * HANDS.length) % HANDS.length];
     let lost = 0;
     let hp = null;
     let res = null;
@@ -379,7 +380,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     if (res.steps.length) own.rows.push({ key: 'After resistances: {steps}.', params: { steps: { ...joinMsgs(res.steps), c: 'resist' } } });
     own.rows.push({ key: '{label} {from} to {to}.', params: { label: { t: 'HP', c: 'hp' }, from: num(hp.before, 'hp'), to: num(hp.after, 'hp') } });
     if (lost > 0) {
-      const out = await saves.beginWound(journal, { characterId: pending.characterId, name: attackerName, part, kind: l.kind, damage: lost, result: { severity: 'heavy', critical: false, hit: true }, source: l.spell });
+      const out = await under(`lash:${l.spell}`, () => saves.beginWound(journal, { characterId: pending.characterId, name: attackerName, part, kind: l.kind, damage: lost, result: { severity: 'heavy', critical: false, hit: true }, source: l.spell }));
       own.rows.push(...out.rows);
       for (const r of out.rolls) rolls.push({ ...r, characterId: pending.characterId });
     }

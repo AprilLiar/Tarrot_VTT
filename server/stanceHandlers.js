@@ -9,7 +9,7 @@ import { visibleStances, resolveBand, BANDS, attackPart } from '../shared/stance
 import { listLocks, lockedError } from './locks.js';
 import { stancesLocked } from '../shared/locks.js';
 import { buildRoll } from './rolls.js';
-import { createJournal } from './journal.js';
+import { under } from './tape.js';
 import { AppError } from './errors.js';
 import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
@@ -27,7 +27,7 @@ import { effectiveResistances, hpOf } from '../shared/effects.js';
 //                  band's statuses and Effects on the user and/or the selected targets; one chat card with Revert.
 // After every change all clients get `stances:changed` and ask again.
 export function registerStanceHandlers(ctx) {
-  const { io, db, on, isGm, identity, requireControl, emitSheet, effects: cards, saves, authorName, shared, rooms } = ctx;
+  const { io, db, on, isGm, identity, requireControl, emitSheet, saves, retro, authorName, shared, rooms } = ctx;
   const changed = () => io.emit('stances:changed');
 
   on('stance:list', { needsIdentity: true }, async () => {
@@ -78,97 +78,108 @@ export function registerStanceHandlers(ctx) {
       if (!targets.some((tk) => tk.ownerKind === 'character')) throw new AppError('no_target', 'Select at least one target first.');
     }
 
-    const journal = createJournal();
-    const own = { name: c.name, rows: [] };
-    const blocks = [own];
-    const blockOf = (tk) => {
-      let b = blocks.find((x) => x.tokenId === tk.id);
-      if (!b) blocks.push((b = { name: tk.name, hidden: tk.hidden, rows: [], tokenId: tk.id }));
-      return b;
-    };
-    // The Cost: AP, damage taken (through the user's resistances), statuses gained.
-    const paid = await journal.update(db, c.id, (s) => {
-      const next = structuredClone(s);
-      next.ap.current = Math.max(0, next.ap.current - cost.ap);
-      if (cost.ap) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: cost.ap, c: 'ap' } } });
-      if (cost.damage) {
-        const res = cost.damage.kind === 'true' ? { damage: cost.damage.amount, heal: 0 } : applyResistance(effectiveResistances(next)[cost.damage.kind], cost.damage.amount);
-        const before = next.hp.current;
-        const out = takeDamage(hpOf(next), res.damage, res.heal);
-        next.hp.current = out.current;
-        next.hp.temp = out.temp;
-        const kind = cost.damage.kind === 'true' ? 'True' : cost.damage.kind.charAt(0).toUpperCase() + cost.damage.kind.slice(1);
-        own.rows.push({ key: '{label} {n} {kind} damage as a cost (HP {from} to {to}).', params: { label: { t: 'Takes', c: 'damage' }, n: { v: res.damage, c: 'damage' }, kind: { t: kind, c: 'damage' }, from: before, to: next.hp.current } });
-      }
-      for (const st of cost.statuses) {
-        const info = D.STATUSES.find((x) => x.key === st.key);
-        if (!info) continue;
-        const have = next.statuses?.[st.key] ?? 0;
-        next.statuses = { ...next.statuses, [st.key]: info.stackable ? have + st.stacks : 1 };
-        own.rows.push({ key: '{label} {status} as a cost.', params: { label: { t: 'Gains', c: 'status' }, status: { t: info.name, c: 'status' } } });
-      }
-      return sheets.normalizeSheet(next);
-    });
-    emitSheet(c.id, paid);
+    const author = await authorName();
+    // The whole use is made on a tape (server/retro.js): a Help Die added afterwards to its Stance roll (or to a Save it asked for)
+    // takes it back and makes it again with the same dice, so the band and everything after it follow.
+    const work = async (journal) => {
+      const own = { name: c.name, rows: [] };
+      const blocks = [own];
+      const blockOf = (tk) => {
+        let b = blocks.find((x) => x.tokenId === tk.id);
+        if (!b) blocks.push((b = { name: tk.name, hidden: tk.hidden, rows: [], tokenId: tk.id }));
+        return b;
+      };
+      // The Cost: AP, damage taken (through the user's resistances), statuses gained.
+      const paid = await journal.update(db, c.id, (s) => {
+        const next = structuredClone(s);
+        next.ap.current = Math.max(0, next.ap.current - cost.ap);
+        if (cost.ap) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: cost.ap, c: 'ap' } } });
+        if (cost.damage) {
+          const res = cost.damage.kind === 'true' ? { damage: cost.damage.amount, heal: 0 } : applyResistance(effectiveResistances(next)[cost.damage.kind], cost.damage.amount);
+          const before = next.hp.current;
+          const out = takeDamage(hpOf(next), res.damage, res.heal);
+          next.hp.current = out.current;
+          next.hp.temp = out.temp;
+          const kind = cost.damage.kind === 'true' ? 'True' : cost.damage.kind.charAt(0).toUpperCase() + cost.damage.kind.slice(1);
+          own.rows.push({ key: '{label} {n} {kind} damage as a cost (HP {from} to {to}).', params: { label: { t: 'Takes', c: 'damage' }, n: { v: res.damage, c: 'damage' }, kind: { t: kind, c: 'damage' }, from: before, to: next.hp.current } });
+        }
+        for (const st of cost.statuses) {
+          const info = D.STATUSES.find((x) => x.key === st.key);
+          if (!info) continue;
+          const have = next.statuses?.[st.key] ?? 0;
+          next.statuses = { ...next.statuses, [st.key]: info.stackable ? have + st.stacks : 1 };
+          own.rows.push({ key: '{label} {status} as a cost.', params: { label: { t: 'Gains', c: 'status' }, status: { t: info.name, c: 'status' } } });
+        }
+        return sheets.normalizeSheet(next);
+      });
+      emitSheet(c.id, paid);
 
-    // The Stance roll picks the band.
-    const roll = buildRoll(sheet, { kind: 'mastery', key: 'stances' });
-    roll.title = T('Stance roll');
-    const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll, secret: ['stances'] });
-    shared.chat.send(message);
-    const hit = resolveBand(stance.table, roll.total);
-    const band = hit.effect;
-    own.rows.push({ key: 'Stance roll {total}: {band}.', params: { total: { v: roll.total, c: 'num' }, band: { t: BANDS[hit.band].label, c: 'num' } } });
+      // The Stance roll picks the band.
+      const roll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
+      roll.title = T('Stance roll');
+      const posts = [{ roll, post: () => shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, secret: ['stances'] }) }];
+      const hit = resolveBand(stance.table, roll.total);
+      const band = hit.effect;
+      own.rows.push({ key: 'Stance roll {total}: {band}.', params: { total: { v: roll.total, c: 'num' }, band: { t: BANDS[hit.band].label, c: 'num' } } });
 
-    // The band: Effects (each on the user or the targets), statuses on the targets and on the user, Unique Effects told.
-    const cat = library.catalog(await library.listGlobal(db), sheet);
-    for (const r of band.effects) {
-      const def = cat.find((e) => e.id === r.id);
-      if (!def) continue;
-      if (r.to === 'self') {
-        own.rows.push(...(await library.giveEffect(db, journal, c.id, def, stance.name, emitSheet)).rows);
-        continue;
+      // The band: Effects (each on the user or the targets), statuses on the targets and on the user, Unique Effects told.
+      const cat = library.catalog(await library.listGlobal(db), sheet);
+      for (const r of band.effects) {
+        const def = cat.find((e) => e.id === r.id);
+        if (!def) continue;
+        if (r.to === 'self') {
+          own.rows.push(...(await library.giveEffect(db, journal, c.id, def, stance.name, emitSheet)).rows);
+          continue;
+        }
+        for (const tk of targets) {
+          if (tk.ownerKind !== 'character') continue;
+          blockOf(tk).rows.push(...(await library.giveEffect(db, journal, tk.ownerId, def, stance.name, emitSheet, c.id)).rows);
+        }
       }
-      for (const tk of targets) {
-        if (tk.ownerKind !== 'character') continue;
-        blockOf(tk).rows.push(...(await library.giveEffect(db, journal, tk.ownerId, def, stance.name, emitSheet, c.id)).rows);
+      // Effects made in the band itself (the full Effect editor), each on the user or the targets.
+      for (const g of band.inline) {
+        if (g.to === 'self') {
+          own.rows.push(...(await library.giveEffect(db, journal, c.id, g.def, stance.name, emitSheet)).rows);
+          continue;
+        }
+        for (const tk of targets) {
+          if (tk.ownerKind !== 'character') continue;
+          blockOf(tk).rows.push(...(await library.giveEffect(db, journal, tk.ownerId, g.def, stance.name, emitSheet, c.id)).rows);
+        }
       }
-    }
-    // Effects made in the band itself (the full Effect editor), each on the user or the targets.
-    for (const g of band.inline) {
-      if (g.to === 'self') {
-        own.rows.push(...(await library.giveEffect(db, journal, c.id, g.def, stance.name, emitSheet)).rows);
-        continue;
+      // The band's attack numbers wait for the user's next attack this turn.
+      const carry = attackPart(band);
+      if (carry) {
+        emitSheet(c.id, await journal.update(db, c.id, (s) => sheets.normalizeSheet({ ...s, nextAttack: { name: stance.name, effect: carry } })));
+        own.rows.push({ key: 'Kept for the next attack this turn: {list}.', params: { list: { v: [carry.bonus && `Roll ${carry.bonus > 0 ? '+' : ''}${carry.bonus}`, carry.advantage && `Advantage ${carry.advantage}`, carry.range && `Range ${carry.range > 0 ? '+' : ''}${carry.range}`, carry.damage && `Damage ${carry.damage > 0 ? '+' : ''}${carry.damage}`, ...(carry.dice ?? []).map((d) => `${d.sign < 0 ? '-' : '+'}d${d.sides}`)].filter(Boolean).join(', '), c: 'effect' } } });
       }
-      for (const tk of targets) {
-        if (tk.ownerKind !== 'character') continue;
-        blockOf(tk).rows.push(...(await library.giveEffect(db, journal, tk.ownerId, g.def, stance.name, emitSheet, c.id)).rows);
+      const rolls = [];
+      const put = async (apply, who, block) => {
+        const dc = apply.dc === 'auto' ? autoDc(sheet) : apply.dc;
+        const out = await saves.begin(journal, { characterId: who.id, name: who.name, hidden: who.hidden, apply, dc, source: stance.name });
+        block.rows.push(...out.rows);
+        for (const r of out.rolls) rolls.push({ ...r, characterId: who.id });
+      };
+      for (const st of band.selfStatuses) await put(st, { id: c.id, name: c.name, hidden: false }, own);
+      for (const st of band.statuses) {
+        for (const tk of targets) if (tk.ownerKind === 'character') await put(st, { id: tk.ownerId, name: tk.name, hidden: tk.hidden }, blockOf(tk));
       }
-    }
-    // The band's attack numbers wait for the user's next attack this turn.
-    const carry = attackPart(band);
-    if (carry) {
-      emitSheet(c.id, await journal.update(db, c.id, (s) => sheets.normalizeSheet({ ...s, nextAttack: { name: stance.name, effect: carry } })));
-      own.rows.push({ key: 'Kept for the next attack this turn: {list}.', params: { list: { v: [carry.bonus && `Roll ${carry.bonus > 0 ? '+' : ''}${carry.bonus}`, carry.advantage && `Advantage ${carry.advantage}`, carry.range && `Range ${carry.range > 0 ? '+' : ''}${carry.range}`, carry.damage && `Damage ${carry.damage > 0 ? '+' : ''}${carry.damage}`, ...(carry.dice ?? []).map((d) => `${d.sign < 0 ? '-' : '+'}d${d.sides}`)].filter(Boolean).join(', '), c: 'effect' } } });
-    }
-    const rolls = [];
-    const put = async (apply, who, block) => {
-      const dc = apply.dc === 'auto' ? autoDc(sheet) : apply.dc;
-      const out = await saves.begin(journal, { characterId: who.id, name: who.name, hidden: who.hidden, apply, dc, source: stance.name });
-      block.rows.push(...out.rows);
-      for (const r of out.rolls) rolls.push({ ...r, characterId: who.id });
+      for (const r of rolls) posts.push({ roll: r.roll, post: () => shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: r.characterId, characterName: r.name, roll: r.roll }) });
+      for (const u of band.unique) own.rows.push({ key: '{source}: {name}. {text}', params: { source: stance.name, name: u.name, text: u.text } });
+      const name = (await roster.getCharacter(db, c.id)).name;
+      return {
+        band: hit.band,
+        total: roll.total,
+        rolls: posts,
+        card: { kind: 'action', title: { key: '{name} uses {action}.', params: { name, action: { v: stance.name, c: 'effect' } } }, blocks, secret: ['stances'], secretTitle: { key: '{name} uses a Stance.', params: { name } } },
+      };
     };
-    for (const st of band.selfStatuses) await put(st, { id: c.id, name: c.name, hidden: false }, own);
-    for (const st of band.statuses) {
-      for (const tk of targets) if (tk.ownerKind === 'character') await put(st, { id: tk.ownerId, name: tk.name, hidden: tk.hidden }, blockOf(tk));
-    }
-    for (const r of rolls) {
-      const m = shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: r.characterId, characterName: r.name, roll: r.roll });
+    const postRoll = (r) => {
+      const m = r.post();
       shared.chat.send(m);
-    }
-    for (const u of band.unique) own.rows.push({ key: '{source}: {name}. {text}', params: { source: stance.name, name: u.name, text: u.text } });
-    const name = (await roster.getCharacter(db, c.id)).name;
-    cards.post({ kind: 'action', title: { key: '{name} uses {action}.', params: { name, action: { v: stance.name, c: 'effect' } } }, blocks, journal, secret: ['stances'], secretTitle: { key: '{name} uses a Stance.', params: { name } } });
-    return { ok: true, band: hit.band, total: roll.total };
+      return m;
+    };
+    const made = await retro.make(work, { postRoll });
+    return { ok: true, band: made.result.band, total: made.result.total };
   });
 }

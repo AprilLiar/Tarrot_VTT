@@ -10,6 +10,7 @@ import { magicLocked, stancesLocked, manifestationsLocked } from '../shared/lock
 import * as D from '../shared/rules-data.js';
 import { buildRoll, adjustLevels } from './rolls.js';
 import { createJournal } from './journal.js';
+import { onTape, under } from './tape.js';
 import { normalizeApply } from '../shared/statuses.js';
 import { planAttack, enhancementCatalog, tokenDistance } from '../shared/arcane.js';
 import { HELP_SIDES } from '../shared/help.js';
@@ -29,7 +30,7 @@ import { PARTS, randomPart, armorOn, partArmor, handWoundMods } from '../shared/
 //                  the Arcane tab, posts it in the chat and sends a pending attack to the GM's confirm card.
 //  - attack:list / attack:targets / attack:apply / attack:cancel   (GM only)
 export function registerAttackHandlers(ctx) {
-  const { io, db, on, requireControl, emitSheet, effects: cards, saves, authorName, shared, isGm, rooms, fx } = ctx;
+  const { io, db, on, requireControl, emitSheet, effects: cards, saves, retro, authorName, shared, isGm, rooms, fx } = ctx;
   const { GM_ROOM, CHAT_ROOM } = rooms;
   const pending = shared.attacks;
 
@@ -39,12 +40,58 @@ export function registerAttackHandlers(ctx) {
   const say = (m, secret = null) => {
     const message = shared.chat.add({ type: 'text', author: { role: 'gm', name: T('Combat') }, ...chatLine(m), ...tag(secret) });
     shared.chat.send(message);
+    return message;
+  };
+  // Changes a chat message already posted (a roll a Help Die changed afterwards) and tells everyone.
+  const update = (id, patch) => {
+    const m = shared.chat.update(id, patch);
+    if (m) shared.chat.send(m, 'chat:updated');
   };
   // A roll made for the attacker as part of applying (a spell's durability check), as a roll card.
   const postRoll = ({ roll, name, characterId }) => {
     const message = shared.chat.add({ type: 'roll', author: { role: 'player', name }, characterId, characterName: name, roll, secret: ['spells'] });
     shared.chat.send(message);
+    return message;
   };
+
+  // ---- Help Dice added afterwards (server/retro.js) ----------------------------------------------------------------------------
+  // The applied attacks that can be redone, by the attack they come from: { entry, clean, chain }.
+  const applied = (shared.appliedAttacks ??= new Map());
+  const waitingFor = (origin) => [...pending.values()].find((e) => (e.origin ?? e.id) === origin) ?? null;
+  // The attack `origin` is now `fields` (its roll, and with a new Stance band its parts): a waiting attack's confirm card shows it, an
+  // applied one is redone as if it had been so from the start (keeping what the GM changed on the card).
+  async function follow(origin, fields) {
+    const waiting = waitingFor(origin);
+    if (waiting) {
+      const delta = fields.roll.total - waiting.roll.total;
+      Object.assign(waiting, fields);
+      if (waiting.total != null) waiting.total += delta;
+      io.to(GM_ROOM).emit('attack:pending', waiting);
+      return;
+    }
+    const st = applied.get(origin);
+    if (!st || !retro.standing(st.chain)) return;
+    const { entry, clean } = st;
+    clean.total += fields.roll.total - entry.roll.total;
+    if (fields.base != null) clean.base = Math.max(0, clean.base + fields.base - entry.base);
+    // Statuses the new band added or took away; the GM's own changes to the list stay.
+    if (fields.statuses) {
+      const had = new Set(entry.statuses.map((x) => x.key));
+      const has = new Set(fields.statuses.map((x) => x.key));
+      clean.statuses = [
+        ...clean.statuses.filter((x) => !had.has(x.key) || has.has(x.key)),
+        ...fields.statuses.filter((x) => !had.has(x.key)).map((x) => ({ ...normalizeApply(x), name: D.STATUSES.find((d) => d.key === x.key).name, stackable: D.STATUSES.find((d) => d.key === x.key).stackable })),
+      ];
+    }
+    Object.assign(entry, fields);
+    await retro.redo(st.chain);
+  }
+  // A Help Die on a roll that is not rolled again (the GM's Advantage roll, a Spontaneous Action): only its total goes up.
+  async function bump(origin, message, term) {
+    const roll = { ...message.roll, terms: [...message.roll.terms, term], total: message.roll.total + term.value };
+    update(message.id, { roll });
+    await follow(origin, { roll });
+  }
   // What the targets' Effects add to the one attack roll (only what every target shares), and the spending of Uses afterwards.
   const NONE = { levels: [], terms: [], used: [] };
   const againstOf = (infos) => sharedAgainst(infos.map((t) => ({ name: t.name, mods: t.against ?? NONE })));
@@ -146,72 +193,87 @@ export function registerAttackHandlers(ctx) {
       if (far.length) return { needsConfirm: { range: plan.range, targets: far } };
     }
 
-    // The Stance is rolled once the attack is sure to go ahead: its band adds to the attack (the range check
-    // above ignores what the band adds to the range).
-    let stanceEntry = null;
-    let stanceRoll = null;
-    if (stance) {
-      stanceRoll = buildRoll(sheet, { kind: 'mastery', key: 'stances' });
-      stanceRoll.title = T('Stance roll');
-      const hit = resolveBand(stance.table, stanceRoll.total);
-      plan = planAttack(sheet, catalog, choice, [{ name: stance.name, effect: hit.effect, cost: stance.cost }, ...carry]);
-      if (!plan.ok) throw new AppError('bad_value', plan.error, plan.params);
-      stanceEntry = { name: stance.name, band: BANDS[hit.band].label, total: stanceRoll.total };
-    }
-
-    // Basic weapons roll the Prime stat; a spell rolls the Magic Mastery. A generic attack has +2; wounds on the hand holding the
-    // weapon weigh on it.
+    // The dice: the Stance roll (its band adds to the attack; the range check above ignores what the band adds to the range) and the
+    // attack roll, from the sheet as it was. They run on a tape (server/tape.js) so that a Help Die added to either afterwards rolls
+    // them again with the same dice and the band, the roll and the attack follow.
     const against = againstOf(infos);
-    const hand = plan.weapon.itemId ? handWoundMods(sheet, plan.weapon.itemId) : { terms: [], levels: [] };
-    const roll = buildRoll(sheet, {
-      kind: plan.weapon.mastery ? 'mastery' : 'weapon',
-      key: plan.weapon.mastery ?? 'prime',
-      attack: plan.weapon.mastery ?? 'weapon',
-      against,
-      advantage: Math.max(-MAX_MANUAL_LEVELS, Math.min(MAX_MANUAL_LEVELS, (p.advantage ?? 0) + plan.advantage)),
-      modifier: p.modifier ?? 0,
-      bonuses: [...plan.bonuses, ...hand.terms, ...(generic ? [GENERIC] : [])],
-      levels: hand.levels,
-      dice: [...plan.dice, ...helpDiceFor(sheet, p.help)],
-    });
-    if (plan.weapon.mastery) roll.title = `${D.MASTERY_LABELS[plan.weapon.mastery]} attack`;
+    const basePlan = plan;
+    const rollParts = () => {
+      let made = basePlan;
+      let stanceEntry = null;
+      let stanceRoll = null;
+      if (stance) {
+        stanceRoll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
+        stanceRoll.title = T('Stance roll');
+        const hit = resolveBand(stance.table, stanceRoll.total);
+        made = planAttack(sheet, catalog, choice, [{ name: stance.name, effect: hit.effect, cost: stance.cost }, ...carry]);
+        if (!made.ok) throw new AppError('bad_value', made.error, made.params);
+        stanceEntry = { name: stance.name, band: BANDS[hit.band].label, total: stanceRoll.total };
+      }
+      // Basic weapons roll the Prime stat; a spell rolls the Magic Mastery. A generic attack has +2; wounds on the hand holding the
+      // weapon weigh on it.
+      const h = made.weapon.itemId ? handWoundMods(sheet, made.weapon.itemId) : { terms: [], levels: [] };
+      const roll = under('attack', () =>
+        buildRoll(sheet, {
+          kind: made.weapon.mastery ? 'mastery' : 'weapon',
+          key: made.weapon.mastery ?? 'prime',
+          attack: made.weapon.mastery ?? 'weapon',
+          against,
+          advantage: Math.max(-MAX_MANUAL_LEVELS, Math.min(MAX_MANUAL_LEVELS, (p.advantage ?? 0) + made.advantage)),
+          modifier: p.modifier ?? 0,
+          bonuses: [...made.bonuses, ...h.terms, ...(generic ? [GENERIC] : [])],
+          levels: h.levels,
+          dice: [...made.dice, ...helpDiceFor(sheet, p.help)],
+        }),
+      );
+      if (made.weapon.mastery) roll.title = `${D.MASTERY_LABELS[made.weapon.mastery]} attack`;
+      // The number to beat, shown big next to the total on the roll card.
+      roll.against = {
+        label: `${made.defence === 'physical' ? 'Physical' : 'Mental'} Defence`,
+        targets: infos.map((t) => ({ name: t.name, value: t.defence[made.defence] })),
+      };
+      return { plan: made, stanceEntry, stanceRoll, roll };
+    };
+    const dice = await onTape(null, async () => rollParts());
+    plan = dice.result.plan;
+    const { stanceEntry, stanceRoll, roll } = dice.result;
     await spendHelp(db, c.id, p.help, emitSheet);
     if (carry.length) emitSheet(c.id, await sheets.updateSheet(db, c.id, (s) => sheets.normalizeSheet({ ...s, nextAttack: null })));
     await spendAfterRoll(c.id, roll, infos, against);
     // The attacker's own Effects: flat damage and the Critical Hit threshold.
     const mine = combatMods(sheet);
-    // The number to beat, shown big next to the total on the roll card.
-    roll.against = {
-      label: `${plan.defence === 'physical' ? 'Physical' : 'Mental'} Defence`,
-      targets: infos.map((t) => ({ name: t.name, value: t.defence[plan.defence] })),
-    };
+    // What the attack is, from its plan (worked out again when a Help Die changes the Stance band).
+    const fromPlan = async (made, stEntry, r) => ({
+      weaponName: made.weapon.name,
+      enhancements: made.chosen.map((e) => ({ name: e.name, count: e.count })),
+      ap: made.ap,
+      spells: made.spellIds,
+      manifestations: made.manifestationIds ?? [],
+      stance: stEntry,
+      base: Math.max(0, made.base + mine.damageDealt),
+      effectGrants: [...(await grantsOf(sheet, made.effectRefs)), ...made.inline.filter((g) => g.def)],
+      kind: made.kind,
+      statuses: made.statuses,
+      unique: made.unique,
+      costs: {
+        damage: made.costs.damage,
+        statuses: made.costs.statuses,
+        items: made.costs.items.map((i) => ({ ...i, name: sheet.items.find((x) => x.id === i.itemId)?.name ?? '' })),
+      },
+      defenceKind: made.defence,
+      roll: r,
+    });
 
     const attackId = shared.nextAttackId = (shared.nextAttackId ?? 0) + 1;
     const entry = {
       id: attackId,
+      origin: attackId, // the attack this one comes from (kept through an Edit), for Help Dice added afterwards
       ts: Date.now(),
       characterId: c.id,
       characterName: c.name,
       attackerTokenId: token?.id ?? null,
-      weaponName: plan.weapon.name,
-      enhancements: plan.chosen.map((e) => ({ name: e.name, count: e.count })),
-      ap: plan.ap,
-      spells: plan.spellIds,
-      manifestations: plan.manifestationIds ?? [],
-      stance: stanceEntry,
-      base: Math.max(0, plan.base + mine.damageDealt),
       critThreshold: Math.max(2, 20 + mine.crit),
-      effectGrants: [...(await grantsOf(sheet, plan.effectRefs)), ...plan.inline.filter((g) => g.def)],
-      kind: plan.kind,
-      statuses: plan.statuses,
-      unique: plan.unique,
-      costs: {
-        damage: plan.costs.damage,
-        statuses: plan.costs.statuses,
-        items: plan.costs.items.map((i) => ({ ...i, name: sheet.items.find((x) => x.id === i.itemId)?.name ?? '' })),
-      },
-      defenceKind: plan.defence,
-      roll,
+      ...(await fromPlan(plan, stanceEntry, roll)),
       targets: infos.map((t) => t.tokenId),
       hits,
       generic,
@@ -221,14 +283,36 @@ export function registerAttackHandlers(ctx) {
 
     const author = await authorName();
     for (const n of against.notes) say({ key: '{effect} on {name} is not added to the roll: the targets differ. Use Edit on the card if it should count.', params: { effect: { t: n.label, c: 'effect' }, name: n.name } });
+    let stanceCard = null;
+    let stanceLine = null;
+    const stanceLineOf = (st) => ({ key: '{name} uses the {stance} Stance: rolled {total}, band {band}.', params: { name: c.name, stance: stance.name, total: st.total, band: { t: st.band } } });
     if (stanceRoll) {
-      const card = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll: stanceRoll, secret: ['stances'] });
-      shared.chat.send(card);
-      say({ key: '{name} uses the {stance} Stance: rolled {total}, band {band}.', params: { name: c.name, stance: stance.name, total: stanceRoll.total, band: { t: stanceEntry.band } } }, ['stances']);
+      stanceCard = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll: stanceRoll, secret: ['stances'] });
+      shared.chat.send(stanceCard);
+      stanceLine = say(stanceLineOf(stanceEntry), ['stances']);
     }
     const message = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, ...tag(secretOf(entry)) });
     shared.chat.send(message);
     io.to(GM_ROOM).emit('attack:pending', entry);
+
+    // A Help Die added afterwards to the attack roll or the Stance roll: both are rolled again on the tape (the same dice, the die
+    // added), the band and the attack are worked out again, and the attack follows (waiting, or redone when applied).
+    const tape = dice.tape;
+    const again = async (key, term) => {
+      // Once the GM has given the roll Advantage, that roll is the attack's: the die is added to it.
+      const now = waitingFor(attackId) ?? applied.get(attackId)?.entry;
+      if (now?.adjusted) return bump(attackId, shared.chat.history().find((m) => m.id === now.rollMessage) ?? message, term);
+      tape.extra[key] = [...(tape.extra[key] ?? []), term];
+      const next = await onTape(tape, async () => rollParts());
+      Object.assign(tape, next.tape);
+      const r = next.result;
+      update(message.id, { roll: r.roll });
+      if (stanceCard) update(stanceCard.id, { roll: r.stanceRoll });
+      if (stanceLine) update(stanceLine.id, chatLine(stanceLineOf(r.stanceEntry)));
+      await follow(attackId, await fromPlan(r.plan, r.stanceEntry, r.roll));
+    };
+    retro.link(message.id, (term) => again(roll.tapeKey, term));
+    if (stanceCard) retro.link(stanceCard.id, (term) => again(stanceRoll.tapeKey, term));
     return { attackId, message };
   });
 
@@ -360,8 +444,10 @@ export function registerAttackHandlers(ctx) {
     };
     pending.set(attackId, entry);
     while (pending.size > attack.MAX_PENDING) pending.delete(pending.keys().next().value);
+    entry.origin = attackId;
     const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
     shared.chat.send(message);
+    retro.link(message.id, (term) => bump(attackId, message, term));
     io.to(GM_ROOM).emit('attack:pending', entry);
     return { attackId };
   });
@@ -413,6 +499,10 @@ export function registerAttackHandlers(ctx) {
     delete entry.total;
     const message = shared.chat.add({ type: 'roll', author: { role: 'gm', name: 'GM' }, characterId: entry.characterId, characterName: entry.characterName, roll, ...tag(secretOf(entry)) });
     shared.chat.send(message);
+    entry.adjusted = true;
+    entry.rollMessage = message.id;
+    const origin = entry.origin ?? entry.id;
+    retro.link(message.id, (term) => bump(origin, message, term));
     io.to(GM_ROOM).emit('attack:pending', entry);
   });
 
@@ -461,20 +551,26 @@ export function registerAttackHandlers(ctx) {
     const sources = [...(entry.stance ? ['stance'] : []), ...(entry.spells?.length ? ['spell'] : []), ...(entry.manifestations?.length ? ['manifestation'] : [])];
     fx?.send({ kind: 'attack', from: entry.attackerTokenId, to: clean.targets.map((t) => t.tokenId), sources });
     try {
-      const journal = createJournal();
       const outcome = (tokenId, result) => fx?.send({ kind: 'outcome', tokenId, outcome: result.critical ? 'crit' : result.hit ? 'hit' : 'miss' });
-      const { blocks, rolls } = await attack.applyAttack(db, entry, clean, { emitSheet, journal, saves, outcome });
-      for (const r of rolls) postRoll(r);
-      cards.post({
-        kind: 'attack',
-        title: { key: '{name} attacks with {weapon}', params: { name: entry.characterName, weapon: entry.weaponName } },
-        blocks,
-        journal,
-        entry,
-        clean,
-        secret: secretOf(entry),
-        secretTitle: { key: '{name} attacks.', params: { name: entry.characterName } },
-      });
+      // Made on a tape so a Help Die added afterwards (to the attack roll or to a roll made here) can redo it (server/retro.js).
+      const state = { entry, clean };
+      const work = async (journal) => {
+        const { blocks, rolls } = await attack.applyAttack(db, state.entry, state.clean, { emitSheet, journal, saves, outcome });
+        return {
+          rolls,
+          card: {
+            kind: 'attack',
+            title: { key: '{name} attacks with {weapon}', params: { name: state.entry.characterName, weapon: state.entry.weaponName } },
+            blocks,
+            entry: state.entry,
+            clean: state.clean,
+            secret: secretOf(state.entry),
+            secretTitle: { key: '{name} attacks.', params: { name: state.entry.characterName } },
+          },
+        };
+      };
+      const made = await retro.make(work, { postRoll });
+      applied.set(entry.origin ?? entry.id, { ...state, chain: made.chain });
     } catch (err) {
       pending.set(p.id, entry);
       throw err;

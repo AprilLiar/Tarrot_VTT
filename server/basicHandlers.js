@@ -5,7 +5,6 @@ import * as actions from './basicActions.js';
 import * as attack from './attack.js';
 import * as library from './effectRuntime.js';
 import { buildRoll } from './rolls.js';
-import { createJournal } from './journal.js';
 import { AppError } from './errors.js';
 import { autoDc } from '../shared/statuses.js';
 
@@ -14,7 +13,7 @@ import { autoDc } from '../shared/statuses.js';
 //  - basic:save / basic:delete     the GM edits the list
 //  - basic:use { characterId, actionId }   spends the AP, makes the action's roll, puts its Effects on the user or the selected targets
 //                                  and gives its Help Die: at once, as one chat card with Revert. The GM or the player of the character.
-export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, effects: cards, saves, authorName, shared, rooms }) {
+export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, saves, retro, authorName, shared, rooms }) {
   const send = async () => io.emit('basic:actions', { actions: await actions.listActions(db) });
 
   on('basic:list', { needsIdentity: true }, async () => ({ actions: await actions.listActions(db) }));
@@ -50,17 +49,6 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, e
       if (!targets.length) throw new AppError('no_target', 'Select at least one target first.');
     }
 
-    const journal = createJournal();
-    const own = { name: c.name, rows: [] };
-    const blocks = [own];
-    const spent = await journal.update(db, c.id, (s) => {
-      const next = structuredClone(s);
-      next.ap.current = Math.max(0, next.ap.current - action.ap);
-      return sheets.normalizeSheet(next);
-    });
-    emitSheet(c.id, spent);
-    if (action.ap > 0) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: action.ap, c: 'ap' } } });
-
     // The roll, shown in the chat like any roll; what it means (a contest, a DC) is for the GM to judge.
     if (action.roll) {
       const roll = buildRoll(sheet, { kind: action.roll.kind, key: action.roll.key, ...(action.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) });
@@ -70,58 +58,74 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, e
       shared.chat.send(message);
     }
 
-    // The Effects: the library resolves them (global, and the character's own).
-    const cat = library.catalog(await library.listGlobal(db), sheet);
-    for (const r of action.effects) {
-      const def = cat.find((e) => e.id === r.id);
-      if (!def) continue;
-      if (r.to === 'self') {
-        own.rows.push(...(await library.giveEffect(db, journal, c.id, def, action.name, emitSheet)).rows);
-        continue;
-      }
-      for (const t of targets) {
-        const token = await battle.getToken(db, t.tokenId);
-        if (token.ownerKind !== 'character') continue;
-        let block = blocks.find((b) => b.tokenId === t.tokenId);
-        if (!block) blocks.push((block = { name: token.name, hidden: token.hidden, rows: [], tokenId: t.tokenId }));
-        block.rows.push(...(await library.giveEffect(db, journal, token.ownerId, def, action.name, emitSheet, c.id)).rows);
-      }
-    }
-    // The statuses (conditions): each lands at once, or after the Save its status asks for.
-    const rolls = [];
-    for (const st of action.statuses) {
-      const { to: toWho, ...apply } = st;
-      const who = toWho === 'self' ? [{ id: c.id, name: c.name, hidden: false, tokenId: null }] : [];
-      if (toWho !== 'self') {
+    // The rest is made on a tape (server/retro.js): a Help Die added afterwards to a Save it asked for takes the card back and makes it
+    // again with the same dice.
+    const work = async (journal) => {
+      const own = { name: c.name, rows: [] };
+      const blocks = [own];
+      const spent = await journal.update(db, c.id, (s) => {
+        const next = structuredClone(s);
+        next.ap.current = Math.max(0, next.ap.current - action.ap);
+        return sheets.normalizeSheet(next);
+      });
+      emitSheet(c.id, spent);
+      if (action.ap > 0) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: action.ap, c: 'ap' } } });
+
+      // The Effects: the library resolves them (global, and the character's own).
+      const cat = library.catalog(await library.listGlobal(db), sheet);
+      for (const r of action.effects) {
+        const def = cat.find((e) => e.id === r.id);
+        if (!def) continue;
+        if (r.to === 'self') {
+          own.rows.push(...(await library.giveEffect(db, journal, c.id, def, action.name, emitSheet)).rows);
+          continue;
+        }
         for (const t of targets) {
           const token = await battle.getToken(db, t.tokenId);
-          if (token.ownerKind === 'character') who.push({ id: token.ownerId, name: token.name, hidden: token.hidden, tokenId: t.tokenId });
+          if (token.ownerKind !== 'character') continue;
+          let block = blocks.find((b) => b.tokenId === t.tokenId);
+          if (!block) blocks.push((block = { name: token.name, hidden: token.hidden, rows: [], tokenId: t.tokenId }));
+          block.rows.push(...(await library.giveEffect(db, journal, token.ownerId, def, action.name, emitSheet, c.id)).rows);
         }
       }
-      for (const w of who) {
-        const dc = apply.dc === 'auto' ? autoDc(sheet) : apply.dc;
-        const out = await saves.begin(journal, { characterId: w.id, name: w.name, hidden: w.hidden, apply, dc, source: action.name });
-        let block = w.tokenId == null ? own : blocks.find((b) => b.tokenId === w.tokenId);
-        if (!block) blocks.push((block = { name: w.name, hidden: w.hidden, rows: [], tokenId: w.tokenId }));
-        block.rows.push(...out.rows);
-        for (const r of out.rolls) rolls.push({ ...r, characterId: w.id });
+      // The statuses (conditions): each lands at once, or after the Save its status asks for.
+      const rolls = [];
+      for (const st of action.statuses) {
+        const { to: toWho, ...apply } = st;
+        const who = toWho === 'self' ? [{ id: c.id, name: c.name, hidden: false, tokenId: null }] : [];
+        if (toWho !== 'self') {
+          for (const t of targets) {
+            const token = await battle.getToken(db, t.tokenId);
+            if (token.ownerKind === 'character') who.push({ id: token.ownerId, name: token.name, hidden: token.hidden, tokenId: t.tokenId });
+          }
+        }
+        for (const w of who) {
+          const dc = apply.dc === 'auto' ? autoDc(sheet) : apply.dc;
+          const out = await saves.begin(journal, { characterId: w.id, name: w.name, hidden: w.hidden, apply, dc, source: action.name });
+          let block = w.tokenId == null ? own : blocks.find((b) => b.tokenId === w.tokenId);
+          if (!block) blocks.push((block = { name: w.name, hidden: w.hidden, rows: [], tokenId: w.tokenId }));
+          block.rows.push(...out.rows);
+          for (const r of out.rolls) rolls.push({ ...r, characterId: w.id });
+        }
       }
-    }
-    for (const r of rolls) {
+      if (action.help) {
+        for (const t of targets) {
+          const token = await battle.getToken(db, t.tokenId);
+          if (token.ownerKind !== 'character') continue;
+          let block = blocks.find((b) => b.tokenId === t.tokenId);
+          if (!block) blocks.push((block = { name: token.name, hidden: token.hidden, rows: [], tokenId: t.tokenId }));
+          block.rows.push(...(await attack.grantBenefits(db, journal, token.ownerId, token.name, { help: { sides: action.help.sides } }, emitSheet)));
+        }
+      }
+      const name = (await roster.getCharacter(db, c.id)).name;
+      return { rolls, card: { kind: 'action', title: { key: '{name} uses {action}.', params: { name, action: { t: action.name, c: 'effect' } } }, blocks } };
+    };
+    const postRoll = (r) => {
       const message = shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: r.characterId, characterName: r.name, roll: r.roll });
       shared.chat.send(message);
-    }
-    if (action.help) {
-      for (const t of targets) {
-        const token = await battle.getToken(db, t.tokenId);
-        if (token.ownerKind !== 'character') continue;
-        let block = blocks.find((b) => b.tokenId === t.tokenId);
-        if (!block) blocks.push((block = { name: token.name, hidden: token.hidden, rows: [], tokenId: t.tokenId }));
-        block.rows.push(...(await attack.grantBenefits(db, journal, token.ownerId, token.name, { help: { sides: action.help.sides } }, emitSheet)));
-      }
-    }
-    const name = (await roster.getCharacter(db, c.id)).name;
-    cards.post({ kind: 'action', title: { key: '{name} uses {action}.', params: { name, action: { t: action.name, c: 'effect' } } }, blocks, journal });
+      return message;
+    };
+    await retro.make(work, { postRoll });
     return { ok: true };
   });
 }

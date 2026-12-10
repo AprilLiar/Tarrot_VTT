@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { call, useApp } from '../AppContext.jsx';
 import Dialog, { btn, btnPrimary } from './Dialog.jsx';
 import { DiceIcon } from './DiceIcon.jsx';
 import { HELP_SIDES, MAX_HELP } from '../../../shared/help.js';
@@ -55,6 +56,60 @@ export function useHelpPrompt(dice) {
   };
   const dialog = pending ? <HelpDiceDialog dice={dice} onProceed={finish} onCancel={() => finish(null)} /> : null;
   return { ask, dialog };
+}
+
+// A Help Die added afterwards to one of the last 5 rolls in the chat (see the README, "Help Dice afterwards"): who gives it (a player:
+// their own character; the GM: any character holding dice) and which die. The die is rolled and added, and what the roll decided
+// follows (an attack that missed can hit). `onClose()` when done or cancelled.
+export function RetroHelpDialog({ message, onClose }) {
+  const t = useT();
+  const { toast } = useApp();
+  const [holders, setHolders] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    call('help:holders').then((r) => alive && setHolders(r.ok ? r.holders : []));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  async function give(characterId, place) {
+    setBusy(true);
+    const r = await call('roll:help', { messageId: message.id, characterId, place });
+    setBusy(false);
+    if (!r.ok) return toast(r.error);
+    onClose();
+  }
+  return (
+    <Dialog title={t('Add a Help Die')} onClose={onClose}>
+      <div className="flex flex-col gap-3" data-testid="retro-help">
+        <p className="text-sm opacity-70">{t('The die is rolled and added to the roll of {name} ({total}). Whatever the roll decided follows, as if it had been rolled that way.', { name: message.characterName, total: message.roll.total })}</p>
+        {holders === null && <p className="text-sm opacity-60">{t('Loading...')}</p>}
+        {holders?.length === 0 && (
+          <p className="text-sm opacity-70" data-testid="retro-help-none">
+            {t('No Help Dice to give.')}
+          </p>
+        )}
+        {holders?.map((h) => (
+          <div key={h.characterId} className="flex flex-col gap-1" data-testid="retro-help-holder" data-name={h.name}>
+            <div className="text-sm font-medium">{h.name}</div>
+            <div className="flex flex-wrap gap-2">
+              {h.dice.map((sides, i) => (
+                <button key={i} type="button" disabled={busy} data-testid="retro-help-die" data-sides={sides} aria-label={`d${sides}`} className="rounded-xl bg-white/5 p-1 active:bg-white/15 disabled:opacity-50" onClick={() => give(h.characterId, i)}>
+                  <DiceIcon sides={sides} size={48} />
+                </button>
+              ))}
+            </div>
+          </div>
+        ))}
+        <div className="flex justify-end">
+          <button className={btn} data-testid="retro-help-cancel" onClick={onClose}>
+            {t('Cancel')}
+          </button>
+        </div>
+      </div>
+    </Dialog>
+  );
 }
 
 // The track on the sheet: the character's dice in a row. The GM and the owner add a die (a picker d4 to d12) and take

@@ -436,3 +436,99 @@ describe('attacking with weapons and Enhancements', () => {
     expect((await ctx.p.call('arcane:enhancements')).enhancements).toHaveLength(0);
   });
 });
+
+describe('Help Dice added afterwards (one of the last 5 rolls)', () => {
+  const giveDie = (ctx, id, sides) => ctx.g.call('sheet:list', { characterId: id, list: 'helpDice', action: 'add', sides });
+  const lastRoll = (name) => [...server.shared.chat.history()].reverse().find((m) => m.type === 'roll' && m.characterName === name);
+  const sheetOf = async (ctx, id) => (await ctx.g.call('sheet:get', { characterId: id })).sheet;
+
+  it('raises a waiting attack: the confirm card gets the new total', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    const seen = nextPending(ctx.g);
+    await roll(ctx);
+    const pending = await seen;
+    await giveDie(ctx, ctx.a.id, 8);
+    const again = nextPending(ctx.g);
+    const r = await ctx.p.call('roll:help', { messageId: lastRoll('Aria').id, characterId: ctx.a.id, place: 0 });
+    expect(r.ok).toBe(true);
+    const now = await again;
+    const added = now.roll.total - pending.roll.total;
+    expect(added).toBeGreaterThanOrEqual(1);
+    expect(added).toBeLessThanOrEqual(8);
+    expect(now.roll.terms.at(-1)).toMatchObject({ label: 'Help Die (d8)', value: added });
+    expect(lastRoll('Aria').roll.total).toBe(now.roll.total);
+    expect((await sheetOf(ctx, ctx.a.id)).helpDice).toEqual([]);
+    expect(server.shared.chat.history().some((m) => m.type === 'text' && /adds a Help Die \(d8/.test(m.text ?? ''))).toBe(true);
+  });
+
+  it('turns an applied miss into a hit: the card is redone as if the roll had been that from the start', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    const seen = nextPending(ctx.g);
+    await roll(ctx);
+    const pending = await seen;
+    server.shared.attacks.get(pending.id).roll.natural = 10; // keep out of the crit and natural 1 rules
+    // The GM sets the total to 11 against a Defence of 12: a miss.
+    expect((await ctx.g.call('attack:apply', { id: pending.id, total: 11, base: 4, kind: 'fire', ap: 1, statuses: [] })).ok).toBe(true);
+    const missed = [...server.shared.chat.history()].reverse().find((m) => m.type === 'effects' && m.kind === 'attack');
+    expect(missed.text).toMatch(/Miss/);
+    expect((await sheetOf(ctx, ctx.o.id)).hp.current).toBe(30);
+    const ap = (await sheetOf(ctx, ctx.a.id)).ap.current;
+
+    await giveDie(ctx, ctx.a.id, 4);
+    expect((await ctx.p.call('roll:help', { messageId: lastRoll('Aria').id, characterId: ctx.a.id, place: 0 })).ok).toBe(true);
+    const cards = server.shared.chat.history().filter((m) => m.type === 'effects' && m.kind === 'attack');
+    expect(cards.find((m) => m.id === missed.id).status).toBe('replaced');
+    const redone = cards.at(-1);
+    expect(redone.status).toBe('applied');
+    expect(redone.text).not.toMatch(/Miss/);
+    expect((await sheetOf(ctx, ctx.o.id)).hp.current).toBeLessThan(30);
+    // The attacker paid once, not twice.
+    expect((await sheetOf(ctx, ctx.a.id)).ap.current).toBe(ap);
+    // Reverting the redone card takes the hit away again.
+    expect((await ctx.g.call('effects:revert', { messageId: redone.id })).ok).toBe(true);
+    expect((await sheetOf(ctx, ctx.o.id)).hp.current).toBe(30);
+  });
+
+  it('a redone card keeps every other die: the Save the target already rolled comes out the same and is not posted again', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    const seen = nextPending(ctx.g);
+    await roll(ctx);
+    const pending = await seen;
+    server.shared.attacks.get(pending.id).roll.natural = 10;
+    await ctx.g.call('attack:apply', { id: pending.id, total: 12, base: 1, kind: 'fire', ap: 1, statuses: [{ key: 'burning', stacks: 1, dc: 15 }] }); // a plain hit even with a d4 added: no Save against a wound
+    const saves = () => server.shared.chat.history().filter((m) => m.type === 'roll' && m.characterName === 'Ogre');
+    expect(saves()).toHaveLength(1);
+    const before = saves()[0].roll;
+    await giveDie(ctx, ctx.a.id, 4);
+    await ctx.p.call('roll:help', { messageId: lastRoll('Aria').id, characterId: ctx.a.id, place: 0 });
+    expect(saves()).toHaveLength(1);
+    expect(saves()[0].roll.total).toBe(before.total);
+    expect(saves()[0].roll.dice).toEqual(before.dice);
+    // A Help Die on that Save redoes the card with the Save raised (the Ogre is helped by the GM with its own die).
+    await giveDie(ctx, ctx.o.id, 12);
+    expect((await ctx.g.call('roll:help', { messageId: saves()[0].id, characterId: ctx.o.id, place: 0 })).ok).toBe(true);
+    expect(saves()[0].roll.total).toBeGreaterThan(before.total);
+    const card = server.shared.chat.history().filter((m) => m.type === 'effects' && m.kind === 'attack').at(-1);
+    expect(card.status).toBe('applied');
+    expect(card.text).toContain(`${saves()[0].roll.total} vs DC 15`);
+  });
+
+  it('goes on anyone\'s roll but only the last 5; a player spends only their own dice', async () => {
+    const ctx = await setup();
+    const first = (await ctx.g.call('roll:make', { characterId: ctx.o.id, kind: 'attribute', key: 'strength' })).message;
+    await giveDie(ctx, ctx.a.id, 6);
+    await giveDie(ctx, ctx.o.id, 6);
+    // The player helps the Ogre's roll with Aria's die; not with the Ogre's own.
+    expect(await ctx.p.call('roll:help', { messageId: first.id, characterId: ctx.o.id, place: 0 })).toMatchObject({ ok: false, code: 'forbidden' });
+    expect((await ctx.p.call('roll:help', { messageId: first.id, characterId: ctx.a.id, place: 0 })).ok).toBe(true);
+    const after = server.shared.chat.history().find((m) => m.id === first.id).roll.total;
+    expect(after).toBeGreaterThan(first.roll.total);
+    for (let i = 0; i < 5; i++) await ctx.g.call('roll:make', { characterId: ctx.o.id, kind: 'attribute', key: 'strength' });
+    expect(await ctx.g.call('roll:help', { messageId: first.id, characterId: ctx.o.id, place: 0 })).toMatchObject({ ok: false, code: 'not_found' });
+    expect(await ctx.g.call('roll:help', { messageId: lastRoll('Ogre').id, characterId: ctx.o.id, place: 3 })).toMatchObject({ ok: false, code: 'bad_value' });
+    expect((await ctx.g.call('help:holders')).holders.map((h) => h.name)).toEqual(['Ogre']);
+  });
+});

@@ -33,6 +33,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | More | Больше |
 | Clear | Очистить |
 | Roll | Бросок |
+| Add a Help Die | Добавить кубик помощи |
+| Help | Помощь |
 | Advantage | Преимущество |
 | Attack | Атака |
 | Spontaneous Action | Спонтанное действие |
@@ -67,16 +69,17 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Written by {name}. Only its author or the GM can change it. | Автор: {name}. Изменить её может только автор или мастер. |
 | Edit note | Изменить заметку |
 | New note | Новая заметка |
-| Help | Помощь |
 | Use Help Dice? | Использовать кубики помощи? |
 | Tap a die to add it to this roll, tap it again to put it back. A die you use is gone afterwards. | Коснитесь кубика, чтобы добавить его к этому броску, и коснитесь ещё раз, чтобы вернуть. Использованный кубик исчезает. |
 | Proceed with {n} | Продолжить ({n}) |
 | Proceed | Продолжить |
+| The die is rolled and added to the roll of {name} ({total}). Whatever the roll decided follows, as if it had been rolled that way. | Кубик бросается и прибавляется к броску {name} ({total}). Всё, что решал этот бросок, пересчитывается, как будто он сразу так и выпал. |
+| Loading... | Загрузка... |
+| No Help Dice to give. | Нет кубиков помощи, которые можно отдать. |
 | Help Dice | Кубики помощи |
 | Remove this die | Убрать этот кубик |
 | Remove the d{sides} Help Die | Убрать кубик помощи d{sides} |
 | None | Нет |
-| Add a Help Die | Добавить кубик помощи |
 | Add a d{sides} | Добавить d{sides} |
 | Settings | Настройки |
 | Who are you? | Кто вы? |
@@ -146,7 +149,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {from} wants to give you {item}. | {from} хочет отдать вам предмет: {item}. |
 | Decline | Отказаться |
 | Accept | Принять |
-| Loading... | Загрузка... |
 | Loading sheet... | Загрузка листа... |
 | Duration | Длительность |
 | Difficulty Class | Класс сложности |
@@ -586,7 +588,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| New Action Builder (Arcane tab, sheet and combat card) with costs as icons and presets of action Stances; players can make Spontaneous Actions; smaller presets on the combat card; Combat Masteries and the Resistances, Statuses and Effects moved to the middle column on a computer. | Новый Конструктор действий (вкладка Аркана, лист и боевая карточка) с затратами в виде значков и заготовками Стоек-действий; игроки могут совершать Спонтанные действия; заготовки на боевой карточке стали меньше; Боевые мастерства, Сопротивления, Состояния и Эффекты на компьютере перенесены в средний столбец. |
+| A Help Die can be added afterwards to one of the last 5 rolls in the chat, and whatever that roll decided is redone as if it had been rolled that way. | Кубик помощи можно добавить задним числом к одному из последних 5 бросков в чате, и всё, что решал этот бросок, переигрывается, как будто он сразу так и выпал. |
 
 ## Characters and roster (GM)
 
@@ -1571,6 +1573,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That item no longer exists. | Этого предмета больше нет. |
 | That offer is no longer available. | Это предложение больше недоступно. |
 | Only the receiving player can answer. | Ответить может только получающий игрок. |
+| Help Dice can only be added to one of the last 5 rolls. | Кубики помощи можно добавить только к одному из последних 5 бросков. |
+| Those Help Dice are not available. | Эти кубики помощи недоступны. |
 | That is not a valid value for this setting. | Недопустимое значение для этой настройки. |
 | This status has no Save, so it cannot be Repeated. | У этого статуса нет спасброска, поэтому он не может быть повторяющимся. |
 | A Repeated status needs a DC for its Save. | Повторяющемуся статусу нужна Сл для спасброска. |
@@ -1585,7 +1589,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Choose a Short Rest or a Long Rest. | Выберите короткий или долгий отдых. |
 | You can spend from 0 to {n} Rest Points now. | Сейчас можно потратить от 0 до {n} очков отдыха. |
 | Choose a picture to crop. | Выберите картинку для кадрирования. |
-| Those Help Dice are not available. | Эти кубики помощи недоступны. |
+| {helper} adds a Help Die (d{sides}: {n}) to the roll of {name}: now {total}. | {helper} добавляет кубик помощи (d{sides}: {n}) к броску {name}: теперь {total}. |
 | No image was sent. | Изображение не было отправлено. |
 | Images can be at most {mb} MB after resizing. | После уменьшения изображение может занимать не более {mb} МБ. |
 | Only PNG, JPEG and WebP images are accepted. | Принимаются только изображения PNG, JPEG и WebP. |
@@ -1621,6 +1625,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | a wound on the {part} | рана ({part}) |
 | {save} against {status}: {total} vs DC {dc}, {result}. | {save} против {status}: {total} против Сл {dc}, {result}. |
 | No wound: the damage stays plain damage on the {part}. | Раны нет: урон остаётся обычным уроном ({part}). |
+| {status}: {name} was already asked for this Save. | {status}: {name} уже спрашивали об этом спасброске. |
 | {status}: {save} against DC {dc}, waiting for {name}. | {status}: {save} против Сл {dc}, ждём {name}. |
 | {name}: {status} | {name}: {status} |
 | {name} (copy) | {name} (копия) |
@@ -1661,6 +1666,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Move of {name} | Перемещение: {name} |
 | Round {round}: {name}'s turn. | Раунд {round}: ход — {name}. |
 | {status} ends. | {status} заканчивается. |
+| With the Help Die the Save is made: {status} ends. | С кубиком помощи спасбросок пройден: {status} заканчивается. |
 | End of turn | Конец хода |
 | {name} rolls Initiative: {n}. | {name} бросает инициативу: {n}. |
 | Combat begins. Roll for Initiative. | Бой начинается. Бросайте инициативу. |
@@ -2047,6 +2053,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| New Action Builder (Arcane tab, sheet and combat card) with costs as icons and presets of action Stances; players can make Spontaneous Actions; smaller presets on the combat card; Combat Masteries and the Resistances, Statuses and Effects moved to the middle column on a computer. | Новый Конструктор действий (вкладка Аркана, лист и боевая карточка) с затратами в виде значков и заготовками Стоек-действий; игроки могут совершать Спонтанные действия; заготовки на боевой карточке стали меньше; Боевые мастерства, Сопротивления, Состояния и Эффекты на компьютере перенесены в средний столбец. |
 | The GM can hide the details of Spells, Stances and Manifestations on the players' chat cards, and the Fine Tuning values and Imbalance; a long rune row no longer widens the page on phones. | Ведущий может скрыть подробности Заклинаний, Стоек и Проявлений в карточках чата игроков, а также значения Тонкой настройки и Дисбаланс; длинный ряд рун больше не расширяет страницу на телефонах. |
 | Stance bands show every option again and can hold Effects built with the full Effect editor; an action Stance keeps its attack numbers for the next attack; any Effect can Apply Once. | Полосы Стоек снова показывают все поля и могут содержать Эффекты, созданные полным редактором Эффектов; самостоятельная Стойка сохраняет свои числа атаки для следующей атаки; любой Эффект может срабатывать один раз. |
 | Stances can be actions on their own, the Stance editor is a roomy dialog in steps, runes have their plain look back and brackets are thin marks. | Стойки могут быть самостоятельными действиями, редактор Стоек стал просторным пошаговым окном, руны вернули прежний вид, а скобки стали тонкими пометками. |

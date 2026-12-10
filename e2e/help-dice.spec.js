@@ -60,3 +60,37 @@ test('Help Dice: granted by a Spontaneous Action, asked before a roll, spent onc
   await ctx.close();
   await gmCtx.close();
 });
+
+test('a Help Die added afterwards to one of the last 5 rolls: the card gets the die and the new total', async ({ browser }) => {
+  const name = `Late-${uid()}`;
+  const gm = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  await gm.goto('/');
+  await gm.getByTestId('pick-gm').click();
+  await createPc(gm, name);
+
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: name }).click();
+  // A roll first, with no die yet; then the player gives the character a d6.
+  await p.getByTestId('roll-attr-strength').click();
+  await p.getByTestId('roll-confirm').click();
+  const card = p.getByTestId('roll-card').last();
+  await expect(card).toBeVisible();
+  const before = Number(await card.getByTestId('roll-total').textContent());
+  await p.reload();
+  await p.getByTestId('help-add').click();
+  await p.getByTestId('help-pick-6').click();
+  await expect(p.getByTestId('help-track')).toHaveAttribute('data-count', '1');
+
+  await p.getByTestId('chat-toggle').click().catch(() => {});
+  const again = p.getByTestId('roll-card').last();
+  await again.getByTestId('roll-help').click();
+  await expect(p.getByTestId('retro-help')).toBeVisible();
+  await p.getByTestId('retro-help-holder').filter({ hasText: name }).getByTestId('retro-help-die').click();
+  await expect(p.getByTestId('retro-help')).toHaveCount(0);
+  await expect.poll(async () => Number(await p.getByTestId('roll-card').last().getByTestId('roll-total').textContent())).toBeGreaterThan(before);
+  await expect(p.getByTestId('roll-card').last().getByTestId('roll-expression')).toContainText('d6');
+  await expect(p.getByTestId('chat-text').last()).toContainText('adds a Help Die (d6');
+  await ctx.close();
+});

@@ -260,6 +260,30 @@ describe('an action Stance (used on its own)', () => {
     expect(await p.call('stance:act', { characterId: id, stanceId: 'base:leo' })).toMatchObject({ ok: false, code: 'forbidden' });
   });
 
+  it('a Help Die added afterwards to the Stance roll redoes its card: paid once, the roll raised', async () => {
+    const { g, p, id } = await scene();
+    const band = { selfStatuses: [{ key: 'hidden', stacks: 1 }] };
+    await g.call('stance:save', { id: 'base:leo', stance: { name: 'Roar', kind: 'action', learned: [id], cost: { ap: 1 }, table: sameEverywhere(band) } });
+    expect((await p.call('stance:act', { characterId: id, stanceId: 'base:leo' })).ok).toBe(true);
+    const rollMsg = server.shared.chat.history().find((m) => m.type === 'roll' && m.roll.title === 'Stance roll');
+    const before = structuredClone(rollMsg.roll);
+    const first = server.shared.chat.history().find((m) => m.type === 'effects' && m.kind === 'action');
+    await g.call('sheet:list', { characterId: id, list: 'helpDice', action: 'add', sides: 10 });
+    expect((await p.call('roll:help', { messageId: rollMsg.id, characterId: id, place: 0 })).ok).toBe(true);
+    const cards = server.shared.chat.history().filter((m) => m.type === 'effects' && m.kind === 'action');
+    expect(cards).toHaveLength(2);
+    expect(cards[0].status).toBe('replaced');
+    expect(cards[1].status).toBe('applied');
+    expect(cards[1].id).not.toBe(first.id);
+    const now = server.shared.chat.history().find((m) => m.id === rollMsg.id).roll;
+    expect(now.total).toBeGreaterThan(before.total); // raised by the die
+    expect(now.dice).toEqual(before.dice); // the same d20
+    expect(server.shared.chat.history().filter((m) => m.type === 'roll' && m.roll.title === 'Stance roll')).toHaveLength(1);
+    const sheet = (await g.call('sheet:get', { characterId: id })).sheet;
+    expect(sheet.ap.current).toBe(3);
+    expect(sheet.statuses.hidden).toBe(1);
+  });
+
   it('with Stance details hidden the players get blurred chat cards and the GM the whole ones; turning it off sends the chat again', async () => {
     const { g, p, id, foeToken } = await scene();
     const band = { selfStatuses: [{ key: 'hidden', stacks: 1 }], unique: [{ name: 'Glare', text: 'Everyone looks.' }] };

@@ -40,6 +40,7 @@ import { normalizeRows } from '../shared/spells.js';
 import { redactSheet, stonesLocked, combinationsLocked, fineTuningLocked } from '../shared/locks.js';
 import { createEffects } from './effects.js';
 import { createSaves, putStatus } from './saves.js';
+import { createRetro } from './retro.js';
 import { normalizeApply } from '../shared/statuses.js';
 import { cleanSetting } from '../shared/settings.js';
 import { registerAudioHandlers, AUDIO_ROOM } from './audioHandlers.js';
@@ -138,7 +139,9 @@ export function registerHandlers(io, socket, db, shared) {
   };
 
   const effects = createEffects({ io, db, shared, emitSheet, chatRoom: CHAT_ROOM });
-  const saves = createSaves({ io, db, shared, emitSheet, effects, fx, rooms: { GM_ROOM, CHAT_ROOM, charRoom } });
+  // Cards that can be redone when a Help Die is added to one of their rolls afterwards (server/retro.js).
+  const retro = createRetro({ shared, cards: effects });
+  const saves = createSaves({ io, db, shared, emitSheet, effects, retro, fx, rooms: { GM_ROOM, CHAT_ROOM, charRoom } });
 
   // The GM controls every character; a player controls only their own PC.
   async function requireControl(characterId) {
@@ -425,6 +428,62 @@ export function registerHandlers(io, socket, db, shared) {
     return { messages: isGm() ? chat.history() : chat.history().map(chat.forPlayers) };
   });
 
+  // ---- Help Dice added afterwards (see the README, "Help Dice afterwards") --------------------------------------------------------
+  // The rolls a Help Die can still go on: the last 5 d20 rolls in the chat.
+  const RETRO_ROLLS = 5;
+  const recentRolls = () => chat.history().filter((m) => m.type === 'roll').slice(-RETRO_ROLLS);
+  // Who can give one: a player their own character; the GM any character that holds Help Dice. -> { holders: [{ characterId, name, dice }] }
+  on('help:holders', { needsIdentity: true }, async () => {
+    requireChatSeat();
+    const ids = isGm() ? (await roster.listRoster(db)).characters.map((c) => c.id) : [identity().characterId];
+    const holders = [];
+    for (const id of ids) {
+      const c = await roster.getCharacter(db, id);
+      if (!c) continue;
+      const sheet = await sheets.getSheet(db, id);
+      if (sheet.helpDice.length) holders.push({ characterId: id, name: c.name, dice: sheet.helpDice });
+    }
+    return { holders };
+  });
+  // p: { messageId, characterId, place }: `characterId` spends the Help Die at `place` of its track on that roll. The die is rolled and
+  // added to the roll's total, and what the roll decided follows as if the roll had been that from the start (server/retro.js).
+  on('roll:help', { needsIdentity: true }, async (p) => {
+    requireChatSeat();
+    const helper = await requireControl(p.characterId);
+    const message = recentRolls().find((m) => m.id === p.messageId);
+    if (!message) throw new AppError('not_found', 'Help Dice can only be added to one of the last 5 rolls.');
+    let sides = null;
+    const spent = await sheets.updateSheet(db, helper.id, (s) => {
+      if (!Number.isInteger(p.place) || p.place < 0 || p.place >= s.helpDice.length) throw new AppError('bad_value', 'Those Help Dice are not available.');
+      sides = s.helpDice[p.place];
+      return sheets.normalizeSheet({ ...s, helpDice: s.helpDice.filter((_, i) => i !== p.place) });
+    });
+    emitSheet(helper.id, spent);
+    const term = { label: `Help Die (d${sides})`, value: randomInt(1, sides + 1), help: { sides, from: helper.name } };
+    let handled = false;
+    const link = shared.retroLinks?.get(message.id);
+    try {
+      if (link) handled = (await link.onHelp(term)) !== false;
+    } catch (err) {
+      console.error('Help Die afterwards:', err);
+    }
+    // A roll nothing else follows (or that could not be redone) shows the die and its new total.
+    if (!handled) {
+      const roll = { ...message.roll, terms: [...message.roll.terms, term], total: message.roll.total + term.value };
+      const m = chat.update(message.id, { roll });
+      if (m) shared.chat.send(m, 'chat:updated');
+    }
+    const now = chat.history().find((m) => m.id === message.id);
+    const line = chat.add({
+      type: 'text',
+      author: await authorName(),
+      ...chatLine({ key: '{helper} adds a Help Die (d{sides}: {n}) to the roll of {name}: now {total}.', params: { helper: helper.name, sides, n: term.value, name: message.characterName, total: now?.roll.total ?? message.roll.total + term.value } }),
+      ...(message.secret ? { secret: message.secret } : {}),
+    });
+    shared.chat.send(line);
+    return { total: now?.roll.total };
+  });
+
   on('chat:send', { needsIdentity: true }, async ({ text }) => {
     requireChatSeat();
     const message = chat.add({ type: 'text', author: await authorName(), text: cleanChatText(text) });
@@ -512,6 +571,7 @@ export function registerHandlers(io, socket, db, shared) {
     emitSheet,
     effects,
     saves,
+    retro,
     shared,
     fx,
     rooms: { GM_ROOM, VIEW_ROOM, CHAT_ROOM, charRoom },
@@ -723,7 +783,7 @@ export function registerHandlers(io, socket, db, shared) {
 
   // ---- Attacks ---------------------------------------------------------------
 
-  registerAttackHandlers({ io, db, on, requireControl, emitSheet, effects, saves, authorName, shared, isGm, fx, rooms: { GM_ROOM, CHAT_ROOM } });
+  registerAttackHandlers({ io, db, on, requireControl, emitSheet, effects, saves, retro, authorName, shared, isGm, fx, rooms: { GM_ROOM, CHAT_ROOM } });
 
   registerSpellHandlers({ io, db, on, requireControl, emitSheet, effects, authorName, shared, isGm, rooms: { GM_ROOM, CHAT_ROOM } });
   registerManifestHandlers({ io, db, on, requireControl, emitSheet, isGm, identity });
@@ -731,9 +791,9 @@ export function registerHandlers(io, socket, db, shared) {
   registerEventsHandlers({ io, db, on, isGm, isPlayer, identity, authorName });
   registerRelationshipHandlers({ io, db, on, isGm, requireControl, rooms: { GM_ROOM, charRoom } });
 
-  registerStanceHandlers({ io, db, on, isGm, identity, requireControl, emitSheet, effects, saves, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
+  registerStanceHandlers({ io, db, on, isGm, identity, requireControl, emitSheet, effects, saves, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
   registerEffectHandlers({ io, db, on, requireControl, emitSheet, effects });
-  registerBasicHandlers({ io, db, on, requireControl, emitSheet, effects, saves, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
+  registerBasicHandlers({ io, db, on, requireControl, emitSheet, effects, saves, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
 
   // ---- Music -----------------------------------------------------------------
 

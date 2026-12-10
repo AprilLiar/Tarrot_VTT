@@ -9,6 +9,7 @@ import * as D from '../shared/rules-data.js';
 import { randomUUID } from 'node:crypto';
 import { listWounds, openHitWound, woundRows, woundSave, woundDc } from './wounds.js';
 import { bodyDice, PART_LABELS } from '../shared/body.js';
+import { askOnce, under } from './tape.js';
 
 // Statuses and their Saves. A status that has a Save (shared/statuses.js) only lands when the character it is put on fails
 // that Save against a DC. A non-player character rolls at once, without AP; a player is asked (the prompt shows the Save, the DC
@@ -44,7 +45,7 @@ export function statusMsg(apply) {
   };
 }
 
-export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = null }) {
+export function createSaves({ io, db, shared, emitSheet, effects, retro = null, rooms, fx = null }) {
   const { GM_ROOM, CHAT_ROOM, charRoom } = rooms;
   const pending = (shared.saves ??= new Map());
 
@@ -82,8 +83,11 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
     return { roll: r, pass: r.total >= req.dc, save };
   };
 
+  // The label of a Save on the tape (server/tape.js): what it is about, so a redo finds the same dice for it.
+  const tapeLabel = (req) => `save:${req.kind}:${req.characterId}:${req.apply?.key ?? req.wound?.part ?? ''}`;
   // Makes the Save of `req` and applies what follows; every change goes in `journal`. -> { rows, roll }
-  async function settle(req, ap, journal) {
+  const settle = (req, ap, journal) => under(tapeLabel(req), () => settleNow(req, ap, journal));
+  async function settleNow(req, ap, journal) {
     const sheet = await sheets.getSheet(db, req.characterId);
     const spend = Math.max(0, Math.min(ap, sheet.ap.current, MAX_AP_LEVELS));
     const { roll: r, pass, save } = await roll(sheet, req, spend);
@@ -124,10 +128,14 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
     return { rows, roll: r };
   }
 
+  // The row of a Save the player was already asked for when the card was first made.
+  const askedBefore = (req) => ({ key: '{status}: {name} was already asked for this Save.', params: { status: againstMsg(req), name: req.name } });
+
   const postRoll = (req, r, author) => {
     if (req.hidden) return;
     const message = shared.chat.add({ type: 'roll', author, characterId: req.characterId, characterName: req.name, roll: { ...r, title: r.title } });
     shared.chat.send(message);
+    return message;
   };
 
   return {
@@ -148,6 +156,8 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
         const { rows, roll: r } = await settle(req, 0, journal);
         return { rows, rolls: [{ roll: r, name }] };
       }
+      // A card being redone (a Help Die added afterwards) does not ask the player again.
+      if (!under(tapeLabel(req), askOnce)) return { rows: [askedBefore(req)], rolls: [] };
       await this.ask(req);
       return {
         rows: [
@@ -175,15 +185,22 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
       if (!req) throw new AppError('not_found', 'That Save is no longer waiting.');
       pending.delete(id);
       try {
-        const journal = createJournal();
-        const { rows, roll: r } = await settle(req, ap, journal);
-        postRoll(req, r, author);
-        effects.post({
-          kind: 'save',
-          title: { key: '{name}: {status}', params: { name: req.name, status: againstMsg(req) } },
-          blocks: [{ name: req.name, rows, hidden: req.hidden }],
-          journal,
-        });
+        // Made on a tape, so a Help Die added to the Save afterwards redoes it (server/retro.js).
+        const work = async (journal) => {
+          const { rows, roll: r } = await settle(req, ap, journal);
+          return {
+            rolls: [{ roll: r }],
+            card: { kind: 'save', title: { key: '{name}: {status}', params: { name: req.name, status: againstMsg(req) } }, blocks: [{ name: req.name, rows, hidden: req.hidden }] },
+          };
+        };
+        const post = (r) => postRoll(req, r.roll, author);
+        if (retro) await retro.make(work, { postRoll: post });
+        else {
+          const journal = createJournal();
+          const out = await work(journal);
+          post(out.rolls[0]);
+          effects.post({ ...out.card, journal });
+        }
       } catch (err) {
         pending.set(id, req);
         throw err;
@@ -201,6 +218,7 @@ export function createSaves({ io, db, shared, emitSheet, effects, rooms, fx = nu
         const { rows, roll: r } = await settle(req, 0, journal);
         return { rows, rolls: [{ roll: r, name }] };
       }
+      if (!under(tapeLabel(req), askOnce)) return { rows: [askedBefore(req)], rolls: [] };
       await this.ask(req);
       const save = woundSave(kind);
       return {

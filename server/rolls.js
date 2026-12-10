@@ -2,23 +2,26 @@ import { randomInt } from 'node:crypto';
 import { planRoll, formatExpression, MAX_NET_LEVELS } from '../shared/roll-plan.js';
 import { T } from '../shared/localization.js';
 import { AppError } from './errors.js';
+import { draw, nextRoll } from './tape.js';
 
 // Rolls are made on the server from the stored sheet, so a result and its
 // breakdown can never disagree with the sheet (and nobody can fake a roll).
 // Every roll is d20 + modifiers. The plan (title, bonuses, dice count) comes
 // from shared/roll-plan.js, which the client also uses to preview the formula.
 
-export const rollD20 = () => randomInt(1, 21);
+// Every die goes through the tape (server/tape.js), so an action can be redone with the same dice.
+export const rollD20 = () => draw(() => randomInt(1, 21));
 export { formatExpression };
 
 export function buildRoll(sheet, request, rng = rollD20) {
   const plan = planRoll(sheet, request);
   if (!plan.ok) throw new AppError('bad_roll', plan.error, plan.params);
 
+  const { key, extra } = nextRoll(); // on a tape: this roll's key, and the Help Dice added to it afterwards
   const dice = Array.from({ length: plan.diceCount }, () => rng());
   const natural = plan.net < 0 ? Math.min(...dice) : Math.max(...dice);
   // Dice Roll Bonuses are rolled with the d20 and added or subtracted like any other bonus.
-  const terms = [...plan.terms, ...plan.bonusDice.map((d) => ({ label: `${d.source} (d${d.sides})`, value: d.sign * randomInt(1, d.sides + 1) }))];
+  const terms = [...plan.terms, ...plan.bonusDice.map((d) => ({ label: `${d.source} (d${d.sides})`, value: d.sign * draw(() => randomInt(1, d.sides + 1)) })), ...extra];
   const total = natural + terms.reduce((sum, t) => sum + t.value, 0);
   const flags = [];
   if (natural === 20) flags.push('critical');
@@ -36,6 +39,7 @@ export function buildRoll(sheet, request, rng = rollD20) {
     flags,
     // The Effects with Uses this roll took one use from (the caller spends them, see effectRuntime.js).
     effectsUsed: plan.used,
+    ...(key ? { tapeKey: key } : {}),
   };
 }
 

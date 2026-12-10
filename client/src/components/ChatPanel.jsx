@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Lock, MessageCircle } from 'lucide-react';
+import { Dices, Lock, MessageCircle } from 'lucide-react';
+import { RetroHelpDialog } from './HelpDice.jsx';
 import { createPortal } from 'react-dom';
 import { useChatSlot } from '../lib/chatSlot.js';
 import { useScrollHide } from '../lib/useScrollHide.js';
@@ -114,9 +115,13 @@ function HiddenText() {
   );
 }
 
-function RollCard({ m }) {
+// `canHelp`: one of the last 5 rolls, so a Help Die can still be added to it.
+function RollCard({ m, canHelp = false }) {
   const t = useT();
+  const { identity } = useApp();
+  const [helping, setHelping] = useState(false);
   const { roll } = m;
+  const seat = identity?.role === 'gm' || identity?.role === 'player';
   const crit = roll.flags.includes('critical');
   const fail = roll.flags.includes('critical_failure');
   return (
@@ -131,7 +136,14 @@ function RollCard({ m }) {
           <AuthorName m={m} />
           {m.characterName !== m.author.name ? ` (${m.characterName})` : ''}
         </span>
+        {canHelp && seat && (
+          <button type="button" className="flex h-7 shrink-0 items-center gap-1 rounded-md bg-indigo-500/25 px-2 text-xs font-medium text-indigo-100 opacity-100 active:bg-indigo-500/40" data-testid="roll-help" title={t('Add a Help Die')} onClick={() => setHelping(true)}>
+            <Dices size={13} aria-hidden="true" />
+            {t('Help')}
+          </button>
+        )}
       </div>
+      {helping && <RetroHelpDialog message={m} onClose={() => setHelping(false)} />}
       <div className="text-sm font-medium uppercase tracking-wide" data-testid="roll-title">
         {m.redacted ? <HiddenText /> : t(roll.title)}
       </div>
@@ -399,9 +411,9 @@ function ChatPopups({ chatOpen }) {
 // A line from the server can arrive as data ({ key, params }) so each reader sees it in their language.
 const messageText = (m, t) => (m.key ? t(m.key, m.params) : m.text);
 
-function Message({ m }) {
+function Message({ m, canHelp = false }) {
   const t = useT();
-  if (m.type === 'roll') return <RollCard m={m} />;
+  if (m.type === 'roll') return <RollCard m={m} canHelp={canHelp} />;
   if (m.type === 'effects') return <EffectsCard m={m} />;
   if (m.type === 'dice') return <DiceCard m={m} />;
   if (m.type === 'picture') return <PictureMessage m={m} />;
@@ -420,6 +432,8 @@ function Message({ m }) {
 export default function ChatPanel() {
   const t = useT();
   const { identity, messages, chatOpen, setChatOpen, unread } = useApp();
+  // The last 5 rolls: a Help Die can still be added to them.
+  const helpable = new Set(messages.filter((m) => m.type === 'roll').slice(-5).map((m) => m.id));
   const [text, setText] = useState('');
   const [error, setError] = useState(null);
   const [confirmClear, setConfirmClear] = useState(false);
@@ -513,7 +527,7 @@ export default function ChatPanel() {
           <div className="flex flex-1 flex-col gap-2 overflow-y-auto p-2" data-testid="chat-log">
             {messages.length === 0 && <p className="p-2 text-sm opacity-50">{t('No messages yet. Rolls show up here.')}</p>}
             {messages.map((m) => (
-              <Message key={m.id} m={m} />
+              <Message key={m.id} m={m} canHelp={helpable.has(m.id)} />
             ))}
             <div ref={endRef} />
           </div>

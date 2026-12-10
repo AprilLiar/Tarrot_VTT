@@ -305,6 +305,35 @@ and is **used up** (one use). Automatic rolls (the Stance roll, durability check
 do not ask. Gaining a die with a **full track** (5): a die larger than the smallest one held replaces the smallest,
 otherwise the new die is lost (decided).
 
+#### Help Dice afterwards (0.2.26, decided)
+A Help Die can also be added **after** a roll, to one of the **last 5 d20 rolls in the chat** (anyone's roll).
+- **Who:** a **Help** button on each of those roll cards. A player spends **their own character's** dice; the GM first sees every
+  character that holds dice and spends any of them. Any number of dice can go on one roll, one press at a time.
+- **What happens:** the die is rolled and added to the roll as a term ("Help Die (d6) +4"); the roll card shows the new total, and a
+  chat line says who added which die and the new total. Then **whatever the roll decided follows as if it had been rolled that way
+  from the start** (decided):
+  - **An attack roll** (or the Stance roll of an attack): a waiting attack's confirm card shows the new total (and, with a new Stance
+    band, the new parts). An **already applied attack is redone**: its card is taken back (marked Replaced) and made again with the
+    new total, keeping what the GM changed on the card (the total they typed moves by the die; base damage, damage type, statuses).
+    A miss can become a hit, a hit can get heavier.
+  - **A Save** a player answered: its card is redone (a fail can become a pass: the status does not land). A Save a non-player character
+    rolled inside a card (an attack, an action Stance, a Basic Action) redoes that card.
+  - **The Stance roll of an action Stance:** its card is redone; a higher band gives that band.
+  - **A spell's Stabilization roll:** the attack card is redone; a spell that faltered can hold.
+  - **Initiative:** the combatant's Initiative goes up by the die (the order follows as when the GM sets it).
+  - **A Repeated Save at the end of a turn** (a non-player character's): when the die makes a failed Save pass, the status ends then,
+    in a small card of its own.
+  - Every other roll (attributes, skills, Saves rolled from the sheet, a Basic Action's own roll, crafting) only gets the new number.
+- **The same dice (decided):** a redone card uses **exactly the dice it rolled the first time** for everything else (where a generic hit
+  landed, wound dice, Stabilization, the Saves the targets rolled); a player is not asked again for a Save they were already asked.
+  Only something that was never rolled before (a hit that now opens a wound) rolls new dice. The rolls already posted keep their cards,
+  updated in place.
+- **How it is built:** every action that rolls runs on a **tape** (`server/tape.js`): each random number is written down under a
+  label saying what it was for ("hit:7/save:apply:12:burning"), so a second run gets the same numbers for the same labels; a Help Die
+  added afterwards is an extra term on one roll's key. `server/retro.js` keeps, per roll card, what to do when its total goes up, and
+  per redoable card the work that made it, its tape and its roll cards (in memory, like the chat). A card the GM already reverted, or
+  that has left the chat, is not redone (the roll still gets the die).
+
 ### Spontaneous Action
 A core rule (decided): a one-time action made up on the spot, stored nowhere (the user also calls it the **Improvised Action**). A
 button **Spontaneous Action** in the **General tab** of a character's Arcane tab, and on the combat card above the Attack Presets, opens
@@ -1947,6 +1976,10 @@ Implemented:
   `resistances.fire`). `sheet:list` `{ characterId, list: 'features'|'items'|'enhancements'|'spellDrafts'|'helpDice'|'attackPresets', action: 'add'|
   'update'|'remove'|'copy'|'use', ... }` (`helpDice` takes `add` `{ sides }` and `remove` `{ index }`; `attackPresets` takes `add` `{ preset }` (a setup already saved is left alone; errors `limit`), `rename` `{ id, name }` and `remove` `{ id }`; items take an optional `weapon`, Enhancements an `enhancement`, drafts a `draft`); `sheet:set` also takes
   `unarmed` and `stones.<sign>`. Allowed for the GM, or for a player on their own PC only.
+- Help Dice afterwards: `help:holders` -> `{ holders: [{ characterId, name, dice }] }` (a player: their own character; the GM: every
+  character holding dice); `roll:help` `{ messageId, characterId, place }` adds the die at `place` of that character's track to one of
+  the last 5 roll messages (`not_found` for an older one), updates the roll message (`chat:updated`), redoes what it decided and posts a
+  line; -> `{ total }`.
 - `roll:make` `{ characterId, kind: 'attribute'|'save'|'skill', key, mode?, modifier?, help? }` (`help`: places in the character's Help Dice track to spend) rolls on
   the server from the stored sheet and posts to the chat. Same permission as editing.
 - `chat:get` returns `{ messages }`; `chat:send` `{ text }`; `chat:clear` (GM only). Need an
