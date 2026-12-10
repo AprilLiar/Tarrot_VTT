@@ -22,8 +22,12 @@ const mirror = (pts) => pts.map(([x, y]) => [1030 - x, y]);
 REGIONS.left_hand = mirror(REGIONS.right_hand);
 REGIONS.left_leg = mirror(REGIONS.right_leg);
 const pointsOf = (pts) => pts.map(([x, y]) => `${x},${y}`).join(' ');
+// Where a part's label sits (and where a line to the part ends): about the middle of the part as drawn.
+const ANCHORS = { head: [515, 150], chest: [515, 520], right_hand: [250, 700], left_hand: [780, 700], right_leg: [390, 1180], left_leg: [640, 1180] };
+export const partAnchor = (part) => ANCHORS[part];
 
-export function BodyFigure({ states = {}, selected = null, onPart, size = 'h-64', testId = 'body-figure' }) {
+// `labels`: { [part]: text } drawn on the part (a damage number); `onHover(part | null)` follows the pointer.
+export function BodyFigure({ states = {}, selected = null, onPart, onHover, labels = null, size = 'h-64', testId = 'body-figure' }) {
   const t = useT();
   const [hover, setHover] = useState(null);
   const mask = `body-mask-${useId().replace(/:/g, '')}`;
@@ -45,8 +49,14 @@ export function BodyFigure({ states = {}, selected = null, onPart, size = 'h-64'
           <g
             key={part}
             className={onPart ? 'cursor-pointer' : undefined}
-            onPointerEnter={() => setHover(part)}
-            onPointerLeave={() => setHover((h) => (h === part ? null : h))}
+            onPointerEnter={() => {
+              setHover(part);
+              onHover?.(part);
+            }}
+            onPointerLeave={() => {
+              setHover((h) => (h === part ? null : h));
+              onHover?.(null);
+            }}
             onClick={onPart ? () => onPart(part) : undefined}
             data-testid="body-part"
             data-part={part}
@@ -60,6 +70,11 @@ export function BodyFigure({ states = {}, selected = null, onPart, size = 'h-64'
             <polygon points={pointsOf(REGIONS[part])} fill="transparent" pointerEvents="all" />
             {(overlay || st.dim) && (
               <polygon points={pointsOf(REGIONS[part])} fill={st.dim && !overlay ? 'rgba(26,22,38,0.6)' : overlay} mask={`url(#${mask})`} pointerEvents="none" style={{ transition: 'fill 120ms' }} />
+            )}
+            {labels?.[part] != null && (
+              <text x={ANCHORS[part][0]} y={ANCHORS[part][1]} textAnchor="middle" dominantBaseline="central" fontSize="78" fontWeight="800" fill="#fff" stroke="#000" strokeWidth="14" paintOrder="stroke" pointerEvents="none" data-testid="body-part-label">
+                {labels[part]}
+              </text>
             )}
           </g>
         );

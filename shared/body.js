@@ -351,3 +351,25 @@ export function placeHeal(sheet, part, choice = null) {
   }
   return { closed: w };
 }
+
+// Where "Place all" puts the next point (the usual rule): the worst open wound first (the highest index, then the one with most left),
+// then plain damage, part by part. -> { part, choice } | null
+export function nextHealTarget(body) {
+  const wounds = [...(body?.wounds ?? [])].filter((w) => w.healed < w.need).sort((a, b) => b.index - a.index || (b.need - b.healed) - (a.need - a.healed));
+  if (wounds.length) return { part: wounds[0].part, choice: wounds[0].id };
+  const part = PARTS.find((p) => (body?.damage?.[p] ?? 0) > 0);
+  return part ? { part, choice: 'plain' } : null;
+}
+
+// Places every waiting point by that rule (mutates the sheet). -> the wounds that closed
+export function placeAllHeal(sheet) {
+  const closed = [];
+  for (let guard = 0; guard < 9999 && (sheet.body?.heal ?? 0) > 0; guard++) {
+    const next = nextHealTarget(sheet.body);
+    if (!next) break;
+    const r = placeHeal(sheet, next.part, next.choice);
+    if (r.problem) break;
+    if (r.closed) closed.push(r.closed);
+  }
+  return closed;
+}

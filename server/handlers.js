@@ -1,6 +1,6 @@
 import { takeRest, restSpendMax } from '../shared/rest.js';
 import { spellBalance } from '../shared/fineTuning.js';
-import { placeHeal, PARTS } from '../shared/body.js';
+import { placeAllHeal, placeHeal, PARTS } from '../shared/body.js';
 import * as colors from './colors.js';
 import { oxState, oxOf, bleedProblem, BLEED_HP, BLEED_AP, OX_STATUS } from '../shared/oxidization.js';
 import { cleanCrop } from '../shared/crop.js';
@@ -607,25 +607,66 @@ export function registerHandlers(io, socket, db, shared) {
   // ---- Healing placed on the body (shared/body.js) -------------------------------------------
   // p: { characterId, part, wound?: wound id | 'plain' }: 1 point of the healing to place goes to that part (with two or more wounds
   // there, the client asks which). The owner or the GM.
+  // Placing healing (shared/body.js): one point (`body:heal`), every point by the usual rule (`body:heal_all`), and taking the last
+  // placing back (`body:heal_undo`). Each placing remembers the HP and body before and after it (in memory); an undo is refused once
+  // something else has changed them.
+  const healUndo = (shared.healUndo ??= new Map()); // characterId -> [{ before, after }]
+  const healSnap = (s) => ({ hp: structuredClone(s.hp), body: structuredClone(s.body) });
+  const sameSnap = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  async function placing(c, fn) {
+    let closed = [];
+    let before = null;
+    const sheet = await sheets.updateSheet(db, c.id, (s) => {
+      before = healSnap(s);
+      const next = structuredClone(s);
+      closed = fn(next);
+      return sheets.normalizeSheet(next);
+    });
+    const stack = healUndo.get(c.id) ?? [];
+    stack.push({ before, after: healSnap(sheet) });
+    healUndo.set(c.id, stack.slice(-20));
+    await emitSheet(c.id, sheet);
+    for (const w of closed) {
+      const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Healing') }, ...chatLine({ key: T('{name}: the wound {wound} is healed.'), params: { name: c.name, wound: { t: w.name, c: 'status' } } }) });
+      shared.chat.send(message);
+    }
+    return { sheet };
+  }
   on('body:heal', { needsIdentity: true }, async ({ characterId, part, wound = null }) => {
     const c = await requireControl(characterId);
     if (!PARTS.includes(part)) throw new AppError('bad_value', 'Unknown body part.');
-    let closed = null;
-    const sheet = await sheets.updateSheet(db, c.id, (s) => {
-      const next = structuredClone(s);
+    return placing(c, (next) => {
       const r = placeHeal(next, part, typeof wound === 'string' ? wound : null);
       if (r.problem === 'no_heal') throw new AppError('no_heal', 'There is no healing to place.');
       if (r.problem === 'choose') throw new AppError('choose_wound', 'Choose which wound to heal.');
       if (r.problem) throw new AppError('nothing_to_heal', 'Nothing to heal there.');
-      closed = r.closed;
-      return sheets.normalizeSheet(next);
+      return r.closed ? [r.closed] : [];
     });
+  });
+  on('body:heal_all', { needsIdentity: true }, async ({ characterId }) => {
+    const c = await requireControl(characterId);
+    return placing(c, (next) => {
+      if (!(next.body?.heal > 0)) throw new AppError('no_heal', 'There is no healing to place.');
+      return placeAllHeal(next);
+    });
+  });
+  on('body:heal_undo', { needsIdentity: true }, async ({ characterId }) => {
+    const c = await requireControl(characterId);
+    const stack = healUndo.get(c.id) ?? [];
+    const last = stack.at(-1);
+    if (!last) throw new AppError('nothing_to_undo', 'Nothing to take back.');
+    const sheet = await sheets.updateSheet(db, c.id, (s) => {
+      if (!sameSnap(healSnap(s), last.after)) throw new AppError('changed', 'Something else changed since then; it cannot be taken back.');
+      return sheets.normalizeSheet({ ...structuredClone(s), hp: structuredClone(last.before.hp), body: structuredClone(last.before.body) });
+    });
+    stack.pop();
     await emitSheet(c.id, sheet);
-    if (closed) {
-      const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Healing') }, ...chatLine({ key: T('{name}: the wound {wound} is healed.'), params: { name: c.name, wound: { t: closed.name, c: 'status' } } }) });
-      shared.chat.send(message);
-    }
     return { sheet };
+  });
+  on('body:heal_can_undo', { needsIdentity: true }, async ({ characterId }) => {
+    const c = await requireControl(characterId);
+    const last = (healUndo.get(c.id) ?? []).at(-1);
+    return { canUndo: !!last && sameSnap(healSnap(await sheets.getSheet(db, c.id)), last.after) };
   });
 
   // ---- Rests (shared/rest.js) ---------------------------------------------------------

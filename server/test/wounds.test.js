@@ -331,6 +331,28 @@ describe('called shots, armor and wounds', () => {
     expect((await g.call('body:heal', { characterId: ctx.o.id, part: 'head' })).code).toBe('no_heal');
   });
 
+  it('Place all puts every point by the usual rule; Undo takes the last placing back until something else changes', async () => {
+    const ctx = await setup();
+    const g = ctx.g;
+    await g.call('sheet:set', { characterId: ctx.o.id, path: 'stats.strength', value: 5 });
+    await g.call('sheet:set', { characterId: ctx.o.id, path: 'hp.current', value: 24 }); // 6 on the Head
+    await g.call('sheet:set', { characterId: ctx.o.id, path: 'rest.current', value: 5 });
+    await g.call('rest:take', { characterId: ctx.o.id, kind: 'short', spend: 4 });
+    expect((await g.call('body:heal_can_undo', { characterId: ctx.o.id })).canUndo).toBe(false);
+    expect((await g.call('body:heal_all', { characterId: ctx.o.id })).ok).toBe(true);
+    let ogre = await sheetOf(g, ctx.o.id);
+    expect([ogre.body.heal, ogre.body.damage.head]).toEqual([0, 2]);
+    expect((await g.call('body:heal_can_undo', { characterId: ctx.o.id })).canUndo).toBe(true);
+    expect((await g.call('body:heal_undo', { characterId: ctx.o.id })).ok).toBe(true);
+    ogre = await sheetOf(g, ctx.o.id);
+    expect([ogre.hp.current, ogre.body.heal, ogre.body.damage.head]).toEqual([28, 4, 6]);
+    expect((await g.call('body:heal_undo', { characterId: ctx.o.id })).code).toBe('nothing_to_undo');
+    // A placing, then a change: it can no longer be taken back.
+    await g.call('body:heal', { characterId: ctx.o.id, part: 'head' });
+    await g.call('sheet:set', { characterId: ctx.o.id, path: 'hp.current', value: 20 });
+    expect((await g.call('body:heal_undo', { characterId: ctx.o.id })).code).toBe('changed');
+  });
+
   it('the GM edits a wound slot and can reset it; players cannot', async () => {
     const ctx = await setup();
     expect((await ctx.p.call('wound:save', { slot: 'head:1', wound: { name: 'X' } })).ok).toBe(false);
@@ -338,5 +360,22 @@ describe('called shots, armor and wounds', () => {
     expect((await ctx.p.call('wound:library')).wounds['head:1']).toMatchObject({ name: 'Black Eye', edited: true });
     await ctx.g.call('wound:reset', { slot: 'head:1' });
     expect((await ctx.p.call('wound:library')).wounds['head:1']).toMatchObject({ name: 'Ringing Ears', edited: false });
+  });
+});
+
+describe('placing all healing, and taking it back', () => {
+  it('places by the usual rule: the worst wound first, then plain damage', async () => {
+    const { placeAllHeal, nextHealTarget } = await import('../../shared/body.js');
+    let s = normalizeSheet({ hp: { current: 20, max: 20 } });
+    s.hp.current = 12;
+    s.body.damage = { head: 2 };
+    openWound(s, WOUND_DEFAULTS['head:3'], { id: 'a', part: 'head', kind: 'slashing', index: 3, damage: 3 });
+    openWound(s, WOUND_DEFAULTS['hand:2'], { id: 'b', part: 'left_hand', kind: 'slashing', index: 2, damage: 3 });
+    s = normalizeSheet(s);
+    expect(nextHealTarget(s.body)).toEqual({ part: 'head', choice: 'a' });
+    s.body.heal = 7;
+    const closed = placeAllHeal(s);
+    expect(closed.map((w) => w.id)).toEqual(['a', 'b']);
+    expect([s.body.heal, s.body.damage.head]).toEqual([0, 1]);
   });
 });

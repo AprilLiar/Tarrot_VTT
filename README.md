@@ -784,10 +784,20 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
   "Later" closes it. The points never exceed what is recorded on the body (plain damage plus what each wound still needs).
   - Any HP rise counts (a rest, a GM typing a higher HP, Consumption), except healing that only undoes recorded damage (a Revert of an
     attack card): every change goes through `settleHealing` in `shared/body.js`.
-  - Tapping a part places 1 point (`body:heal`): only plain damage or one wound heals at once; plain damage and one wound heals the
-    wound first.
-  - With two or more wounds, a small menu shows the part's bar split by wound and the list of its wounds (and plain damage): hovering
-    one shows what it does, a tap places the point there.
+  - **The popup (redone in 0.2.29, decided):**
+    - **HP** now ("HP 10 / 20", and "+n held by wounds"), on a bar with a **faint glow** up to the HP once every waiting point is placed
+      and a **bright glow** for the point being picked (a wound that lowers the maximum raises it again when it closes, and held HP
+      flows back); the texts "All placed: x / y" and "This point: x / y" give the numbers. The bar marks the maximum now and where it goes.
+    - The **figure** with each hurt part's damage as a number on it.
+    - **Beside it, every wound and each part's plain damage** in one list: name, part, healed / needed, the max-HP penalty; the picked
+      one also shows what it does. Hovering (a mouse) or a first tap (a touch screen) **draws a line from it to its part** and lights the
+      part and the preview; a click, or a second tap, places 1 point there (`body:heal`). Tapping a part on the figure picks its first
+      entry the same way.
+    - **Place all** (`body:heal_all`) places every waiting point by the usual rule: the worst open wound first (the highest index, then
+      the most left), then plain damage part by part (`placeAllHeal` in `shared/body.js`).
+    - **Undo last point** (`body:heal_undo`) takes the last placing (one point, or a Place all) back: the server remembers the HP and
+      body before and after each placing (in memory, the last 20) and refuses once anything else has changed them.
+    - The popup no longer closes by itself when the last point is placed (so it can still be undone); its button reads Done then.
   - A wound closes when all it needs is healed; the chat says "X: the wound Y is healed." A hurt part is tinted red; an unhurt one is dimmed
     in the popup.
   - The combat card shows the same Body section, smaller, with the figure tinted by damage.

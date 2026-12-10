@@ -514,9 +514,19 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Added to the Defence of that kind when a part it is equipped to is attacked (from {min}; -2 makes it easier to hit). | Прибавляется к защите того же вида, когда атакуют часть тела, на которую это надето (от {min}; -2 облегчает попадание). |
 | Effects while equipped | Эффекты, пока надето |
 | Healing to place on {name} | Лечение для распределения: {name} |
-| Tap a hurt part to place 1 point of healing there. A wound closes when all its damage is healed. | Нажмите на раненую часть тела, чтобы направить туда 1 очко лечения. Рана закрывается, когда весь её урон вылечен. |
-| Which wound? Tap its part of the bar. | Какую рану? Нажмите на её часть полосы. |
+| HP {hp} / {max} | ОЗ {hp} / {max} |
+| +{n} held by wounds | +{n} удержано ранами |
+| All placed: {hp} / {max} | Когда всё распределено: {hp} / {max} |
+| This point: {hp} / {max} | Этот пункт: {hp} / {max} |
+| All healing is placed. | Всё лечение распределено. |
+| Tap a wound or a part to see where it goes, tap it again to place 1 point there. | Нажмите на рану или часть тела, чтобы увидеть, куда пойдёт лечение, и нажмите ещё раз, чтобы поставить туда 1 пункт. |
+| Hover a wound or a part to see where it goes, click to place 1 point there. | Наведите на рану или часть тела, чтобы увидеть, куда пойдёт лечение, и щёлкните, чтобы поставить туда 1 пункт. |
+| Nothing left to heal. | Лечить больше нечего. |
 | Plain damage | Обычный урон |
+| Healed {done} / {need} | Вылечено {done} / {need} |
+| Max HP -{n} | Макс. ОЗ -{n} |
+| Undo last point | Отменить последний пункт |
+| Place all | Распределить всё |
 | Wounds | Раны |
 | A Heavy Hit or better opens a wound on the part it hits: 1-5 come from the part, 6-10 from the damage type (True damage uses Bludgeoning). A wound lasts until its damage is healed. | Сильное попадание или лучше открывает рану на поражённой части тела: 1-5 зависят от части тела, 6-10 от типа урона (чистый урон считается дробящим). Рана держится, пока её урон не вылечен. |
 | Wound list | Список ран |
@@ -606,7 +616,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| On the combat card a tap on a status or a running Effect shows what it does. | На боевой карточке нажатие на состояние или действующий Эффект показывает, что он делает. |
+| The healing popup shows HP and what it will reach, every wound beside the figure with a line to its part, damage on each part, Place all and Undo last point. | Окно лечения показывает ОЗ и до скольки они дойдут, все раны рядом с фигурой с линией к их части тела, урон на каждой части, «Распределить всё» и «Отменить последний пункт». |
 
 ## Characters and roster (GM)
 
@@ -686,7 +696,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Save DC {n} at the end of each turn | Спасбросок Сл {n} в конце каждого хода |
 | Full sheet | Полный лист |
 | Current HP | Текущие ОЗ |
-| +{n} held by wounds | +{n} удержано ранами |
 | Temp | Врем. |
 | Phys. Def. | Физ. защ. |
 | Ment. Def. | Мент. защ. |
@@ -1605,6 +1614,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | There is no healing to place. | Нет лечения для распределения. |
 | Choose which wound to heal. | Выберите, какую рану лечить. |
 | Nothing to heal there. | Там нечего лечить. |
+| Nothing to take back. | Нечего отменять. |
+| Something else changed since then; it cannot be taken back. | С тех пор что-то изменилось; это нельзя отменить. |
 | Choose a Short Rest or a Long Rest. | Выберите короткий или долгий отдых. |
 | You can spend from 0 to {n} Rest Points now. | Сейчас можно потратить от 0 до {n} очков отдыха. |
 | Choose a picture to crop. | Выберите картинку для кадрирования. |
@@ -2073,6 +2084,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| On the combat card a tap on a status or a running Effect shows what it does. | На боевой карточке нажатие на состояние или действующий Эффект показывает, что он делает. |
+| Tap a hurt part to place 1 point of healing there. A wound closes when all its damage is healed. | Нажмите на раненую часть тела, чтобы направить туда 1 очко лечения. Рана закрывается, когда весь её урон вылечен. |
+| Which wound? Tap its part of the bar. | Какую рану? Нажмите на её часть полосы. |
 | A wound that lowers max HP now takes that HP off with the maximum (10/10 hit for 3 with -2 max is 5/8; healing the 3 leaves 8/10); the Action Builder shows what each card does and the damage of a hit. | Рана, снижающая макс. ОЗ, теперь отнимает эти ОЗ вместе с максимумом (10/10, удар на 3 с -2 к максимуму даёт 5/8; лечение этих 3 оставляет 8/10); Конструктор действий показывает, что делает каждая карточка, и урон при попадании. |
 | Spontaneous Action is now Improvised Action; Heal and Temp HP (fixed or rolled against a DC) can be given by Improvised Actions, Stance bands, Enhancements and weapons. | Спонтанное действие теперь называется Импровизированным действием; лечение и врем. ОЗ (фиксированные или по броску против Сл) дают Импровизированные действия, полосы Стоек, Усиления и оружие. |
 | A Help Die can be added afterwards to one of the last 5 rolls in the chat, and whatever that roll decided is redone as if it had been rolled that way. | Кубик помощи можно добавить задним числом к одному из последних 5 бросков в чате, и всё, что решал этот бросок, переигрывается, как будто он сразу так и выпал. |

@@ -1525,9 +1525,21 @@ test('called shots and wounds: one target opens the popup, the GM card shows the
   const heal = gm.getByTestId('heal-dialog');
   await expect(heal).toBeVisible();
   await expect(heal).toHaveAttribute('data-pool', '2');
+  // HP is shown; hovering the wound draws a line to the Head and glows what HP the point would bring.
+  await expect(heal.getByTestId('heal-hp-now')).toContainText('HP');
+  await heal.getByTestId('heal-wound').first().hover();
+  await expect(heal.getByTestId('heal-line')).toBeVisible();
+  await expect(heal.getByTestId('heal-hp-one')).toBeVisible();
+  await expect(heal.locator('[data-testid="body-part-label"]')).toHaveCount(1); // only the Head is hurt
   await heal.locator('[data-testid="body-part"][data-part="head"]').click();
   await expect(heal).toHaveAttribute('data-pool', '1');
-  await heal.locator('[data-testid="body-part"][data-part="head"]').click();
+  // Undo takes the point back; Place all places both.
+  await heal.getByTestId('heal-undo').click();
+  await expect(heal).toHaveAttribute('data-pool', '2');
+  await heal.getByTestId('heal-all').click();
+  await expect(heal).toHaveAttribute('data-pool', '0');
+  await expect(heal.getByTestId('heal-pool')).toContainText('All healing is placed');
+  await heal.getByTestId('heal-later').click();
   await expect(heal).toHaveCount(0);
   await expect(gm.getByTestId('part-wound')).toContainText('healed 2 of'); // the Head is still picked on the sheet
 
