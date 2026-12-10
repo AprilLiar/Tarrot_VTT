@@ -1,3 +1,4 @@
+import { restoreText } from './RestoreFields.jsx';
 import * as D from '../../../../shared/rules-data.js';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -11,6 +12,7 @@ export function weaponSummary(cfg, t) {
   for (const st of cfg.statuses) parts.push(t(D.STATUSES.find((x) => x.key === st.key)?.name));
   for (const d of cfg.dice) parts.push(`${d.sign < 0 ? '-' : '+'}d${d.sides}`);
   for (const u of cfg.unique) parts.push(u.name);
+  for (const r of cfg.restores ?? []) parts.push(restoreText(r, t));
   return parts.join('; ');
 }
 
@@ -41,6 +43,7 @@ export function enhancementSummary(e, items, t) {
   fx.push(...statusNames(e.effect.statuses, t));
   for (const d of e.effect.dice) fx.push(`${d.sign < 0 ? '-' : '+'}d${d.sides}`);
   for (const u of e.effect.unique) fx.push(u.name);
+  for (const r of e.effect.restores ?? []) fx.push(restoreText(r, t));
   const out = [];
   if (cost.length) out.push(t('Cost: {list}', { list: cost.join(', ') }));
   if (fx.length) out.push(t('Effect: {list}', { list: fx.join(', ') }));
@@ -72,5 +75,6 @@ export function bandParts(e, t, nameOf = () => '?', action = false) {
   // The Effects the band puts on (their names come from the library).
   for (const r of e.effects ?? []) parts.push(t('{effect} ({to})', { effect: nameOf(r.id), to: r.to === 'self' ? t('on the user') : t('on the targets') }));
   for (const g of e.inline ?? []) parts.push(t('{effect} ({to})', { effect: g.def.name, to: g.to === 'self' ? t('on the user') : t('on the targets') }));
+  for (const r of e.restores ?? []) parts.push(restoreText(r, t));
   return parts;
 }

@@ -4,6 +4,7 @@ import { btn, input } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { IntInput } from '../sheet/fields.jsx';
 import { DamageKindSelect, isNum } from './editors.jsx';
+import { RestoreFields, blankRestore, formToRestore, restoreValid } from './RestoreFields.jsx';
 import { DiceIcon } from '../DiceIcon.jsx';
 import { useHelpPrompt } from '../HelpDice.jsx';
 import { useTargets } from '../sheet/TargetPicker.jsx';
@@ -15,10 +16,10 @@ import * as D from '../../../../shared/rules-data.js';
 import { T } from '../../../../shared/localization.js';
 import { useT } from '../../i18n.jsx';
 
-// A Spontaneous Action (a core rule): the GM makes one up on the spot, for the character whose Arcane tab this is.
-// It is not stored anywhere. 1 or 2 AP, no target / one / several, and any mix of four effects: Damage, a Help Die,
-// a Status and Temp HP. Damage and Status are rolled (the picked roll against a Defence) and confirmed on the usual
-// card; a Help Die and Temp HP alone are given at once. Everything goes to the selected targets, or the actor.
+// An Improvised Action (a core rule; `spontaneous` in the code): made up on the spot, for the character whose Arcane tab this is.
+// It is not stored anywhere. 1 or 2 AP, no target / one / several, and any mix of Damage, a Help Die, a Status, Heal, Temp HP and an
+// Effect. Damage and Status are rolled (the picked roll against a Defence) and confirmed on the usual card; the rest alone is given at
+// once (a Heal or Temp HP may roll for its amount, see RestoreFields). It goes to the selected targets, or the actor.
 const ROLLS = [
   ['weapon', T('Weapon attack (Prime + Experience)')],
   ['magic', 'Magic'],
@@ -33,7 +34,8 @@ export default function Spontaneous({ s, onClose }) {
   const info = useTargets(s.characterId);
   const selected = info?.targets.length ?? 0;
   const [ap, setAp] = useState(1);
-  const [on, setOn] = useState({ damage: false, help: false, status: false, temp: false, effect: false });
+  const [on, setOn] = useState({ damage: false, help: false, status: false, heal: false, temp: false, effect: false });
+  const [heal, setHeal] = useState(() => blankRestore('heal'));
   const globals = useEffectLibrary();
   const library = effectCatalog(globals, s.sheet);
   const [effectId, setEffectId] = useState('');
@@ -45,14 +47,14 @@ export default function Spontaneous({ s, onClose }) {
   const [stacks, setStacks] = useState(1);
   const [duration, setDuration] = useState('long');
   const [dc, setDc] = useState('auto');
-  const [temp, setTemp] = useState('5');
+  const [temp, setTemp] = useState(() => blankRestore('temp'));
   const [roll, setRoll] = useState('magic');
   const [defence, setDefence] = useState('physical');
   const { ask, dialog } = useHelpPrompt(s.sheet.helpDice);
   const status = D.STATUSES.find((x) => x.key === statusKey);
   const rolled = on.damage || on.status;
   const any = Object.values(on).some(Boolean);
-  const valid = any && (!on.effect || library.length > 0) && (!on.damage || isNum(damage, 0, 999)) && (!on.temp || isNum(temp, 1, 9999)) && s.sheet.ap.current >= ap;
+  const valid = any && (!on.effect || library.length > 0) && (!on.damage || isNum(damage, 0, 999)) && (!on.heal || restoreValid(heal)) && (!on.temp || restoreValid(temp)) && s.sheet.ap.current >= ap;
   const flag = (k) => (e) => setOn({ ...on, [k]: e.target.checked });
 
   async function run() {
@@ -65,14 +67,15 @@ export default function Spontaneous({ s, onClose }) {
     if (on.damage) effects.damage = { amount: Number(damage), kind };
     if (on.help) effects.help = { sides };
     if (on.status) effects.status = { key: statusKey, stacks: status?.stackable ? stacks : 1, duration, dc };
-    if (on.temp) effects.temp = { value: Number(temp) };
+    if (on.heal) effects.heal = formToRestore(heal);
+    if (on.temp) effects.temp = formToRestore(temp);
     if (on.effect) effects.effect = { id: effectId || library[0]?.id, to: effectTo };
     return call('spontaneous:do', { characterId: s.characterId, ap, effects, roll, defence, help });
   }
 
   return (
     <>
-      <FormDialog title={t('Spontaneous Action')} submitLabel={rolled ? t('Roll') : t('Give')} onClose={onClose} canSubmit={!!valid} run={run}>
+      <FormDialog title={t('Improvised Action')} submitLabel={rolled ? t('Roll') : t('Give')} onClose={onClose} canSubmit={!!valid} run={run}>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('AP cost')}>
           {[1, 2].map((n) => (
             <button type="button" key={n} role="radio" aria-checked={ap === n} data-testid={`spont-ap-${n}`} className={`${btn} ${ap === n ? 'ring-2 ring-violet-400' : ''}`} onClick={() => setAp(n)}>
@@ -147,10 +150,18 @@ export default function Spontaneous({ s, onClose }) {
 
         <div className={box}>
           <label className="flex min-h-9 items-center gap-2 text-sm">
+            <input type="checkbox" className="h-5 w-5" data-testid="spont-heal" checked={on.heal} onChange={flag('heal')} />
+            {t('Heal')}
+          </label>
+          {on.heal && <RestoreFields value={heal} onChange={setHeal} testId="spont-heal-fields" />}
+        </div>
+
+        <div className={box}>
+          <label className="flex min-h-9 items-center gap-2 text-sm">
             <input type="checkbox" className="h-5 w-5" data-testid="spont-temp" checked={on.temp} onChange={flag('temp')} />
             {t('Temp HP')}
           </label>
-          {on.temp && <IntInput label={t('Temp HP value')} value={temp} onChange={setTemp} />}
+          {on.temp && <RestoreFields value={temp} onChange={setTemp} testId="spont-temp-fields" />}
         </div>
 
         <div className={box}>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { RestoreList, formToRestore, restoreToForm, restoreValid } from './RestoreFields.jsx';
 import { ListSkeleton } from '../Skeleton.jsx';
 import { call, useApp } from '../../AppContext.jsx';
 import { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
@@ -323,12 +324,13 @@ const rowToForm = (r) => ({
   unique: r.effect?.unique ?? [],
   effects: r.effect?.effects ?? [],
   inline: r.effect?.inline ?? [],
+  restores: (r.effect?.restores ?? []).map(restoreToForm),
 });
-const rowValid = (r) => r.same || (isNum(r.bonus, -99, 99) && isNum(r.advantage, -10, 10) && isNum(r.range, -99, 99) && isNum(r.damage, -99, 99));
+const rowValid = (r) => r.same || (isNum(r.bonus, -99, 99) && isNum(r.advantage, -10, 10) && isNum(r.range, -99, 99) && isNum(r.damage, -99, 99) && (r.restores ?? []).every(restoreValid));
 const formToRow = (r) =>
   r.same
     ? { same: true }
-    : { same: false, effect: { bonus: Number(r.bonus), advantage: Number(r.advantage), range: Number(r.range), damage: Number(r.damage), statuses: r.statuses, selfStatuses: r.selfStatuses, dice: r.dice, unique: r.unique.filter((u) => u.name.trim()), effects: r.effects, inline: r.inline } };
+    : { same: false, effect: { bonus: Number(r.bonus), advantage: Number(r.advantage), range: Number(r.range), damage: Number(r.damage), statuses: r.statuses, selfStatuses: r.selfStatuses, dice: r.dice, unique: r.unique.filter((u) => u.name.trim()), effects: r.effects, inline: r.inline, restores: (r.restores ?? []).map(formToRestore) } };
 
 const STEPS = [
   ['basics', T('Basics')],
@@ -507,6 +509,10 @@ function StanceDialog({ sign, stance, parent, onClose, onDone }) {
                   <StatusList value={r.selfStatuses} onChange={(v) => setRow(band, { selfStatuses: v })} title={t('Statuses on the user')} />
                 </div>
                 <BandEffects value={r.inline} onChange={(v) => setRow(band, { inline: v })} attack={!action} />
+                <div className="flex flex-col gap-1">
+                  <div className="text-sm font-medium">{action ? t('Heal and Temp HP') : t('Heal and Temp HP (whether or not it hits)')}</div>
+                  <RestoreList value={r.restores ?? []} onChange={(v) => setRow(band, { restores: v })} testId="band-restores" />
+                </div>
                 <div className="grid gap-4 lg:grid-cols-2">
                   <EffectRefs value={r.effects} onChange={(v) => setRow(band, { effects: v })} title={action ? t('Effects from the library') : t('Effects from the library (whether or not it hits)')} />
                   <UniqueList value={r.unique} onChange={(v) => setRow(band, { unique: v })} title={t('Unique Effects')} />

@@ -235,7 +235,7 @@ function Rich({ message }) {
   );
 }
 
-const KIND_TITLES = { turn: T('Start of turn'), craft: T('Spell crafting'), attack: T('Attack'), spontaneous: T('Spontaneous Action') };
+const KIND_TITLES = { turn: T('Start of turn'), craft: T('Spell crafting'), attack: T('Attack'), spontaneous: T('Improvised Action') };
 
 // What a card did to the characters: one block per character with a line per fact. The GM can Revert it (take its
 // effects away again) or, for an attack, Edit it (revert, then change the damage, statuses or roll and apply again).

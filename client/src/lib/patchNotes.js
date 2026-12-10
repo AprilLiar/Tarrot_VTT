@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.26',
-  note: T('A Help Die can be added afterwards to one of the last 5 rolls in the chat, and whatever that roll decided is redone as if it had been rolled that way.'),
+  version: '0.2.27',
+  note: T('Spontaneous Action is now Improvised Action; Heal and Temp HP (fixed or rolled against a DC) can be given by Improvised Actions, Stance bands, Enhancements and weapons.'),
 };

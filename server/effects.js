@@ -4,7 +4,7 @@ import { english } from './i18n.js';
 import { isEmpty, revertDelta } from './journal.js';
 import { T } from '../shared/localization.js';
 
-// "Effect cards": the chat message of everything that changed sheets (an applied attack, a Spontaneous Action, the start of
+// "Effect cards": the chat message of everything that changed sheets (an applied attack, an Improvised Action, the start of
 // a turn, a crafted spell). It lists what happened to each character as blocks of rows, and the GM can Revert it.
 //   message = { type: 'effects', kind, title?, blocks: [{ name, rows: [message] }], text, status, reversible, editable }
 // status: 'applied' | 'reverted' (taken back) | 'replaced' (taken back by an Edit, a new card follows).

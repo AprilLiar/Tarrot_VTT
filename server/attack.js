@@ -15,6 +15,7 @@ import * as effectRuntime from './effectRuntime.js';
 import * as battle from './battle.js';
 import * as sheets from './sheet.js';
 import { buildRoll } from './rolls.js';
+import { giveRestores } from './restore.js';
 import { AppError } from './errors.js';
 import { STABILIZATION_START, STABILIZATION_STEP, TATTOO_STATUS, usable } from '../shared/spells.js';
 
@@ -105,7 +106,7 @@ const capitalise = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const kw = (text, c) => ({ t: text, c });
 const num = (v, c) => ({ v, c });
 
-// Gives a character what a Spontaneous Action grants: a Help Die and/or Temp HP (`benefits` = { help: { sides },
+// Gives a character what an Improvised Action grants: a Help Die and/or Temp HP (`benefits` = { help: { sides },
 // temp: { value } }). Temp HP does not stack and a full Help Die track keeps only the better dice (shared/help.js).
 // The change is noted in the journal. -> rows (chat messages { key, params })
 export async function grantBenefits(db, journal, characterId, name, benefits, emitSheet) {
@@ -240,7 +241,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     blocks.push({ name: token.name, rows, hidden: token.hidden, tokenId: t.tokenId });
   }
 
-  // The Effects the attack puts on somebody (a weapon's, an Enhancement's, a Stance band's, a Spontaneous Action's): on the targets or
+  // The Effects the attack puts on somebody (a weapon's, an Enhancement's, a Stance band's, an Improvised Action's): on the targets or
   // on the attacker, whether or not the attack hit.
   const selfRows = [];
   for (const g of pending.effectGrants ?? []) {
@@ -258,7 +259,23 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     }
   }
 
-  // What a Spontaneous Action also grants (a Help Die, Temp HP): to every target, hit or not.
+  // Heal and Temp HP from the weapon, the Enhancements or a Stance band (shared/restore.js): on the targets or the attacker, hit or not.
+  if ((pending.restores ?? []).length && pending.characterId != null) {
+    const chars = [];
+    for (const t of clean.targets) {
+      const token = await battle.getToken(db, t.tokenId);
+      if (token.ownerKind === 'character') chars.push({ id: token.ownerId, name: token.name, tokenId: t.tokenId });
+    }
+    const out = await giveRestores(db, journal, { list: pending.restores, user: { id: pending.characterId, name: attackerName }, targets: chars, emitSheet });
+    for (const r of out.rolls) rolls.push(r);
+    for (const [id, list] of out.rows) {
+      const c = chars.find((x) => x.id === id);
+      if (c) blocks.find((b) => b.tokenId === c.tokenId)?.rows.push(...list);
+      else selfRows.push(...list);
+    }
+  }
+
+  // What an Improvised Action also grants (a Help Die, Temp HP): to every target, hit or not.
   const gains = pending.spontaneous;
   if (gains && (gains.help || gains.temp)) {
     for (const t of clean.targets) {

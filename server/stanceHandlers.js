@@ -10,6 +10,7 @@ import { listLocks, lockedError } from './locks.js';
 import { stancesLocked } from '../shared/locks.js';
 import { buildRoll } from './rolls.js';
 import { under } from './tape.js';
+import { giveRestores } from './restore.js';
 import { AppError } from './errors.js';
 import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
@@ -66,8 +67,10 @@ export function registerStanceHandlers(ctx) {
     // Targets are needed only when some band puts something on them.
     const rows = stance.table.filter((r) => !r.same).map((r) => r.effect);
     const needsTargets = rows.some((e) => e.statuses.length || e.effects.some((x) => x.to !== 'self') || e.inline.some((x) => x.to !== 'self'));
+    // A Heal or Temp HP on the targets uses them when there are some (with none it goes to the user).
+    const usesTargets = needsTargets || rows.some((e) => (e.restores ?? []).some((x) => x.to !== 'self'));
     const targets = [];
-    if (needsTargets) {
+    if (usesTargets) {
       for (const id of await battle.effectiveTargets(db, shared, c.id)) {
         try {
           targets.push(await battle.getToken(db, id));
@@ -75,7 +78,7 @@ export function registerStanceHandlers(ctx) {
           // A token that has left the map is dropped.
         }
       }
-      if (!targets.some((tk) => tk.ownerKind === 'character')) throw new AppError('no_target', 'Select at least one target first.');
+      if (needsTargets && !targets.some((tk) => tk.ownerKind === 'character')) throw new AppError('no_target', 'Select at least one target first.');
     }
 
     const author = await authorName();
@@ -165,6 +168,14 @@ export function registerStanceHandlers(ctx) {
         for (const tk of targets) if (tk.ownerKind === 'character') await put(st, { id: tk.ownerId, name: tk.name, hidden: tk.hidden }, blockOf(tk));
       }
       for (const r of rolls) posts.push({ roll: r.roll, post: () => shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: r.characterId, characterName: r.name, roll: r.roll }) });
+      // Heal and Temp HP (shared/restore.js): on the targets or the user.
+      const chars = targets.filter((tk) => tk.ownerKind === 'character').map((tk) => ({ id: tk.ownerId, name: tk.name, tk }));
+      const restored = await giveRestores(db, journal, { list: band.restores ?? [], user: { id: c.id, name: c.name }, targets: chars, emitSheet });
+      for (const [rid, list] of restored.rows) {
+        const w = chars.find((x) => x.id === rid);
+        (w ? blockOf(w.tk) : own).rows.push(...list);
+      }
+      for (const r of restored.rolls) posts.push({ roll: r.roll, post: () => shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll: r.roll, secret: ['stances'] }) });
       for (const u of band.unique) own.rows.push({ key: '{source}: {name}. {text}', params: { source: stance.name, name: u.name, text: u.text } });
       const name = (await roster.getCharacter(db, c.id)).name;
       return {

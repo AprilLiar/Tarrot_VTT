@@ -146,7 +146,7 @@ describe('groups of status stacks', () => {
 });
 const sheetOf2 = async (s, id) => (await s.call('sheet:get', { characterId: id })).sheet;
 
-// Puts a status on one target through a Spontaneous Action and applies the card (a sure hit).
+// Puts a status on one target through an Improvised Action and applies the card (a sure hit).
 async function statusOn(ctx, tokenId, status, ap = 1) {
   await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: null });
   await ctx.p.call('battle:target', { characterId: ctx.a, tokenId });

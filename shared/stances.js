@@ -1,4 +1,5 @@
 import { normalizeStatuses, normalizeDice, normalizeUnique, normalizeCost, normalizeEffectRefs } from './arcane.js';
+import { normalizeRestores } from './restore.js';
 import { normalizeDefinition } from './effects.js';
 import { SIGNS, stoneInfo } from './spells.js';
 import * as D from './rules-data.js';
@@ -47,7 +48,7 @@ const text = (v, max, fallback = '') => (typeof v === 'string' ? v.slice(0, max)
 // `statuses` go on the targets (an attack: the targets hit); `selfStatuses` on the user (action Stances). `effects` are Effects of the
 // library put on (by reference); `inline` are Effects made in the band itself with the full Effect editor: [{ id, to, def }].
 // On an action Stance the attack numbers (bonus, advantage, range, damage, dice) carry over to the user's next attack this turn.
-export const blankEffect = () => ({ bonus: 0, advantage: 0, range: 0, damage: 0, statuses: [], selfStatuses: [], dice: [], unique: [], effects: [], inline: [] });
+export const blankEffect = () => ({ bonus: 0, advantage: 0, range: 0, damage: 0, statuses: [], selfStatuses: [], dice: [], unique: [], effects: [], inline: [], restores: [] });
 export const MAX_INLINE = 10;
 let inlineSeq = 0;
 export function normalizeInline(raw) {
@@ -72,6 +73,7 @@ export function normalizeBandEffect(raw) {
     unique: normalizeUnique(r.unique),
     effects: normalizeEffectRefs(r.effects),
     inline: normalizeInline(r.inline),
+    restores: normalizeRestores(r.restores), // Heal and Temp HP (shared/restore.js)
   };
 }
 

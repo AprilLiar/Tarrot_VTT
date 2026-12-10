@@ -37,7 +37,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Help | Помощь |
 | Advantage | Преимущество |
 | Attack | Атака |
-| Spontaneous Action | Спонтанное действие |
+| Improvised Action | Импровизированное действие |
 | Edit | Изменить |
 | Close | Закрыть |
 | Cancel | Отмена |
@@ -328,6 +328,25 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Add Manifestation | Добавить Проявление |
 | Delete Manifestation | Удалить Проявление |
 | Edit Manifestation | Изменить Проявление |
+| On the user | На пользователя |
+| On the targets | На цели |
+| A fixed amount | Фиксированное количество |
+| Weapon attack (Prime + Experience) | Атака оружием (Главная + Опыт) |
+| An Attribute | Характеристика |
+| A Skill | Навык |
+| A Combat Mastery | Боевое мастерство |
+| Amount | Количество |
+| Which one | Какой именно |
+| Automatic DC | Автоматическая Сл |
+| On a fail | При провале |
+| On a pass | При успехе |
+| Per 5 over | За каждые 5 сверху |
+| Add Heal | Добавить лечение |
+| Add Temp HP | Добавить врем. ОЗ |
+| user | пользователь |
+| targets | цели |
+| {what} {n} ({who}) | {what} {n} ({who}) |
+| {what} {fail}/{pass} +{per5} per 5 (DC {dc}, {who}) | {what} {fail}/{pass} +{per5} за 5 (Сл {dc}, {who}) |
 | No runes yet. Open a category and tap a rune to add it. | Рун пока нет. Откройте категорию и нажмите на руну, чтобы добавить её. |
 | Backspace | Стереть последнюю |
 | Remove selected | Убрать выбранную |
@@ -346,7 +365,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Modifiers and Links | Модификаторы и связи |
 | Release | Форма |
 | Spell scheme | Схема заклинания |
-| Weapon attack (Prime + Experience) | Атака оружием (Главная + Опыт) |
 | Cancelled. | Отменено. |
 | Give | Передать |
 | Goes to the {n} selected targets. | Достаётся всем выбранным целям: {n}. |
@@ -356,10 +374,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Help Die | Кубик помощи |
 | Status | Статус |
 | Stacks | Накопления |
+| Heal | Лечение |
 | Temp HP | Врем. ОЗ |
-| Temp HP value | Значение врем. ОЗ |
-| On the user | На пользователя |
-| On the targets | На цели |
 | No Effects exist yet. Make some in the Effects section of the General tab. | Эффектов пока нет. Создайте их в разделе «Эффекты» вкладки «Общее». |
 | Against | Против |
 | Defence it is rolled against | Защита, против которой бросок |
@@ -421,6 +437,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Statuses on the targets | Состояния на целях |
 | Adds these statuses to targets that are hit | Накладывает эти статусы на поражённые цели |
 | Statuses on the user | Состояния на пользователе |
+| Heal and Temp HP | Лечение и врем. ОЗ |
+| Heal and Temp HP (whether or not it hits) | Лечение и врем. ОЗ (попадёт или нет) |
 | Effects from the library | Эффекты из библиотеки |
 | Effects from the library (whether or not it hits) | Эффекты из библиотеки (попала атака или нет) |
 | Unique Effects | Уникальные эффекты |
@@ -522,10 +540,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Edit Basic Action | Изменить базовое действие |
 | New Basic Action | Новое базовое действие |
 | No roll | Без броска |
-| An Attribute | Характеристика |
-| A Skill | Навык |
-| A Combat Mastery | Боевое мастерство |
-| Which one | Какой именно |
 | Effects it puts on | Накладываемые эффекты |
 | Statuses it puts on the user | Состояния, накладываемые на пользователя |
 | Statuses it puts on the selected targets | Состояния, накладываемые на выбранные цели |
@@ -588,7 +602,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A Help Die can be added afterwards to one of the last 5 rolls in the chat, and whatever that roll decided is redone as if it had been rolled that way. | Кубик помощи можно добавить задним числом к одному из последних 5 бросков в чате, и всё, что решал этот бросок, переигрывается, как будто он сразу так и выпал. |
+| Spontaneous Action is now Improvised Action; Heal and Temp HP (fixed or rolled against a DC) can be given by Improvised Actions, Stance bands, Enhancements and weapons. | Спонтанное действие теперь называется Импровизированным действием; лечение и врем. ОЗ (фиксированные или по броску против Сл) дают Импровизированные действия, полосы Стоек, Усиления и оружие. |
 
 ## Characters and roster (GM)
 
@@ -1444,15 +1458,16 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Select at least one target first. | Сначала выберите хотя бы одну цель. |
 | That Stance is not learned by this character. | Эта Стойка не изучена этим персонажем. |
 | That Stance is an action on its own, not part of an attack. | Эта Стойка — самостоятельное действие, а не часть атаки. |
-| A Spontaneous Action costs 1 or 2 AP. | Спонтанное действие стоит 1 или 2 ОД. |
+| An Improvised Action costs 1 or 2 AP. | Импровизированное действие стоит 1 или 2 ОД. |
 | Choose a die from d4 to d12. | Выберите кубик от d4 до d12. |
+| Set how much {what} gives. | Укажите, сколько даёт {what}. |
 | Choose at least one effect. | Выберите хотя бы один эффект. |
 | Choose Physical or Mental Defence. | Выберите физическую или ментальную защиту. |
 | Choose the roll to make. | Выберите бросок. |
 | That card cannot be edited. | Эту карточку нельзя изменить. |
 | {effect} on {name} is not added to the roll: the targets differ. Use Edit on the card if it should count. | Эффект «{effect}» у цели {name} не учтён в броске: у целей он разный. Если он должен учитываться, используйте «Изменить» на карточке. |
 | {name} uses the {stance} Stance: rolled {total}, band {band}. | {name} использует Стойку «{stance}»: выпало {total}, диапазон {band}. |
-| {name} uses a Spontaneous Action ({ap} AP). | {name} использует спонтанное действие ({ap} ОД). |
+| {name} uses an Improvised Action ({ap} AP). | {name} использует импровизированное действие ({ap} ОД). |
 | Attack by {name} | Атака: {name} |
 | {name} attacks. | {name} атакует. |
 | Invalid track. | Неверный трек. |
@@ -1612,6 +1627,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | The character itself stays on its board. | Сам персонаж всегда остаётся на своей доске. |
 | An arrow joins two different cards. | Стрелка соединяет две разные карточки. |
 | A board can have at most {n} arrows. | На доске может быть не больше {n} стрелок. |
+| {label}: {total} vs DC {dc}. | {label}: {total} против Сл {dc}. |
 | There is nothing to rewind. | Нечего отменять. |
 | Advantage levels must be a whole number from -{max} to {max}. | Уровни преимущества должны быть целым числом от -{max} до {max}. |
 | Names can be at most {max} characters. | Имя может содержать не более {max} символов. |
@@ -2053,6 +2069,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| A Help Die can be added afterwards to one of the last 5 rolls in the chat, and whatever that roll decided is redone as if it had been rolled that way. | Кубик помощи можно добавить задним числом к одному из последних 5 бросков в чате, и всё, что решал этот бросок, переигрывается, как будто он сразу так и выпал. |
+| Temp HP value | Значение врем. ОЗ |
 | New Action Builder (Arcane tab, sheet and combat card) with costs as icons and presets of action Stances; players can make Spontaneous Actions; smaller presets on the combat card; Combat Masteries and the Resistances, Statuses and Effects moved to the middle column on a computer. | Новый Конструктор действий (вкладка Аркана, лист и боевая карточка) с затратами в виде значков и заготовками Стоек-действий; игроки могут совершать Спонтанные действия; заготовки на боевой карточке стали меньше; Боевые мастерства, Сопротивления, Состояния и Эффекты на компьютере перенесены в средний столбец. |
 | The GM can hide the details of Spells, Stances and Manifestations on the players' chat cards, and the Fine Tuning values and Imbalance; a long rune row no longer widens the page on phones. | Ведущий может скрыть подробности Заклинаний, Стоек и Проявлений в карточках чата игроков, а также значения Тонкой настройки и Дисбаланс; длинный ряд рун больше не расширяет страницу на телефонах. |
 | Stance bands show every option again and can hold Effects built with the full Effect editor; an action Stance keeps its attack numbers for the next attack; any Effect can Apply Once. | Полосы Стоек снова показывают все поля и могут содержать Эффекты, созданные полным редактором Эффектов; самостоятельная Стойка сохраняет свои числа атаки для следующей атаки; любой Эффект может срабатывать один раз. |

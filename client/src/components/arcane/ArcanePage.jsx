@@ -255,10 +255,10 @@ function General({ s, draft, setDraft }) {
 
   return (
     <>
-      {/* Improvised (Spontaneous) Action and the Action Builder, for the GM and the player alike. */}
-      <section aria-label={t('Spontaneous Action')} className="grid grid-cols-2 gap-2 sm:flex">
+      {/* Improvised Action and the Action Builder, for the GM and the player alike. */}
+      <section aria-label={t('Improvised Action')} className="grid grid-cols-2 gap-2 sm:flex">
         <button className={btn} data-testid="spontaneous-open" onClick={() => setDialog({ type: 'spontaneous' })}>
-          {t('Spontaneous Action')}
+          {t('Improvised Action')}
         </button>
         <button className={btnPrimary} data-testid="builder-open" onClick={() => setDialog({ type: 'builder' })}>
           {t('Action Builder')}

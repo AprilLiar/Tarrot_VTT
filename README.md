@@ -298,7 +298,7 @@ Blood Oxidization is a stackable status and also a meter on the sheet: its stack
 A general mechanic (decided). Every character has a **track of up to 5 Help Dice**, each a d4, d6, d8, d10 or d12,
 drawn as small vector pictures of dice (my own artwork) under HP on the sheet; the GM or the owner can add one
 (picker) or remove one (tap). **Before every roll** made for a character that holds at least one (attribute, save,
-skill, Combat Mastery, the attack in the Arcane footer, initiative, a Spontaneous Action's roll), a dialog shows the
+skill, Combat Mastery, the attack in the Arcane footer, initiative, an Improvised Action's roll), a dialog shows the
 row of dice: a tap selects, a second tap unselects, and **Proceed** with nothing selected uses none (Cancel makes no roll).
 Each chosen die is **rolled with the d20 and added like a Dice Roll Bonus** (the same mechanism as a weapon's bonus die)
 and is **used up** (one use). Automatic rolls (the Stance roll, durability checks, crafting) and the GM's "roll all NPCs"
@@ -334,20 +334,35 @@ A Help Die can also be added **after** a roll, to one of the **last 5 d20 rolls 
   per redoable card the work that made it, its tape and its roll cards (in memory, like the chat). A card the GM already reverted, or
   that has left the chat, is not redone (the roll still gets the die).
 
-### Spontaneous Action
-A core rule (decided): a one-time action made up on the spot, stored nowhere (the user also calls it the **Improvised Action**). A
-button **Spontaneous Action** in the **General tab** of a character's Arcane tab, and on the combat card above the Attack Presets, opens
+### Improvised Action
+A core rule (decided): a one-time action made up on the spot, stored nowhere. Called **Spontaneous Action** until 0.2.27, when it was
+renamed everywhere a person sees it (decided); the code still calls it `spontaneous` (`spontaneous:do`, `Spontaneous.jsx`). A
+button **Improvised Action** in the **General tab** of a character's Arcane tab, and on the combat card above the Attack Presets, opens
 the menu. Since 0.2.25 **players** have it too, for their own character (decided), and it works exactly as the GM's (a Help Die or Temp
 HP alone is given at once; Damage or a Status goes through the roll and the GM's confirm card). The menu: **1 or 2 AP**; there is **no
 setting for the number of targets**: it goes to **all the selected targets** (chosen in the Targets list of the General
 tab; with none selected it is for the acting character itself); any
 combination of the effects **Damage** (value and type), **Help** (a Help Die of a chosen size), **Status** (any
-status, with stacks where it stacks, a Duration and the DC of its Save), **Temp HP** (a value) and an **Effect** (any Effect of the library, put on the targets or on the user, see Effects); and, when Damage or Status is chosen, the **roll**
+status, with stacks where it stacks, a Duration and the DC of its Save), **Heal** and **Temp HP** (each as in "Heal and Temp HP"
+below: on the targets or the user, a fixed amount or a roll against a DC) and an **Effect** (any Effect of the library, put on the targets or on the user, see Effects); and, when Damage or Status is chosen, the **roll**
 (Weapon attack: Prime + Experience, Magic, Stances or Manifest) and the **Defence** it is rolled against (Physical or
 Mental), set apart by a thin divider line and an "Against" label from what is rolled. Damage or Status goes through that roll and the usual **confirm card** (prefilled, GM can edit); a Help Die
 or Temp HP alone is given at once without a roll. **Everything goes to the selected targets** (with none selected, to
 the actor, who is then also the target of the roll against their own Defence); Help Dice and Temp HP are given to
 every target, hit or not, after the damage. AP is spent when it is applied.
+
+### Heal and Temp HP (0.2.27, decided)
+A **Heal** or **Temp HP** can be part of an **Improvised Action**, an **action Stance's band** (and an attack Stance's band), an
+**Enhancement** and a **weapon** (`shared/restore.js`, editor `RestoreFields.jsx`). Each says:
+- **Who:** **on the targets** or **on the user** (a switch); with no target selected, "on the targets" goes to the user.
+- **How much:** a **fixed amount**, or a **roll** (an Attribute, a Skill, a Combat Mastery or the weapon roll, the same picker as a Basic
+  Action) against a **DC** (a number, or **Automatic** = the user's own Automatic DC) with three numbers: what a **fail** gives, what a
+  **pass** gives, and what **every full 5 over the DC** adds. The user rolls it **once for everyone** it goes to; the roll is posted in
+  the chat (and a Help Die can be added to it afterwards, which redoes the card).
+- **On an attack** (a weapon, an Enhancement or a Stance band): it happens **whether or not the attack hits** (decided), per its switch.
+- **Heal** raises HP up to the maximum (and into the HP max-HP wounds hold) and goes through the usual healing: the healed points open
+  the healing popup to place on parts and wounds. **Temp HP** does not stack (the higher stays).
+- The card shows "Heals 5." or "Temp HP: 6." per character, with the roll and its DC when there was one.
 
 ### Resistances
 Per damage type, with any combination of: (decided)
@@ -436,10 +451,10 @@ Frightened, Intimidated, Taunted or Terrified; **no Save** when it is Blood Oxid
 everywhere; stored sheets are converted), Fully Concealed, Half Cover, Hidden, Invisible, Partially Concealed, Surprised, 3/4
 Cover, Unheard or Unseen; **every other status needs a Physical Save** (`shared/statuses.js`).
 
-**When a Save happens.** Whenever a status would be put on a character by an attack card or a Spontaneous Action and it has a
+**When a Save happens.** Whenever a status would be put on a character by an attack card or an Improvised Action and it has a
 Save, the character first makes that Save (d20 + the stat and X Defence as for any Save, plus whatever statuses already change
 it) against a **Difficulty Class**. The Save **passes when its total equals or beats the DC** (no special treatment for a natural
-20 or 1): a pass means the status does not land, a failure means it does. Where a status is set up (attack card, Spontaneous
+20 or 1): a pass means the status does not land, a failure means it does. Where a status is set up (attack card, Improvised
 Action, the status lists of weapons and Enhancements) there are two DC options: **Automatic** (the default: 8 + the attacker's
 Experience Modifier + the attacker's Prime, its highest stat) or **Manual** (a number, 1 to 99). The statuses a character puts
 on **itself** (an Enhancement's cost, Exposed from a natural 1, Blood Oxidization from a Learned Spell) and statuses **added by
@@ -511,7 +526,7 @@ library** (the sheet's `effectDefs`, edited by the GM or the owner in the Genera
 **copy** of the definition, so editing the library never changes what is running. The sheet lists the running Effects (what each
 does, how long, remove button) under the Statuses; the General tab can **Put on** any Effect on its character; an Effect shows as
 an **icon on the token** (the Effect's own icon, a sparkle by default; game-icons.net, see Status icons), after the statuses. A **Stance's table shows the Effects of each band** (by name, with where they go) next to its other effects.
-**Sources:** a Basic Action, a weapon, an Enhancement (a Manifestation's or a spell's too), a Stance band and a Spontaneous Action can **put Effects on** the user or
+**Sources:** a Basic Action, a weapon, an Enhancement (a Manifestation's or a spell's too), a Stance band and an Improvised Action can **put Effects on** the user or
 the selected targets (`effects: [{ id, to: 'self' | 'target' }]`, references into the library); they **land whether or not the
 attack hits**. Every change goes through the journal, so a chat card's **Revert** removes what it added and brings back what it
 removed (including spent uses). A card line shows "Gains / Refreshes {effect}" and "{effect} ends".
@@ -719,7 +734,7 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
 - **One target with a body:** after the setup and the Help Dice prompt, the attacker gets a popup with the target's figure ("Where do you
   strike X?"). Players see which parts are armored but no numbers; the GM also sees each part's P/M armor. The attacker taps a part and
   **Strike** (a **called shot, +0**), picks **Generic attack (+2)**, or Cancel (no attack). This is asked by `body:aim` before the roll.
-- **Two or more targets, an area, a temporary NPC, or a Spontaneous Action:** no popup; every target is a generic attack.
+- **Two or more targets, an area, a temporary NPC, or an Improvised Action:** no popup; every target is a generic attack.
 - A generic attack still lands on a **weighted random part, rolled per target** (Head 1, Chest 5, each Hand 3, each Leg 2). That
   part's armor raises the Defence just like a called shot. The +2 is a roll term labelled "Generic attack".
 - The GM's confirm card shows each target's part, with a picker to change it and a "Called shot" box. Changing the part asks the server
@@ -872,7 +887,7 @@ value is a vulnerability) and "Starts with". Three new levers are needed:
   and `apple-touch-icon.png` (on the interface's dark colour), linked from `client/index.html`.
 - **Drop-down menus** are dark with light text, in the interface's colours (`color-scheme: dark` and styled options), not
   the browser's light list.
-- **Buttons on a PC:** the Spontaneous Action button is compact (full width only on a phone); the target pickers lay the
+- **Buttons on a PC:** the Improvised Action button is compact (full width only on a phone); the target pickers lay the
   characters or areas out **three per row** on a PC.
 
 ### UX pass (decided and implemented in 0.2.15)
@@ -1012,7 +1027,7 @@ Decided:
 - Author names come from the server-side identity: a player's messages carry the PC's name, the
   GM's carry "GM". A GM rolling for an NPC posts as the GM with the NPC's name on the card.
 - **Effect cards (decided):** everything that changes sheets is one card, not a pile of lines: an applied attack
-  or Spontaneous Action, the start of a turn (Bleeding, Burning, Stunned, Surprised) and a crafted spell. The card
+  or Improvised Action, the start of a turn (Bleeding, Burning, Stunned, Surprised) and a crafted spell. The card
   has a title and one **block per character** (hidden tokens are left out) with one row per fact: the roll against
   the Defence and its result, Damage with its type, After resistances, HP before and after, Temp HP absorbing,
   statuses added, the attacker's AP and costs, Help Dice, spell durability. **Keywords are bold and coloured by
@@ -1024,7 +1039,7 @@ Decided:
   uses, spell durability, Help Dice, and for crafting the stones and the spell), so anything that happened to the
   characters afterwards stays and several cards can be reverted in any order. The card stays in the chat, dimmed, with
   a **Reverted** tag and no buttons. Crafting cannot be reverted once the spell has been used (the GM is told).
-  **Edit** exists on attack cards only (not on turn starts, crafting, or a Spontaneous Action without a roll): it
+  **Edit** exists on attack cards only (not on turn starts, crafting, or an Improvised Action without a roll): it
   reverts, tags the old card **Replaced**, and reopens the confirm card with what was applied (Total, Base damage,
   damage type, AP, statuses), so the GM can change them or give Advantage or Disadvantage to the final roll and apply
   again, which posts a fresh card. Durability rolls of spells are rolled again on the new apply. There is no extra
@@ -2094,7 +2109,7 @@ Battle (Phase 5a):
   selected Tarot Card (for the gold star; the stage is sent again when they change).
 - Basic Actions: `basic:list` returns `{ actions }` (`basic:actions` is sent again after every change), GM only `basic:save` `{ id?, action }` and
   `basic:delete` `{ id }`; `basic:use` `{ characterId, actionId }` (the GM, or the player of the character) does the action at once.
-- Spontaneous Action (GM only): `spontaneous:do` `{ characterId, ap: 1|2, roll: 'weapon'|'magic'|'stances'|'manifestation', defence, help?, effects: { damage?: { amount, kind }, help?: { sides }, status?: { key, stacks }, temp?: { value }, effect?: { id, to } } }`: replies `{ instant: true }` (Help Die and Temp HP only, given at once) or sends `attack:pending` like an attack. `combat:roll` also takes `help`.
+- Improvised Action (GM only): `spontaneous:do` `{ characterId, ap: 1|2, roll: 'weapon'|'magic'|'stances'|'manifestation', defence, help?, effects: { damage?: { amount, kind }, help?: { sides }, status?: { key, stacks }, temp?: { value }, effect?: { id, to } } }`: replies `{ instant: true }` (Help Die and Temp HP only, given at once) or sends `attack:pending` like an attack. `combat:roll` also takes `help`.
 - Spells: `spell:craft` `{ characterId, draftId }` (spends the stones of every Circle, posts a Magic roll for each Circle in order and a chat line, adds the
   spell; errors `illegal`, `not_enough_stones`), `spell:update` `{ characterId, id, patch }` (the owner: name, description,
   icon, effect; the GM also `uses`, `stabilization`, `tattoo`), `spell:grant` `{ characterId, spell }` (GM only),
@@ -2128,7 +2143,7 @@ Battle (Phase 5a):
   asks the player with `save:ask` `{ id, characterId, name, kind: 'apply' | 'repeated', apply: { key, stacks, duration }, save, dc,
   source, net, sources, expression, apMax }` (to the PC's devices; `save:pending` with the same data to the GM) and `save:resolved`
   `{ id }` when it is answered; `save:answer` `{ id, ap }` answers (the character's player, or the GM who rolls for them with no
-  AP), `save:list` returns the `{ saves }` waiting for me. The statuses of `attack:apply` and of a Spontaneous Action's
+  AP), `save:list` returns the `{ saves }` waiting for me. The statuses of `attack:apply` and of an Improvised Action's
   `effects.status` are `{ key, stacks, duration, dc: 'auto' | number }`.
 
 Added in 0.2.0 (all with the usual ack):
@@ -2197,7 +2212,7 @@ serves an image with a one-year immutable cache header.
 
 ### Action Builder (0.2.25, decided, implemented)
 A full-screen window to put together what a character does, opened by an **Action Builder** button in three places: the Arcane tab's
-General tab (beside Spontaneous Action), the Attack Presets on the full sheet, and the combat card (beside Spontaneous Action). GM and
+General tab (beside Improvised Action), the Attack Presets on the full sheet, and the combat card (beside Improvised Action). GM and
 players alike.
 - **Two parts:** **Actions** (pick exactly one; another tap replaces it) and **Enhancements** (pick any). On a **phone** they are
   collapsible sections, one under the other: Actions open first; picking an Action folds Actions and opens Enhancements. On a
@@ -2231,7 +2246,7 @@ the running **Effects** with how long they last, and **Resistances**, the **Atta
 of the Arcane tab stay on the full sheet.
 - **Attack Presets on the card (0.2.8, decided):** the same list as on the sheet, **Attack only** (with the same prompts: Help Dice, the
   called shot); no loading, renaming or deleting there. Since 0.2.25 the rows are **smaller and two to a row** (four rows show before it
-  scrolls), and above them sit two buttons: **Spontaneous Action** and **Action Builder** (see Action Builder).
+  scrolls), and above them sit two buttons: **Improvised Action** and **Action Builder** (see Action Builder).
 - **Targets on the card (0.2.13, decided):** under the presets, the usual targeting of the Battle remote (Individual or Area), while the scene is
   in Battle mode.
 - **Numbers around "/" (0.2.13):** on every bar (HP, Rest Points, Blood Oxidization, the card's HP) the "/" sits exactly in the middle, the

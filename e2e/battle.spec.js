@@ -1107,7 +1107,7 @@ test('a status with a Save: the player gets a prompt with the DC and their modif
   await prompt.getByTestId('save-roll').click();
   await expect(prompt).toHaveCount(0);
 
-  // 99 cannot be met: the status lands, Repeated, and the 1 AP for Advantage was spent (the Spontaneous Action cost 1).
+  // 99 cannot be met: the status lands, Repeated, and the 1 AP for Advantage was spent (the Improvised Action cost 1).
   await p.getByTestId('chat-toggle').click();
   await expect(p.getByTestId('effects-card').last()).toContainText('Failed');
   await p.getByTestId('chat-panel').getByRole('button', { name: 'Close' }).click();
@@ -1406,7 +1406,7 @@ test('a double-click on a token or a combat row opens the combat card: the GM an
   // The card has the Attack Presets (Attack only) and, on its edge, the Basic Actions panel: Use spends AP.
   await expect(card.getByTestId('presets')).toBeVisible();
   await expect(card.getByTestId('preset-edit')).toHaveCount(0);
-  // Above the presets: Improvised (Spontaneous) Action and the Action Builder, which opens over the card.
+  // Above the presets: Improvised Action and the Action Builder, which opens over the card.
   await expect(card.getByTestId('open-improvised')).toBeVisible();
   await card.getByTestId('open-builder').click();
   await expect(gm.getByTestId('action-builder')).toBeVisible();
@@ -1444,7 +1444,7 @@ test('a double-click on a token or a combat row opens the combat card: the GM an
   await expect(p.getByTestId('combat-card')).toHaveCount(0);
   await token(p, pc).dblclick();
   await expect(p.getByTestId('combat-card').getByTestId('combat-card-name')).toHaveText(pc);
-  // Players have Improvised (Spontaneous) Action there too.
+  // Players have Improvised Action there too.
   await expect(p.getByTestId('combat-card').getByTestId('open-improvised')).toBeVisible();
 
   await ctx.close();

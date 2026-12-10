@@ -81,7 +81,7 @@ export function PresetStar({ s, draft, ctx }) {
 // The list of presets: five rows high, then it scrolls (with the interface's thin bar on a computer, and by swiping, with no bar
 // at all, on a touch screen). `onLoad(draft)` puts a preset's parts in the footer. `compact` (the combat card): small rows, two in a row,
 // only Attack on each, no loading or editing. `builder`: an Action Builder button above the list; `improvised`: an Improvised
-// (Spontaneous) Action button beside it.
+// Action button beside it.
 export function AttackPresets({ s, onLoad, compact = false, builder = false, improvised = false }) {
   const t = useT();
   const { toast } = useApp();
@@ -127,7 +127,7 @@ export function AttackPresets({ s, onLoad, compact = false, builder = false, imp
           {improvised && (
             <button type="button" className={`${compact ? 'h-9 rounded-md px-2 text-xs' : 'min-h-11 rounded-lg px-3 text-sm'} flex items-center justify-center gap-1.5 bg-white/10 font-medium active:bg-white/20`} data-testid="open-improvised" onClick={() => setOpen('improvised')}>
               <Wand2 size={compact ? 14 : 16} aria-hidden="true" />
-              {t('Spontaneous Action')}
+              {t('Improvised Action')}
             </button>
           )}
           {builder && (

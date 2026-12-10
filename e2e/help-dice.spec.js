@@ -10,7 +10,7 @@ async function createPc(gm, name) {
   await expect(gm.getByRole('dialog')).toBeHidden();
 }
 
-test('Help Dice: granted by a Spontaneous Action, asked before a roll, spent once; Temp HP bar', async ({ browser }) => {
+test('Help Dice: granted by an Improvised Action, asked before a roll, spent once; Temp HP bar', async ({ browser }) => {
   const name = `Helper-${uid()}`;
   const gmCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const gm = await gmCtx.newPage();

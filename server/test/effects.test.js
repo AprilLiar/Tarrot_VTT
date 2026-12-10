@@ -80,7 +80,7 @@ const act = (g, ctx, extra = {}) => g.call('spontaneous:do', { characterId: ctx.
 
 const cards = () => server.shared.chat.history().filter((m) => m.type === 'effects');
 const lastCard = () => cards().at(-1);
-// Applies a Spontaneous Action with damage on the Ogre (a natural 10, total 20: a Heavy Hit).
+// Applies an Improvised Action with damage on the Ogre (a natural 10, total 20: a Heavy Hit).
 async function applyOnFoe(ctx, apply = {}) {
   await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken });
   const seen = seenPending(ctx.g);
@@ -179,7 +179,7 @@ describe('Revert and Edit on effect cards', () => {
     expect(server.shared.chat.history().filter((m) => m.type === 'roll' && m.roll.title === 'Attack roll (set by the GM)')).toHaveLength(2);
   });
 
-  it('a Spontaneous Action without a roll gets a card too, with Revert but no Edit', async () => {
+  it('an Improvised Action without a roll gets a card too, with Revert but no Edit', async () => {
     const ctx = await fight();
     await act(ctx.g, ctx, { ap: 2, effects: { help: { sides: 8 }, temp: { value: 6 } } });
     const card = lastCard();

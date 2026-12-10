@@ -4,6 +4,7 @@ import { normalizeEffectRefs, MAX_AP_COST } from './arcane.js';
 import { normalizeDefinition } from './effects.js';
 import { HELP_SIDES } from './help.js';
 import { normalizeApply } from './statuses.js';
+import { normalizeActionRoll } from './rollChoice.js';
 
 // Basic Actions (from DC20): the things anybody can do on their turn. A Basic Action costs AP, may make a roll (shown in the chat; contested
 // and DC results are judged by the GM, nothing is decided for them), may put Effects (shared/effects.js) on the user or the selected
@@ -29,15 +30,8 @@ const isInt = Number.isInteger;
 const clampInt = (v, min, max, fallback) => (isInt(v) ? Math.min(max, Math.max(min, v)) : fallback);
 const text = (v, max, fallback = '') => (typeof v === 'string' ? v.slice(0, max) : fallback);
 
-// The rolls an action can make: the same kinds as the sheet's rolls (shared/roll-plan.js).
-export function normalizeActionRoll(raw) {
-  if (!raw || typeof raw !== 'object') return null;
-  if (raw.kind === 'weapon') return { kind: 'weapon', key: 'prime' };
-  if (raw.kind === 'attribute' && D.STATS.includes(raw.key)) return { kind: 'attribute', key: raw.key };
-  if (raw.kind === 'skill' && D.SKILLS.some((s) => s.key === raw.key)) return { kind: 'skill', key: raw.key };
-  if (raw.kind === 'mastery' && D.MASTERIES.includes(raw.key)) return { kind: 'mastery', key: raw.key };
-  return null;
-}
+// The rolls an action can make: see shared/rollChoice.js.
+export { normalizeActionRoll };
 
 // Statuses an action puts on: { key, stacks, duration, dc, to: 'self' | 'target' }.
 export function normalizeActionStatuses(raw) {

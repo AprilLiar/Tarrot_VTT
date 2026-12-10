@@ -14,6 +14,8 @@ import { onTape, under } from './tape.js';
 import { normalizeApply } from '../shared/statuses.js';
 import { planAttack, enhancementCatalog, tokenDistance } from '../shared/arcane.js';
 import { HELP_SIDES } from '../shared/help.js';
+import { RESTORE_KINDS, RESTORE_LABELS, normalizeRestore } from '../shared/restore.js';
+import { giveRestores } from './restore.js';
 import { DAMAGE_KINDS } from '../shared/damage.js';
 import { MAX_MANUAL_LEVELS } from '../shared/roll-plan.js';
 import { resolveBand, BANDS, blankEffect } from '../shared/stances.js';
@@ -86,7 +88,7 @@ export function registerAttackHandlers(ctx) {
     Object.assign(entry, fields);
     await retro.redo(st.chain);
   }
-  // A Help Die on a roll that is not rolled again (the GM's Advantage roll, a Spontaneous Action): only its total goes up.
+  // A Help Die on a roll that is not rolled again (the GM's Advantage roll, an Improvised Action): only its total goes up.
   async function bump(origin, message, term) {
     const roll = { ...message.roll, terms: [...message.roll.terms, term], total: message.roll.total + term.value };
     update(message.id, { roll });
@@ -255,6 +257,7 @@ export function registerAttackHandlers(ctx) {
       kind: made.kind,
       statuses: made.statuses,
       unique: made.unique,
+      restores: made.restores ?? [],
       costs: {
         damage: made.costs.damage,
         statuses: made.costs.statuses,
@@ -316,7 +319,7 @@ export function registerAttackHandlers(ctx) {
     return { attackId, message };
   });
 
-  // ---- Spontaneous Action (GM only, one time, stored nowhere) ----------------------------------------------
+  // ---- Improvised Action (GM only, one time, stored nowhere) ----------------------------------------------
   // p: { characterId, ap: 1|2, roll: 'weapon'|'magic'|'stances'|'manifestation',
   //      defence: 'physical'|'mental', help?: [indices], effects: { damage?: { amount, kind }, help?: { sides },
   //      status?: { key, stacks }, temp?: { value } } }
@@ -329,7 +332,7 @@ export function registerAttackHandlers(ctx) {
   };
   on('spontaneous:do', { needsIdentity: true }, async (p) => {
     const c = await requireControl(p.characterId);
-    if (p.ap !== 1 && p.ap !== 2) throw new AppError('bad_value', 'A Spontaneous Action costs 1 or 2 AP.');
+    if (p.ap !== 1 && p.ap !== 2) throw new AppError('bad_value', 'An Improvised Action costs 1 or 2 AP.');
     const fx = p.effects && typeof p.effects === 'object' ? p.effects : {};
     const effects = {};
     if (fx.damage) {
@@ -346,7 +349,16 @@ export function registerAttackHandlers(ctx) {
       if (D.STATUSES.find((x) => x.key === apply.key).stackable) intIn(fx.status.stacks, 1, 10, 'Status stacks');
       effects.status = apply;
     }
-    if (fx.temp) effects.temp = { value: intIn(fx.temp.value, 1, 9999, 'Temp HP') };
+    // Heal and Temp HP (shared/restore.js): a fixed amount, or a roll against a DC; on the targets or on the user. An old Temp HP
+    // ({ value }) is a fixed amount on the targets.
+    const restores = [];
+    for (const kind of RESTORE_KINDS) {
+      if (!fx[kind]) continue;
+      const r = normalizeRestore({ kind, ...fx[kind], pass: fx[kind].pass ?? fx[kind].value });
+      if (!r) throw new AppError('bad_value', 'Set how much {what} gives.', { what: { t: RESTORE_LABELS[kind] } });
+      restores.push(r);
+    }
+    if (restores.length) effects.restores = restores;
     if (fx.effect) effects.effect = { id: String(fx.effect.id), to: fx.effect.to === 'self' ? 'self' : 'target' };
     if (!Object.keys(effects).length) throw new AppError('bad_value', 'Choose at least one effect.');
     const needsRoll = !!(effects.damage || effects.status);
@@ -360,46 +372,51 @@ export function registerAttackHandlers(ctx) {
     const picked = await battle.effectiveTargets(db, shared, c.id);
     const sceneId = await scenes.getActiveSceneId(db);
     const ownToken = sceneId == null ? null : await battle.tokenForCharacter(db, sceneId, c.id);
-    // A Spontaneous Action is always a generic attack (no popup): each target is hit on a weighted random part.
+    // An Improvised Action is always a generic attack (no popup): each target is hit on a weighted random part.
     const aimed = await aimAt(picked.length ? picked : ownToken ? [ownToken.id] : [], null);
     const infos = aimed.infos;
     if (picked.length && !infos.length) throw new AppError('no_target', 'Select at least one target first.');
 
-    const title = T('Spontaneous Action');
+    const title = T('Improvised Action');
     if (!needsRoll) {
-      // Instant: a Help Die and/or Temp HP, no roll.
-      const journal = createJournal();
-      const blocks = [];
-      if (infos.length) {
-        for (const t of infos) {
-          const token = await battle.getToken(db, t.tokenId);
-          if (token.ownerKind !== 'character') continue;
-          blocks.push({ name: token.name, hidden: token.hidden, rows: await attack.grantBenefits(db, journal, token.ownerId, token.name, effects, emitSheet) });
-        }
-      } else {
-        blocks.push({ name: c.name, rows: await attack.grantBenefits(db, journal, c.id, c.name, effects, emitSheet) });
+      // Instant: a Help Die, Heal, Temp HP and an Effect, with no attack roll (a Heal or Temp HP may roll for its amount). Made on a tape
+      // so a Help Die added afterwards to such a roll redoes the card (server/retro.js).
+      const chars = [];
+      for (const t of infos) {
+        const token = await battle.getToken(db, t.tokenId);
+        if (token.ownerKind === 'character') chars.push({ id: token.ownerId, name: token.name, hidden: token.hidden, tokenId: t.tokenId });
       }
-      if (effects.effect) {
-        for (const g of await grantsOf(sheet, [effects.effect])) {
-          if (g.to === 'self' || !infos.length) {
-            blocks.push({ name: c.name, rows: (await effectRuntime.giveEffect(db, journal, c.id, g.def, c.name, emitSheet)).rows });
-            continue;
-          }
-          for (const t of infos) {
-            const token = await battle.getToken(db, t.tokenId);
-            if (token.ownerKind !== 'character') continue;
-            blocks.push({ name: token.name, hidden: token.hidden, rows: (await effectRuntime.giveEffect(db, journal, token.ownerId, g.def, c.name, emitSheet, c.id)).rows });
+      const work = async (journal) => {
+        const blocks = [];
+        const blockOf = (w) => {
+          let b = blocks.find((x) => x.id === w.id);
+          if (!b) blocks.push((b = { id: w.id, name: w.name, hidden: !!w.hidden, rows: [] }));
+          return b;
+        };
+        if (effects.help) {
+          for (const w of chars.length ? chars : [{ id: c.id, name: c.name }]) blockOf(w).rows.push(...(await attack.grantBenefits(db, journal, w.id, w.name, { help: effects.help }, emitSheet)));
+        }
+        const restored = await giveRestores(db, journal, { list: effects.restores ?? [], user: { id: c.id, name: c.name }, targets: chars, emitSheet });
+        for (const [id, rows] of restored.rows) blockOf(chars.find((x) => x.id === id) ?? { id: c.id, name: c.name }).rows.push(...rows);
+        if (effects.effect) {
+          for (const g of await grantsOf(sheet, [effects.effect])) {
+            if (g.to === 'self' || !chars.length) {
+              blockOf({ id: c.id, name: c.name }).rows.push(...(await effectRuntime.giveEffect(db, journal, c.id, g.def, c.name, emitSheet)).rows);
+              continue;
+            }
+            for (const w of chars) blockOf(w).rows.push(...(await effectRuntime.giveEffect(db, journal, w.id, g.def, c.name, emitSheet, c.id)).rows);
           }
         }
-      }
-      const spent = await journal.update(db, c.id, (s) => {
-        const next = structuredClone(s);
-        next.ap.current = Math.max(0, next.ap.current - p.ap);
-        return sheets.normalizeSheet(next);
-      });
-      emitSheet(c.id, spent);
-      blocks.push({ name: c.name, rows: [{ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: p.ap, c: 'ap' } } }] });
-      cards.post({ kind: 'spontaneous', title: { key: '{name} uses a Spontaneous Action ({ap} AP).', params: { name: c.name, ap: p.ap } }, blocks, journal });
+        const spent = await journal.update(db, c.id, (s) => {
+          const next = structuredClone(s);
+          next.ap.current = Math.max(0, next.ap.current - p.ap);
+          return sheets.normalizeSheet(next);
+        });
+        emitSheet(c.id, spent);
+        blockOf({ id: c.id, name: c.name }).rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: p.ap, c: 'ap' } } });
+        return { rolls: restored.rolls, card: { kind: 'spontaneous', title: { key: '{name} uses an Improvised Action ({ap} AP).', params: { name: c.name, ap: p.ap } }, blocks: blocks.map(({ id, ...b }) => b) } };
+      };
+      await retro.make(work, { postRoll });
       return { instant: true };
     }
 
@@ -435,7 +452,8 @@ export function registerAttackHandlers(ctx) {
       unique: [],
       costs: { damage: [], statuses: [], items: [] },
       stance: null,
-      spontaneous: { help: effects.help ?? null, temp: effects.temp ?? null },
+      spontaneous: { help: effects.help ?? null, temp: null },
+      restores: effects.restores ?? [],
       defenceKind: p.defence,
       roll,
       targets: infos.map((t) => t.tokenId),

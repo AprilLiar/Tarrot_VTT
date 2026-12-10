@@ -78,7 +78,7 @@ async function fight() {
 }
 const act = (g, ctx, extra = {}) => g.call('spontaneous:do', { characterId: ctx.a, ap: 1, roll: 'magic', defence: 'physical', effects: { help: { sides: 6 } }, ...extra });
 
-describe('Spontaneous Action', () => {
+describe('Improvised Action', () => {
   it('a player makes one for their own character only, and what it is given is checked', async () => {
     const ctx = await fight();
     expect(await act(ctx.p, { a: ctx.ally })).toMatchObject({ ok: false, code: 'forbidden' });
@@ -103,7 +103,7 @@ describe('Spontaneous Action', () => {
     expect(sheet.helpDice).toEqual([8]);
     expect(sheet.hp.temp).toBe(6);
     expect(sheet.ap.current).toBe(2);
-    expect(texts().some((t) => /Mira uses a Spontaneous Action \(2 AP\)/.test(t))).toBe(true);
+    expect(texts().some((t) => /Mira uses an Improvised Action \(2 AP\)/.test(t))).toBe(true);
     expect(texts().some((t) => /Help Die: a d8 joins the track/.test(t))).toBe(true);
     expect((await ctx.g.call('attack:list')).attacks).toHaveLength(0);
     // Temp HP does not stack: a smaller shield changes nothing.
@@ -134,8 +134,9 @@ describe('Spontaneous Action', () => {
     const r = await act(ctx.g, ctx, { ap: 2, roll: 'stances', defence: 'physical', effects: { damage: { amount: 5, kind: 'fire' }, status: { key: 'burning', stacks: 2, dc: 99 }, help: { sides: 6 }, temp: { value: 9 } } });
     expect(r.ok).toBe(true);
     const pending = await seen;
-    expect(pending).toMatchObject({ weaponName: 'Spontaneous Action', ap: 2, base: 5, kind: 'fire', defenceKind: 'physical', statuses: [{ key: 'burning', stacks: 2 }] });
-    expect(pending.spontaneous).toEqual({ help: { sides: 6 }, temp: { value: 9 } });
+    expect(pending).toMatchObject({ weaponName: 'Improvised Action', ap: 2, base: 5, kind: 'fire', defenceKind: 'physical', statuses: [{ key: 'burning', stacks: 2 }] });
+    expect(pending.spontaneous).toEqual({ help: { sides: 6 }, temp: null });
+    expect(pending.restores).toEqual([{ kind: 'temp', to: 'target', roll: null, dc: 10, fail: 0, pass: 9, per5: 0 }]);
     expect(pending.roll.title).toBe('Stances attack');
     expect(pending.roll.against.targets).toEqual([{ name: 'Ogre', value: 5 }]);
     server.shared.attacks.get(pending.id).roll.natural = 10;
@@ -205,5 +206,37 @@ describe('spending Help Dice', () => {
     expect((await ctx.p.call('combat:roll', { tokenId: ctx.aToken, help: [0] })).ok).toBe(true);
     expect((await sheetOf(ctx.p, ctx.a)).helpDice).toEqual([]);
     expect(server.shared.chat.history().some((m) => m.roll?.terms?.some((t) => t.label === 'Help Die (d8)'))).toBe(true);
+  });
+});
+
+describe('Heal and Temp HP (shared/restore.js)', () => {
+  it('a fixed Heal on the targets heals them; Temp HP on the user goes to the user', async () => {
+    const ctx = await fight();
+    await ctx.g.call('sheet:set', { characterId: ctx.ally, path: 'hp.current', value: 10 });
+    await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: ctx.allyToken });
+    const r = await act(ctx.g, ctx, { ap: 1, effects: { heal: { pass: 4, to: 'target' }, temp: { pass: 3, to: 'self' } } });
+    expect(r).toMatchObject({ ok: true, instant: true });
+    expect((await ctx.g.call('sheet:get', { characterId: ctx.ally })).sheet.hp.current).toBe(14);
+    expect((await ctx.g.call('sheet:get', { characterId: ctx.a })).sheet.hp.temp).toBe(3);
+  });
+
+  it('with a roll, the amount follows the DC: fail, pass, and more per 5 over', async () => {
+    const { restoreAmount } = await import('../../shared/restore.js');
+    const r = { kind: 'heal', to: 'target', roll: { kind: 'skill', key: 'symbolism' }, dc: 12, fail: 1, pass: 4, per5: 2 };
+    expect(restoreAmount(r, 11, 12)).toBe(1);
+    expect(restoreAmount(r, 12, 12)).toBe(4);
+    expect(restoreAmount(r, 16, 12)).toBe(4);
+    expect(restoreAmount(r, 17, 12)).toBe(6);
+    expect(restoreAmount(r, 27, 12)).toBe(10);
+    expect(restoreAmount({ ...r, roll: null }, null, null)).toBe(4);
+  });
+
+  it('a Heal with a roll posts the roll, and asks for an amount', async () => {
+    const ctx = await fight();
+    expect(await act(ctx.g, ctx, { effects: { heal: { pass: 0 } } })).toMatchObject({ ok: false, code: 'bad_value' });
+    await ctx.g.call('sheet:set', { characterId: ctx.a, path: 'hp.current', value: 1 });
+    await ctx.g.call('sheet:set', { characterId: ctx.a, path: 'hp.max', value: 50 });
+    expect((await act(ctx.g, ctx, { effects: { heal: { to: 'self', roll: { kind: 'skill', key: 'symbolism' }, dc: 1, fail: 0, pass: 5, per5: 0 } } })).ok).toBe(true);
+    expect((await ctx.g.call('sheet:get', { characterId: ctx.a })).sheet.hp.current).toBeGreaterThan(1);
   });
 });

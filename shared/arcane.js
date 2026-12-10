@@ -2,6 +2,7 @@ import * as D from './rules-data.js';
 import { isHeld } from './body.js';
 import { normalizeApply } from './statuses.js';
 import { T } from './localization.js';
+import { normalizeRestores } from './restore.js';
 
 // Weapons, Enhancements and the attack drafted from them (the Arcane tab). Pure functions shared by the
 // server (which makes and applies the attack) and the client (which previews it in the footer), so what
@@ -81,6 +82,7 @@ export function normalizeWeapon(raw, fallback = defaultWeapon()) {
     dice: normalizeDice(r.dice),
     unique: normalizeUnique(r.unique),
     effects: normalizeEffectRefs(r.effects),
+    restores: normalizeRestores(r.restores),
   };
 }
 
@@ -97,7 +99,7 @@ export function normalizeCost(raw) {
   return { ap: clampInt(cost.ap, 0, MAX_AP_COST, 0), damage, statuses: normalizeStatuses(cost.statuses, { plain: true }), item };
 }
 
-const blankEffect = () => ({ damage: 0, range: 0, advantage: 0, statuses: [], dice: [], unique: [], effects: [] });
+const blankEffect = () => ({ damage: 0, range: 0, advantage: 0, statuses: [], dice: [], unique: [], effects: [], restores: [] });
 
 // An Enhancement: an augmentation of an attack with a cost and an effect.
 //   cost:   ap, damage (taken by the user), statuses (put on the user), item (uses spent from an item)
@@ -121,6 +123,7 @@ export function normalizeEnhancement(raw, id) {
       dice: normalizeDice(eff.dice),
       unique: normalizeUnique(eff.unique),
       effects: normalizeEffectRefs(eff.effects),
+      restores: normalizeRestores(eff.restores),
     },
   };
 }
@@ -246,6 +249,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
   const unique = w.cfg.unique.map((u) => ({ ...u, source: w.name }));
   const effectRefs = (w.cfg.effects ?? []).map((r) => ({ ...r }));
   const inline = []; // Effects made inside a Stance band: [{ to, def }]
+  const restores = [...(w.cfg.restores ?? [])]; // Heal and Temp HP (shared/restore.js), given hit or not
   const costs = { damage: [], statuses: [], items: [] };
   const bonuses = [];
 
@@ -258,6 +262,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     for (let i = 0; i < count; i++) for (const d of e.effect.dice) dice.push({ ...d, source: e.name });
     for (const u of e.effect.unique) unique.push({ ...u, source: e.name });
     for (const r of e.effect.effects ?? []) effectRefs.push({ ...r });
+    for (let i = 0; i < count; i++) for (const r of e.effect.restores ?? []) restores.push({ ...r });
     if (e.cost.damage) costs.damage.push({ amount: e.cost.damage.amount * count, kind: e.cost.damage.kind });
     for (const s of e.cost.statuses) costs.statuses.push({ ...s });
     if (e.cost.item) costs.items.push({ itemId: e.cost.item.itemId, uses: e.cost.item.uses * count });
@@ -280,6 +285,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     for (const u of x.effect.unique ?? []) unique.push({ ...u, source: x.name });
     for (const r of x.effect.effects ?? []) effectRefs.push({ ...r });
     for (const g of x.effect.inline ?? []) inline.push({ to: g.to, def: g.def });
+    for (const r of x.effect.restores ?? []) restores.push({ ...r });
   }
 
   // Each item must exist and have enough uses left for everything that spends from it.
@@ -318,6 +324,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     unique,
     effectRefs: effectRefs.filter((r, i) => effectRefs.findIndex((x) => x.id === r.id && x.to === r.to) === i),
     inline,
+    restores,
     costs,
     chosen: picked.map(({ e, count }) => ({ id: e.id, name: e.name, count })),
     // The spells this attack uses up a little of (durability is checked when the attack is applied).

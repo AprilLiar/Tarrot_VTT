@@ -53,7 +53,7 @@ test('Action Builder on a phone: pick an Action and Enhancements, see the costs,
   await p.getByTestId('builder-close').click();
   await expect(p.getByTestId('preset').filter({ hasText: 'Power Attack x2' })).toBeVisible();
 
-  // Improvised (Spontaneous) Action and the builder in the player's Arcane tab.
+  // Improvised Action and the builder in the player's Arcane tab.
   await p.getByTestId('view-arcane').click();
   await expect(p.getByTestId('spontaneous-open')).toBeVisible();
   await p.getByTestId('builder-open').click();

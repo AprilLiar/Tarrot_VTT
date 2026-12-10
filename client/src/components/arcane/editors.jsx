@@ -7,6 +7,7 @@ import { DICE_SIDES, MAX_LIST, MAX_AP_COST } from '../../../../shared/arcane.js'
 import { useT } from '../../i18n.jsx';
 import { StatusSetup } from '../StatusSetup.jsx';
 import { EffectRefs } from '../effects/EffectRefs.jsx';
+import { RestoreList, formToRestore, restoreToForm, restoreValid } from './RestoreFields.jsx';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export const select = 'min-h-11 w-full rounded-lg border border-white/20 bg-black/30 px-2 text-base';
@@ -152,8 +153,8 @@ export function UniqueList({ value, onChange, title }) {
 
 // ---- Weapon --------------------------------------------------------------------------------------------
 
-export const weaponToForm = (w) => ({ base: String(w.base), kind: w.kind, defence: w.defence, ap: String(w.ap), range: w.range == null ? '' : String(w.range), statuses: w.statuses, dice: w.dice, unique: w.unique, effects: w.effects ?? [] });
-export const weaponValid = (f) => isNum(f.base, 0, 999) && isNum(f.ap, 0, MAX_AP_COST) && (f.range.trim() === '' || isNum(f.range, 0, 999));
+export const weaponToForm = (w) => ({ base: String(w.base), kind: w.kind, defence: w.defence, ap: String(w.ap), range: w.range == null ? '' : String(w.range), statuses: w.statuses, dice: w.dice, unique: w.unique, effects: w.effects ?? [], restores: (w.restores ?? []).map(restoreToForm) });
+export const weaponValid = (f) => isNum(f.base, 0, 999) && isNum(f.ap, 0, MAX_AP_COST) && (f.range.trim() === '' || isNum(f.range, 0, 999)) && (f.restores ?? []).every(restoreValid);
 export const formToWeapon = (f) => ({
   base: Number(f.base),
   kind: f.kind,
@@ -164,6 +165,7 @@ export const formToWeapon = (f) => ({
   dice: f.dice,
   unique: f.unique.filter((u) => u.name.trim()),
   effects: f.effects,
+  restores: (f.restores ?? []).map(formToRestore),
 });
 
 // The fields of a weapon: damage, type, Defence, AP, Range and what it adds on top.
@@ -201,6 +203,8 @@ export function WeaponFields({ form, setForm }) {
       <DiceList value={form.dice} onChange={(v) => up({ dice: v })} title={t('Dice Roll Bonuses')} />
       <UniqueList value={form.unique} onChange={(v) => up({ unique: v })} title={t('Unique Effects')} />
       <EffectRefs value={form.effects} onChange={(v) => up({ effects: v })} title={t('Effects it puts on (whether or not it hits)')} />
+      <div className="text-sm font-medium">{t('Heal and Temp HP (whether or not it hits)')}</div>
+      <RestoreList value={form.restores ?? []} onChange={(v) => up({ restores: v })} testId="weapon-restores" />
     </div>
   );
 }
@@ -240,6 +244,7 @@ export const enhancementToForm = (e, items) => ({
   dice: e?.effect.dice ?? [],
   unique: e?.effect.unique ?? [],
   effects: e?.effect.effects ?? [],
+  restores: (e?.effect.restores ?? []).map(restoreToForm),
 });
 
 export const formToEnhancement = (f) => ({
@@ -255,10 +260,12 @@ export const formToEnhancement = (f) => ({
     dice: f.dice,
     unique: f.unique.filter((u) => u.name.trim()),
     effects: f.effects,
+    restores: (f.restores ?? []).map(formToRestore),
   },
 });
 
 export const enhancementValid = (f) =>
+  (f.restores ?? []).every(restoreValid) &&
   f.name.trim().length > 0 &&
   costValid(f) &&
   isNum(f.damage, -99, 99) &&
@@ -358,6 +365,8 @@ export function EnhancementFields({ f, setF, items, withName = true }) {
         <DiceList value={f.dice} onChange={(v) => up({ dice: v })} title={t('Dice Roll Bonuses')} />
         <UniqueList value={f.unique} onChange={(v) => up({ unique: v })} title={t('Unique Effects')} />
         <EffectRefs value={f.effects} onChange={(v) => up({ effects: v })} title={t('Effects it puts on (whether or not it hits)')} />
+        <div className="text-sm font-medium">{t('Heal and Temp HP (whether or not it hits)')}</div>
+        <RestoreList value={f.restores ?? []} onChange={(v) => up({ restores: v })} testId="enh-restores" />
       </div>
     </>
   );
