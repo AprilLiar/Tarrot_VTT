@@ -1,6 +1,7 @@
 import { takeRest, restSpendMax } from '../shared/rest.js';
 import { spellBalance } from '../shared/fineTuning.js';
 import { placeAllHeal, placeHeal, PARTS } from '../shared/body.js';
+import { SOURCED_STATUSES } from '../shared/status-effects.js';
 import * as colors from './colors.js';
 import { oxState, oxOf, bleedProblem, BLEED_HP, BLEED_AP, OX_STATUS } from '../shared/oxidization.js';
 import { cleanCrop } from '../shared/crop.js';
@@ -524,10 +525,17 @@ export function registerHandlers(io, socket, db, shared) {
 
   // A status added by hand on a sheet (no Save, whoever the source): it lasts as `duration` says. Repeated needs a Save to roll, so it
   // is only for statuses that have one, and comes with the DC of that Save (`dc`, a number).
-  on('status:add', { needsIdentity: true }, async ({ characterId, key, stacks, duration, dc }) => {
+  // `by`: for a status that counts against its source (Taunted, Frightened, Intimidated, Charmed), the character who put it on, or
+  // null for nobody.
+  on('status:add', { needsIdentity: true }, async ({ characterId, key, stacks, duration, dc, by = null }) => {
     const c = await requireControl(characterId);
     const apply = normalizeApply({ key, stacks, duration, dc });
     if (!apply) throw new AppError('bad_value', 'Unknown status.');
+    if (by != null) {
+      if (!SOURCED_STATUSES.includes(apply.key) || !Number.isInteger(by) || by === c.id) throw new AppError('bad_value', 'Pick who put this status on.');
+      if (!(await roster.getCharacter(db, by))) throw new AppError('not_found', 'That character no longer exists.');
+      apply.by = by;
+    }
     if (duration === 'repeated' && apply.duration !== 'repeated') throw new AppError('bad_value', 'This status has no Save, so it cannot be Repeated.');
     if (apply.duration === 'repeated' && apply.dc === 'auto') throw new AppError('bad_value', 'A Repeated status needs a DC for its Save.');
     const sheet = await sheets.updateSheet(db, c.id, (s) => sheets.normalizeSheet(putStatus(s, apply, apply.dc)));

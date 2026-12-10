@@ -1693,3 +1693,58 @@ test('on a phone an area is placed on a clear map: everything hides, the drawn a
   await ctx.close();
   await gmCtx.close();
 });
+
+test('a status added by hand names who put it on; an Improvised Action against a Prone target asks melee or ranged', async ({ browser }) => {
+  const pc = `Frail-${uid()}`;
+  const npc = `Ogre-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await createCharacter(gm, npc, 'NPC');
+  await battleScene(gm, `Prone-${uid()}`);
+  await placeToken(gm, pc);
+  await placeToken(gm, npc);
+
+  // Frightened on the PC, put on by the Ogre (a character in the scene); a status that does not use a source does not ask.
+  await gm.getByTestId('nav-characters').click();
+  await gm.getByTestId('character-row').filter({ hasText: pc }).click();
+  await gm.getByTestId('add-status').click();
+  await gm.locator('[data-testid="status-option"][data-key="blinded"]').click();
+  await expect(gm.getByTestId('status-add-by')).toHaveCount(0);
+  await gm.getByRole('dialog').getByRole('button', { name: 'Add status', exact: true }).click();
+  await expect(gm.getByRole('dialog')).toBeHidden();
+  await gm.getByTestId('add-status').click();
+  await gm.locator('[data-testid="status-option"][data-key="frightened"]').click();
+  await expect(gm.getByTestId('status-add-by').locator('option')).toHaveText(['Nobody', npc]);
+  await gm.getByTestId('status-add-by').selectOption({ label: npc });
+  await gm.getByRole('dialog').getByRole('button', { name: 'Add status', exact: true }).click();
+  await expect(gm.getByRole('dialog')).toBeHidden();
+
+  // The Ogre is Prone.
+  await gm.getByTestId('nav-characters').click();
+  await gm.getByTestId('character-row').filter({ hasText: npc }).click();
+  await gm.getByTestId('add-status').click();
+  await gm.locator('[data-testid="status-option"][data-key="prone"]').click();
+  await gm.getByRole('dialog').getByRole('button', { name: 'Add status', exact: true }).click();
+  await expect(gm.getByRole('dialog')).toBeHidden();
+
+  // The player targets the Ogre and makes an Improvised Action with damage: melee or ranged is asked.
+  const ctx = await desktop(browser);
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: pc }).click();
+  await p.getByTestId('target-option').filter({ hasText: npc }).click();
+  await p.getByTestId('view-arcane').click();
+  await p.getByTestId('spontaneous-open').click();
+  await p.getByTestId('spont-damage').check();
+  await p.getByRole('dialog').getByRole('button', { name: 'Roll', exact: true }).click();
+  await expect(p.getByTestId('melee-question')).toBeVisible();
+  await p.getByTestId('melee-no').click();
+  await expect(p.getByTestId('melee-question')).toHaveCount(0);
+  const card = gm.getByTestId('attack-card');
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('Prone');
+  await expect(card).toContainText('Frightened');
+  await ctx.close();
+  await gmCtx.close();
+});

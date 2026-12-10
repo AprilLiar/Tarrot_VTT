@@ -333,6 +333,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Add Manifestation | Добавить Проявление |
 | Delete Manifestation | Удалить Проявление |
 | Edit Manifestation | Изменить Проявление |
+| Melee or ranged? | Ближний или дальний бой? |
+| A target is Prone, Paralyzed or Unconscious, and this attack has no Range. Is it a melee or a ranged attack? | Цель сбита с ног, парализована или без сознания, а у этой атаки нет дальности. Это атака ближнего или дальнего боя? |
+| Melee | Ближний бой |
+| Advantage against Prone | Преимущество против сбитых с ног |
+| Ranged | Дальний бой |
+| Disadvantage against Prone | Помеха против сбитых с ног |
 | On the user | На пользователя |
 | On the targets | На цели |
 | A fixed amount | Фиксированное количество |
@@ -616,7 +622,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Statuses now change attacks by themselves: Blinded, Prone, Hidden, Invisible, cover, the helpless and more, and Taunted, Frightened, Intimidated and Charmed against whoever put them on. | Статусы теперь сами меняют атаки: Ослеплён, Лежит, Скрыт, Невидим, укрытие, беспомощные цели и другое, а Спровоцирован, Испуган, Запуган и Очарован работают против того, кто их наложил. |
+| A status added by hand that works against its source asks who put it on, and an attack with no Range asks melee or ranged when a target is Prone. | Статус, добавленный вручную и работающий против своего источника, спрашивает, кто его наложил, а атака без дальности спрашивает, ближняя она или дальняя, когда цель сбита с ног. |
 
 ## Characters and roster (GM)
 
@@ -770,6 +776,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | No resistances. | Сопротивлений нет. |
 | Add or edit resistance | Добавить или изменить сопротивление |
 | Add status | Добавить состояние |
+| Put on by | Кто наложил |
+| Nobody | Никто |
+| The characters in the scene. This status works against the one who put it on. | Персонажи на сцене. Этот статус действует против того, кто его наложил. |
 | DC of the Repeated Save | Сл повторяющегося спасброска |
 | A status added by hand needs no Save. | Статус, добавленный вручную, не требует спасброска. |
 | No matching statuses. | Подходящих состояний нет. |
@@ -1467,9 +1476,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {source}: {name}. {text} | {source}: {name}. {text} |
 | Combat | Бой |
 | Attack roll (set by the GM) | Бросок атаки (задан ГМ) |
+| {name} is Charmed and cannot attack the one who charmed them. | {name} очарован и не может атаковать того, кто его очаровал. |
 | That attack is no longer waiting. | Эта атака больше не ожидает. |
 | Select at least one target first. | Сначала выберите хотя бы одну цель. |
-| {name} is Charmed and cannot attack the one who charmed them. | {name} очарован и не может атаковать того, кто его очаровал. |
 | That Stance is not learned by this character. | Эта Стойка не изучена этим персонажем. |
 | That Stance is an action on its own, not part of an attack. | Эта Стойка — самостоятельное действие, а не часть атаки. |
 | An Improvised Action costs 1 or 2 AP. | Импровизированное действие стоит 1 или 2 ОД. |
@@ -1605,6 +1614,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Help Dice can only be added to one of the last 5 rolls. | Кубики помощи можно добавить только к одному из последних 5 бросков. |
 | Those Help Dice are not available. | Эти кубики помощи недоступны. |
 | That is not a valid value for this setting. | Недопустимое значение для этой настройки. |
+| Pick who put this status on. | Выберите, кто наложил этот статус. |
 | This status has no Save, so it cannot be Repeated. | У этого статуса нет спасброска, поэтому он не может быть повторяющимся. |
 | A Repeated status needs a DC for its Save. | Повторяющемуся статусу нужна Сл для спасброска. |
 | That Save is no longer waiting. | Этот спасбросок больше не ожидается. |
@@ -2085,6 +2095,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Statuses now change attacks by themselves: Blinded, Prone, Hidden, Invisible, cover, the helpless and more, and Taunted, Frightened, Intimidated and Charmed against whoever put them on. | Статусы теперь сами меняют атаки: Ослеплён, Лежит, Скрыт, Невидим, укрытие, беспомощные цели и другое, а Спровоцирован, Испуган, Запуган и Очарован работают против того, кто их наложил. |
 | A called shot is now -2 and a generic attack has no bonus; Exposed gives attackers Advantage; hands show what they hold; the healing bar fills as points are placed. | Прицельный удар теперь -2, а обычная атака без бонуса; статус «Раскрыт» даёт атакующим Преимущество; на руках видно, что в них; полоса лечения заполняется по мере распределения. |
 | The healing popup shows HP and what it will reach, every wound beside the figure with a line to its part, damage on each part, Place all and Undo last point. | Окно лечения показывает ОЗ и до скольки они дойдут, все раны рядом с фигурой с линией к их части тела, урон на каждой части, «Распределить всё» и «Отменить последний пункт». |
 | Pick a part for a called shot, or make a generic attack: +2 to hit, it lands on a random part. Armor on a part makes it harder to hit. | Выберите часть тела для прицельного удара или проведите обычную атаку: +2 к попаданию, она приходится в случайную часть тела. Броня на части тела затрудняет попадание. |

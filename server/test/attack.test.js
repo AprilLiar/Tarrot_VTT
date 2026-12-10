@@ -590,4 +590,52 @@ describe('statuses on attacks', () => {
     await putOn(ctx, ctx.a.id, 'charmed', ctx.o.id);
     expect((await rollOnce(ctx)).r).toMatchObject({ ok: false, code: 'charmed' });
   });
+
+  it('a weapon with no Range against a Prone target asks melee or ranged; the answer gives Advantage or Disadvantage', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    const added = await ctx.g.call('sheet:list', { characterId: ctx.a.id, list: 'items', action: 'add', name: 'Stick', weapon: { base: 2, kind: 'bludgeoning', range: null } });
+    const stick = added.sheet.items[added.sheet.items.length - 1];
+    expect((await ctx.g.call('sheet:list', { characterId: ctx.a.id, list: 'items', action: 'equip', id: stick.id, hand: 'right_hand' })).ok).toBe(true);
+    const roll = async (extra) => {
+      const seen = nextPending(ctx.g);
+      const r = await ctx.p.call('attack:roll', { characterId: ctx.a.id, weapon: { kind: 'item', itemId: stick.id }, enhancements: [], ...extra });
+      return r.ok && !r.needsMelee ? { r, pending: await seen } : { r };
+    };
+    // Nobody Prone: no question.
+    expect((await roll()).pending.melee).toBe(null);
+    await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.prone', value: 1 });
+    expect((await roll()).r).toMatchObject({ ok: true, needsMelee: true });
+    expect((await roll({ melee: true })).pending.roll.advantage.net).toBe(1);
+    expect((await roll({ melee: false })).pending.roll.advantage.net).toBe(-1);
+  });
+
+  it('an Improvised Action against a Prone target asks melee or ranged', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.prone', value: 1 });
+    const body = { characterId: ctx.a.id, ap: 1, roll: 'weapon', defence: 'physical', effects: { damage: { amount: 2, kind: 'slashing' } } };
+    expect(await ctx.p.call('spontaneous:do', body)).toMatchObject({ ok: true, needsMelee: true });
+    const seen = nextPending(ctx.g);
+    expect((await ctx.p.call('spontaneous:do', { ...body, melee: false })).ok).toBe(true);
+    const pending = await seen;
+    expect(pending.melee).toBe(false);
+    expect(pending.roll.advantage.net).toBe(-1);
+    // Frightened by the target weighs on an Improvised Action too.
+    await ctx.g.call('status:add', { characterId: ctx.a.id, key: 'frightened', duration: 'long', by: ctx.o.id });
+    const again = nextPending(ctx.g);
+    await ctx.p.call('spontaneous:do', { ...body, melee: false });
+    expect((await again).roll.advantage.net).toBe(-2);
+  });
+
+  it('a status added by hand can name who put it on (only the statuses that use it), and it then counts on attacks', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    expect(await ctx.g.call('status:add', { characterId: ctx.a.id, key: 'blinded', duration: 'long', by: ctx.o.id })).toMatchObject({ ok: false, code: 'bad_value' });
+    expect(await ctx.g.call('status:add', { characterId: ctx.a.id, key: 'frightened', duration: 'long', by: ctx.a.id })).toMatchObject({ ok: false, code: 'bad_value' });
+    const r = await ctx.g.call('status:add', { characterId: ctx.a.id, key: 'frightened', duration: 'long', by: ctx.o.id });
+    expect(r.ok).toBe(true);
+    expect(r.sheet.statusGroups.find((g) => g.key === 'frightened').by).toBe(ctx.o.id);
+    expect((await rollOnce(ctx)).pending.roll.advantage.net).toBe(-1);
+  });
 });

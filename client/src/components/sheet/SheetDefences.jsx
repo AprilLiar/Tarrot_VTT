@@ -5,7 +5,8 @@ import { btn, btnDanger, input } from '../Dialog.jsx';
 import { FormDialog } from './SheetLists.jsx';
 import { IntInput, isWholeNumber } from './fields.jsx';
 import * as D from '../../../../shared/rules-data.js';
-import { call } from '../../AppContext.jsx';
+import { call, useApp } from '../../AppContext.jsx';
+import { SOURCED_STATUSES } from '../../../../shared/status-effects.js';
 import { DurationPicker } from '../StatusSetup.jsx';
 import { DURATION_LABELS, statusSave } from '../../../../shared/statuses.js';
 import { useT } from '../../i18n.jsx';
@@ -162,20 +163,42 @@ export function AddStatusDialog({ s, onClose }) {
   const [stacks, setStacks] = useState(1);
   const [duration, setDuration] = useState('long');
   const [dc, setDc] = useState(10);
+  const [by, setBy] = useState(''); // who put it on (Taunted, Frightened, Intimidated, Charmed): a character id, or '' for nobody
+  const { stage } = useApp();
+  // Those who can be the source: the characters with a token in the scene (once each), not this one.
+  const sources = [];
+  for (const tk of stage?.battle?.tokens ?? []) {
+    if (tk.ownerKind === 'character' && tk.ownerId !== s.characterId && !sources.some((x) => x.id === tk.ownerId)) sources.push({ id: tk.ownerId, name: tk.name });
+  }
   const matches = D.STATUSES.filter(
     (st) => !s.sheet.statuses[st.key] && t(st.name).toLowerCase().includes(query.trim().toLowerCase()),
   );
   if (choice) {
     const info = D.STATUSES.find((x) => x.key === choice);
     const save = statusSave(choice);
+    const sourced = SOURCED_STATUSES.includes(choice);
     return (
       <FormDialog
         title={t(info.name)}
         submitLabel={t('Add status')}
         onClose={onClose}
-        run={() => call('status:add', { characterId: s.characterId, key: choice, stacks: info.stackable ? stacks : 1, duration, dc })}
+        run={() => call('status:add', { characterId: s.characterId, key: choice, stacks: info.stackable ? stacks : 1, duration, dc, by: sourced && by !== '' ? Number(by) : null })}
       >
         <p className="text-sm opacity-70">{t(info.text)}</p>
+        {sourced && (
+          <label className="flex flex-col gap-1 text-sm">
+            {t('Put on by')}
+            <select className={input} aria-label={t('Put on by')} data-testid="status-add-by" value={by} onChange={(e) => setBy(e.target.value)}>
+              <option value="">{t('Nobody')}</option>
+              {sources.map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+            <span className="text-xs opacity-60">{t('The characters in the scene. This status works against the one who put it on.')}</span>
+          </label>
+        )}
         {info.stackable && (
           <label className="flex flex-col gap-1 text-sm">
             {t('Stacks')}

@@ -7,6 +7,7 @@ import { DamageKindSelect, isNum } from './editors.jsx';
 import { RestoreFields, blankRestore, formToRestore, restoreValid } from './RestoreFields.jsx';
 import { DiceIcon } from '../DiceIcon.jsx';
 import { useHelpPrompt } from '../HelpDice.jsx';
+import { useMeleePrompt } from './MeleePrompt.jsx';
 import { useTargets } from '../sheet/TargetPicker.jsx';
 import { HELP_SIDES } from '../../../../shared/help.js';
 import { StatusSetup } from '../StatusSetup.jsx';
@@ -51,6 +52,7 @@ export default function Spontaneous({ s, onClose }) {
   const [roll, setRoll] = useState('magic');
   const [defence, setDefence] = useState('physical');
   const { ask, dialog } = useHelpPrompt(s.sheet.helpDice);
+  const meleePrompt = useMeleePrompt();
   const status = D.STATUSES.find((x) => x.key === statusKey);
   const rolled = on.damage || on.status;
   const any = Object.values(on).some(Boolean);
@@ -70,7 +72,13 @@ export default function Spontaneous({ s, onClose }) {
     if (on.heal) effects.heal = formToRestore(heal);
     if (on.temp) effects.temp = formToRestore(temp);
     if (on.effect) effects.effect = { id: effectId || library[0]?.id, to: effectTo };
-    return call('spontaneous:do', { characterId: s.characterId, ap, effects, roll, defence, help });
+    const body = { characterId: s.characterId, ap, effects, roll, defence, help };
+    const r = await call('spontaneous:do', body);
+    if (!r.ok || !r.needsMelee) return r;
+    // A Prone, Paralyzed or Unconscious target: is this melee or ranged?
+    const melee = await meleePrompt.ask();
+    if (melee === null) return { ok: false, error: t('Cancelled.') };
+    return call('spontaneous:do', { ...body, melee });
   }
 
   return (
@@ -211,6 +219,7 @@ export default function Spontaneous({ s, onClose }) {
         {s.sheet.ap.current < ap && <p className="text-xs text-amber-300">{t('Not enough AP: this attack costs {cost} and you have {have}.', { cost: ap, have: s.sheet.ap.current })}</p>}
       </FormDialog>
       {dialog}
+      {meleePrompt.dialog}
     </>
   );
 }

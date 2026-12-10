@@ -1389,13 +1389,18 @@ Decided:
   - **The target's** (on attacks against it, shared like the targets' Effects when there are several): Exposed X, Blinded, Restrained,
     Fully Stunned, Paralyzed, Unconscious and Stunned 4 or more: Advantage; Hidden, Invisible, Unseen, Fully Concealed: Disadvantage;
     Half Cover -2 and 3/4 Cover -5 as roll terms. **Prone:** a melee attack has Advantage, a ranged one Disadvantage, told by **the
-    weapon's Range** (no Range or Range 1 is melee; decided). An Improvised Action has no weapon: Prone counts for neither.
+    weapon's Range** (Range 1 is melee, longer is ranged; an Unarmed Attack with no Range is melee; decided).
+  - **No Range (0.2.33, decided):** a weapon with no Range, or an Improvised Action with damage or a status, **asks the attacker
+    "Melee or ranged?"** before rolling, only when a target is Prone, Paralyzed or Unconscious (`attack:roll` / `spontaneous:do`
+    answer `{ needsMelee: true }` and are sent again with `melee: true|false`). The answer also decides the melee Critical Hit below.
   - **Paralyzed or Unconscious:** a hit from a melee weapon with the attacker's token within 1 Space is a **Critical Hit** (the card
     says so); a miss stays a miss.
   - **Who put it on (decided):** a status put on by a character's attack, Stance or Basic Action remembers them (`by` on its status
     group; stacks from different sources stay apart). **Taunted:** Disadvantage on attacks when any target is not the one who taunted;
     **Frightened** and **Intimidated:** Disadvantage on attacks against their source; **Charmed:** an attack on the charmer is refused
-    (`charmed`). A status put on by hand has no source and does none of this.
+    (`charmed`). This counts on Improvised Actions too. **A status added by hand (0.2.33, decided):** Taunted, Frightened,
+    Intimidated and Charmed ask **"Put on by"**: the characters with a token in the scene, or Nobody (`status:add` takes `by`, a
+    character id or null). Nobody means no source, so none of this applies; the other statuses do not ask.
   - Still the GM's to judge: flanking (Deafened, Unheard), and the parts of statuses that are not about attacks.
 - **Not yet:** automatic Exposed from a natural 1 on other rolls, reactions, and stored attacks and abilities.
 

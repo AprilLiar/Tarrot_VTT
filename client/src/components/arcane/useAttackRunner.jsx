@@ -3,6 +3,7 @@ import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnPrimary } from '../Dialog.jsx';
 import { useHelpPrompt } from '../HelpDice.jsx';
 import { useCalledShot } from '../body/CalledShotDialog.jsx';
+import { useMeleePrompt } from './MeleePrompt.jsx';
 import { useT } from '../../i18n.jsx';
 
 // Makes an attack for a character: the Help Dice question, the called-shot popup (one target with a body), `attack:roll`, and the warning when a target is out of range.
@@ -13,6 +14,7 @@ export function useAttackRunner(s) {
   const { toast } = useApp();
   const helpPrompt = useHelpPrompt(s.sheet.helpDice);
   const calledShot = useCalledShot();
+  const meleePrompt = useMeleePrompt();
   const [busy, setBusy] = useState(false);
   const [far, setFar] = useState(null); // { range, targets: [{ name, distance }] }
   const held = useRef(null); // { request, help, onSent }, kept while a range warning is answered
@@ -23,6 +25,13 @@ export function useAttackRunner(s) {
     const r = await call('attack:roll', { characterId: s.characterId, ...request, help, confirmRange });
     setBusy(false);
     if (!r.ok) return toast(r.error);
+    if (r.needsMelee) {
+      // No weapon Range and a Prone, Paralyzed or Unconscious target: melee or ranged?
+      const melee = await meleePrompt.ask();
+      if (melee === null) return (held.current = null);
+      held.current.request = { ...request, melee };
+      return send(confirmRange);
+    }
     if (r.needsConfirm) return setFar(r.needsConfirm);
     held.current = null;
     setFar(null);
@@ -47,6 +56,7 @@ export function useAttackRunner(s) {
     <>
       {helpPrompt.dialog}
       {calledShot.dialog}
+      {meleePrompt.dialog}
       {far && (
         <Dialog title={t('Out of range')} onClose={() => setFar(null)}>
           <p className="mb-3 text-sm" data-testid="range-warning">

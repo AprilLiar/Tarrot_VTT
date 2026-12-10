@@ -20,6 +20,7 @@ import { DAMAGE_KINDS } from '../shared/damage.js';
 import { MAX_MANUAL_LEVELS } from '../shared/roll-plan.js';
 import { resolveBand, BANDS, blankEffect } from '../shared/stances.js';
 import { sharedAgainst, combatMods } from '../shared/effects.js';
+import { meleeMatters } from '../shared/status-effects.js';
 import * as effectRuntime from './effectRuntime.js';
 import * as rewind from './rewind.js';
 import { AppError } from './errors.js';
@@ -132,6 +133,22 @@ export function registerAttackHandlers(ctx) {
     }
     return { infos, hits, generic: !hits.some((h) => h.called) };
   }
+  // Statuses that count against the one who put them on (shared/statuses.js `by`): Charmed refuses an attack on the charmer;
+  // Taunted gives Disadvantage on attacks against anyone else; Frightened and Intimidated on attacks against their source.
+  // -> the Disadvantage levels for buildRoll.
+  function sourcedLevels(c, sheet, infos) {
+    const levels = [];
+    const groupsOf = (key) => (sheet.statusGroups ?? []).filter((g) => g.key === key && Number.isInteger(g.by));
+    const targetIds = infos.map((t) => (t.ownerKind === 'character' ? t.ownerId : null));
+    const charmer = groupsOf('charmed').find((g) => targetIds.includes(g.by));
+    if (charmer) throw new AppError('charmed', '{name} is Charmed and cannot attack the one who charmed them.', { name: c.name });
+    const taunts = groupsOf('taunted').map((g) => g.by);
+    if (taunts.length && targetIds.some((id) => !taunts.includes(id))) levels.push({ label: T('Taunted'), levels: -1 });
+    for (const key of ['frightened', 'intimidated']) {
+      if (groupsOf(key).some((g) => targetIds.includes(g.by))) levels.push({ label: key === 'frightened' ? T('Frightened') : T('Intimidated'), levels: -1 });
+    }
+    return levels;
+  }
   // A called shot (a part picked in the popup) has -2 to hit; a generic attack (a random part) has nothing (0.2.31, decided).
   const CALLED = { label: T('Called shot'), value: -2 };
 
@@ -177,22 +194,14 @@ export function registerAttackHandlers(ctx) {
     const picked = await battle.effectiveTargets(db, shared, c.id);
     if (!picked.length) throw new AppError('no_target', 'Select at least one target first.');
     // Where it lands: `p.calledShot` ({ part }) is the part picked in the popup (one target only); anything else is a generic attack.
-    // A weapon with no Range, or a Range of 1, is melee (decided: the weapon's Range tells, not where the tokens stand).
-    const melee = plan.range == null || plan.range <= 1;
+    // Melee or ranged, for a target's Prone and the melee Critical Hit on the helpless (decided): a Range of 1 is melee, a longer one
+    // ranged; an Unarmed Attack with no Range is melee; any other weapon with no Range asks the attacker (`p.melee`) when a target is
+    // Prone, Paralyzed or Unconscious.
+    const melee = plan.range != null ? plan.range <= 1 : plan.weapon.unarmed ? true : typeof p.melee === 'boolean' ? p.melee : null;
     const { infos, hits, generic } = await aimAt(picked, p.calledShot, melee);
     if (!infos.length) throw new AppError('no_target', 'Select at least one target first.');
-    // Statuses that count against the one who put them on (shared/statuses.js `by`): Charmed refuses an attack on the charmer;
-    // Taunted gives Disadvantage on attacks against anyone else; Frightened and Intimidated on attacks against their source.
-    const sourceLevels = [];
-    const groupsOf = (key) => (sheet.statusGroups ?? []).filter((g) => g.key === key && Number.isInteger(g.by));
-    const targetIds = infos.map((t) => (t.ownerKind === 'character' ? t.ownerId : null));
-    const charmer = groupsOf('charmed').find((g) => targetIds.includes(g.by));
-    if (charmer) throw new AppError('charmed', '{name} is Charmed and cannot attack the one who charmed them.', { name: c.name });
-    const taunts = groupsOf('taunted').map((g) => g.by);
-    if (taunts.length && targetIds.some((id) => !taunts.includes(id))) sourceLevels.push({ label: T('Taunted'), levels: -1 });
-    for (const key of ['frightened', 'intimidated']) {
-      if (groupsOf(key).some((g) => targetIds.includes(g.by))) sourceLevels.push({ label: key === 'frightened' ? T('Frightened') : T('Intimidated'), levels: -1 });
-    }
+    if (melee == null && infos.some((t) => meleeMatters(t.statuses))) return { needsMelee: true };
+    const sourceLevels = sourcedLevels(c, sheet, infos);
 
     if (stance && stancesLocked(locks, stance.sign)) throw lockedError();
     if (stance && !stance.learned.includes(c.id)) throw new AppError('forbidden', 'That Stance is not learned by this character.');
@@ -390,9 +399,12 @@ export function registerAttackHandlers(ctx) {
     const sceneId = await scenes.getActiveSceneId(db);
     const ownToken = sceneId == null ? null : await battle.tokenForCharacter(db, sceneId, c.id);
     // An Improvised Action is always a generic attack (no popup): each target is hit on a weighted random part.
-    const aimed = await aimAt(picked.length ? picked : ownToken ? [ownToken.id] : [], null);
+    // Melee or ranged (an Improvised Action has no weapon): asked of the attacker when a target is Prone, Paralyzed or Unconscious.
+    const melee = needsRoll && typeof p.melee === 'boolean' ? p.melee : null;
+    const aimed = await aimAt(picked.length ? picked : ownToken ? [ownToken.id] : [], null, melee);
     const infos = aimed.infos;
     if (picked.length && !infos.length) throw new AppError('no_target', 'Select at least one target first.');
+    if (needsRoll && melee == null && picked.length && infos.some((t) => meleeMatters(t.statuses))) return { needsMelee: true };
 
     const title = T('Improvised Action');
     if (!needsRoll) {
@@ -441,7 +453,8 @@ export function registerAttackHandlers(ctx) {
     const mastery = p.roll === 'weapon' ? null : p.roll;
     const dice = helpDiceFor(sheet, p.help);
     const against = againstOf(infos);
-    const roll = buildRoll(sheet, { kind: mastery ? 'mastery' : 'weapon', key: mastery ?? 'prime', attack: mastery === 'stances' ? undefined : (mastery ?? 'weapon'), against, dice });
+    const levels = sourcedLevels(c, sheet, infos);
+    const roll = buildRoll(sheet, { kind: mastery ? 'mastery' : 'weapon', key: mastery ?? 'prime', attack: mastery === 'stances' ? undefined : (mastery ?? 'weapon'), against, dice, levels });
     await spendHelp(db, c.id, p.help, emitSheet);
     await spendAfterRoll(c.id, roll, infos, against);
     const mine = combatMods(sheet);
@@ -476,6 +489,7 @@ export function registerAttackHandlers(ctx) {
       targets: infos.map((t) => t.tokenId),
       hits: aimed.hits,
       generic: true,
+      melee,
     };
     pending.set(attackId, entry);
     while (pending.size > attack.MAX_PENDING) pending.delete(pending.keys().next().value);
