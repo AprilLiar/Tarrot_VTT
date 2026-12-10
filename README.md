@@ -1382,8 +1382,22 @@ Decided:
   "Exposed X", from `againstMods` in `shared/effects.js`). The Exposed a natural 1 gives is a status group marked `once`: it ends after
   the first attack roll made against that character (with the Applies Once Effects, `endOnceEffects`); Exposed put on any other way
   lasts as its Duration says.
-- **Not yet:** automatic Exposed from a natural 1 on other rolls, other statuses that change attack rolls
-  (Blinded, Prone and so on), reactions, and stored attacks and abilities.
+- **Statuses on attacks (0.2.32, decided; `shared/status-effects.js`):** each status is one level of Advantage or Disadvantage (a
+  stackable one with its stacks), and levels from several statuses **add up**.
+  - **The attacker's own** (on its attack rolls, the Arcane footer shows them too): Blinded, Hindered X, Prone, Restrained:
+    Disadvantage; Hidden, Invisible, Unseen, Fully Concealed: Advantage.
+  - **The target's** (on attacks against it, shared like the targets' Effects when there are several): Exposed X, Blinded, Restrained,
+    Fully Stunned, Paralyzed, Unconscious and Stunned 4 or more: Advantage; Hidden, Invisible, Unseen, Fully Concealed: Disadvantage;
+    Half Cover -2 and 3/4 Cover -5 as roll terms. **Prone:** a melee attack has Advantage, a ranged one Disadvantage, told by **the
+    weapon's Range** (no Range or Range 1 is melee; decided). An Improvised Action has no weapon: Prone counts for neither.
+  - **Paralyzed or Unconscious:** a hit from a melee weapon with the attacker's token within 1 Space is a **Critical Hit** (the card
+    says so); a miss stays a miss.
+  - **Who put it on (decided):** a status put on by a character's attack, Stance or Basic Action remembers them (`by` on its status
+    group; stacks from different sources stay apart). **Taunted:** Disadvantage on attacks when any target is not the one who taunted;
+    **Frightened** and **Intimidated:** Disadvantage on attacks against their source; **Charmed:** an attack on the charmer is refused
+    (`charmed`). A status put on by hand has no source and does none of this.
+  - Still the GM's to judge: flanking (Deafened, Unheard), and the parts of statuses that are not about attacks.
+- **Not yet:** automatic Exposed from a natural 1 on other rolls, reactions, and stored attacks and abilities.
 
 ### Mobile remote (implemented in Phase 5a)
 Phones do not render the Scene. On the character sheet a **Battle remote** shows when the character

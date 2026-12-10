@@ -124,6 +124,7 @@ function normalizeGroups(raw) {
     if (PARTS.includes(g.part)) group.part = g.part;
     // `once`: the stacks end after the first attack roll made against the character (the Exposed a natural 1 gives).
     if (g.once === true) group.once = true;
+    if (Number.isInteger(g.by)) group.by = g.by; // who put it on (shared/statuses.js addToGroups)
     out.push(group);
   }
   return out;

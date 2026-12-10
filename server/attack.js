@@ -8,6 +8,8 @@ import { normalizeApply, autoDc } from '../shared/statuses.js';
 import { effectiveDefence, effectiveResistances, againstMods, combatMods, hpOf, onAttack, grantDuration } from '../shared/effects.js';
 import { HANDS, PARTS, PART_LABELS, bodyDice, partArmor, recordDamage } from '../shared/body.js';
 import { canWound } from './wounds.js';
+import { meleeCritsOn } from '../shared/status-effects.js';
+import { tokenDistance } from '../shared/arcane.js';
 import { castImbalance, backlashDamage, extraOxidization, spellBalance } from '../shared/fineTuning.js';
 import { putStatus, statusMsg } from './saves.js';
 import { randomUUID } from 'node:crypto';
@@ -35,7 +37,8 @@ const int = (v, min, max, what) => {
 
 // The numbers the card needs about a target token: its name, Defences, resistances and HP. `part` is the body part the attack lands on:
 // that part's armor joins the Defence of each kind, and the Effects of equipped items that count on attacks (to it) join the rest.
-export async function targetInfo(db, tokenId, part = null) {
+// `melee` (true, false or null): what the attack is, for the target's Prone (shared/status-effects.js).
+export async function targetInfo(db, tokenId, part = null, { melee = null } = {}) {
   const token = await battle.getToken(db, tokenId);
   const base = { tokenId: token.id, name: token.name, ownerKind: token.ownerKind, ownerId: token.ownerId, hidden: token.hidden };
   if (token.ownerKind !== 'character') return { ...base, sheet: false, part: null, armor: null, defence: { physical: TEMP_NPC_DEFENCE, mental: TEMP_NPC_DEFENCE } };
@@ -54,7 +57,8 @@ export async function targetInfo(db, tokenId, part = null) {
     defence: { physical: Math.max(0, own.physical + armor.physical), mental: Math.max(0, own.mental + armor.mental) },
     resistances: effectiveResistances(view),
     hp: sheet.hp,
-    against: againstMods(view),
+    against: againstMods(view, { melee }),
+    statuses: sheet.statuses,
   };
 }
 
@@ -142,6 +146,12 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
   const attackerName = pending.characterName;
   const attackerSheet = pending.characterId != null ? await sheets.getSheet(db, pending.characterId) : null;
   const sourceName = `${attackerName} (${pending.weaponName})`;
+  let attackerToken = null;
+  try {
+    attackerToken = pending.attackerTokenId != null ? await battle.getToken(db, pending.attackerTokenId) : null;
+  } catch {
+    // The attacker's token has left the map.
+  }
 
   for (const t of clean.targets) {
     const token = await battle.getToken(db, t.tokenId);
@@ -151,8 +161,14 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     const granted = [];
     const isChar = token.ownerKind === 'character';
     const total = clean.total + (t.shift ?? 0);
+    // A melee hit from within 1 Space on a Paralyzed or Unconscious character is a Critical Hit (shared/status-effects.js).
+    let autoCrit = false;
+    if (isChar && pending.melee && attackerToken) {
+      const targetSheet = await sheets.getSheet(db, token.ownerId);
+      autoCrit = meleeCritsOn(targetSheet.statuses) && tokenDistance(attackerToken, token) <= 1;
+    }
     const work = (resistance, taken = 0) =>
-      computeTarget({ total, natural: clean.natural, critThreshold: clean.critThreshold, defence: t.defence, base: clean.base, kind: clean.kind, resistance, taken, override: t.override });
+      computeTarget({ total, natural: clean.natural, critThreshold: clean.critThreshold, defence: t.defence, base: clean.base, kind: clean.kind, resistance, taken, override: t.override, autoCrit });
 
     if (isChar) {
       const sheet = await journal.update(db, token.ownerId, (s) => {
@@ -203,6 +219,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
         },
       },
     ];
+    if (autoCrit && result.hit) rows.push({ key: 'A melee hit on a helpless target: a Critical Hit.' });
     if (t.part) {
       rows.push({ key: t.called ? 'Called shot to the {part}.' : 'Generic attack: lands on the {part}.', params: { part: { t: PART_LABELS[t.part], c: 'num' } } });
       if (t.armor) rows.push({ key: 'Armor on the {part}: {n} (in the Defence).', params: { part: { t: PART_LABELS[t.part] }, n: num(t.armor > 0 ? `+${t.armor}` : t.armor, 'num') } });
@@ -232,7 +249,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       if (isChar) {
         for (const st of clean.statuses) {
           const dc = st.dc === 'auto' ? (attackerSheet ? autoDc(attackerSheet) : 10) : st.dc;
-          const out = await under(`hit:${t.tokenId}`, () => saves.begin(journal, { characterId: token.ownerId, name: token.name, hidden: token.hidden, apply: t.part ? { ...st, part: t.part } : st, dc, source: sourceName }));
+          const out = await under(`hit:${t.tokenId}`, () => saves.begin(journal, { characterId: token.ownerId, name: token.name, hidden: token.hidden, apply: { ...st, ...(t.part ? { part: t.part } : {}), by: pending.characterId ?? null }, dc, source: sourceName }));
           rows.push(...out.rows);
           for (const r of out.rolls) rolls.push({ ...r, characterId: token.ownerId });
         }

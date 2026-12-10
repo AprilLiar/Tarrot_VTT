@@ -159,7 +159,7 @@ export function registerStanceHandlers(ctx) {
       const rolls = [];
       const put = async (apply, who, block) => {
         const dc = apply.dc === 'auto' ? autoDc(sheet) : apply.dc;
-        const out = await saves.begin(journal, { characterId: who.id, name: who.name, hidden: who.hidden, apply, dc, source: stance.name });
+        const out = await saves.begin(journal, { characterId: who.id, name: who.name, hidden: who.hidden, apply: { ...apply, by: c.id }, dc, source: stance.name });
         block.rows.push(...out.rows);
         for (const r of out.rolls) rolls.push({ ...r, characterId: who.id });
       };

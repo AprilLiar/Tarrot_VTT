@@ -5,7 +5,7 @@ import { createServer } from '../app.js';
 import { hitResult, computeTarget } from '../../shared/damage.js';
 import { tokenInTemplate, tokensInTemplate } from '../../shared/templates.js';
 import { planAttack, enhancementCatalog, tokenDistance, normalizeEnhancement } from '../../shared/arcane.js';
-import { normalizeSheet } from '../sheet.js';
+import { normalizeSheet, updateSheet } from '../sheet.js';
 
 describe('hit severity', () => {
   const at = (total, defence, natural = 10, critThreshold) => hitResult({ total, defence, natural, critThreshold });
@@ -558,5 +558,36 @@ describe('Exposed on the target', () => {
     expect((await next).roll.advantage.net).toBe(1);
     aria = (await ctx.g.call('sheet:get', { characterId: ctx.a.id })).sheet;
     expect(aria.statuses.exposed ?? 0).toBe(0);
+  });
+});
+
+describe('statuses on attacks', () => {
+  const rollOnce = async (ctx, as = ctx.p, characterId = ctx.a.id) => {
+    const seen = nextPending(ctx.g);
+    const r = await as.call('attack:roll', { characterId, weapon: { kind: 'unarmed' }, enhancements: [] });
+    return r.ok ? { r, pending: await seen } : { r };
+  };
+  // A status put on by `by` (as an attack or a Stance of theirs would), written straight to the sheet.
+  const putOn = (ctx, id, key, by) => updateSheet(db, id, (s) => normalizeSheet({ ...s, statuses: { [key]: 1 }, statusGroups: [{ id: `g-${key}`, key, stacks: 1, duration: 'long', by }] }));
+
+  it('a Prone target gives a melee attack (Unarmed) Advantage; a Blinded attacker has Disadvantage', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.prone', value: 1 });
+    expect((await rollOnce(ctx)).pending.roll.advantage.net).toBe(1);
+    await ctx.g.call('sheet:set', { characterId: ctx.a.id, path: 'statuses.blinded', value: 1 });
+    expect((await rollOnce(ctx)).pending.roll.advantage.net).toBe(0);
+  });
+
+  it('Taunted by someone else gives Disadvantage; Charmed by the target refuses the attack', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    const other = await fighter(ctx.g, 'Bandit', 'npc');
+    await putOn(ctx, ctx.a.id, 'taunted', other.id);
+    expect((await rollOnce(ctx)).pending.roll.advantage.net).toBe(-1);
+    await putOn(ctx, ctx.a.id, 'taunted', ctx.o.id); // taunted by the target itself: no penalty
+    expect((await rollOnce(ctx)).pending.roll.advantage.net).toBe(0);
+    await putOn(ctx, ctx.a.id, 'charmed', ctx.o.id);
+    expect((await rollOnce(ctx)).r).toMatchObject({ ok: false, code: 'charmed' });
   });
 });

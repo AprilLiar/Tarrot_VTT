@@ -71,3 +71,58 @@ export function statusEffects(statuses, kind, stat, key) {
   }
   return out;
 }
+
+// ---- Statuses and attacks (0.2.32, see the README, "Statuses on attacks") ------------------------------------------------------
+// The attacker's own statuses on its attack rolls, and the target's on the attacks against it. Each status is a level of Advantage
+// (+) or Disadvantage (-); a stackable one with `scales` counts its stacks. Levels from several statuses add up (decided).
+const ATTACKER = [
+  { status: 'blinded', levels: -1 },
+  { status: 'hindered', levels: -1, scales: true },
+  { status: 'prone', levels: -1 },
+  { status: 'restrained', levels: -1 },
+  { status: 'hidden', levels: 1 },
+  { status: 'invisible', levels: 1 },
+  { status: 'unseen', levels: 1 },
+  { status: 'fully_concealed', levels: 1 },
+];
+const TARGET = [
+  { status: 'exposed', levels: 1, scales: true },
+  { status: 'blinded', levels: 1 },
+  { status: 'restrained', levels: 1 },
+  { status: 'fully_stunned', levels: 1 },
+  { status: 'paralyzed', levels: 1 },
+  { status: 'unconscious', levels: 1 },
+  { status: 'stunned', levels: 1, from: 4 }, // Stunned 4 or more is Incapacitated
+  { status: 'hidden', levels: -1 },
+  { status: 'invisible', levels: -1 },
+  { status: 'unseen', levels: -1 },
+  { status: 'fully_concealed', levels: -1 },
+];
+// Cover is a flat penalty to attacks against the character.
+const COVER = { half_cover: -2, '3_4_cover': -5 };
+
+const labelOf = (key, stacks) => {
+  const info = D.STATUSES.find((s) => s.key === key);
+  return info?.stackable ? `${info.name} ${stacks}` : info?.name ?? key;
+};
+const levelsFrom = (list, statuses) =>
+  list
+    .filter((e) => (statuses?.[e.status] ?? 0) >= (e.from ?? 1))
+    .map((e) => ({ label: labelOf(e.status, statuses[e.status]), levels: e.levels * (e.scales ? statuses[e.status] : 1) }));
+
+// The attacker's statuses on its attack roll: [{ label, levels }].
+export const attackerStatusLevels = (statuses) => levelsFrom(ATTACKER, statuses);
+
+// The target's statuses on an attack against it. `melee`: true for a melee weapon (no Range, or Range 1), false for a ranged one, null
+// when unknown (Prone then counts for neither). -> { levels: [{ label, levels }], terms: [{ label, value }] }
+export function targetStatusMods(statuses, { melee = null } = {}) {
+  const levels = levelsFrom(TARGET, statuses);
+  if (statuses?.prone && melee != null) levels.push({ label: labelOf('prone', 1), levels: melee ? 1 : -1 });
+  const terms = Object.entries(COVER)
+    .filter(([key]) => statuses?.[key])
+    .map(([key, value]) => ({ label: labelOf(key, 1), value }));
+  return { levels, terms };
+}
+
+// A melee hit from within 1 Space on a Paralyzed or Unconscious character is a Critical Hit.
+export const meleeCritsOn = (statuses) => !!(statuses?.paralyzed || statuses?.unconscious);

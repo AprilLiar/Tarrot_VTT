@@ -101,7 +101,7 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
         }
         for (const w of who) {
           const dc = apply.dc === 'auto' ? autoDc(sheet) : apply.dc;
-          const out = await saves.begin(journal, { characterId: w.id, name: w.name, hidden: w.hidden, apply, dc, source: action.name });
+          const out = await saves.begin(journal, { characterId: w.id, name: w.name, hidden: w.hidden, apply: { ...apply, by: c.id }, dc, source: action.name });
           let block = w.tokenId == null ? own : blocks.find((b) => b.tokenId === w.tokenId);
           if (!block) blocks.push((block = { name: w.name, hidden: w.hidden, rows: [], tokenId: w.tokenId }));
           block.rows.push(...out.rows);

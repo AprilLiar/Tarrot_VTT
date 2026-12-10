@@ -90,7 +90,10 @@ export function reconcileGroups(statuses, groups, newId) {
 export function addToGroups(groups, apply, dc, newId) {
   const info = statusInfo(apply.key);
   const next = groups.map((g) => ({ ...g }));
-  const same = apply.duration === 'minute' ? null : next.find((g) => g.key === apply.key && g.duration === apply.duration);
+  // `apply.by`: the character who put it on (Taunted, Frightened, Intimidated and Charmed count against them); stacks from another source
+  // stay a group of their own.
+  const by = Number.isInteger(apply.by) ? apply.by : null;
+  const same = apply.duration === 'minute' ? null : next.find((g) => g.key === apply.key && g.duration === apply.duration && (g.by ?? null) === by);
   if (same) {
     same.stacks = info.stackable ? Math.min(99, same.stacks + apply.stacks) : 1;
     if (apply.duration === 'repeated') same.dc = Math.max(same.dc ?? 0, dc);
@@ -99,6 +102,7 @@ export function addToGroups(groups, apply, dc, newId) {
   }
   const g = { id: newId(), key: apply.key, stacks: apply.stacks, duration: apply.duration };
   if (apply.part) g.part = apply.part;
+  if (by != null) g.by = by;
   if (apply.duration === 'minute') g.rounds = MINUTE_ROUNDS;
   if (apply.duration === 'repeated') g.dc = dc;
   next.push(g);

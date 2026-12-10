@@ -1,4 +1,5 @@
 import * as D from './rules-data.js';
+import { targetStatusMods } from './status-effects.js';
 import { T } from './localization.js';
 
 // Effects: named bundles of modifiers a character can have for a while (a Dodge, a blessing, a curse). They are like
@@ -320,11 +321,13 @@ export function rollMods(sheet, req) {
 
 // Attacks made against the bearer: what its Effects add to the ATTACKER's roll.
 // -> { levels: [{ label, levels, id }], terms: [{ label, value }], used: [id] }
-export function againstMods(sheet) {
+// `melee` (true, false or null): what the attack is, for Prone (shared/status-effects.js).
+export function againstMods(sheet, { melee = null } = {}) {
   const out = { levels: [], terms: [], used: [] };
-  // Exposed X: attacks against the character have Advantage X (rules-data.js).
-  const exposed = sheet?.statuses?.exposed ?? 0;
-  if (exposed > 0) out.levels.push({ label: `Exposed ${exposed}`, levels: exposed });
+  // The character's statuses: Exposed X, Blinded, Hidden, cover... (shared/status-effects.js).
+  const st = targetStatusMods(sheet?.statuses, { melee });
+  out.levels.push(...st.levels);
+  out.terms.push(...st.terms);
   for (const e of list(sheet)) {
     let touched = false;
     for (const p of e.parts) {

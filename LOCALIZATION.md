@@ -616,7 +616,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A called shot is now -2 and a generic attack has no bonus; Exposed gives attackers Advantage; hands show what they hold; the healing bar fills as points are placed. | Прицельный удар теперь -2, а обычная атака без бонуса; статус «Раскрыт» даёт атакующим Преимущество; на руках видно, что в них; полоса лечения заполняется по мере распределения. |
+| Statuses now change attacks by themselves: Blinded, Prone, Hidden, Invisible, cover, the helpless and more, and Taunted, Frightened, Intimidated and Charmed against whoever put them on. | Статусы теперь сами меняют атаки: Ослеплён, Лежит, Скрыт, Невидим, укрытие, беспомощные цели и другое, а Спровоцирован, Испуган, Запуган и Очарован работают против того, кто их наложил. |
 
 ## Characters and roster (GM)
 
@@ -1146,6 +1146,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Taunted | Спровоцирован |
+| Frightened | Испуган |
+| Intimidated | Запуган |
 | Weapon Attack Roll | Бросок атаки оружием |
 | Fire | Огонь |
 | Strength | Сила |
@@ -1252,7 +1255,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Penalty X on all checks and saves. Speed and Save DC reduced by X. Death at 6 stacks. | Штраф X ко всем проверкам и спасброскам. Скорость и СЛ спасбросков уменьшены на X. Смерть при 6 накоплениях. |
 | Exposed | Раскрыт |
 | Attacks against you have Advantage X. (Natural 1 gives one stack that ends after the first Attack roll against you.) | Атаки против вас имеют преимущество X. (Натуральная 1 даёт одно накопление, которое исчезает после первого броска атаки против вас.) |
-| Frightened | Испуган |
 | Cannot willingly move closer to the source. Disadvantage on all checks against the source. | Не может добровольно приближаться к источнику. Помеха на все проверки против источника. |
 | Fully Concealed | Полностью скрыт |
 | Creatures treat you as Blinded to see you. Attackers have Disadvantage; you have Advantage. Auto-fail Awareness to see you. | Существа видят вас так, будто ослеплены. Атакующие с помехой; вы с преимуществом. Проверки внимательности, чтобы увидеть вас, автоматически проваливаются. |
@@ -1271,7 +1273,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Disadvantage X on physical checks (Strength, Dexterity). | Помеха X на физические проверки (Сила, Ловкость). |
 | Incapacitated | Недееспособен |
 | Cannot move or speak. Cannot spend AP or use Minor Actions. Movement 0. | Не может двигаться и говорить. Не может тратить ОД и использовать малые действия. Движение 0. |
-| Intimidated | Запуган |
 | Disadvantage on all checks against the source. | Помеха на все проверки против источника. |
 | Invisible | Невидим |
 | Creatures cannot see you unless they perceive invisibility. You have Advantage on attacks; attackers have Disadvantage. | Существа не видят вас, если не воспринимают невидимость. Ваши атаки с преимуществом; атакующие с помехой. |
@@ -1291,7 +1292,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Current and max AP reduced by X. At 4 or more: Incapacitated, attacks against you have Advantage, auto-fail Physical Saves. | Текущие и максимальные ОД уменьшены на X. При 4 и более: недееспособен, атаки против вас с преимуществом, физические спасброски автоматически проваливаются. |
 | Surprised | Застигнут врасплох |
 | Current and max AP reduced by 2. | Текущие и максимальные ОД уменьшены на 2. |
-| Taunted | Спровоцирован |
 | Disadvantage on attacks against targets other than the source. | Помеха на атаки по целям, кроме источника. |
 | Terrified | Охвачен ужасом |
 | Must spend turns moving away from the source. Only actions: Move to flee, or Dodge if cornered. | Обязан тратить ходы на бегство от источника. Только действия: бежать или уклоняться, если загнан в угол. |
@@ -1441,6 +1441,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {label}: {n}. | {label}: {n}. |
 | {label}: already {have}, the new {n} does not stack. | {label}: уже {have}, новые {n} не суммируются. |
 | {total} vs {defence} {value}: {result}. | {total} против {defence} {value}: {result}. |
+| A melee hit on a helpless target: a Critical Hit. | Удар вблизи по беспомощной цели: критическое попадание. |
 | Armor on the {part}: {n} (in the Defence). | Броня ({part}): {n} (входит в защиту). |
 | {label}: {formula} {kind}. | {label}: {formula} {kind}. |
 | After resistances: {steps}. | С учётом сопротивлений: {steps}. |
@@ -1468,6 +1469,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Attack roll (set by the GM) | Бросок атаки (задан ГМ) |
 | That attack is no longer waiting. | Эта атака больше не ожидает. |
 | Select at least one target first. | Сначала выберите хотя бы одну цель. |
+| {name} is Charmed and cannot attack the one who charmed them. | {name} очарован и не может атаковать того, кто его очаровал. |
 | That Stance is not learned by this character. | Эта Стойка не изучена этим персонажем. |
 | That Stance is an action on its own, not part of an attack. | Эта Стойка — самостоятельное действие, а не часть атаки. |
 | An Improvised Action costs 1 or 2 AP. | Импровизированное действие стоит 1 или 2 ОД. |
@@ -2083,6 +2085,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| A called shot is now -2 and a generic attack has no bonus; Exposed gives attackers Advantage; hands show what they hold; the healing bar fills as points are placed. | Прицельный удар теперь -2, а обычная атака без бонуса; статус «Раскрыт» даёт атакующим Преимущество; на руках видно, что в них; полоса лечения заполняется по мере распределения. |
 | The healing popup shows HP and what it will reach, every wound beside the figure with a line to its part, damage on each part, Place all and Undo last point. | Окно лечения показывает ОЗ и до скольки они дойдут, все раны рядом с фигурой с линией к их части тела, урон на каждой части, «Распределить всё» и «Отменить последний пункт». |
 | Pick a part for a called shot, or make a generic attack: +2 to hit, it lands on a random part. Armor on a part makes it harder to hit. | Выберите часть тела для прицельного удара или проведите обычную атаку: +2 к попаданию, она приходится в случайную часть тела. Броня на части тела затрудняет попадание. |
 | Generic attack (+2) | Обычная атака (+2) |

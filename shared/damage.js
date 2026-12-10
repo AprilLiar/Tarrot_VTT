@@ -28,9 +28,10 @@ export function hitLabel(result, t) {
 }
 
 // -> { difference, severity, critical, hit, bonus, label }
-export function hitResult({ total, natural, defence, critThreshold = DEFAULT_CRIT }) {
+// `autoCrit`: a hit counts as a Critical Hit whatever the die (a melee hit on a Paralyzed or Unconscious target).
+export function hitResult({ total, natural, defence, critThreshold = DEFAULT_CRIT, autoCrit = false }) {
   const difference = total - defence;
-  const critical = natural >= critThreshold;
+  const critical = natural >= critThreshold || (autoCrit && difference >= 0);
   let severity = difference >= 10 ? 'brutal' : difference >= 5 ? 'heavy' : difference >= 0 ? 'hit' : 'miss';
   let severityBonus = severity === 'brutal' ? 2 : severity === 'heavy' ? 1 : 0;
   // A critical always hits, even below the Defence.

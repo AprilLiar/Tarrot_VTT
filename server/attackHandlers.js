@@ -113,7 +113,8 @@ export function registerAttackHandlers(ctx) {
   }
   // The targets with the part each attack lands on: a called shot (only with one target that has a body) on the part picked, every other
   // target on a weighted random part. -> { infos, hits, generic }
-  async function aimAt(ids, called) {
+  // `melee` (true, false or null): what the attack is, for a target's Prone.
+  async function aimAt(ids, called, melee = null) {
     const infos = [];
     const hits = [];
     const oneBody = ids.length === 1;
@@ -123,7 +124,7 @@ export function registerAttackHandlers(ctx) {
         const body = token.ownerKind === 'character';
         const isCalled = body && oneBody && PARTS.includes(called?.part);
         const part = body ? (isCalled ? called.part : randomPart()) : null;
-        infos.push(await attack.targetInfo(db, id, part));
+        infos.push(await attack.targetInfo(db, id, part, { melee }));
         hits.push({ tokenId: id, part, called: isCalled });
       } catch {
         // A token that has left the map is dropped.
@@ -176,8 +177,22 @@ export function registerAttackHandlers(ctx) {
     const picked = await battle.effectiveTargets(db, shared, c.id);
     if (!picked.length) throw new AppError('no_target', 'Select at least one target first.');
     // Where it lands: `p.calledShot` ({ part }) is the part picked in the popup (one target only); anything else is a generic attack.
-    const { infos, hits, generic } = await aimAt(picked, p.calledShot);
+    // A weapon with no Range, or a Range of 1, is melee (decided: the weapon's Range tells, not where the tokens stand).
+    const melee = plan.range == null || plan.range <= 1;
+    const { infos, hits, generic } = await aimAt(picked, p.calledShot, melee);
     if (!infos.length) throw new AppError('no_target', 'Select at least one target first.');
+    // Statuses that count against the one who put them on (shared/statuses.js `by`): Charmed refuses an attack on the charmer;
+    // Taunted gives Disadvantage on attacks against anyone else; Frightened and Intimidated on attacks against their source.
+    const sourceLevels = [];
+    const groupsOf = (key) => (sheet.statusGroups ?? []).filter((g) => g.key === key && Number.isInteger(g.by));
+    const targetIds = infos.map((t) => (t.ownerKind === 'character' ? t.ownerId : null));
+    const charmer = groupsOf('charmed').find((g) => targetIds.includes(g.by));
+    if (charmer) throw new AppError('charmed', '{name} is Charmed and cannot attack the one who charmed them.', { name: c.name });
+    const taunts = groupsOf('taunted').map((g) => g.by);
+    if (taunts.length && targetIds.some((id) => !taunts.includes(id))) sourceLevels.push({ label: T('Taunted'), levels: -1 });
+    for (const key of ['frightened', 'intimidated']) {
+      if (groupsOf(key).some((g) => targetIds.includes(g.by))) sourceLevels.push({ label: key === 'frightened' ? T('Frightened') : T('Intimidated'), levels: -1 });
+    }
 
     if (stance && stancesLocked(locks, stance.sign)) throw lockedError();
     if (stance && !stance.learned.includes(c.id)) throw new AppError('forbidden', 'That Stance is not learned by this character.');
@@ -225,7 +240,7 @@ export function registerAttackHandlers(ctx) {
           advantage: Math.max(-MAX_MANUAL_LEVELS, Math.min(MAX_MANUAL_LEVELS, (p.advantage ?? 0) + made.advantage)),
           modifier: p.modifier ?? 0,
           bonuses: [...made.bonuses, ...h.terms, ...(generic ? [] : [CALLED])],
-          levels: h.levels,
+          levels: [...h.levels, ...sourceLevels],
           dice: [...made.dice, ...helpDiceFor(sheet, p.help)],
         }),
       );
@@ -277,6 +292,7 @@ export function registerAttackHandlers(ctx) {
       characterName: c.name,
       attackerTokenId: token?.id ?? null,
       critThreshold: Math.max(2, 20 + mine.crit),
+      melee,
       ...(await fromPlan(plan, stanceEntry, roll)),
       targets: infos.map((t) => t.tokenId),
       hits,

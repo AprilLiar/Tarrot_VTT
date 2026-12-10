@@ -1,5 +1,5 @@
 import * as D from './rules-data.js';
-import { resolveStat, statusEffects } from './status-effects.js';
+import { attackerStatusLevels, resolveStat, statusEffects } from './status-effects.js';
 import { rollMods } from './effects.js';
 import { T } from './localization.js';
 import { oxLevels } from './oxidization.js';
@@ -103,6 +103,8 @@ export function planRoll(sheet, request) {
   // Blood Oxidization weighs on Checks and Attacks (shared/oxidization.js), Magic rolls included.
   const ox = oxLevels(sheet, request);
   if (ox) sources.push({ label: `Blood Oxidization ${sheet.statuses.blood_oxidization}`, levels: ox });
+  // The attacker's own statuses on an attack roll (Blinded, Prone, Hidden...; shared/status-effects.js).
+  if (request.attack) sources.push(...attackerStatusLevels(sheet.statuses));
   if (manual !== 0) sources.push({ label: T('Manual'), levels: manual });
   const net = Math.max(-MAX_NET_LEVELS, Math.min(MAX_NET_LEVELS, sources.reduce((sum, s) => sum + s.levels, 0)));
   const mode = net > 0 ? 'advantage' : net < 0 ? 'disadvantage' : 'normal';
