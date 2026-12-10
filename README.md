@@ -843,7 +843,10 @@ Terms:
 - **Held HP (H):** one number on the body, never more than R.
 
 The rules:
-1. **A wound opens:** E drops by r. If HP is now above E, the excess moves into **H**, so HP = E and nothing is lost.
+1. **A wound opens (changed in 0.2.28, decided):** the maximum falls first and takes the same HP with it, then the hit's damage counts:
+   HP drops by r as E drops by r. Example: 10/10, a hit for 3 opens "max HP -2": 5/8. Healing those 3 closes the wound: 8/10. The r is
+   not damage on a part (it is not healed back). (Before 0.2.28 only HP above the new maximum moved into the held HP, so the
+   wound's damage could look healed while HP was already full.)
 2. **Healing:** HP rises, but never past E. Healing that would go past E moves into **H** (up to R). Only what exceeds even that is
    discarded, exactly as healing past a normal maximum is. The healing popup counts the **whole** healing, so all points can still be
    placed on parts and wounds.
@@ -855,9 +858,8 @@ The rules:
    (Consumption, Burning on a Fire-consuming character) is not carried into the held HP (implemented: 0.2.7).
 
 Two worked examples:
-- **Held HP from a wound:** HP 20/20. A hit for 1 opens "max HP -5": HP 19 drops to the new max 15, and 4 is held. The character is
-  healed for 1: HP stays 15 and the held HP becomes 5. That 1 point is placed on the wound, which closes: max is back to 20 and HP
-  15 + 5 = 20.
+- **A wound that lowers the maximum:** HP 20/20. A hit for 1 opens "max HP -5": 14/15. Healed for 3: HP 15 (the cap) and 2 held. The
+  point placed on the wound closes it: max 20, and the 2 held flow back: 17/20.
 - **Held HP from healing:** HP 12 / 18 (base 20, Charred Flesh -2, wound damage 6). Healed for 8: HP rises to 18 (the cap) and 2 is
   held. All 8 points are placed. Once the wound's 6 are placed it closes: max 20, and the 2 held flow back, so HP is 20.
 
@@ -2226,9 +2228,12 @@ players alike.
 - **Cards** are tinted by group in the Arcane tab colours: Weapons grey, Spells blue, Stances red, Manifestations yellow, plain
   Enhancements violet. The name is on the left; the **cost** on the right as **icons with numbers**: AP (a cube), HP taken (a heart,
   with the damage type's icon), each status by its own icon with its stacks, item uses (a bag) and Blood Oxidization of a learned spell
-  (a drop: its Circles plus the Imbalance's extra). Hovering shows the words.
-- **The bar at the bottom:** the targets (a fold-out picker, as in the Arcane footer), the **total cost** as icons, the roll ("d20 +5,
-  3 AP"), **Advantage** - / + and a **modifier**, a **star** that saves it as an **Attack Preset** (filled once saved) and **Attack**
+  (a drop: its Circles plus the Imbalance's extra). Hovering shows the words. Under the name, **what it does** (0.2.28): a weapon's
+  damage, type, Defence, AP, range and extras; an Enhancement's effect ("Damage +1"); a Stance's description. A small chevron folds out
+  the **full text** (a description, or a Stance's bands one per line).
+- **The bar at the bottom:** the targets (a fold-out picker, as in the Arcane footer), the **total cost** as icons, then two labelled
+  numbers a little larger (0.2.28): **Attack** (the roll, "d20 +5, 3 AP") and **Damage** (of a regular hit, with the attacker's flat
+  damage Effects; in the colour of its damage type and with its icon), **Advantage** - / + and a **modifier**, a **star** that saves it as an **Attack Preset** (filled once saved) and **Attack**
   (or **Use** for an action Stance), which makes it at once with everything Done does (Help Dice, called shot, AP, targets and range
   checks, the GM's confirm card) and closes the builder. Why it cannot be made yet shows under the bar.
 - **Presets of an action Stance (decided):** a preset can also hold an action Stance (`weapon: { kind: 'stance', name }`, no

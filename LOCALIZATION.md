@@ -30,6 +30,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Add status... | Добавить состояние... |
 | {n} damage | урон {n} |
 | Later | Позже |
+| Less | Меньше |
 | More | Больше |
 | Clear | Очистить |
 | Roll | Бросок |
@@ -163,6 +164,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {n} {kind} damage to you | {n} урона ({kind}) вам |
 | {n} uses of {item} | {n} исп. предмета {item} |
 | {n} Blood Oxidization | {n} Окисления крови |
+| More about it | Подробнее |
 | Unarmed Attack | Атака без оружия |
 | Choose an Action. | Выберите Действие. |
 | Not enough AP: this costs {cost} and you have {have}. | Не хватает ОД: это стоит {cost}, а у вас {have}. |
@@ -173,12 +175,15 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Spells | Заклинания |
 | Stances | Стойки |
 | Used on its own | Используется отдельно |
+| The Stance roll picks a band. | Бросок Стойки выбирает диапазон. |
 | Manifestations | Проявления |
 | Enhancements | Усиления |
 | An action Stance is used on its own: it takes no Enhancements. | Стойка-действие используется отдельно: Усиления к ней не добавляются. |
 | Fewer | Меньше |
 | One Stance per attack | Одна Стойка на атаку |
 | Targets | Цели |
+| Damage | Урон |
+| True | Чистый |
 | Fewer levels | Меньше уровней |
 | More levels | Больше уровней |
 | Modifier | Модификатор |
@@ -369,7 +374,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Give | Передать |
 | Goes to the {n} selected targets. | Достаётся всем выбранным целям: {n}. |
 | Nobody is selected: it is for the acting character. | Никто не выбран: действие для самого персонажа. |
-| Damage | Урон |
 | Damage value | Значение урона |
 | Help Die | Кубик помощи |
 | Status | Статус |
@@ -602,7 +606,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Spontaneous Action is now Improvised Action; Heal and Temp HP (fixed or rolled against a DC) can be given by Improvised Actions, Stance bands, Enhancements and weapons. | Спонтанное действие теперь называется Импровизированным действием; лечение и врем. ОЗ (фиксированные или по броску против Сл) дают Импровизированные действия, полосы Стоек, Усиления и оружие. |
+| A wound that lowers max HP now takes that HP off with the maximum (10/10 hit for 3 with -2 max is 5/8; healing the 3 leaves 8/10); the Action Builder shows what each card does and the damage of a hit. | Рана, снижающая макс. ОЗ, теперь отнимает эти ОЗ вместе с максимумом (10/10, удар на 3 с -2 к максимуму даёт 5/8; лечение этих 3 оставляет 8/10); Конструктор действий показывает, что делает каждая карточка, и урон при попадании. |
 
 ## Characters and roster (GM)
 
@@ -644,7 +648,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
-| Less | Меньше |
 | Disadvantage | Помеха |
 | Send | Отправить |
 | Area | Область |
@@ -1413,7 +1416,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {what} must be a whole number from {min} to {max}. | Значение «{what}» должно быть целым числом от {min} до {max}. |
 | Choose a damage type. | Выберите тип урона. |
 | Unknown status. | Неизвестное состояние. |
-| True | Чистый |
 | Heals | Лечит |
 | HP | ОЗ |
 | Adds | Добавляет |
@@ -2069,6 +2071,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Spontaneous Action is now Improvised Action; Heal and Temp HP (fixed or rolled against a DC) can be given by Improvised Actions, Stance bands, Enhancements and weapons. | Спонтанное действие теперь называется Импровизированным действием; лечение и врем. ОЗ (фиксированные или по броску против Сл) дают Импровизированные действия, полосы Стоек, Усиления и оружие. |
 | A Help Die can be added afterwards to one of the last 5 rolls in the chat, and whatever that roll decided is redone as if it had been rolled that way. | Кубик помощи можно добавить задним числом к одному из последних 5 бросков в чате, и всё, что решал этот бросок, переигрывается, как будто он сразу так и выпал. |
 | Temp HP value | Значение врем. ОЗ |
 | New Action Builder (Arcane tab, sheet and combat card) with costs as icons and presets of action Stances; players can make Spontaneous Actions; smaller presets on the combat card; Combat Masteries and the Resistances, Statuses and Effects moved to the middle column on a computer. | Новый Конструктор действий (вкладка Аркана, лист и боевая карточка) с затратами в виде значков и заготовками Стоек-действий; игроки могут совершать Спонтанные действия; заготовки на боевой карточке стали меньше; Боевые мастерства, Сопротивления, Состояния и Эффекты на компьютере перенесены в средний столбец. |

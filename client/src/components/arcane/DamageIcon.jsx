@@ -16,6 +16,8 @@ const ICONS = {
 };
 
 export const ICON_KEYS = Object.keys(ICONS);
+// The colour of a damage type (True damage: white).
+export const damageColor = (kind) => ICONS[kind]?.color ?? '#f8fafc';
 
 export function DamageIcon({ kind, size = 24, title }) {
   const icon = ICONS[kind] ?? ICONS.fire;

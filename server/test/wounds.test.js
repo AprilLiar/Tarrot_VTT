@@ -38,14 +38,14 @@ describe('wound rolls and slots', () => {
 describe('damage on the body', () => {
   const fresh = (hp = 20) => normalizeSheet({ hp: { current: hp, max: hp } });
 
-  it('a wound holds its damage, runs its penalties, and a max-HP wound moves HP into held HP (none is lost)', () => {
+  it('a wound holds its damage, runs its penalties, and a max-HP wound takes its HP off with the maximum', () => {
     const s = fresh();
     s.hp.current = 19; // a hit for 1
     openWound(s, WOUND_DEFAULTS['fire:10'], { id: 'w1', part: 'chest', kind: 'fire', index: 10, damage: 1 });
     const n = normalizeSheet(s);
     expect(effectiveMaxHp(n)).toBe(15);
-    expect(n.hp.current).toBe(15);
-    expect(n.body.heldHp).toBe(4);
+    expect(n.hp.current).toBe(14);
+    expect(n.body.heldHp).toBe(0);
     expect(partDamage(n.body, 'chest').total).toBe(1);
     expect(n.effects.some((e) => e.wound?.id === 'w1')).toBe(true);
     // Nothing of that was a further loss to record.
@@ -101,17 +101,34 @@ describe('healing', () => {
   };
   const maxHpWound = (r) => ({ ...WOUND_DEFAULTS['fire:10'], parts: [{ type: 'stats', movement: 0, maxAp: 0, maxHp: -r }], starts: [] });
 
-  it('held HP from a wound: HP 20, a hit for 1 opens max HP -5; healing 1 is held, and placing it closes the wound: 20 again', () => {
+  it('a max-HP wound lowers the maximum first, then the hit: 10/10 hit for 3 with max HP -2 is 5/8; healing the 3 closes it at 8/10', () => {
+    let s = fresh(10);
+    s = change(s, (n) => {
+      n.hp.current = 7; // the hit for 3
+      n.body.damage = {};
+      openWound(n, maxHpWound(2), { id: 'w', part: 'chest', kind: 'fire', index: 10, damage: 3 });
+    });
+    expect([s.hp.current, effectiveMaxHp(s), s.body.heldHp, s.body.heal]).toEqual([5, 8, 0, 0]);
+    // Nothing more was recorded as damage: only the wound's 3 wait to be healed.
+    expect(totalOf(s)).toBe(3);
+    expect(s.body.damage).toEqual({});
+    s = change(s, (n) => (n.hp.current = 8)); // healed 3
+    expect([s.hp.current, s.body.heldHp, s.body.heal]).toEqual([8, 0, 3]);
+    for (let i = 0; i < 3; i++) s = change(s, (n) => placeHeal(n, 'chest'));
+    expect([s.hp.current, effectiveMaxHp(s), s.body.heldHp, s.body.heal, s.body.wounds.length]).toEqual([8, 10, 0, 0, 0]);
+  });
+
+  it('healing past the lowered maximum is held while the wound is open, and comes back when it closes (none is lost)', () => {
     let s = fresh();
     s = change(s, (n) => {
       n.hp.current = 19;
       openWound(n, maxHpWound(5), { id: 'w', part: 'chest', kind: 'fire', index: 10, damage: 1 });
     });
-    expect([s.hp.current, effectiveMaxHp(s), s.body.heldHp, s.body.heal]).toEqual([15, 15, 4, 0]);
-    s = change(s, (n) => (n.hp.current = 16)); // healed 1
-    expect([s.hp.current, s.body.heldHp, s.body.heal]).toEqual([15, 5, 1]);
+    expect([s.hp.current, effectiveMaxHp(s)]).toEqual([14, 15]);
+    s = change(s, (n) => (n.hp.current = 17)); // healed 3: 1 to the maximum, 2 held
+    expect([s.hp.current, s.body.heldHp, s.body.heal]).toEqual([15, 2, 1]);
     s = change(s, (n) => expect(placeHeal(n, 'chest').closed.id).toBe('w'));
-    expect([s.hp.current, effectiveMaxHp(s), s.body.heldHp, s.body.heal, s.body.wounds.length]).toEqual([20, 20, 0, 0, 0]);
+    expect([s.hp.current, effectiveMaxHp(s), s.body.heldHp]).toEqual([17, 20, 0]);
   });
 
   it('held HP from healing: HP 12 / 18 (Charred Flesh -2, wound damage 6), healed 8: 18 and 2 held; placing all 8 gives 20', () => {
@@ -159,7 +176,7 @@ describe('healing', () => {
     });
     expect(s.body.wounds[0].need).toBe(6);
     s = change(s, (n) => (n.hp.current += 10));
-    expect([s.hp.current, s.body.heldHp, s.body.heal]).toEqual([18, 2, 3]); // 1 HP up to the maximum, 2 held; past that it is lost
+    expect([s.hp.current, s.body.heldHp, s.body.heal]).toEqual([18, 2, 5]); // up to the maximum (15 -> 18), 2 held; past that it is lost
   });
 });
 

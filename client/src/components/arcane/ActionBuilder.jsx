@@ -10,6 +10,10 @@ import { DamageIcon } from './DamageIcon.jsx';
 import { autoName, usePresetContext } from './AttackPresets.jsx';
 import { useAttackRunner } from './useAttackRunner.jsx';
 import { draftPlan, rollLine } from './draftPlan.js';
+import { bandParts, enhancementEffect, weaponSummary } from './summaries.js';
+import { BANDS, groupTable } from '../../../../shared/stances.js';
+import { combatMods } from '../../../../shared/effects.js';
+import { damageColor } from './DamageIcon.jsx';
 import { spellUsable, MAX_COUNT } from '../../../../shared/arcane.js';
 import { isHeld } from '../../../../shared/body.js';
 import { castImbalance, extraOxidization } from '../../../../shared/fineTuning.js';
@@ -93,7 +97,10 @@ export function CostIcons({ cost, ox = 0, items = [], testId = 'cost-icons' }) {
 // A learned spell adds Blood Oxidization each cast: its Circles plus the Imbalance's extra.
 const spellOx = (sp) => (sp?.learned ? sp.circles + extraOxidization(castImbalance(sp.runes)) : 0);
 
-function Card({ group, name, sub, cost, ox, items, selected, disabled, onPick, testId, children }) {
+// A card: the name and what it does on the left, the cost on the right; `more` (the full text) folds out from the small chevron.
+function Card({ group, name, sub, detail, more, cost, ox, items, selected, disabled, onPick, testId, children }) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
   return (
     <div
       className={`rounded-xl border px-3 py-2 ${TINTS[group]} ${selected ? `ring-2 ${RINGS[group]}` : ''} ${disabled ? 'opacity-50' : ''}`}
@@ -106,12 +113,27 @@ function Card({ group, name, sub, cost, ox, items, selected, disabled, onPick, t
         <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-not-allowed" disabled={disabled} aria-pressed={selected} onClick={onPick}>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-sm font-medium">{name}</span>
-            {sub && <span className="block truncate text-[11px] opacity-60">{sub}</span>}
+            {detail && (
+              <span className="line-clamp-2 block text-[11px] leading-snug opacity-75" data-testid="builder-detail">
+                {detail}
+              </span>
+            )}
+            {sub && <span className="block truncate text-[11px] opacity-50">{sub}</span>}
           </span>
           <CostIcons cost={cost} ox={ox} items={items} />
         </button>
+        {more && (
+          <button type="button" className="flex h-8 w-7 shrink-0 items-center justify-center rounded-md opacity-70 active:bg-white/10" aria-expanded={open} aria-label={open ? t('Less') : t('More about it')} data-testid="builder-more" onClick={() => setOpen(!open)}>
+            <ChevronDown size={16} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+        )}
         {children}
       </div>
+      {open && more && (
+        <div className="mt-1 whitespace-pre-wrap border-t border-white/10 pt-1 text-xs leading-snug opacity-80" data-testid="builder-more-text">
+          {more}
+        </div>
+      )}
     </div>
   );
 }
@@ -156,6 +178,11 @@ export default function ActionBuilder({ s, onClose }) {
   const [busy, setBusy] = useState(false);
 
   const usable = (st) => ctx.canUse(st);
+  // A Stance's bands, one line each: "15-19: Roll +3; Bleeding 1".
+  const bandsText = (st, action) =>
+    groupTable(st.table)
+      .map((g) => `${g.span === 1 ? t(BANDS[g.from].label) : `${t(BANDS[g.from].label)} - ${t(BANDS[g.from + g.span - 1].label)}`}: ${bandParts(st.table[g.from].effect, t, () => '?', action).join('; ') || '-'}`)
+      .join('\n');
   const actionStance = action?.startsWith('stance:') ? ctx.stances.find((x) => x.id === action.slice('stance:'.length)) : null;
 
   // ---- What can be picked -----------------------------------------------------------------------
@@ -247,6 +274,8 @@ export default function ActionBuilder({ s, onClose }) {
                 testId="builder-action"
                 name={w.name}
                 sub={w.item && !isHeld(w.item) ? t('Not held') : null}
+                detail={weaponSummary(w.cfg, t)}
+                more={w.item?.description || null}
                 cost={{ ap: w.cfg.ap }}
                 selected={action === w.id}
                 disabled={!!w.item && !isHeld(w.item)}
@@ -256,17 +285,17 @@ export default function ActionBuilder({ s, onClose }) {
           </Group>
           <Group title={t('Spells')}>
             {weaponSpells.map((sp) => (
-              <Card key={sp.id} group="spell" testId="builder-action" name={sp.name} cost={{ ap: sp.effect.weapon.ap }} ox={spellOx(sp)} selected={action === `spell:${sp.id}`} onPick={() => pickAction(`spell:${sp.id}`)} />
+              <Card key={sp.id} group="spell" testId="builder-action" name={sp.name} detail={weaponSummary(sp.effect.weapon, t)} more={sp.description || null} cost={{ ap: sp.effect.weapon.ap }} ox={spellOx(sp)} selected={action === `spell:${sp.id}`} onPick={() => pickAction(`spell:${sp.id}`)} />
             ))}
           </Group>
           <Group title={t('Stances')}>
             {actionStances.map((st) => (
-              <Card key={st.id} group="stance" testId="builder-action" name={st.name} sub={t('Used on its own')} cost={st.cost} items={sheet.items} selected={action === `stance:${st.id}`} onPick={() => pickAction(`stance:${st.id}`)} />
+              <Card key={st.id} group="stance" testId="builder-action" name={st.name} sub={t('Used on its own')} detail={st.description || t('The Stance roll picks a band.')} more={bandsText(st, true)} cost={st.cost} items={sheet.items} selected={action === `stance:${st.id}`} onPick={() => pickAction(`stance:${st.id}`)} />
             ))}
           </Group>
           <Group title={t('Manifestations')}>
             {weaponManifests.map((m) => (
-              <Card key={m.id} group="manifestation" testId="builder-action" name={m.name} cost={{ ap: m.effect.weapon.ap }} selected={action === `manifest:${m.id}`} onPick={() => pickAction(`manifest:${m.id}`)} />
+              <Card key={m.id} group="manifestation" testId="builder-action" name={m.name} detail={weaponSummary(m.effect.weapon, t)} more={m.description || null} cost={{ ap: m.effect.weapon.ap }} selected={action === `manifest:${m.id}`} onPick={() => pickAction(`manifest:${m.id}`)} />
             ))}
           </Group>
         </Part>
@@ -287,7 +316,7 @@ export default function ActionBuilder({ s, onClose }) {
                 const name = e.origin === 'default' ? t(e.name) : e.name;
                 const sp = e.spellId ? sheet.spells.find((x) => x.id === e.spellId) : null;
                 return (
-                  <Card key={e.id} group={group} testId="builder-enhancement" name={name} cost={e.cost} ox={spellOx(sp)} items={sheet.items} selected={n > 0} disabled={noEnh} onPick={() => (n > 0 ? !e.repeatable && setCount(e.id, 0) : setCount(e.id, 1))}>
+                  <Card key={e.id} group={group} testId="builder-enhancement" name={name} detail={enhancementEffect(e, t)} more={(e.origin === 'default' ? t(e.description) : e.description) || null} cost={e.cost} ox={spellOx(sp)} items={sheet.items} selected={n > 0} disabled={noEnh} onPick={() => (n > 0 ? !e.repeatable && setCount(e.id, 0) : setCount(e.id, 1))}>
                     {e.repeatable && n > 0 && !noEnh && (
                       <span className="flex shrink-0 items-center gap-1">
                         <button type="button" className={`${btn} min-h-8 !px-2.5 py-0`} aria-label={t('Fewer')} data-testid="builder-minus" onClick={() => setCount(e.id, n - 1)}>
@@ -308,13 +337,13 @@ export default function ActionBuilder({ s, onClose }) {
           ))}
           <Group title={t('Stances')}>
             {attackStances.map((st) => (
-              <Card key={st.id} group="stance" testId="builder-enhancement" name={st.name} sub={t('One Stance per attack')} cost={st.cost} items={sheet.items} selected={stance === st.id} disabled={noEnh} onPick={() => setStance(stance === st.id ? null : st.id)} />
+              <Card key={st.id} group="stance" testId="builder-enhancement" name={st.name} sub={t('One Stance per attack')} detail={st.description || t('The Stance roll picks a band.')} more={bandsText(st, false)} cost={st.cost} items={sheet.items} selected={stance === st.id} disabled={noEnh} onPick={() => setStance(stance === st.id ? null : st.id)} />
             ))}
           </Group>
           <Group title={t('Manifestations')}>
             {enhManifests.map((e) => {
               const n = counts[e.id] ?? 0;
-              return <Card key={e.id} group="manifestation" testId="builder-enhancement" name={e.name} cost={e.cost} items={sheet.items} selected={n > 0} disabled={noEnh} onPick={() => setCount(e.id, n > 0 ? 0 : 1)} />;
+              return <Card key={e.id} group="manifestation" testId="builder-enhancement" name={e.name} detail={enhancementEffect(e, t)} more={e.description || null} cost={e.cost} items={sheet.items} selected={n > 0} disabled={noEnh} onPick={() => setCount(e.id, n > 0 ? 0 : 1)} />;
             })}
           </Group>
         </Part>
@@ -337,14 +366,25 @@ export default function ActionBuilder({ s, onClose }) {
           </div>
         )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 basis-full lg:basis-auto lg:flex-1">
             <div className="flex items-center gap-2 text-sm">
               <span className="opacity-70">{t('Total')}</span>
               {totalCost || totalOx ? <CostIcons cost={totalCost} ox={totalOx} items={sheet.items} testId="builder-total" /> : <span className="opacity-50">-</span>}
             </div>
-            {!actionStance && action && (
-              <div className="text-xs opacity-70" data-testid="builder-roll">
-                {rollLine(planned, t)}
+            {/* The attack roll and the damage of a regular hit, each with its own label and a little larger, so they read apart. */}
+            {!actionStance && action && planned.plan.ok && (
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-0.5">
+                <span className="text-sm" data-testid="builder-roll">
+                  <span className="text-xs uppercase tracking-wide opacity-60">{t('Attack')} </span>
+                  <span className="font-semibold">{rollLine(planned, t)}</span>
+                </span>
+                <span className="flex items-center gap-1 text-sm" data-testid="builder-damage" data-kind={planned.plan.kind}>
+                  <span className="text-xs uppercase tracking-wide opacity-60">{t('Damage')}</span>
+                  <span className="text-base font-bold tabular-nums" style={{ color: damageColor(planned.plan.kind) }}>
+                    {Math.max(0, planned.plan.base + combatMods(sheet).damageDealt)}
+                  </span>
+                  {planned.plan.kind === 'true' ? <span className="text-xs opacity-80">{t('True')}</span> : <DamageIcon kind={planned.plan.kind} size={16} title={t(planned.plan.kind.charAt(0).toUpperCase() + planned.plan.kind.slice(1))} />}
+                </span>
               </div>
             )}
           </div>
@@ -364,7 +404,7 @@ export default function ActionBuilder({ s, onClose }) {
               </div>
             </div>
           )}
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex items-center gap-2">
             <button type="button" className={`${btn} !px-3 text-yellow-400`} data-testid="builder-save" data-saved={saved ? 'true' : 'false'} disabled={!preset || busy} aria-label={saved ? t('Saved as a preset') : t('Save as a preset')} title={saved ? t('Saved as a preset') : t('Save as a preset')} onClick={save}>
               <svg viewBox="0 0 24 24" width="20" height="20" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 2.8l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.6l-5.8 3.1 1.1-6.5L2.6 9.6l6.5-.9z" />

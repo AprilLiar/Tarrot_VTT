@@ -46,6 +46,12 @@ test('Action Builder on a phone: pick an Action and Enhancements, see the costs,
   await expect(power.getByTestId('builder-count')).toHaveText('2');
   await expect(p.getByTestId('builder-total').locator('[data-cost="ap"]')).toHaveText('3');
   await expect(p.getByTestId('builder-roll')).toContainText('3 AP');
+  // What each card does, and the damage of a regular hit in the bar (its type's colour and icon).
+  await expect(power.getByTestId('builder-detail')).toHaveText('Damage +1');
+  await expect(p.getByTestId('builder-damage')).toHaveAttribute('data-kind', 'bludgeoning');
+  await expect(p.getByTestId('builder-damage')).toContainText('2');
+  await power.getByTestId('builder-more').click();
+  await expect(power.getByTestId('builder-more-text')).toContainText('Adds 1 damage');
   // No Battle map: it cannot be made, but it can be saved.
   await expect(p.getByTestId('builder-go')).toBeDisabled();
   await p.getByTestId('builder-save').click();

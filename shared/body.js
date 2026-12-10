@@ -249,7 +249,9 @@ export function recordUnplaced(prev, next, rng = bodyDice.rng) {
   if (loss <= 0 || !next.body) return next;
   const recorded = totalDamage(next.body) - totalDamage(prev.body);
   const held = (next.body.heldHp ?? 0) - (prev.body?.heldHp ?? 0);
-  const capped = Math.max(0, prev.hp.current - effectiveMaxHp(next) - Math.max(0, held));
+  // HP that left because the maximum fell (a max-HP wound takes its HP off first, see openWound) is not damage either.
+  const maxFell = Math.max(0, effectiveMaxHp(prev) - effectiveMaxHp(next));
+  const capped = Math.max(Math.max(0, prev.hp.current - effectiveMaxHp(next) - Math.max(0, held)), Math.min(maxFell, loss - Math.max(0, recorded)));
   // Healing taken back (a Revert of a heal) shrinks the points to place: that HP was not damage.
   const unhealed = Math.max(0, (prev.body?.heal ?? 0) - (next.body.heal ?? 0));
   const rest = loss - Math.max(0, recorded) - Math.max(0, held) - capped - unhealed;
@@ -257,24 +259,17 @@ export function recordUnplaced(prev, next, rng = bodyDice.rng) {
   return next;
 }
 
-// Opens a wound on a sheet (mutates it): the wound holds `damage` HP (already taken off HP and NOT recorded as plain damage), its
-// penalties start, and a max-HP penalty moves HP above the new maximum into the held HP. A hand it disables lets go of what it holds
-// (normalizeSheet unequips it). -> the wound
+// Opens a wound on a sheet (mutates it): the wound holds `damage` HP (already taken off HP and NOT recorded as plain damage) and its
+// penalties start. A max-HP penalty lowers the maximum first and takes the same HP off with it (0.2.28, decided): 10/10 hit for 3 by a
+// wound of max HP -2 is 5/8; healing the 3 closes it and leaves 8/10. A hand it disables lets go of what it holds (normalizeSheet
+// unequips it). -> the wound
 export function openWound(sheet, def, { id, part, kind, index, damage }) {
   sheet.body = sheet.body ?? normalizeBody({});
   const wound = normalizeWound({ id, slot: def.slot, name: def.name, text: def.text, part, kind, index, damage, healed: 0, need: damage * (def.healFactor ?? 1), parts: def.parts, hand: def.hand });
   sheet.body.wounds = [...(sheet.body.wounds ?? []), wound];
   const r = woundMaxHp(wound);
-  if (r > 0) {
-    // The wound's Effect is made on the next normalize; the maximum it leaves is the current one minus r.
-    const max = effectiveMaxHp(sheet) - r;
-    const over = Math.max(0, sheet.hp.current - max);
-    const take = Math.min(over, r);
-    if (take > 0) {
-      sheet.hp.current -= take;
-      sheet.body.heldHp = (sheet.body.heldHp ?? 0) + take;
-    }
-  }
+  // The wound's Effect (the lower maximum) is made on the next normalize.
+  if (r > 0) sheet.hp.current = Math.max(-99, sheet.hp.current - r);
   return wound;
 }
 

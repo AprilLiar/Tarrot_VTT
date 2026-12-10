@@ -34,6 +34,19 @@ export function costParts(c, t, items = []) {
   return cost;
 }
 
+// What an Enhancement does, without its cost: "Damage +1, Advantage +1".
+export function enhancementEffect(e, t) {
+  const fx = [];
+  if (e.effect.damage) fx.push(t('Damage {n}', { n: signed(e.effect.damage) }));
+  if (e.effect.range) fx.push(t('Range {n}', { n: signed(e.effect.range) }));
+  if (e.effect.advantage) fx.push(t('Advantage {n}', { n: signed(e.effect.advantage) }));
+  fx.push(...statusNames(e.effect.statuses, t));
+  for (const d of e.effect.dice) fx.push(`${d.sign < 0 ? '-' : '+'}d${d.sides}`);
+  for (const u of e.effect.unique) fx.push(u.name);
+  for (const r of e.effect.restores ?? []) fx.push(restoreText(r, t));
+  return fx.join(', ');
+}
+
 export function enhancementSummary(e, items, t) {
   const cost = costParts(e.cost, t, items);
   const fx = [];
