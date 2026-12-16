@@ -75,7 +75,7 @@ export default function EventsPage() {
   return (
     <main className="flex h-[calc(100dvh-3.5rem)] flex-col p-3" data-testid="events-page">
       <div className="mb-3 flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-semibold">{t('Events')}</h1>
+        <h1 className="grim-title flex-1 text-3xl">{t('Events')}</h1>
         {gm && (
           <button className={btn} data-testid="lane-add" onClick={() => setLaneDialog('new')}>
             {t('Add a lane')}

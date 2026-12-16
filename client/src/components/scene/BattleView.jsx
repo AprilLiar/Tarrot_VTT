@@ -1046,7 +1046,7 @@ export default function BattleView() {
                 key={id}
                 data-testid={`tool-${id}`}
                 aria-pressed={tool === id}
-                className={`flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm ${tool === id ? 'bg-violet-700' : 'bg-white/10 hover:bg-white/15 active:bg-white/20'}`}
+                className={`g-btn flex min-h-10 items-center gap-1.5 rounded-lg px-2 text-sm ${tool === id ? 'g-btn-primary !text-sm !font-medium !tracking-normal' : 'bg-white/10 hover:bg-white/15 active:bg-white/20'}`}
                 onClick={() => {
                   setTool(id);
                   setToolsOpen(false);
@@ -1064,7 +1064,7 @@ export default function BattleView() {
               </button>
             ))}
             {!folded && staff && (
-              <button className="min-h-9 rounded-lg bg-white/10 px-3 text-sm" aria-pressed={battle.showGrid} data-testid="toggle-grid" onClick={() => call('scene:show_grid', { id: scene.id, show: !battle.showGrid })}>
+              <button className="g-btn min-h-9 rounded-lg bg-white/10 px-3 text-sm" aria-pressed={battle.showGrid} data-testid="toggle-grid" onClick={() => call('scene:show_grid', { id: scene.id, show: !battle.showGrid })}>
                 {battle.showGrid ? t('Grid on') : t('Grid off')}
               </button>
             )}

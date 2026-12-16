@@ -10,7 +10,7 @@ import { effectSummary } from './effectText.js';
 import { useT } from '../../i18n.jsx';
 
 const card = 'group-card p-3';
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // The Effects in the General tab of the Arcane tab. With a character (`s`): the global ones and the character's own, each with a
 // button that puts it on the character; the owner and the GM can make, edit and delete the character's own. Without one (the GM's

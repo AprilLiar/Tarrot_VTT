@@ -28,12 +28,12 @@ function Drawer({ title, side, onClose, children, testId, modal = true }) {
         data-no-pan
         data-testid={testId}
         aria-label={title}
-        className={`absolute inset-y-0 z-50 flex max-w-sm flex-col border-white/15 bg-[#14111d] shadow-xl ${modal ? 'w-full' : 'w-3/5 min-w-[13.5rem] sm:w-full'} ${
+        className={`grim-dialog absolute inset-y-0 z-50 flex max-w-sm flex-col !border-[var(--orn-soft)] shadow-xl ${modal ? 'w-full' : 'w-3/5 min-w-[13.5rem] sm:w-full'} ${
           side === 'left' ? 'left-0 border-r' : 'right-0 border-l'
         }`}
       >
-        <header className="flex items-center gap-2 border-b border-white/10 p-3">
-          <h2 className="flex-1 text-lg font-semibold">{title}</h2>
+        <header className="flex items-center gap-2 border-b border-[var(--orn-faint)] p-3">
+          <h2 className="grim-dialog-title flex-1">{title}</h2>
           <button className={btn} onClick={onClose}>
             {t('Close')}
           </button>

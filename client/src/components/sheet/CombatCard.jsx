@@ -100,7 +100,7 @@ function CombatCard({ characterId, onClose }) {
         ref={cardBox}
         role="dialog"
         aria-label={t('Combat card')}
-        className="h-full w-full overflow-y-auto rounded-2xl bg-[#1a1626] p-3 pr-7 text-sm sm:h-auto sm:max-h-[92dvh]"
+        className="grim-dialog h-full w-full overflow-y-auto rounded-2xl p-3 pr-7 text-sm sm:h-auto sm:max-h-[92dvh]"
         data-testid="combat-card"
         data-character={characterId}
       >
@@ -161,7 +161,7 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
       )}
       <header className="flex items-center gap-2">
         <Avatar name={character.name} imageId={character.portraitImageId} crop={character.portraitCrop} size="h-9 w-9 text-base" />
-        <h2 className="min-w-0 flex-1 truncate text-base font-semibold" data-testid="combat-card-name">
+        <h2 className="grim-title min-w-0 flex-1 truncate text-xl" data-testid="combat-card-name">
           {character.name}
         </h2>
         <Link className={small} to={gm ? `/character/${character.id}` : '/'} onClick={onClose} data-testid="combat-card-sheet">

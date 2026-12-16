@@ -1491,7 +1491,15 @@ flourish of its own in the card corners: General a dot, Magic a star, Stances a 
 - **Manifest:** its two sections are ribbons; **Tarot Cards are tall cards** with an arched gold frame, a Roman numeral on top, a star in
   the middle, the text below it and the name on a banner (the selected card glows); Manifestations are gilded cards.
 - The attack footer has a gold rule on top and the sub-tab's colour faintly behind it.
-- The dialogs opened from the Arcane tab get the look in a later pass (decided). The GM can also open the Arcane tab **without choosing a character** (the general
+- **The whole app (0.2.36, decided):** the same look spreads everywhere, in **deep plum and gold** (the app's violet accent is remapped to
+  plum in `grimoire.css`, so every violet button, ring and highlight follows). The top bar has a gold rule and engraved navigation
+  plaques (the open page ringed in gold); the GM and player initials are gilded crests. Every dialog (and the chat panel, the combat
+  card, the drawers on the Scene, the Action Builder, toasts) has a gilded frame with corner flourishes and an engraved title. Primary
+  buttons are **engraved in the page's colour with a gold edge** (plum outside the Arcane tab, the sub-tab's colour inside it);
+  ordinary buttons and fields get a gold hairline, focus is gold. Cards everywhere get a gold hairline. On the **character sheet only
+  the sections** are framed with corner flourishes (decided: the small rows inside keep the hairline, for readability); its headings,
+  the picker, page titles and chat card titles use the engraved lettering. On the **Scene** only the tools and menus are dressed (tool
+  rail, scene title, drawers); the map, tokens and pictures never are (decided). The GM can also open the Arcane tab **without choosing a character** (the general
 Arcane tab): what is created there applies to every character, PCs and NPCs alike; the same actions
 inside a character's sheet affect only that character.
 

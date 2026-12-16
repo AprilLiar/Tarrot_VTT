@@ -41,13 +41,13 @@ export default function Shell({ children }) {
     <div className="flex min-h-full flex-col">
       <header data-app-header className="glass-bar sticky top-0 z-20 flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-4">
         {isGm ? (
-          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-700 text-sm font-semibold">
+          <span className="grim-crest flex h-9 w-9 items-center justify-center rounded-full text-sm">
             {t('GM')}
           </span>
         ) : (
           <Initial name={label} size="h-9 w-9 text-base" />
         )}
-        <span data-testid="whoami" className="min-w-0 flex-1 truncate font-medium">
+        <span data-testid="whoami" className="grim-title min-w-0 flex-1 truncate text-lg">
           {label}
         </span>
         <MusicBar />
@@ -61,7 +61,7 @@ export default function Shell({ children }) {
                 data-testid={`nav-${id.toLowerCase()}`}
                 title={text}
                 className={({ isActive }) =>
-                  `flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-2.5 text-sm sm:px-3 ${isActive ? 'bg-violet-700' : 'bg-white/10 active:bg-white/20'}`
+                  `nav-plaque flex min-h-10 min-w-10 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3 ${isActive ? 'active' : ''}`
                 }
               >
                 <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
@@ -78,7 +78,7 @@ export default function Shell({ children }) {
         <SearchBox />
         {/* The GM and players: Settings (a player's own colour is set there; the Display has none). */}
         {(isGm || identity.role === 'player') && (
-          <button data-testid="open-settings-gm" aria-label={t('Settings')} title={t('Settings')} className="flex min-h-11 shrink-0 items-center rounded-lg bg-white/10 px-2.5 text-sm active:bg-white/20 sm:px-3" onClick={() => setSettingsOpen(true)}>
+          <button data-testid="open-settings-gm" aria-label={t('Settings')} title={t('Settings')} className="nav-plaque flex min-h-11 shrink-0 items-center rounded-lg px-2.5 sm:px-3" onClick={() => setSettingsOpen(true)}>
             <SlidersHorizontal className="h-[18px] w-[18px] sm:hidden" aria-hidden="true" />
             <span className="hidden sm:inline">{t('Settings')}</span>
           </button>
@@ -86,7 +86,7 @@ export default function Shell({ children }) {
         <button
           data-testid="switch-identity"
           title={t('Switch')}
-          className="flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl bg-white/10 px-2.5 text-sm active:bg-white/20 sm:px-3"
+          className="nav-plaque flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-lg px-2.5 sm:px-3"
           onClick={switchIdentity}
         >
           <ArrowLeftRight className="h-[18px] w-[18px] sm:hidden" aria-hidden="true" />
@@ -113,7 +113,7 @@ export default function Shell({ children }) {
 
       <div className="pointer-events-none fixed inset-x-0 top-16 z-50 flex flex-col items-center gap-2 px-4">
         {toasts.map((t) => (
-          <div key={t.id} role="status" className="pointer-events-auto rounded-lg bg-slate-800 px-4 py-2 text-sm shadow-lg">
+          <div key={t.id} role="status" className="grim-dialog pointer-events-auto rounded-lg px-4 py-2 text-sm shadow-lg">
             {t.text}
           </div>
         ))}

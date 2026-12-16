@@ -7,7 +7,7 @@ import { effectSummary } from './effectText.js';
 import { useT } from '../../i18n.jsx';
 
 const card = 'group-card p-3';
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // The Effects running on a character, on its sheet (next to the Statuses): what each does, how long it lasts, its uses.
 export function ActiveEffects({ s }) {

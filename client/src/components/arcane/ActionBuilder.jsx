@@ -118,7 +118,7 @@ function Card({ group, name, sub, detail, more, cost, ox, items, selected, disab
   const [open, setOpen] = useState(false);
   return (
     <div
-      className={`rounded-xl border px-3 py-2 ${TINTS[group]} ${selected ? `ring-2 ${RINGS[group]}` : ''} ${disabled ? 'opacity-50' : ''}`}
+      className={`builder-card rounded-lg border px-3 py-2 ${TINTS[group]} ${selected ? `ring-2 ${RINGS[group]}` : ''} ${disabled ? 'opacity-50' : ''}`}
       data-testid={testId}
       data-name={name}
       data-group={group}
@@ -127,7 +127,7 @@ function Card({ group, name, sub, detail, more, cost, ox, items, selected, disab
       <div className="flex items-center gap-2">
         <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-not-allowed" disabled={disabled} aria-pressed={selected} onClick={onPick}>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">{name}</span>
+            <span className="grim-name block truncate !text-[1.05rem]">{name}</span>
             {detail && (
               <span className="line-clamp-2 block text-[11px] leading-snug opacity-75" data-testid="builder-detail">
                 {detail}
@@ -157,7 +157,7 @@ function Group({ title, children }) {
   if (!children.length) return null;
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="text-[11px] uppercase tracking-wide opacity-60">{title}</div>
+      <div className="grim-h !text-[0.95rem]">{title}</div>
       {children}
     </div>
   );
@@ -167,9 +167,9 @@ function Group({ title, children }) {
 function Part({ title, open, onToggle, testId, children }) {
   return (
     <section className="flex min-h-0 flex-col lg:overflow-hidden" data-testid={testId} data-open={open ? 'true' : 'false'}>
-      <button type="button" className="flex min-h-11 items-center gap-2 border-b border-white/10 px-1 text-left text-sm font-semibold uppercase tracking-wide lg:pointer-events-none" aria-expanded={open} onClick={onToggle} data-testid={`${testId}-toggle`}>
-        <span className="flex-1">{title}</span>
-        <ChevronDown size={18} className={`transition-transform lg:hidden ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+      <button type="button" className="grim-dialog-title flex min-h-11 items-center gap-2 px-1 text-left !text-[1.15rem] lg:pointer-events-none" aria-expanded={open} onClick={onToggle} data-testid={`${testId}-toggle`}>
+        <span>{title}</span>
+        <ChevronDown size={18} className={`order-last transition-transform lg:hidden ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
       <div className={`${open ? 'flex' : 'hidden'} flex-col gap-3 py-3 lg:flex lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:pr-1`}>{children}</div>
     </section>
@@ -271,9 +271,9 @@ export default function ActionBuilder({ s, onClose }) {
   const noEnh = !!actionStance;
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] flex flex-col bg-[#14111d]" role="dialog" aria-label={t('Action Builder')} data-testid="action-builder">
-      <div className="flex items-center gap-2 border-b border-white/10 px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
-        <h2 className="flex-1 text-lg font-semibold">{t('Action Builder')}</h2>
+    <div className="grim-dialog fixed inset-0 z-[70] flex flex-col" role="dialog" aria-label={t('Action Builder')} data-testid="action-builder">
+      <div className="flex items-center gap-2 border-b border-[var(--orn-soft)] px-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+        <h2 className="grim-dialog-title flex-1">{t('Action Builder')}</h2>
         <button type="button" className={`${btn} !px-3`} aria-label={t('Close')} data-testid="builder-close" onClick={onClose}>
           <X size={18} aria-hidden="true" />
         </button>
@@ -365,7 +365,7 @@ export default function ActionBuilder({ s, onClose }) {
       </div>
 
       {/* The bar: what it all costs, the roll, Advantage and a modifier, the targets, and the two ways out. */}
-      <div className="border-t border-white/15 bg-[#1a1626] px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-testid="builder-bar">
+      <div className="grim-footer border-t px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-testid="builder-bar">
         {info && !actionStance && (
           <div className="mb-2 overflow-hidden rounded-xl border" style={{ borderColor: `${aimColor}66`, background: `color-mix(in srgb, ${aimColor} 14%, #14111d)` }}>
             <button type="button" className="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm" aria-expanded={aiming} data-testid="builder-targets-toggle" onClick={() => setAiming(!aiming)}>

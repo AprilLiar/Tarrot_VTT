@@ -440,7 +440,7 @@ function SceneChrome({ chrome, onExit }) {
             {t('Cast')}
           </button>
           <div className="pointer-events-auto flex flex-col items-center gap-1">
-            <div className="rounded-full bg-black/50 px-3 py-1 text-sm backdrop-blur" data-testid="scene-title">
+            <div className="grim-title rounded-full border border-[var(--orn-faint)] bg-black/55 px-4 py-0.5 text-base backdrop-blur" data-testid="scene-title">
               {stage.scene?.name ?? t('No scene')}
             </div>
             <div className="flex rounded-full bg-black/50 p-0.5 text-xs backdrop-blur" role="radiogroup" aria-label={t('Mode')}>
@@ -453,7 +453,7 @@ function SceneChrome({ chrome, onExit }) {
                   role="radio"
                   aria-checked={(battle ? 'battle' : 'scene') === m}
                   data-testid={`mode-${m}`}
-                  className={`min-h-8 rounded-full px-3 ${(battle ? 'battle' : 'scene') === m ? 'bg-violet-700' : ''}`}
+                  className={`min-h-8 rounded-full px-3 ${(battle ? 'battle' : 'scene') === m ? 'bg-violet-700 shadow-[inset_0_0_0_1px_var(--orn)]' : ''}`}
                   onClick={() => call('battle:mode', { mode: m })}
                 >
                   {text}

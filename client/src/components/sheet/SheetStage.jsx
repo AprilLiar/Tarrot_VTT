@@ -11,7 +11,7 @@ import { useT } from '../../i18n.jsx';
 import { CropDialog } from '../Crop.jsx';
 import { Avatar } from '../Avatar.jsx';
 
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // The character's picture collection (Scene art, later Battle tokens).
 export function PicturesSection({ s }) {

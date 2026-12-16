@@ -22,7 +22,7 @@ import { roman } from '../../lib/roman.js';
 // The Magic tab: Spell Stones, the scheme editor, the compendium of saved drafts, and finished spells.
 
 const card = 'group-card p-3';
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 const label = 'flex flex-col gap-1 text-sm';
 const newId = () => crypto.randomUUID().slice(0, 8);
 // `circle` is the Circle the Editor is working on (the stones added go there, and its row of runes is the one typed).

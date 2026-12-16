@@ -12,7 +12,7 @@ import { DURATION_LABELS, statusSave } from '../../../../shared/statuses.js';
 import { useT } from '../../i18n.jsx';
 
 const card = 'group-card p-3';
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 
 const label = (type) => type[0].toUpperCase() + type.slice(1);
 

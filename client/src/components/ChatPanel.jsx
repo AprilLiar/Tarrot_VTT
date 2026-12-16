@@ -128,7 +128,7 @@ function RollCard({ m, canHelp = false }) {
     <div
       data-testid="roll-card"
       className={`rounded-xl border p-3 ${
-        crit ? 'border-green-500/70 bg-green-500/10' : fail ? 'border-red-500/70 bg-red-500/10' : 'border-white/15 bg-white/5'
+        crit ? 'border-green-500/70 bg-green-500/10' : fail ? 'border-red-500/70 bg-red-500/10' : 'chat-card'
       }`}
     >
       <div className="flex items-center justify-between gap-2 text-xs opacity-70">
@@ -253,9 +253,9 @@ function EffectsCard({ m }) {
   }
   const [error, setError] = useState(null);
   return (
-    <div data-testid="effects-card" data-kind={m.kind} data-status={m.status} className={`rounded-xl border border-white/15 bg-white/5 p-3 ${open ? '' : 'opacity-60'}`}>
+    <div data-testid="effects-card" data-kind={m.kind} data-status={m.status} className={`chat-card rounded-xl border p-3 ${open ? '' : 'opacity-60'}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="min-w-0 flex-1 text-sm font-semibold" data-testid="effects-title">
+        <div className="grim-title min-w-0 flex-1 text-base" data-testid="effects-title">
           {m.title ? <Rich message={m.title} /> : t(KIND_TITLES[m.kind] ?? m.kind)}
         </div>
         {!open && (
@@ -487,8 +487,8 @@ export default function ChatPanel() {
       tabIndex={away ? -1 : undefined}
       className={
         slot
-          ? 'ui-chrome min-h-11 rounded-lg bg-violet-700 px-4 py-2 text-sm font-medium hover:bg-violet-600 active:bg-violet-600'
-          : `ui-chrome fixed bottom-4 right-4 z-30 min-h-12 rounded-full bg-violet-700 px-5 text-sm font-medium shadow-lg transition-[transform,opacity] duration-200 hover:bg-violet-600 active:bg-violet-600 ${away ? 'pointer-events-none translate-y-24 opacity-0' : ''}`
+          ? 'g-btn-primary ui-chrome min-h-11 rounded-lg bg-violet-700 px-4 py-2 text-sm font-medium hover:bg-violet-600 active:bg-violet-600'
+          : `g-btn-primary ui-chrome fixed bottom-4 right-4 z-30 min-h-12 rounded-full bg-violet-700 px-5 text-sm font-medium shadow-lg transition-[transform,opacity] duration-200 hover:bg-violet-600 active:bg-violet-600 ${away ? 'pointer-events-none translate-y-24 opacity-0' : ''}`
       }
       onClick={() => setChatOpen(!chatOpen)}
     >
@@ -511,10 +511,10 @@ export default function ChatPanel() {
         <aside
           data-testid="chat-panel"
           aria-label={t('Chat')}
-          className="fixed inset-x-0 bottom-0 z-40 flex h-[70%] flex-col rounded-t-2xl border-t border-white/15 bg-[#14111d] sm:inset-x-auto sm:right-4 sm:bottom-[calc(var(--footer-h,4.5rem)+0.5rem)] sm:h-[32rem] sm:w-96 sm:rounded-2xl sm:border"
+          className="grim-dialog fixed inset-x-0 bottom-0 z-40 flex h-[70%] flex-col rounded-t-2xl border-t sm:inset-x-auto sm:right-4 sm:bottom-[calc(var(--footer-h,4.5rem)+0.5rem)] sm:h-[32rem] sm:w-96 sm:rounded-2xl sm:border"
         >
-          <header className="flex items-center gap-2 border-b border-white/10 p-2">
-            <h2 className="flex-1 pl-2 font-semibold">{t('Chat')}</h2>
+          <header className="flex items-center gap-2 border-b border-[var(--orn-faint)] p-2">
+            <h2 className="grim-dialog-title flex-1 pl-2">{t('Chat')}</h2>
             {identity.role === 'gm' && (
               <button className={`${btn} min-h-9 px-3`} data-testid="chat-clear" onClick={() => setConfirmClear(true)}>
                 {t('Clear')}

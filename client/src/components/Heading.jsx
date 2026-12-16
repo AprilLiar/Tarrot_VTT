@@ -4,7 +4,7 @@ import { useT } from '../i18n.jsx';
 
 // The one heading style of the sheet and the Arcane tab (see the README, "Headings and help"): small, upper case, spaced, dimmed.
 // A section's help text is not shown all the time; an (i) beside the heading shows it: on hover with a mouse, on a tap on a phone.
-export const headingClass = 'text-sm uppercase tracking-wide opacity-60';
+export const headingClass = 'grim-h text-sm uppercase tracking-wide opacity-60';
 
 // `icon`: a Lucide icon component drawn before the title, in the accent colour, so a section is recognised at a glance.
 export function SectionHeading({ as: Tag = 'h2', children, hint = null, icon: Icon = null, className = 'mb-2', testId }) {

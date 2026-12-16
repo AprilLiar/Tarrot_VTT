@@ -15,7 +15,7 @@ import { defaultWeapon } from '../../../../shared/arcane.js';
 import { useT } from '../../i18n.jsx';
 
 const card = 'group-card p-3';
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // Shared shell: runs an async action, shows its error inline, closes on success.
 // `wide`: a large dialog (nearly the whole screen on a computer) whose buttons stay in view at the bottom while its content scrolls.

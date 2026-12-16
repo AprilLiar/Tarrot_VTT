@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.35',
-  note: T('The Arcane tab now looks like a grimoire: gilded frames and engraved lettering, a zodiac wheel for Stances, tall Tarot Cards, spell scrolls with wax seals and gem stones.'),
+  version: '0.2.36',
+  note: T('The whole app now wears the grimoire look in plum and gold: navigation, the character sheet, dialogs, chat, the combat card and the scene tools.'),
 };

@@ -39,7 +39,7 @@ import { useT } from '../../i18n.jsx';
 // Without a character (the GM's general Arcane tab) it edits what is shared by every character.
 
 const card = 'group-card p-3';
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const readFlag = (k) => {
   try {

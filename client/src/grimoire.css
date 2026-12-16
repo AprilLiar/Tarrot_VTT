@@ -8,25 +8,27 @@
 @import '@fontsource/cormorant-sc/600.css';
 @import '@fontsource/cormorant-sc/700.css';
 
-.grimoire {
+/* The tokens belong to the whole app (0.2.36): the Grimoire look spread from the Arcane tab to every page, in deep plum and gold. */
+:root {
   --orn: #d9b866;            /* gold of the frames and flourishes */
   --orn-soft: rgba(217, 184, 102, 0.38);
   --orn-faint: rgba(217, 184, 102, 0.16);
-  --tone: #475569;           /* the sub-tab's own colour */
-  --tone-deep: #1e293b;
+  --tone: #6b2a66;           /* the page's own colour: deep plum, or a sub-tab's colour in the Arcane tab */
+  --tone-deep: #2a0f2a;
   --ink-gold: #f3e2b0;
   --serif: 'Cormorant Garamond', 'Cormorant', Georgia, 'Times New Roman', serif;
   --caps: 'Cormorant SC', 'Cormorant Garamond', Georgia, serif;
 }
+.grimoire { --tone: #475569; --tone-deep: #1e293b; }
 .grimoire[data-tone='magic'] { --tone: #1d4ed8; --tone-deep: #172554; }
 .grimoire[data-tone='stances'] { --tone: #b91c1c; --tone-deep: #450a0a; }
 .grimoire[data-tone='manifest'] { --tone: #b45309; --tone-deep: #451a03; }
 
-.grimoire { --corners: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 0%29 scale%281 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 0%29 scale%28-1 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top right / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 24%29 scale%281 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 24%29 scale%28-1 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom right / 22px 22px no-repeat; }
+:root { --corners: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 0%29 scale%281 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 0%29 scale%28-1 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top right / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 24%29 scale%281 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 24%29 scale%28-1 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom right / 22px 22px no-repeat; }
 .grimoire[data-tone='magic'] { --corners: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 0%29 scale%281 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .4L5 3 7.6 4 5 5 4 7.6 3 5 .4 4 3 3z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 0%29 scale%28-1 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .4L5 3 7.6 4 5 5 4 7.6 3 5 .4 4 3 3z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top right / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 24%29 scale%281 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .4L5 3 7.6 4 5 5 4 7.6 3 5 .4 4 3 3z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 24%29 scale%28-1 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .4L5 3 7.6 4 5 5 4 7.6 3 5 .4 4 3 3z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom right / 22px 22px no-repeat; }
 .grimoire[data-tone='stances'] { --corners: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 0%29 scale%281 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.3' fill='black' stroke='none'/%3E%3Cpath d='M4 0v1.3M4 6.7V8M0 4h1.3M6.7 4H8' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") top left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 0%29 scale%28-1 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.3' fill='black' stroke='none'/%3E%3Cpath d='M4 0v1.3M4 6.7V8M0 4h1.3M6.7 4H8' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") top right / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 24%29 scale%281 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.3' fill='black' stroke='none'/%3E%3Cpath d='M4 0v1.3M4 6.7V8M0 4h1.3M6.7 4H8' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") bottom left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 24%29 scale%28-1 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.3' fill='black' stroke='none'/%3E%3Cpath d='M4 0v1.3M4 6.7V8M0 4h1.3M6.7 4H8' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") bottom right / 22px 22px no-repeat; }
 .grimoire[data-tone='manifest'] { --corners: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 0%29 scale%281 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .7L7.3 4 4 7.3 .7 4z' stroke-width='.9'/%3E%3Ccircle cx='4' cy='4' r='.8' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 0%29 scale%28-1 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .7L7.3 4 4 7.3 .7 4z' stroke-width='.9'/%3E%3Ccircle cx='4' cy='4' r='.8' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top right / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 24%29 scale%281 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .7L7.3 4 4 7.3 .7 4z' stroke-width='.9'/%3E%3Ccircle cx='4' cy='4' r='.8' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 24%29 scale%28-1 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .7L7.3 4 4 7.3 .7 4z' stroke-width='.9'/%3E%3Ccircle cx='4' cy='4' r='.8' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom right / 22px 22px no-repeat; }
-.grimoire { --gem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 12'%3E%3Cpath d='M7 1l5 5-5 5-5-5z' fill='none' stroke='black' stroke-width='1.2'/%3E%3Ccircle cx='7' cy='6' r='1.4' fill='black'/%3E%3C/svg%3E"); }
+:root { --gem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 12'%3E%3Cpath d='M7 1l5 5-5 5-5-5z' fill='none' stroke='black' stroke-width='1.2'/%3E%3Ccircle cx='7' cy='6' r='1.4' fill='black'/%3E%3C/svg%3E"); }
 
 /* The page behind the cards: a faint glow of the sub-tab's colour from the top. */
 .grimoire {
@@ -62,7 +64,7 @@
 }
 
 /* Names in cards: engraved, gold. */
-.grimoire .grim-name {
+.grim-name {
   font-family: var(--serif);
   font-weight: 700;
   font-size: 1.15rem;
@@ -71,7 +73,7 @@
 }
 
 /* Headings: small capitals in gold, with filigree running to the end of the line. */
-.grimoire .section-heading > :is(h2, h3, h4) {
+.section-heading > :is(h2, h3, h4) {
   font-family: var(--caps);
   font-weight: 700;
   font-size: 1.05rem;
@@ -80,8 +82,8 @@
   color: var(--orn);
   opacity: 1;
 }
-.grimoire .section-heading > svg { color: var(--orn); }
-.grimoire .section-heading::after {
+.section-heading > svg { color: var(--orn); }
+.section-heading::after {
   content: '';
   flex: 1;
   height: 12px;
@@ -132,12 +134,12 @@
 }
 
 /* Buttons inside the Grimoire: a thin gold edge; the main one in the sub-tab's colour. */
-.grimoire .grim-btn {
+.grim-btn {
   border: 1px solid var(--orn-faint);
   background: rgba(255, 255, 255, 0.05);
 }
-.grimoire .grim-btn:hover { border-color: var(--orn-soft); }
-.grimoire .grim-btn-main {
+.grim-btn:hover { border-color: var(--orn-soft); }
+.grim-btn-main {
   border: 1px solid var(--orn-soft);
   color: #fff7dc;
   background: linear-gradient(color-mix(in srgb, var(--tone) 80%, #000), color-mix(in srgb, var(--tone) 45%, #000));
@@ -147,7 +149,7 @@
   letter-spacing: 0.04em;
 }
 /* A chosen card: the gold ring glows instead of the violet one. */
-.grimoire .grim-chosen { box-shadow: 0 0 0 2px var(--orn), 0 0 22px -6px var(--orn); }
+.grim-chosen { box-shadow: 0 0 0 2px var(--orn), 0 0 22px -6px var(--orn); }
 
 @media (prefers-reduced-motion: reduce) { .grim-tab { transition: none; } }
 /* On a phone the four plaques must fit one row. */
@@ -158,14 +160,14 @@
 }
 
 /* The attack footer: a gilded rule on top, the sub-tab's colour faintly behind. */
-.grimoire .grim-footer {
+.grim-footer {
   border-top: 1px solid var(--orn-soft);
   box-shadow: 0 -1px 0 0 var(--orn-faint), 0 -12px 30px -12px rgba(0, 0, 0, 0.9);
   background: linear-gradient(color-mix(in srgb, var(--tone) 14%, #14111d), #120e19);
 }
 
 /* Headings that are not a SectionHeading (the Attack Presets): the same engraved gold. */
-.grimoire .grim-heading {
+.grim-heading {
   display: flex;
   align-items: center;
   gap: 0.3em;
@@ -177,7 +179,7 @@
   color: var(--orn);
   opacity: 1;
 }
-.grimoire .grim-heading::after {
+.grim-heading::after {
   content: '';
   flex: 1;
   height: 12px;
@@ -189,11 +191,11 @@
 }
 
 /* Attack Presets and Basic Actions inside the Grimoire: rows with a gold hairline and engraved names. */
-.grimoire .preset-row {
+.preset-row {
   border-color: var(--orn-faint);
   background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 10%, transparent), transparent 70%), #17121f;
 }
-.grimoire .preset-row [data-testid='preset-name'] {
+.preset-row [data-testid='preset-name'] {
   font-family: var(--serif);
   font-weight: 700;
   font-size: 1.05rem;
@@ -209,7 +211,7 @@
 }
 
 /* The three action plaques of the General tab: engraved, an icon over the name; the Action Builder in the sub-tab's colour. */
-.grimoire .grim-plaque {
+.grim-plaque {
   position: relative;
   display: flex;
   flex-direction: column;
@@ -231,18 +233,18 @@
   text-align: center;
   color: var(--ink-gold);
 }
-.grimoire .grim-plaque > svg:first-child { width: 1.35rem; height: 1.35rem; color: var(--orn); }
-.grimoire .grim-plaque:hover { border-color: var(--orn); }
-.grimoire .grim-plaque[aria-expanded='true'] { box-shadow: inset 0 0 0 1px var(--orn); }
-.grimoire .grim-plaque-main {
+.grim-plaque > svg:first-child { width: 1.35rem; height: 1.35rem; color: var(--orn); }
+.grim-plaque:hover { border-color: var(--orn); }
+.grim-plaque[aria-expanded='true'] { box-shadow: inset 0 0 0 1px var(--orn); }
+.grim-plaque-main {
   color: #fff7dc;
   background: linear-gradient(color-mix(in srgb, var(--tone) 80%, #000), color-mix(in srgb, var(--tone) 40%, #000));
 }
-.grimoire .grim-plaque-chev { position: absolute; right: 0.4rem; top: 0.4rem; width: 0.9rem; height: 0.9rem; opacity: 0.6; transition: rotate 150ms; }
-@media (max-width: 640px) { .grimoire .grim-plaque { font-size: 0.9rem; min-height: 4rem; } }
+.grim-plaque-chev { position: absolute; right: 0.4rem; top: 0.4rem; width: 0.9rem; height: 0.9rem; opacity: 0.6; transition: rotate 150ms; }
+@media (max-width: 640px) { .grim-plaque { font-size: 0.9rem; min-height: 4rem; } }
 
 /* The Enhancement counter: a gilded seal with the count, a small round knob each side. */
-.grimoire .grim-seal {
+.grim-seal {
   display: grid;
   place-items: center;
   width: 2.75rem;
@@ -256,12 +258,12 @@
   background: radial-gradient(circle at 35% 30%, #2a2133, #120e18);
   box-shadow: inset 0 0 0 1px var(--orn), inset 0 0 0 4px #120e18, inset 0 0 0 5px var(--orn-soft);
 }
-.grimoire .grim-seal.lit {
+.grim-seal.lit {
   color: #fff7dc;
   background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--orn) 55%, #3a2a10), #2a1d08);
   box-shadow: inset 0 0 0 1px var(--orn), inset 0 0 0 4px #2a1d08, inset 0 0 0 5px var(--orn), 0 0 14px -3px var(--orn);
 }
-.grimoire .grim-knob {
+.grim-knob {
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 50%;
@@ -271,10 +273,10 @@
   font-weight: 600;
   color: var(--ink-gold);
 }
-.grimoire .grim-knob:hover { border-color: var(--orn); }
+.grim-knob:hover { border-color: var(--orn); }
 
 /* A Roman numeral in the corner of a card, like a page number. */
-.grimoire .grim-numeral {
+.grim-numeral {
   position: absolute;
   top: 0.35rem;
   right: 0.7rem;
@@ -288,7 +290,7 @@
 
 /* Cormorant's figures are old-style (a 0 looks like an o): numbers use lining figures. */
 .grimoire { font-variant-numeric: lining-nums; }
-.grimoire .grim-numeral { font-size: 0.9rem; color: var(--orn); opacity: 0.7; }
+.grim-numeral { font-size: 0.9rem; color: var(--orn); opacity: 0.7; }
 
 /* ---- Stances: the zodiac wheel ---- */
 .zodiac-wheel {
@@ -354,7 +356,7 @@
 
 /* ---- Magic ---- */
 /* The sub-tabs as ribbon bookmarks: a notch at the bottom; the open one is longer, in blue with a gold edge. */
-.grimoire .grim-ribbon {
+.grim-ribbon {
   position: relative;
   min-height: 2.6rem;
   padding: 0.35rem 0.25rem 0.7rem;
@@ -370,14 +372,14 @@
   clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.45rem), 0 100%);
   transition: padding 150ms, color 150ms;
 }
-.grimoire .grim-ribbon:hover { color: var(--ink-gold); }
-.grimoire .grim-ribbon[aria-selected='true'] {
+.grim-ribbon:hover { color: var(--ink-gold); }
+.grim-ribbon[aria-selected='true'] {
   color: #fff7dc;
   padding-bottom: 1.05rem;
   background: linear-gradient(color-mix(in srgb, var(--tone) 85%, #000), color-mix(in srgb, var(--tone) 50%, #000));
   border-color: var(--orn-soft);
 }
-@media (max-width: 640px) { .grimoire .grim-ribbon { font-size: 0.78rem; letter-spacing: 0; } }
+@media (max-width: 640px) { .grim-ribbon { font-size: 0.78rem; letter-spacing: 0; } }
 
 /* Spell Stones as gems: the kind's colour inside a gold ring. */
 .grim-stone {
@@ -388,7 +390,7 @@
 .grim-stone:hover { box-shadow: inset 0 0 0 3px var(--kind), 0 0 0 1.5px #d9b866, 0 0 14px -3px var(--kind); }
 
 /* Drafts and spells as scrolls: a rolled edge top and bottom, and a wax seal with the number of Circles. */
-.grimoire .grim-scroll {
+.grim-scroll {
   background:
     linear-gradient(#0000 0 0) padding-box,
     linear-gradient(180deg, rgba(217, 184, 102, 0.22), transparent 10px) top / 100% 10px no-repeat,
@@ -396,7 +398,7 @@
     linear-gradient(160deg, color-mix(in srgb, var(--tone) 14%, transparent), transparent 60%),
     #17121f;
 }
-.grimoire .grim-seal-wax {
+.grim-seal-wax {
   position: absolute;
   top: 0.55rem;
   right: 0.6rem;
@@ -466,6 +468,175 @@
 @media (prefers-reduced-motion: reduce) { .tarot-face { transition: none; } }
 
 /* The band table of a Stance: engraved column names, gold hairlines. */
-.grimoire .grim-table th { font-family: var(--caps); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.06em; text-transform: none; color: var(--orn); opacity: 1; }
-.grimoire .grim-table tr { border-color: var(--orn-faint); }
-.grimoire .grim-table td { border-color: var(--orn-faint); }
+.grim-table th { font-family: var(--caps); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.06em; text-transform: none; color: var(--orn); opacity: 1; }
+.grim-table tr { border-color: var(--orn-faint); }
+.grim-table td { border-color: var(--orn-faint); }
+
+/* =====================================================================================================================================
+   The whole app (0.2.36, decided with the user): deep plum and gold. The app's violet becomes plum everywhere (the Tailwind scale is
+   remapped here); cards get a gold hairline; section frames, dialogs and the Arcane cards get the corner flourishes; headings, dialog
+   titles and navigation are engraved; primary buttons are engraved in the page's colour with a gold edge. The map itself, tokens and
+   pictures are never dressed (decided): only the tools and menus around them.
+   ===================================================================================================================================== */
+:root {
+  --color-violet-200: #f1d9ec;
+  --color-violet-300: #e2b7d8;
+  --color-violet-400: #c98bbd;
+  --color-violet-500: #a7629b;
+  --color-violet-600: #86427b;
+  --color-violet-700: #6b2a66;
+  --color-violet-800: #4d1d4a;
+  --color-violet-900: #331431;
+  --color-violet-950: #1f0b1e;
+  --page: #0f0b12;
+}
+body {
+  background:
+    radial-gradient(140% 70% at 50% -10%, rgba(107, 42, 102, 0.28), transparent 60%),
+    var(--page);
+  background-attachment: fixed;
+}
+
+/* The top bar: dark glass with a gold rule under it. */
+.glass-bar {
+  background: linear-gradient(rgba(28, 14, 27, 0.9), rgba(17, 11, 18, 0.88));
+  border-bottom: 1px solid var(--orn-soft);
+  box-shadow: 0 1px 0 var(--orn-faint), 0 8px 24px -16px #000;
+}
+/* Navigation: engraved plaques; the open page ringed in gold over plum. */
+.nav-plaque {
+  border: 1px solid var(--orn-faint);
+  background: rgba(255, 255, 255, 0.04);
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 1.02rem;
+  letter-spacing: 0.04em;
+  color: rgba(243, 226, 176, 0.78);
+}
+.nav-plaque svg { color: var(--orn); }
+.nav-plaque:hover { border-color: var(--orn-soft); color: var(--ink-gold); }
+.nav-plaque.active {
+  color: #fff7dc;
+  background: linear-gradient(color-mix(in srgb, var(--tone) 85%, #000), color-mix(in srgb, var(--tone) 45%, #000));
+  box-shadow: inset 0 0 0 1px var(--orn), 0 0 16px -6px var(--orn);
+}
+.nav-plaque.active svg { color: #fff7dc; }
+.grim-crest {
+  font-family: var(--caps);
+  font-weight: 700;
+  color: #fff7dc;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--tone) 90%, #fff 8%), var(--tone-deep));
+  box-shadow: inset 0 0 0 1px var(--orn), inset 0 0 0 3px var(--tone-deep), inset 0 0 0 4px var(--orn-soft);
+}
+.grim-title { font-family: var(--serif); font-weight: 700; color: var(--ink-gold); letter-spacing: 0.01em; }
+
+/* Cards everywhere: a gold hairline on a dark plum ground (the Arcane tab adds the double rule and corners). */
+.group-card {
+  border-color: var(--orn-faint);
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 9%, transparent), transparent 55%), rgba(255, 255, 255, 0.035);
+}
+/* A section's frame (the character sheet's sections): the double rule and the corner flourishes. */
+.grim-frame { position: relative; border: 1px solid var(--orn-soft); outline: 1px solid var(--orn-faint); outline-offset: 3px; }
+.grim-frame::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+  background: var(--orn);
+  -webkit-mask: var(--corners);
+  mask: var(--corners);
+}
+
+/* Buttons and fields (the shared classes of Dialog.jsx). */
+.g-btn { border: 1px solid var(--orn-faint); }
+.g-btn:not(:disabled):hover { border-color: var(--orn-soft); }
+.g-btn-primary {
+  border: 1px solid var(--orn-soft);
+  color: #fff7dc;
+  background: linear-gradient(color-mix(in srgb, var(--tone) 85%, #000), color-mix(in srgb, var(--tone) 48%, #000));
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+.g-btn-primary:not(:disabled):hover { border-color: var(--orn); box-shadow: 0 0 14px -5px var(--orn); }
+.g-btn-danger { border: 1px solid rgba(252, 165, 165, 0.35); font-family: var(--caps); font-weight: 700; font-size: 1.05rem; letter-spacing: 0.04em; }
+.g-input { border-color: var(--orn-faint); background: rgba(0, 0, 0, 0.32); }
+.g-input:focus { outline: none; border-color: var(--orn-soft); box-shadow: 0 0 0 3px rgba(217, 184, 102, 0.14); }
+:focus-visible { outline-color: var(--orn); }
+
+/* Dialogs: a gilded frame with corner flourishes and an engraved title. */
+.grim-dialog {
+  border: 1px solid var(--orn-soft);
+  background:
+    radial-gradient(120% 50% at 50% 0%, rgba(107, 42, 102, 0.22), transparent 70%),
+    linear-gradient(#1c1420, #140f17);
+  box-shadow: 0 0 0 1px var(--orn-faint), 0 30px 80px -20px #000;
+}
+.grim-dialog-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 1.35rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-gold);
+}
+.grim-dialog-title::after {
+  content: '';
+  flex: 1;
+  height: 12px;
+  background: var(--orn);
+  opacity: 0.55;
+  -webkit-mask: var(--gem) left center / 14px 12px no-repeat, linear-gradient(90deg, #000, #000 40%, transparent) 18px center / calc(100% - 18px) 1px no-repeat;
+  mask: var(--gem) left center / 14px 12px no-repeat, linear-gradient(90deg, #000, #000 40%, transparent) 18px center / calc(100% - 18px) 1px no-repeat;
+}
+.grim-dialog-corners { position: absolute; inset: 6px; pointer-events: none; background: var(--orn); -webkit-mask: var(--corners); mask: var(--corners); }
+
+/* Segmented controls: the sliding pill is gilded. */
+.segmented-pill {
+  background: linear-gradient(color-mix(in srgb, var(--tone) 75%, #000), color-mix(in srgb, var(--tone) 40%, #000));
+  box-shadow: inset 0 0 0 1px var(--orn-soft), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* The character sheet: every section in a gilded frame with corner flourishes (decided: sections only; the small rows inside keep only
+   the gold hairline). */
+.sheet-sections > div > section {
+  position: relative;
+  padding: 0.75rem;
+  border-radius: 8px;
+  border: 1px solid var(--orn-soft);
+  outline: 1px solid var(--orn-faint);
+  outline-offset: 3px;
+  background: linear-gradient(170deg, rgba(107, 42, 102, 0.12), transparent 50%), rgba(20, 14, 22, 0.6);
+}
+.sheet-sections > div > section::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+  background: var(--orn);
+  -webkit-mask: var(--corners);
+  mask: var(--corners);
+}
+
+/* Lining figures everywhere (Cormorant's own figures are old-style: a 0 looks like an o). */
+html { font-variant-numeric: lining-nums; }
+/* The small headings of the sheet and the pages (headingClass and its copies): engraved gold small capitals. */
+.grim-h {
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  color: var(--orn);
+  opacity: 1;
+}
+.grim-h svg { color: var(--orn); }
+/* The Action Builder's cards keep their group colour, with a gold hairline. */
+.builder-card { border-color: var(--orn-faint) !important; }
+/* Chat cards (rolls and effect cards): a gold hairline on dark plum. */
+.chat-card { border-color: var(--orn-faint); background: linear-gradient(160deg, rgba(107, 42, 102, 0.14), transparent 60%), rgba(255, 255, 255, 0.03); }
+/* The portrait is a picture card of its own: its frame hugs it, so it keeps its 12rem. */
+.sheet-sections > div > section[data-testid='portrait'] { padding: 0; }

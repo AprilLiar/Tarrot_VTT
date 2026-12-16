@@ -9,7 +9,7 @@ import Dialog, { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 // (gold; a secret one only the GM sees, dashed); reaching a Gate that is not secret is told in the chat.
 const PIPS_MIN = 2;
 const PIPS_MAX = 20;
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 
 export function Counters({ s }) {
   const t = useT();

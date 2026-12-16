@@ -36,7 +36,7 @@ import { useIsDesktop } from '../../lib/useMedia.js';
 const card = 'group-card p-3';
 // A small block of the vitals: tight, so more of the sheet fits on the screen.
 const tile = 'group-card px-3 py-2';
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 
 const MASTERY_GLOW = {
   magic: '0 0 22px 4px rgba(59,130,246,0.65)',
@@ -124,7 +124,7 @@ export default function SheetPage({ characterId }) {
           </Link>
         )}
         <div className="flex w-full min-w-0 items-baseline gap-2 lg:w-auto">
-          <h1 ref={titleRef} className="min-w-0 truncate text-[34px] font-bold leading-tight tracking-tight lg:text-2xl lg:font-semibold" data-testid="sheet-name">
+          <h1 ref={titleRef} className="grim-title min-w-0 truncate text-[34px] leading-tight lg:text-3xl" data-testid="sheet-name">
             {character.name}
           </h1>
           <span className="shrink-0 rounded-md bg-slate-700/80 px-2 py-0.5 text-xs">{character.type === 'pc' ? t('PC') : t('NPC')}</span>
@@ -153,7 +153,7 @@ export default function SheetPage({ characterId }) {
       <SectionRail />
       {/* Three equal columns on a computer (see the README, Layout): Combat Masteries and the Resistances, Statuses and Effects sit in the
           middle there, so the columns come out about as long as each other; on a phone everything stays in one column in the usual order. */}
-      <div className="grid gap-3 pr-10 lg:grid-cols-3 lg:items-start lg:pr-0" data-testid="sheet-columns">
+      <div className="sheet-sections grid gap-3 pr-10 lg:grid-cols-3 lg:items-start lg:pr-0" data-testid="sheet-columns">
         <div className="flex min-w-0 flex-col gap-3">
           <RailAnchor id="vitals" />
           <PortraitSection s={s} />

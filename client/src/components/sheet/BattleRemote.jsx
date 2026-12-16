@@ -11,7 +11,7 @@ import { HeightControl } from '../scene/HeightControl.jsx';
 import { useT } from '../../i18n.jsx';
 
 const card = 'group-card p-3';
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // Directions of the D-pad, row by row. [dc, dr] is the step in columns and rows.
 const PAD = [

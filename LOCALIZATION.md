@@ -635,7 +635,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| The Arcane tab now looks like a grimoire: gilded frames and engraved lettering, a zodiac wheel for Stances, tall Tarot Cards, spell scrolls with wax seals and gem stones. | Вкладка «Аркана» теперь выглядит как гримуар: позолоченные рамки и гравированные буквы, зодиакальный круг для Стоек, высокие карты Таро, свитки заклинаний с сургучными печатями и камни-самоцветы. |
+| The whole app now wears the grimoire look in plum and gold: navigation, the character sheet, dialogs, chat, the combat card and the scene tools. | Всё приложение теперь в стиле гримуара, в сливовом и золотом: навигация, лист персонажа, диалоги, чат, боевая карточка и инструменты сцены. |
 
 ## Characters and roster (GM)
 
@@ -2108,6 +2108,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| The Arcane tab now looks like a grimoire: gilded frames and engraved lettering, a zodiac wheel for Stances, tall Tarot Cards, spell scrolls with wax seals and gem stones. | Вкладка «Аркана» теперь выглядит как гримуар: позолоченные рамки и гравированные буквы, зодиакальный круг для Стоек, высокие карты Таро, свитки заклинаний с сургучными печатями и камни-самоцветы. |
 | Stances and Enhancements can now cost an Attack roll penalty, Disadvantage, less damage or range, or an Effect on yourself; Effects pick the targets or the user with a clear choice; windows no longer shrink when you switch tabs or bands. | Стойки и Усиления теперь могут стоить штраф к броску атаки, помеху, меньше урона или дальности или Эффект на себя; Эффекты выбирают цели или пользователя явным выбором; окна больше не сжимаются при переключении вкладок и полос. |
 | A status added by hand that works against its source asks who put it on, and an attack with no Range asks melee or ranged when a target is Prone. | Статус, добавленный вручную и работающий против своего источника, спрашивает, кто его наложил, а атака без дальности спрашивает, ближняя она или дальняя, когда цель сбита с ног. |
 | Statuses now change attacks by themselves: Blinded, Prone, Hidden, Invisible, cover, the helpless and more, and Taunted, Frightened, Intimidated and Charmed against whoever put them on. | Статусы теперь сами меняют атаки: Ослеплён, Лежит, Скрыт, Невидим, укрытие, беспомощные цели и другое, а Спровоцирован, Испуган, Запуган и Очарован работают против того, кто их наложил. |

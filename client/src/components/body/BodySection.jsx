@@ -6,7 +6,7 @@ import { handGear, PARTS, PART_LABELS, armorOn, partContents, equippedItems, par
 import { DamageBar, WoundList } from './Wounds.jsx';
 import { HealDialog } from './HealDialog.jsx';
 
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 
 // The Body on the sheet (see the README, "Body, equipment and armor"): the body figure beside the details of the part that is
 // hovered or picked: what is worn and held there, its armor, its damage (a bar split into its wounds and plain damage) and its

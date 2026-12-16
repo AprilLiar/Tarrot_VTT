@@ -15,7 +15,7 @@ import * as D from '../../../../shared/rules-data.js';
 import { useT } from '../../i18n.jsx';
 import { woundColour } from './Wounds.jsx';
 
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 const card = 'group-card p-3';
 // The ten lists: 1-5 by body part, 6-10 by damage type.
 const LISTS = [...PART_LISTS.map((l) => ({ key: l, label: PART_LIST_LABELS[l], range: [1, 2, 3, 4, 5] })), ...D.DAMAGE_TYPES.map((k) => ({ key: k, label: k.charAt(0).toUpperCase() + k.slice(1), range: [6, 7, 8, 9, 10] }))];
