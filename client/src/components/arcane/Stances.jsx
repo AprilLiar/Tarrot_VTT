@@ -18,6 +18,7 @@ import { STONES, stoneInfo } from '../../../../shared/spells.js';
 import * as D from '../../../../shared/rules-data.js';
 import { useT } from '../../i18n.jsx';
 import { useIsPhone } from '../../lib/useMedia.js';
+import { useStore } from './Stored.jsx';
 import { Segmented } from '../Segmented.jsx';
 import { T } from '../../../../shared/localization.js';
 
@@ -200,6 +201,7 @@ function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
   const { toast } = useApp();
   const [picked, setPicked] = useState(`base:${sign}`);
   const [dialog, setDialog] = useState(null); // { edit } | { add: parent } | { remove } | { vibe: true }
+  const storer = useStore(s?.characterId ?? null);
   const { pos, size } = useMemo(() => layout(all), [all]);
   const byId = new Map(all.map((x) => [x.id, x]));
   const current = byId.get(picked) ?? byId.get(`base:${sign}`);
@@ -211,6 +213,7 @@ function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
 
   return (
     <div className="flex flex-col gap-3" data-testid="stance-tree">
+      {storer.dialog}
       <div className="flex items-center gap-2">
         <button className={btn} data-testid="stance-back" onClick={onBack}>
           {t('Back')}
@@ -291,6 +294,11 @@ function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
                   }}
                 >
                   {costParts(current.cost, t).length ? t('Use ({cost})', { cost: costParts(current.cost, t).join(', ') }) : t('Use')}
+                </button>
+              )}
+              {s && learned(current) && current.kind === 'action' && (
+                <button className={`${btn} grim-btn`} data-testid="stance-store" onClick={() => storer.store('stance', { stanceId: current.id }, current.name)}>
+                  {t('Store')}
                 </button>
               )}
               {gm && (

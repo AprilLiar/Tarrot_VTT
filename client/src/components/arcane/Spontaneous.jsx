@@ -53,6 +53,8 @@ export default function Spontaneous({ s, onClose }) {
   const [defence, setDefence] = useState('physical');
   const { ask, dialog } = useHelpPrompt(s.sheet.helpDice);
   const meleePrompt = useMeleePrompt();
+  const [storing, setStoring] = useState(false);
+  const [trigger, setTrigger] = useState('');
   const status = D.STATUSES.find((x) => x.key === statusKey);
   const rolled = on.damage || on.status;
   const any = Object.values(on).some(Boolean);
@@ -61,7 +63,7 @@ export default function Spontaneous({ s, onClose }) {
 
   async function run() {
     let help = [];
-    if (rolled) {
+    if (rolled && !storing) {
       help = await ask();
       if (help === null) return { ok: false, error: t('Cancelled.') };
     }
@@ -73,6 +75,8 @@ export default function Spontaneous({ s, onClose }) {
     if (on.temp) effects.temp = formToRestore(temp);
     if (on.effect) effects.effect = { id: effectId || library[0]?.id, to: effectTo };
     const body = { characterId: s.characterId, ap, effects, roll, defence, help };
+    // Stored for later (server/stored.js): the AP is paid now; it is released from the stored box.
+    if (storing) return call('stored:set', { characterId: s.characterId, kind: 'improvised', request: { ...body, help: [] }, name: t('Improvised Action'), trigger });
     const r = await call('spontaneous:do', body);
     if (!r.ok || !r.needsMelee) return r;
     // A Prone, Paralyzed or Unconscious target: is this melee or ranged?
@@ -83,7 +87,7 @@ export default function Spontaneous({ s, onClose }) {
 
   return (
     <>
-      <FormDialog title={t('Improvised Action')} submitLabel={rolled ? t('Roll') : t('Give')} onClose={onClose} canSubmit={!!valid} run={run}>
+      <FormDialog title={t('Improvised Action')} submitLabel={storing ? t('Store') : rolled ? t('Roll') : t('Give')} onClose={onClose} canSubmit={!!valid} run={run}>
         <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={t('AP cost')}>
           {[1, 2].map((n) => (
             <button type="button" key={n} role="radio" aria-checked={ap === n} data-testid={`spont-ap-${n}`} className={`${btn} ${ap === n ? 'ring-2 ring-violet-400' : ''}`} onClick={() => setAp(n)}>
@@ -216,6 +220,13 @@ export default function Spontaneous({ s, onClose }) {
             </div>
           </div>
         )}
+        <div className={box}>
+          <label className="flex min-h-9 items-center gap-2 text-sm">
+            <input type="checkbox" className="h-5 w-5" data-testid="spont-store" checked={storing} onChange={(e) => setStoring(e.target.checked)} />
+            {t('Store it for later (AP paid now)')}
+          </label>
+          {storing && <input className={input} data-testid="spont-store-trigger" maxLength={300} value={trigger} placeholder={t('When an enemy comes through the door')} aria-label={t('When? (the trigger)')} onChange={(e) => setTrigger(e.target.value)} />}
+        </div>
         {s.sheet.ap.current < ap && <p className="text-xs text-amber-300">{t('Not enough AP: this attack costs {cost} and you have {have}.', { cost: ap, have: s.sheet.ap.current })}</p>}
       </FormDialog>
       {dialog}

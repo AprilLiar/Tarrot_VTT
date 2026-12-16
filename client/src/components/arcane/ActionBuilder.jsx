@@ -9,6 +9,7 @@ import { StatusIcon } from '../scene/StatusIcon.jsx';
 import { DamageIcon } from './DamageIcon.jsx';
 import { autoName, usePresetContext } from './AttackPresets.jsx';
 import { useAttackRunner } from './useAttackRunner.jsx';
+import { useStore } from './Stored.jsx';
 import { draftPlan, rollLine } from './draftPlan.js';
 import { bandParts, enhancementEffect, weaponSummary } from './summaries.js';
 import { BANDS, groupTable } from '../../../../shared/stances.js';
@@ -184,6 +185,7 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
   const ctx = usePresetContext(s);
   const info = useTargets(characterId);
   const runner = useAttackRunner(s);
+  const storer = useStore(s.characterId);
   const [action, setAction] = useState(null); // 'unarmed' | itemId | 'spell:<id>' | 'manifest:<id>' | 'stance:<id>'
   const [counts, setCounts] = useState({});
   const [stance, setStance] = useState(null); // the attack Stance
@@ -256,6 +258,12 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
   }
 
   // ---- Making it ----------------------------------------------------------------------------------------
+  async function storeIt() {
+    const ok = actionStance
+      ? await storer.store('stance', { stanceId: actionStance.id }, actionStance.name)
+      : await storer.store('attack', planned.request, [planned.plan.weapon.name, ...planned.plan.chosen.map((e) => (e.count > 1 ? `${e.name} x${e.count}` : e.name)), ...(planned.stance ? [planned.stance.name] : [])].join(' + '));
+    if (ok) onClose();
+  }
   async function go() {
     if (actionStance) {
       setBusy(true);
@@ -426,6 +434,12 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
                 <path d="M12 2.8l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.6l-5.8 3.1 1.1-6.5L2.6 9.6l6.5-.9z" />
               </svg>
             </button>
+            {/* Store it for later (server/stored.js): its AP is paid now, it is released later at whoever is targeted then. */}
+            {reaction == null && (
+              <button type="button" className={btn} data-testid="builder-store" disabled={!action || busy || (!actionStance && !planned.plan.ok)} onClick={storeIt}>
+                {t('Store')}
+              </button>
+            )}
             <button type="button" className={btnPrimary} data-testid="builder-go" disabled={!!blocked || busy || runner.busy || (!actionStance && !planned.rp.ok)} onClick={go}>
               {actionStance ? t('Use') : t('Attack')}
             </button>
@@ -438,6 +452,7 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
         )}
       </div>
       {runner.dialogs}
+      {storer.dialog}
     </div>,
     document.body,
   );

@@ -161,6 +161,11 @@ export function startOfTurn(sheet, name) {
       lines.push({ key: '{name} takes no damage from {source} ({detail}).', params: { name, source, detail } });
     }
   }
+  // A stored action not released by now goes unused (server/stored.js); its AP is not given back.
+  if (next.stored) {
+    lines.push({ key: "{name}'s stored action ({action}) goes unused.", params: { name, action: next.stored.name } });
+    next.stored = null;
+  }
   const stunned = live.stunned ?? 0;
   const surprised = live.surprised ? 2 : 0;
   if (stunned + surprised > 0) {

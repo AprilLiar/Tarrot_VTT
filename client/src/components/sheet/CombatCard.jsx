@@ -14,6 +14,7 @@ import { RestBar } from './RestBar.jsx';
 import { OxBar } from './OxBar.jsx';
 import { HelpTrack } from '../HelpDice.jsx';
 import { AddStatusDialog, StatusControls, describeResistance } from './SheetDefences.jsx';
+import { StoredBox } from '../arcane/Stored.jsx';
 import { StatusIcon } from '../scene/StatusIcon.jsx';
 import { Avatar } from '../Avatar.jsx';
 import { AttackPresets } from '../arcane/AttackPresets.jsx';
@@ -205,6 +206,8 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
         </div>
       </div>
       <RestBar s={s} />
+      {/* A stored action waits here too, with Release and Cancel. */}
+      {s.sheet.stored && <StoredBox s={s} />}
       {/* The Attack Presets: Attack from here (editing is on the full sheet); below them, the usual targeting. */}
       <AttackPresets s={s} compact builder improvised />
       <CardTargets characterId={s.characterId} />

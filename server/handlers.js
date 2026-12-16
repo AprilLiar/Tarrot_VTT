@@ -26,6 +26,7 @@ import { createJournal } from './journal.js';
 import { createReactions } from './reactions.js';
 import { registerEffectHandlers } from './effectHandlers.js';
 import { registerBasicHandlers } from './basicHandlers.js';
+import { registerStoredHandlers } from './stored.js';
 import { spendRollUses } from './effectRuntime.js';
 import * as fxRuntime from './effectRuntime.js';
 import { registerLockHandlers } from './lockHandlers.js';
@@ -894,6 +895,7 @@ export function registerHandlers(io, socket, db, shared) {
   registerStanceHandlers({ io, db, on, isGm, identity, requireControl, emitSheet, effects, saves, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
   registerEffectHandlers({ io, db, on, requireControl, emitSheet, effects });
   registerBasicHandlers({ io, db, on, requireControl, emitSheet, effects, saves, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
+  registerStoredHandlers({ db, on, requireControl, emitSheet, shared });
 
   // ---- Music -----------------------------------------------------------------
 

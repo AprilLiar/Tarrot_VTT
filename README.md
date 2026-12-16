@@ -1447,7 +1447,16 @@ Decided:
     (`attack:roll` with `reaction: id`) answers the prompt and is marked "Opportunity Attack". **Disengage** on the mover gives those
     attacks Disadvantage; **Full Disengage**: nobody is asked. Events: `reaction:offer`, `reaction:done`, `reaction:answer { id,
     characterId }` (Pass), `reaction:list`.
-- **Not yet:** automatic Exposed from a natural 1 on other rolls, and stored attacks and abilities.
+- **Stored actions (0.2.40, decided; `server/stored.js`, `client/src/components/arcane/Stored.jsx`):** a character prepares an
+  attack, an Improvised Action, a Basic Action or an action Stance with a **trigger text** and **Store**s it: a Store button beside
+  Done in the Arcane footer and beside Attack/Use in the Action Builder, a Store button on each Basic Action and action Stance, and
+  "Store it for later" in the Improvised Action dialog. **Its AP is paid at once.** **One at a time** (a new one replaces the old,
+  whose AP is not given back). It waits on the sheet's Battle section and the combat card with **Release now** (done then, **at
+  whoever is targeted at that moment**, with no AP to pay again; other costs such as a Stance's damage are paid then) and **Cancel**
+  (the AP stays spent). Unused, it **ends at the start of the character's next turn** (a line on the turn card). The released roll is
+  marked "Stored action" in the chat. `sheet.stored = { kind, request, name, trigger, ap } | null`; events `stored:set { characterId,
+  kind, request, name, trigger }`, `stored:cancel`, and each action's own event with `fromStore: true`.
+- **Not yet:** automatic Exposed from a natural 1 on other rolls.
 
 ### Mobile remote (implemented in Phase 5a)
 Phones do not render the Scene. On the character sheet a **Battle remote** shows when the character

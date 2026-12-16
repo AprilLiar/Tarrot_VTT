@@ -37,6 +37,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Add a Help Die | Добавить кубик помощи |
 | Help | Помощь |
 | Opportunity Attack | Атака по возможности |
+| Stored action | Отложенное действие |
 | Advantage | Преимущество |
 | Attack | Атака |
 | Improvised Action | Импровизированное действие |
@@ -199,6 +200,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Custom modifier | Свой модификатор |
 | Saved as a preset | Сохранено как пресет |
 | Save as a preset | Сохранить как пресет |
+| Store | Отложить |
 | Use | Использовать |
 | Locking mode | Режим блокировки |
 | Locking mode: tap an open tab again to lock it, and tap a part to lock it. Players see a blur where something is locked; you see everything. | Режим блокировки: коснитесь открытой вкладки ещё раз, чтобы заблокировать её, и коснитесь части, чтобы заблокировать её. Игроки видят размытие на месте заблокированного; вы видите всё. |
@@ -401,6 +403,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Defence it is rolled against | Защита, против которой бросок |
 | vs Physical Defence | против физической защиты |
 | vs Mental Defence | против ментальной защиты |
+| Store it for later (AP paid now) | Отложить на потом (ОД тратятся сейчас) |
+| When an enemy comes through the door | Когда враг войдёт в дверь |
+| When? (the trigger) | Когда? (условие) |
 | Not enough AP: this attack costs {cost} and you have {have}. | Не хватает ОД: атака стоит {cost}, а у вас {have}. |
 | Variations: {n} | Вариаций: {n} |
 | Choose a sign to see its Stances. | Выберите знак, чтобы увидеть его Стойки. |
@@ -466,6 +471,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Effects made here (put on whether or not it hits) | Эффекты, созданные здесь (накладываются, попала атака или нет) |
 | Effects made here | Эффекты, созданные здесь |
 | New Effect | Новый эффект |
+| Store {name} | Отложить: {name} |
+| Its AP is paid now. Release it later, before your next turn starts; unused, it is lost. | ОД тратятся сейчас. Выпустите действие позже, до начала вашего следующего хода; неиспользованное пропадает. |
+| When: {trigger} | Когда: {trigger} |
+| {n} AP already paid. Release it at whoever is targeted now. | {n} ОД уже потрачено. Выпустите его по тем, кто сейчас выбран целью. |
+| Release now | Выпустить сейчас |
 | Attacks need a Battle map. | Для атаки нужна карта боя. |
 | Select a target first (Targets, above Done). | Сначала выберите цель («Цели», над «Готово»). |
 | The custom modifier must be a whole number from -99 to 99. | Свой модификатор должен быть целым числом от -99 до 99. |
@@ -640,7 +650,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Reactions: leaving an enemy's reach on your turn waits for its Opportunity Attack, Disengage counts, and actions made outside your turn are marked as Reactions. | Реакции: выход из досягаемости врага в свой ход ждёт его атаки по возможности, Отход учитывается, а действия вне своего хода помечаются как Реакции. |
+| Stored actions: prepare an attack, Improvised Action, Basic Action or Stance with a trigger, pay its AP now and release it later at whoever is targeted then. | Отложенные действия: подготовьте атаку, импровизированное действие, базовое действие или Стойку с условием, потратьте ОД сейчас и выпустите позже по тем, кто тогда выбран целью. |
 
 ## Characters and roster (GM)
 
@@ -1583,6 +1593,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | true damage | чистый урон |
 | {name} is healed {n} by {source} ({detail}). HP {from} to {to}. | {name} исцеляется на {n} от источника: {source} ({detail}). ОЗ {from} → {to}. |
 | {name} takes no damage from {source} ({detail}). | {name} не получает урона от источника: {source} ({detail}). |
+| {name}'s stored action ({action}) goes unused. | Отложенное действие {name} ({action}) пропадает. |
 | {name} starts with {ap} AP instead of {max} ({reasons}). | {name} начинает ход с {ap} ОД вместо {max} ({reasons}). |
 | Give the counter a name. | Назовите счётчик. |
 | A counter has from {min} to {max} pips. | У счётчика от {min} до {max} делений. |
@@ -1838,6 +1849,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | A base Stance cannot be deleted. | Базовую Стойку нельзя удалить. |
 | {name} is {status} and cannot act. | {name}: {status}, не может действовать. |
 | {name} is Terrified: it can only Move away or Dodge. | {name} охвачен ужасом: может только отступать или уклоняться. |
+| {name} stores {action} ({ap} AP): {trigger} | {name} откладывает {action} ({ap} ОД): {trigger} |
+| Nothing to store. | Нечего откладывать. |
+| There is no stored action to release. | Нет отложенного действия, которое можно выпустить. |
 | Wound roll for a Critical Hit, 7 + d3: {index}. | Бросок раны при критическом попадании, 7 + d3: {index}. |
 | Wound roll 2d10, the worse counts: {a} and {b}, so {index}. | Бросок раны 2d10, считается худший: {a} и {b}, итого {index}. |
 | Wound roll d10: {index}. | Бросок раны d10: {index}. |
@@ -2139,6 +2153,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Reactions: leaving an enemy's reach on your turn waits for its Opportunity Attack, Disengage counts, and actions made outside your turn are marked as Reactions. | Реакции: выход из досягаемости врага в свой ход ждёт его атаки по возможности, Отход учитывается, а действия вне своего хода помечаются как Реакции. |
 | More statuses work on their own: Doomed lowers HP and healing, healing ends Bleeding, Petrified resists and takes no new statuses, flanking with Deafened and Unheard, and checks against the source of fear and charm. | Ещё больше статусов работают сами: статус «Обречён» снижает ОЗ и лечение, лечение останавливает Кровотечение, «Окаменел» даёт сопротивления и защищает от новых статусов, окружение с «Оглох» и «Бесшумен», и проверки против источника страха и очарования. |
 | Statuses now stop actions and moves: Incapacitated and the like cannot act, Physical Saves fail on their own, Slowed, Prone and Blinded cost Movement, Tethered and fear limit where you go, and Prone has Stand up. | Статусы теперь останавливают действия и перемещения: недееспособные не могут действовать, физические спасброски проваливаются сами, Замедление, Сбит с ног и Ослеплён стоят Движения, Привязь и страх ограничивают, куда можно идти, а у «Сбит с ног» есть «Встать». |
 | The whole app now wears the grimoire look in plum and gold: navigation, the character sheet, dialogs, chat, the combat card and the scene tools. | Всё приложение теперь в стиле гримуара, в сливовом и золотом: навигация, лист персонажа, диалоги, чат, боевая карточка и инструменты сцены. |

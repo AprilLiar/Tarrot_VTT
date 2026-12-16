@@ -26,6 +26,7 @@ import * as D from '../../../../shared/rules-data.js';
 import { setChatSlot } from '../../lib/chatSlot.js';
 import { AttackPresets, PresetStar, usePresetContext } from './AttackPresets.jsx';
 import { useAttackRunner } from './useAttackRunner.jsx';
+import { useStore } from './Stored.jsx';
 import { draftPlan, rollLine } from './draftPlan.js';
 import { EffectsLibrary } from '../effects/EffectsLibrary.jsx';
 import { WoundLibrary } from '../body/WoundLibrary.jsx';
@@ -379,6 +380,7 @@ function AttackFooter({ s, draft, setDraft }) {
   const { colors } = useApp();
   const aimColor = (info && colors?.[info.key]) || '#f59e0b';
   const runner = useAttackRunner(s);
+  const storer = useStore(s.characterId);
   const { busy } = runner;
 
   const planned = draftPlan({ sheet, draft, ctx: presetCtx, info, t });
@@ -425,6 +427,12 @@ function AttackFooter({ s, draft, setDraft }) {
             {t('Options')}
           </button>
           {plan.ok && rp.ok && modifierOk && <PresetStar s={s} draft={draft} ctx={presetCtx} />}
+          {/* Store it for later (server/stored.js): AP paid now, released later at whoever is targeted then. */}
+          {plan.ok && modifierOk && (
+            <button className={`${btn} grim-btn`} data-testid="arcane-store" onClick={async () => (await storer.store('attack', request, chosenNames.join(' + '))) && setDraft({ ...draft, counts: {}, stance: null })}>
+              {t('Store')}
+            </button>
+          )}
           <button className={`${btn} grim-btn-main min-w-24 disabled:opacity-50`} data-testid="arcane-done" disabled={!!blocked || busy || !rp.ok} onClick={done}>
             {t('Done')}
           </button>
@@ -438,6 +446,7 @@ function AttackFooter({ s, draft, setDraft }) {
       </div>
 
       {runner.dialogs}
+      {storer.dialog}
 
       {options && (
         <Dialog title={t('Attack options')} onClose={() => setOptions(false)}>

@@ -14,6 +14,7 @@ import { giveRestores } from './restore.js';
 import { AppError } from './errors.js';
 import { requireCanAct } from './statusGate.js';
 import { isOffTurn } from './reactions.js';
+import { releasing } from './stored.js';
 import { healAfterDoom } from '../shared/status-rules.js';
 import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
@@ -56,7 +57,8 @@ export function registerStanceHandlers(ctx) {
     changed();
   });
 
-  on('stance:act', { needsIdentity: true }, async ({ characterId, stanceId }) => {
+  on('stance:act', { needsIdentity: true }, async (p) => {
+    const { characterId, stanceId } = p;
     const c = await requireControl(characterId);
     const stance = await stances.getStance(db, stanceId);
     if (!stance) throw new AppError('not_found', 'That Stance no longer exists.');
@@ -66,7 +68,10 @@ export function registerStanceHandlers(ctx) {
     const sheet = await sheets.getSheet(db, c.id);
     requireCanAct(c.name, sheet);
     const cost = stance.cost;
-    if (sheet.ap.current < cost.ap) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: cost.ap, have: sheet.ap.current });
+    // The release of a stored action Stance (server/stored.js): its AP was paid when it was stored (its other costs are paid now).
+    const fromStore = releasing(sheet, 'stance', { ...p, fromStore: p.fromStore === true && sheet.stored?.request?.stanceId === stanceId });
+    const apCost = fromStore ? 0 : cost.ap;
+    if (sheet.ap.current < apCost) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: apCost, have: sheet.ap.current });
 
     // Targets are needed only when some band puts something on them.
     const rows = stance.table.filter((r) => !r.same).map((r) => r.effect);
@@ -99,8 +104,9 @@ export function registerStanceHandlers(ctx) {
       // The Cost: AP, damage taken (through the user's resistances), statuses gained.
       const paid = await journal.update(db, c.id, (s) => {
         const next = structuredClone(s);
-        next.ap.current = Math.max(0, next.ap.current - cost.ap);
-        if (cost.ap) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: cost.ap, c: 'ap' } } });
+        next.ap.current = Math.max(0, next.ap.current - apCost);
+        if (fromStore) next.stored = null;
+        if (apCost) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: apCost, c: 'ap' } } });
         if (cost.damage) {
           const res = cost.damage.kind === 'true' ? { damage: cost.damage.amount, heal: 0 } : applyResistance(effectiveResistances(next)[cost.damage.kind], cost.damage.amount);
           const before = next.hp.current;
@@ -132,7 +138,8 @@ export function registerStanceHandlers(ctx) {
       // The Stance roll picks the band.
       const roll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
       roll.title = T('Stance roll');
-      if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
+      if (fromStore) roll.reactionKind = 'stored';
+      else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
       const posts = [{ roll, post: () => shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, secret: ['stances'] }) }];
       const hit = resolveBand(stance.table, roll.total);
       const band = hit.effect;

@@ -13,6 +13,7 @@ import { MAX_AP_COST } from '../../../../shared/arcane.js';
 import { ACTION_ICON_KEYS, DEFAULT_ACTION_PREFIX } from '../../../../shared/basicActions.js';
 import { ActionIcon } from './ActionIcon.jsx';
 import { useT } from '../../i18n.jsx';
+import { useStore } from '../arcane/Stored.jsx';
 
 
 // The Basic Actions the GM keeps for everyone; kept up to date while the GM edits them.
@@ -146,6 +147,7 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
   const actions = useBasicActions();
   const globals = useEffectLibrary();
   const [opened, setOpen] = useState(false);
+  const storer = useStore(s?.characterId ?? null);
   const outside = shownFromOutside !== undefined;
   const open = panel || (outside ? shownFromOutside : opened);
   const [shown, setShown] = useState(null); // the action whose text is open
@@ -187,9 +189,16 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
                   </button>
                   <span className="rounded bg-white/10 px-1.5 text-xs">{t('{n} AP', { n: a.ap })}</span>
                   {s && (
-                    <button className={`${btnPrimary} min-h-9 px-3`} data-testid="action-use" disabled={s.sheet.ap.current < a.ap} onClick={() => use(a)}>
-                      {t('Use')}
-                    </button>
+                    <>
+                      {a.ap > 0 && (
+                        <button className={`${btn} min-h-9 px-3`} data-testid="action-store" disabled={s.sheet.ap.current < a.ap} onClick={() => storer.store('basic', { actionId: a.id }, a.name)}>
+                          {t('Store')}
+                        </button>
+                      )}
+                      <button className={`${btnPrimary} min-h-9 px-3`} data-testid="action-use" disabled={s.sheet.ap.current < a.ap} onClick={() => use(a)}>
+                        {t('Use')}
+                      </button>
+                    </>
                   )}
                   {!s && gm && (
                     <>
@@ -226,6 +235,7 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
           <p className="text-sm">{t('Delete {name}? This cannot be undone.', { name: dialog.remove.name })}</p>
         </FormDialog>
       )}
+      {storer.dialog}
     </section>
   );
 }

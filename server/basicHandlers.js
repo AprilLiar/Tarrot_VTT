@@ -8,6 +8,7 @@ import { buildRoll } from './rolls.js';
 import { AppError } from './errors.js';
 import { requireCanAct } from './statusGate.js';
 import { isOffTurn } from './reactions.js';
+import { releasing } from './stored.js';
 import { resolveStat } from '../shared/status-effects.js';
 import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
@@ -58,13 +59,17 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
     return levels;
   }
 
-  on('basic:use', { needsIdentity: true }, async ({ characterId, actionId }) => {
+  on('basic:use', { needsIdentity: true }, async (p) => {
+    const { characterId, actionId } = p;
     const c = await requireControl(characterId);
     const action = (await actions.listActions(db)).find((a) => a.id === actionId);
     if (!action) throw new AppError('not_found', 'That Basic Action no longer exists.');
     const sheet = await sheets.getSheet(db, c.id);
     requireCanAct(c.name, sheet, { basicId: action.id.replace(/^default:/, '') });
-    if (sheet.ap.current < action.ap) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: action.ap, have: sheet.ap.current });
+    // The release of a stored Basic Action (server/stored.js): its AP was paid when it was stored.
+    const fromStore = releasing(sheet, 'basic', { ...p, fromStore: p.fromStore === true && sheet.stored?.request?.actionId === actionId });
+    const apCost = fromStore ? 0 : action.ap;
+    if (sheet.ap.current < apCost) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: apCost, have: sheet.ap.current });
 
     // Who it is aimed at (only needed when something goes to the targets).
     const toTargets = action.effects.filter((r) => r.to === 'target');
@@ -90,7 +95,8 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
       const levels = againstWhom(c, sheet, action, aimed);
       const roll = buildRoll(sheet, { kind: action.roll.kind, key: action.roll.key, levels, ...(action.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) });
       roll.title = `${action.name}: ${roll.title}`;
-      if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
+      if (fromStore) roll.reactionKind = 'stored';
+      else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
       await library.spendRollUses(db, c.id, roll, emitSheet);
       const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
       shared.chat.send(message);
@@ -103,11 +109,12 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
       const blocks = [own];
       const spent = await journal.update(db, c.id, (s) => {
         const next = structuredClone(s);
-        next.ap.current = Math.max(0, next.ap.current - action.ap);
+        next.ap.current = Math.max(0, next.ap.current - apCost);
+        if (fromStore) next.stored = null;
         return sheets.normalizeSheet(next);
       });
       emitSheet(c.id, spent);
-      if (action.ap > 0) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: action.ap, c: 'ap' } } });
+      if (apCost > 0) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: apCost, c: 'ap' } } });
 
       // The Effects: the library resolves them (global, and the character's own).
       const cat = library.catalog(await library.listGlobal(db), sheet);

@@ -1791,3 +1791,32 @@ test('leaving an enemy\'s reach on your turn waits for its Opportunity Attack: t
   await ctx.close();
   await gmCtx.close();
 });
+
+test('Store a Basic Action with a trigger: it waits on the combat card with Release and Cancel', async ({ browser }) => {
+  const npc = `Sentry-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, npc, 'NPC');
+  await battleScene(gm, `Watch-${uid()}`);
+  await placeToken(gm, npc);
+
+  // From the Arcane tab's Basic Actions: Store Dodge, with its trigger.
+  await gm.getByTestId('nav-characters').click();
+  await gm.getByTestId('character-row').filter({ hasText: npc }).click();
+  await gm.getByTestId('view-arcane').click();
+  await gm.getByTestId('basic-actions-toggle').click();
+  await gm.getByTestId('basic-action').filter({ hasText: 'Dodge' }).first().getByTestId('action-store').click();
+  await gm.getByTestId('store-trigger').fill('If the archers shoot');
+  await gm.getByTestId('store-confirm').click();
+  await expect(gm.getByTestId('store-prompt')).toHaveCount(0);
+
+  // On the combat card: the stored action, then Release.
+  await gm.getByTestId('nav-scene').click();
+  await token(gm, npc).dblclick();
+  const card = gm.getByTestId('combat-card');
+  await expect(card.getByTestId('stored-name')).toHaveText('Dodge');
+  await expect(card.getByTestId('stored-trigger')).toContainText('If the archers shoot');
+  await card.getByTestId('stored-release').click();
+  await expect(card.getByTestId('stored-box')).toHaveCount(0);
+  await gmCtx.close();
+});

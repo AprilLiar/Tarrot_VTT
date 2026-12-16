@@ -637,6 +637,28 @@ describe('statuses on attacks', () => {
     expect(await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:shove' })).toMatchObject({ ok: false, code: 'charmed' });
   });
 
+  it('a stored attack pays its AP when stored and none when released (at whoever is targeted then); Cancel keeps the AP spent', async () => {
+    const ctx = await setup();
+    const before = (await sheetOf(ctx.g, ctx.a.id)).ap.current;
+    const r = await ctx.p.call('stored:set', { characterId: ctx.a.id, kind: 'attack', request: { weapon: { kind: 'unarmed' }, enhancements: [] }, name: 'Unarmed Attack', trigger: 'When it opens the door' });
+    expect(r.ok).toBe(true);
+    expect(r.sheet.ap.current).toBe(before - 1);
+    expect(r.sheet.stored).toMatchObject({ kind: 'attack', name: 'Unarmed Attack', trigger: 'When it opens the door', ap: 1 });
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    const seen = nextPending(ctx.g);
+    expect((await ctx.p.call('attack:roll', { characterId: ctx.a.id, ...r.sheet.stored.request, fromStore: true })).ok).toBe(true);
+    const pending = await seen;
+    expect(pending.ap).toBe(0);
+    expect(pending.roll.reactionKind).toBe('stored');
+    expect((await sheetOf(ctx.g, ctx.a.id)).stored).toBe(null);
+    // Nothing stored any more: a second release is refused.
+    expect(await ctx.p.call('attack:roll', { characterId: ctx.a.id, weapon: { kind: 'unarmed' }, enhancements: [], fromStore: true })).toMatchObject({ ok: false });
+    // A Basic Action: stored, then cancelled (the AP stays spent).
+    const ap = (await sheetOf(ctx.g, ctx.a.id)).ap.current;
+    expect((await ctx.p.call('stored:set', { characterId: ctx.a.id, kind: 'basic', request: { actionId: 'default:dodge' }, name: 'Dodge', trigger: '' })).sheet.ap.current).toBe(ap - 1);
+    expect((await ctx.p.call('stored:cancel', { characterId: ctx.a.id })).sheet).toMatchObject({ stored: null, ap: { current: ap - 1 } });
+  });
+
   it('an Incapacitated (or Paralyzed, Stunned 4...) character cannot act; a Terrified one can only Move or Dodge', async () => {
     const ctx = await setup();
     await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });

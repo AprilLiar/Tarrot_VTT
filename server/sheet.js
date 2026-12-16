@@ -137,6 +137,21 @@ function normalizeGroups(raw) {
   return out;
 }
 
+// A stored action (0.2.40): { kind, request, name, trigger, ap } or null. `request` is what the action's own event takes when released.
+const STORED_KINDS = ['attack', 'improvised', 'basic', 'stance'];
+function normalizeStored(raw) {
+  if (!raw || typeof raw !== 'object' || !STORED_KINDS.includes(raw.kind) || !raw.request || typeof raw.request !== 'object') return null;
+  const json = JSON.stringify(raw.request);
+  if (json.length > 8000) return null;
+  return {
+    kind: raw.kind,
+    request: JSON.parse(json),
+    name: typeof raw.name === 'string' ? raw.name.slice(0, 200) : '',
+    trigger: typeof raw.trigger === 'string' ? raw.trigger.slice(0, 300) : '',
+    ap: clampInt(raw.ap, 0, 99, 0),
+  };
+}
+
 export function defaultSheet() {
   return normalizeSheet({});
 }
@@ -176,6 +191,8 @@ export function normalizeSheet(raw) {
     spells: (Array.isArray(r.spells) ? r.spells : []).slice(0, MAX_SPELLS).map((sp) => normalizeSpell(sp, randomUUID())),
     // An action Stance's attack numbers, waiting for the next attack this turn (shared/stances.js).
     nextAttack: normalizeNextAttack(r.nextAttack),
+    // A stored (readied) action, paid when stored and released later (server/stored.js).
+    stored: normalizeStored(r.stored),
     // Manifest: Tarot Cards (one is active) and Manifestations, both made by the GM.
     tarot: normalizeTarot(r.tarot, randomUUID),
     manifestations: (Array.isArray(r.manifestations) ? r.manifestations : []).slice(0, MAX_MANIFESTATIONS).map((m) => normalizeManifestation(m, randomUUID())),

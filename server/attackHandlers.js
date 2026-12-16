@@ -24,6 +24,7 @@ import { meleeMatters } from '../shared/status-effects.js';
 import { activeStatuses, flanks, incapacitatedBy } from '../shared/status-rules.js';
 import * as roster from './roster.js';
 import { isOffTurn } from './reactions.js';
+import { clearStored, releasing } from './stored.js';
 import * as effectRuntime from './effectRuntime.js';
 import * as rewind from './rewind.js';
 import { AppError } from './errors.js';
@@ -217,6 +218,8 @@ export function registerAttackHandlers(ctx) {
     const c = await requireControl(p.characterId);
     const sheet = await sheets.getSheet(db, c.id);
     requireCanAct(c.name, sheet);
+    // The release of a stored attack (server/stored.js): its AP was paid when it was stored.
+    const fromStore = releasing(sheet, 'attack', p);
     const catalog = enhancementCatalog(await arcane.listGlobal(db), sheet);
     const choice = { weapon: p.weapon, enhancements: p.enhancements };
     // A Stance must be learned by this character (a base Stance too); its Cost is part of the attack from the start.
@@ -228,7 +231,7 @@ export function registerAttackHandlers(ctx) {
     // A player cannot use what the GM has locked (Magic, a Zodiac's Stances, Manifestations).
     const locks = isGm() ? [] : await listLocks(db);
     if ((plan.spellIds.length && magicLocked(locks)) || (plan.manifestationIds.length && manifestationsLocked(locks))) throw lockedError();
-    if (sheet.ap.current < plan.ap) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost: plan.ap, have: sheet.ap.current });
+    if (!fromStore && sheet.ap.current < plan.ap) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost: plan.ap, have: sheet.ap.current });
     const picked = await battle.effectiveTargets(db, shared, c.id);
     if (!picked.length) throw new AppError('no_target', 'Select at least one target first.');
     // Where it lands: `p.calledShot` ({ part }) is the part picked in the popup (one target only); anything else is a generic attack.
@@ -296,7 +299,8 @@ export function registerAttackHandlers(ctx) {
       );
       if (made.weapon.mastery) roll.title = `${D.MASTERY_LABELS[made.weapon.mastery]} attack`;
       // Made outside its own turn in combat: a Reaction (an Opportunity Attack when it answers an offer).
-      if (offer) roll.reactionKind = 'opportunity';
+      if (fromStore) roll.reactionKind = 'stored';
+      else if (offer) roll.reactionKind = 'opportunity';
       else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
       // The number to beat, shown big next to the total on the roll card.
       roll.against = {
@@ -317,7 +321,7 @@ export function registerAttackHandlers(ctx) {
     const fromPlan = async (made, stEntry, r) => ({
       weaponName: made.weapon.name,
       enhancements: made.chosen.map((e) => ({ name: e.name, count: e.count })),
-      ap: made.ap,
+      ap: fromStore ? 0 : made.ap,
       spells: made.spellIds,
       manifestations: made.manifestationIds ?? [],
       stance: stEntry,
@@ -369,6 +373,7 @@ export function registerAttackHandlers(ctx) {
     io.to(GM_ROOM).emit('attack:pending', entry);
     // The attack answers the Opportunity Attack offer: the move waiting for it may go on once everyone answered.
     if (offer) reactions.answer(offer.id, c.id);
+    if (fromStore) await clearStored(db, c.id, emitSheet);
 
     // A Help Die added afterwards to the attack roll or the Stance roll: both are rolled again on the tape (the same dice, the die
     // added), the band and the attack are worked out again, and the attack follows (waiting, or redone when applied).
@@ -439,7 +444,9 @@ export function registerAttackHandlers(ctx) {
 
     const sheet = await sheets.getSheet(db, c.id);
     requireCanAct(c.name, sheet);
-    if (sheet.ap.current < p.ap) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost: p.ap, have: sheet.ap.current });
+    const fromStore = releasing(sheet, 'improvised', p); // a stored Improvised Action was paid when stored
+    const apCost = fromStore ? 0 : p.ap;
+    if (sheet.ap.current < apCost) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost: apCost, have: sheet.ap.current });
 
     // Who it is aimed at.
     const picked = await battle.effectiveTargets(db, shared, c.id);
@@ -485,14 +492,15 @@ export function registerAttackHandlers(ctx) {
         }
         const spent = await journal.update(db, c.id, (s) => {
           const next = structuredClone(s);
-          next.ap.current = Math.max(0, next.ap.current - p.ap);
+          next.ap.current = Math.max(0, next.ap.current - apCost);
           return sheets.normalizeSheet(next);
         });
         emitSheet(c.id, spent);
-        blockOf({ id: c.id, name: c.name }).rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: p.ap, c: 'ap' } } });
+        blockOf({ id: c.id, name: c.name }).rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: apCost, c: 'ap' } } });
         return { rolls: restored.rolls, card: { kind: 'spontaneous', title: { key: '{name} uses an Improvised Action ({ap} AP).', params: { name: c.name, ap: p.ap } }, blocks: blocks.map(({ id, ...b }) => b) } };
       };
       await retro.make(work, { postRoll });
+      if (fromStore) await clearStored(db, c.id, emitSheet);
       return { instant: true };
     }
 
@@ -506,7 +514,8 @@ export function registerAttackHandlers(ctx) {
     await spendAfterRoll(c.id, roll, infos, against);
     const mine = combatMods(sheet);
     roll.title = mastery ? `${D.MASTERY_LABELS[mastery]} attack` : T('Weapon Attack Roll');
-    if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
+    if (fromStore) roll.reactionKind = 'stored';
+    else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
     roll.against = {
       label: `${p.defence === 'physical' ? 'Physical' : 'Mental'} Defence`,
       targets: infos.map((t) => ({ name: t.name, value: t.defence[p.defence] })),
@@ -520,7 +529,7 @@ export function registerAttackHandlers(ctx) {
       attackerTokenId: ownToken?.id ?? null,
       weaponName: title,
       enhancements: [],
-      ap: p.ap,
+      ap: apCost,
       spells: [],
       base: effects.damage ? Math.max(0, effects.damage.amount + mine.damageDealt) : 0,
       critThreshold: Math.max(2, 20 + mine.crit),
@@ -546,6 +555,7 @@ export function registerAttackHandlers(ctx) {
     shared.chat.send(message);
     retro.link(message.id, (term) => bump(attackId, message, term));
     io.to(GM_ROOM).emit('attack:pending', entry);
+    if (fromStore) await clearStored(db, c.id, emitSheet);
     return { attackId };
   });
 

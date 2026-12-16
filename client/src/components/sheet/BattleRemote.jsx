@@ -10,6 +10,7 @@ import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnPrimary } from '../Dialog.jsx';
 import { HeightControl } from '../scene/HeightControl.jsx';
 import { useT } from '../../i18n.jsx';
+import { StoredBox } from '../arcane/Stored.jsx';
 
 const card = 'group-card p-3';
 const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
@@ -85,6 +86,11 @@ export function BattleRemote({ s, onAttack }) {
   return (
     <section aria-label={t('Battle controls')} data-testid="battle-remote">
       <SectionHeading as="h2" icon={Swords}>{t('Battle')}</SectionHeading>
+      {s.sheet.stored && (
+        <div className="mb-2">
+          <StoredBox s={s} />
+        </div>
+      )}
       <div className={card}>
         {combat && (
           <div className="mb-3 rounded-lg bg-white/5 p-2 text-center text-sm" data-testid="remote-combat">

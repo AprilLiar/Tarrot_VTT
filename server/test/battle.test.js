@@ -513,6 +513,18 @@ describe('the D-pad', () => {
     expect((await p.call('battle:move', { tokenId: id, dc: -1, dr: 0, free: true })).moved).toBe(true);
   });
 
+  it('a stored action not released ends at the start of the character\'s next turn', async () => {
+    const { g, p, a, id } = await ready();
+    const bob = await withPicture(g, 'Bob');
+    const bt = (await g.call('battle:add', { characterId: bob })).id;
+    await startCombat(g, [[id, 10], [bt, 5]]);
+    expect((await p.call('stored:set', { characterId: a, kind: 'basic', request: { actionId: 'default:dodge' }, name: 'Dodge', trigger: 'If attacked' })).ok).toBe(true);
+    await g.call('combat:next'); // Bob
+    expect((await g.call('sheet:get', { characterId: a })).sheet.stored).toMatchObject({ name: 'Dodge' });
+    await g.call('combat:next'); // Aria again: it goes unused
+    expect((await g.call('sheet:get', { characterId: a })).sheet.stored).toBe(null);
+  });
+
   it('Tethered refuses going beyond its tether; Frightened refuses moving closer to its source', async () => {
     const { g, p, a, id } = await ready(); // at col 5, row 2
     const bob = await withPicture(g, 'Bob', 'npc');
