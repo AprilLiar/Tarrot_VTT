@@ -28,7 +28,7 @@ Statuses: `decided`, `open`, `implemented`.
 - **Database:** Turso / libSQL in production, local `local.db` file in development. (decided)
 - **Hosting:** Render free tier (sleeps when idle, about 30-60s wake-up; no persistent disk). Keep
   boot and reads light. (decided)
-- **Tests:** Vitest for server logic, Playwright with a mobile viewport for flows. E2e tests run one at a time because they share one stage. (decided)
+- **Tests:** Vitest for server logic, Playwright with a mobile viewport for flows. E2e tests run one at a time because they share one stage. (decided) A test that measures a dialog's layout first waits for its opening animation to finish (it scales the dialog).
 - **Reference:** `AprilLiar/Custom-VTT` (Dogfight) for Scene, Music player, image pipeline, socket
   patterns. Tarrot is a rewrite from scratch, not a copy. (decided)
 - **Workflow (decided, changed on 30 Oct 2026):** work **directly on `main`**: no feature branches and no pull requests; each change is

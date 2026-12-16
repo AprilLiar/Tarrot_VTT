@@ -179,7 +179,9 @@ test('statuses apply to a roll automatically, and the status list is readable', 
 
   await p.page.getByTestId('add-status').click();
   const options = p.page.getByTestId('status-option');
-  // Option boxes must not overlap each other.
+  // Option boxes must not overlap each other (measured once the dialog has finished opening: its scale animation moves them).
+  await expect(options.first()).toBeVisible();
+  await p.page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect?.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))));
   const boxes = [];
   for (let i = 0; i < 4; i++) boxes.push(await options.nth(i).boundingBox());
   for (let i = 1; i < boxes.length; i++) expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i - 1].y + boxes[i - 1].height - 1);

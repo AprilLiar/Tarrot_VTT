@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.41',
-  note: T('Animations setting (Off, Subtle, Theatrical): tokens walk their path, the turn order glows and slides, and Theatrical adds ink and sparkles.'),
+  version: '0.2.42',
+  note: T('A test now waits for the status list to finish opening before measuring it; nothing in the app changed.'),
 };
