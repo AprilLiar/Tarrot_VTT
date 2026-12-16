@@ -2,7 +2,7 @@ import { ScriptName } from '../names/ScriptName.jsx';
 import { Eraser, Move, Pencil, Radar, Ruler, Shapes } from 'lucide-react';
 import { T } from '../../../../shared/localization.js';
 import { useIsPhone } from '../../lib/useMedia.js';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
 import { imageUrl } from '../../lib/image.js';
@@ -287,6 +287,9 @@ export default function BattleView() {
   const moveDrag = useRef(null); // { id, offX, offY }
   const [iconPct] = useSetting('statusIconSize'); // status icons on tokens, % of one square (setting)
   const [deadzone] = useSetting('deadzone'); // times the area's size from where the drag began (setting)
+  const [motion] = useSetting('motion'); // Off / Subtle / Theatrical (setting)
+  const tokenEls = useRef(new Map()); // tokenId -> its element on the map
+  const shownAt = useRef(new Map()); // tokenId -> { col, row } where it was last drawn
   const [natural, setNatural] = useState({ w: 0, h: 0 }); // the battle picture's own size in pixels
   const [gridOpen, setGridOpen] = useState(false);
   const [draft, setDraft] = useState(null); // in-progress stroke, ruler or template
@@ -685,6 +688,35 @@ export default function BattleView() {
     height: tk.size * battle.grid.cell * aspect * fh,
   });
 
+  // A token that went more than one square at once (a drag, the GM placing it) walks there square by square along the straight line
+  // (0.2.41), 110 ms a square (160 with Theatrical), at most 1.5 s; one square still glides. Not with Motion Off, and not for the one
+  // who dragged it (it is already drawn where it was dropped).
+  useLayoutEffect(() => {
+    if (!battle) return;
+    const next = new Map();
+    for (const tk of battle.tokens) {
+      const pos = drag?.id === tk.id ? null : placed?.id === tk.id ? placed : { col: tk.col, row: tk.row };
+      if (!pos) continue;
+      next.set(tk.id, pos);
+      const before = shownAt.current.get(tk.id);
+      const el = tokenEls.current.get(tk.id);
+      if (!before || !el?.animate || motion === 'off') continue;
+      const dc = before.col - pos.col;
+      const dr = before.row - pos.row;
+      const n = Math.ceil(Math.max(Math.abs(dc), Math.abs(dr)) - 0.01);
+      if (n < 2) continue;
+      const frames = [];
+      for (let i = n; i >= 0; i--) frames.push({ transform: `translate(${((dc * i) / n / tk.size) * 100}%, ${((dr * i) / n / tk.size) * 100}%)` });
+      const kept = el.style.transition;
+      el.style.transition = 'none';
+      const walk = el.animate(frames, { duration: Math.min(1500, n * (motion === 'theatrical' ? 160 : 110)), easing: 'linear' });
+      walk.onfinish = walk.oncancel = () => {
+        if (el.style.transition === 'none') el.style.transition = kept;
+      };
+    }
+    shownAt.current = next;
+  });
+
   const gridLines = useMemo(() => {
     if (!battle) return [];
     const lines = [];
@@ -889,6 +921,8 @@ export default function BattleView() {
             {battle.tokens.map((tk) => (
               <div
                 key={tk.id}
+                ref={(el) => (el ? tokenEls.current.set(tk.id, el) : tokenEls.current.delete(tk.id))}
+                data-token-id={tk.id}
                 data-testid="battle-token"
                 data-name={tk.name}
                 data-kind={tk.kind}

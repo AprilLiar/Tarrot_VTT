@@ -133,6 +133,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Set this for everyone, to the value you have now | Установить это всем на текущее значение |
 | Apply to everyone | Применить ко всем |
 | Language | Язык |
+| Off | Выкл. |
+| Subtle | Сдержанно |
+| Theatrical | Театрально |
+| Animations | Анимации |
+| Off keeps only what tells you something (damage and healing numbers, statuses, Miss and Critical, Saves, whose turn it is), without movement. Theatrical adds sparkles, ink and a slower, grander attack. | «Выкл.» оставляет только то, что что-то сообщает (числа урона и лечения, состояния, Промах и Критический удар, Спасброски, чей ход), без движения. «Театрально» добавляет искры, чернила и более медленную и торжественную атаку. |
 | Deadzone of the Area tool | Мёртвая зона инструмента «Область» |
 | While dragging a new area, the striped Deadzone starts this many times the size of the area away from where you pressed. Letting go inside it cancels the area. | При создании области полосатая мёртвая зона начинается на столько размеров области от места нажатия. Отпустите кнопку внутри неё, чтобы отменить создание. |
 | Status icon size in Battle | Размер значков статусов в бою |
@@ -650,7 +655,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Stored actions: prepare an attack, Improvised Action, Basic Action or Stance with a trigger, pay its AP now and release it later at whoever is targeted then. | Отложенные действия: подготовьте атаку, импровизированное действие, базовое действие или Стойку с условием, потратьте ОД сейчас и выпустите позже по тем, кто тогда выбран целью. |
+| Animations setting (Off, Subtle, Theatrical): tokens walk their path, the turn order glows and slides, and Theatrical adds ink and sparkles. | Настройка анимаций (Выкл., Сдержанно, Театрально): фишки идут по пути, порядок ходов светится и сдвигается, а «Театрально» добавляет чернила и искры. |
 
 ## Characters and roster (GM)
 
@@ -2153,6 +2158,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Stored actions: prepare an attack, Improvised Action, Basic Action or Stance with a trigger, pay its AP now and release it later at whoever is targeted then. | Отложенные действия: подготовьте атаку, импровизированное действие, базовое действие или Стойку с условием, потратьте ОД сейчас и выпустите позже по тем, кто тогда выбран целью. |
 | Reactions: leaving an enemy's reach on your turn waits for its Opportunity Attack, Disengage counts, and actions made outside your turn are marked as Reactions. | Реакции: выход из досягаемости врага в свой ход ждёт его атаки по возможности, Отход учитывается, а действия вне своего хода помечаются как Реакции. |
 | More statuses work on their own: Doomed lowers HP and healing, healing ends Bleeding, Petrified resists and takes no new statuses, flanking with Deafened and Unheard, and checks against the source of fear and charm. | Ещё больше статусов работают сами: статус «Обречён» снижает ОЗ и лечение, лечение останавливает Кровотечение, «Окаменел» даёт сопротивления и защищает от новых статусов, окружение с «Оглох» и «Бесшумен», и проверки против источника страха и очарования. |
 | Statuses now stop actions and moves: Incapacitated and the like cannot act, Physical Saves fail on their own, Slowed, Prone and Blinded cost Movement, Tethered and fear limit where you go, and Prone has Stand up. | Статусы теперь останавливают действия и перемещения: недееспособные не могут действовать, физические спасброски проваливаются сами, Замедление, Сбит с ног и Ослеплён стоят Движения, Привязь и страх ограничивают, куда можно идти, а у «Сбит с ног» есть «Встать». |

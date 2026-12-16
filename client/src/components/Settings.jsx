@@ -44,6 +44,24 @@ function LanguageSetting() {
   );
 }
 
+function MotionSetting() {
+  const t = useT();
+  const [value, setValue] = useSetting('motion');
+  const names = { off: t('Off'), subtle: t('Subtle'), theatrical: t('Theatrical') };
+  return (
+    <SettingRow settingKey="motion" title={t('Animations')} value={value}>
+      <p className="mb-2 text-sm opacity-70">{t('Off keeps only what tells you something (damage and healing numbers, statuses, Miss and Critical, Saves, whose turn it is), without movement. Theatrical adds sparkles, ink and a slower, grander attack.')}</p>
+      <div className="flex gap-2" role="radiogroup" aria-label={t('Animations')}>
+        {SETTINGS.motion.values.map((v) => (
+          <button key={v} role="radio" aria-checked={value === v} data-testid={`motion-${v}`} className={`${btn} flex-1 text-sm ${value === v ? 'ring-2 ring-violet-400' : ''}`} onClick={() => setValue(v)}>
+            {names[v]}
+          </button>
+        ))}
+      </div>
+    </SettingRow>
+  );
+}
+
 function DeadzoneSetting() {
   const t = useT();
   const [value, setValue] = useSetting('deadzone');
@@ -142,6 +160,7 @@ export function SettingsBody() {
       <MyColorSetting />
       <LanguageSetting />
       <AccentSetting />
+      <MotionSetting />
       <DeadzoneSetting />
       <StatusIconSetting />
     </div>

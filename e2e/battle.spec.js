@@ -1820,3 +1820,61 @@ test('Store a Basic Action with a trigger: it waits on the combat card with Rele
   await expect(card.getByTestId('stored-box')).toHaveCount(0);
   await gmCtx.close();
 });
+
+/* global window, Element */
+test('Animations setting: Off, Subtle, Theatrical; a token dragged several squares walks there square by square, except with Off', async ({ browser }) => {
+  const pc = `Walker-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await battleScene(gm, `Walk-${uid()}`);
+  await placeToken(gm, pc);
+  // Every call of element.animate on a token is recorded, to see the walk (it lasts well under a second).
+  const spy = () => {
+    window.__walks = [];
+    const real = Element.prototype.animate;
+    Element.prototype.animate = function (frames, opts) {
+      if (this.dataset?.testid === 'battle-token') window.__walks.push(frames.length);
+      return real.call(this, frames, opts);
+    };
+  };
+  const tvCtx = await desktop(browser);
+  await tvCtx.addInitScript(spy);
+  const tv = await tvCtx.newPage();
+  await tv.goto('/');
+  // The setting on the picker: Theatrical, remembered on this device.
+  await tv.getByTestId('open-settings').click();
+  await expect(tv.getByTestId('setting-motion')).toBeVisible();
+  await tv.getByTestId('motion-theatrical').click();
+  await expect(tv.locator('html')).toHaveAttribute('data-motion', 'theatrical');
+  await tv.reload();
+  await expect(tv.locator('html')).toHaveAttribute('data-motion', 'theatrical');
+  await tv.getByTestId('pick-display').click();
+  await expect(token(tv, pc)).toBeVisible();
+
+  const offCtx = await desktop(browser);
+  await offCtx.addInitScript(spy);
+  await offCtx.addInitScript(() => localStorage.setItem('tarrot.motion', JSON.stringify('off')));
+  const off = await open(offCtx, 'pick-display');
+  await expect(off.locator('html')).toHaveAttribute('data-motion', 'off');
+  await expect(token(off, pc)).toBeVisible();
+
+  const col = Number(await token(gm, pc).getAttribute('data-col'));
+  const row = Number(await token(gm, pc).getAttribute('data-row'));
+  const map = await gm.getByTestId('battle-map').boundingBox(); // 10 x 5 squares
+  const b = await token(gm, pc).boundingBox();
+  await gm.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await gm.mouse.down();
+  const to = col + 4 <= 9 ? col + 4 : col - 4;
+  await gm.mouse.move(map.x + ((to + 0.5) / 10) * map.width, map.y + ((row + 0.5) / 5) * map.height, { steps: 8 });
+  await gm.mouse.up();
+  await expect(token(tv, pc)).toHaveAttribute('data-col', String(to));
+  // Four squares: five steps of the walk (from where it was to where it is), on the Theatrical screen only.
+  await expect.poll(() => tv.evaluate(() => window.__walks)).toEqual([5]);
+  await expect(token(off, pc)).toHaveAttribute('data-col', String(to));
+  expect(await off.evaluate(() => window.__walks)).toEqual([]);
+
+  await offCtx.close();
+  await tvCtx.close();
+  await gmCtx.close();
+});

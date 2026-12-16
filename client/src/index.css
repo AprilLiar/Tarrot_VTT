@@ -231,6 +231,61 @@ html[data-hide-ui='true'] .ui-chrome {
   .fx-spin { animation: fx-charge 0.9s ease-out forwards; }
 }
 
+/* The Motion setting (`<html data-motion>`, Settings, 0.2.41). Off: no decorative motion; what carries information stays, still. */
+@keyframes fx-hold {
+  0%, 80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+[data-motion='off'] :is(.fx-charge, .fx-spin, .fx-streak, .fx-burst, .fx-flash, .fx-ring:not(.fx-once), .fx-ink, .fx-spark, .turn-sweep) { display: none; }
+[data-motion='off'] .fx-float { animation: fx-hold 1.3s forwards; transform: translate(-50%, -110%); }
+[data-motion='off'] .fx-pop { animation: fx-hold 1.2s forwards; }
+[data-motion='off'] .fx-miss { animation: fx-hold 0.9s forwards; transform: translate(-50%, -50%) skewX(-12deg); }
+[data-motion='off'] .fx-crit { animation: fx-hold 1.2s forwards; transform: translate(-50%, -50%); }
+[data-motion='off'] .fx-banner { animation: fx-hold 1.5s forwards; transform: translate(-50%, 0); }
+[data-motion='off'] .fx-once { animation: fx-hold 1s forwards; opacity: 1; }
+[data-motion='off'] .fx-crack { animation: fx-hold 1s forwards; stroke-dashoffset: 0; }
+[data-motion='off'] [data-testid='battle-token'] { transition: none !important; }
+[data-motion='off'] .target-row { animation: none; }
+/* Theatrical: the attack charges longer (the impact lands at 1.3 s, BattleFx.jsx). */
+[data-motion='theatrical'] .fx-charge { animation-duration: 1.35s; }
+[data-motion='theatrical'] .fx-spin { animation-duration: 1.35s, 1.2s; }
+[data-motion='theatrical'] .fx-streak { animation-delay: 1s; }
+[data-motion='theatrical'] .fx-burst { animation-delay: 1.3s; animation-duration: 0.7s; }
+/* Theatrical extras: ink splashes on damage, gold sparkles rising on healing. */
+@keyframes fx-ink {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.2); }
+  25% { opacity: 0.95; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1); }
+}
+.fx-ink { animation: fx-ink 0.8s ease-out forwards; opacity: 0; transform-box: fill-box; transform-origin: center; }
+@keyframes fx-spark {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.3) rotate(0deg); }
+  30% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1) rotate(90deg); }
+}
+.fx-spark { animation: fx-spark 1.1s ease-out forwards; opacity: 0; transform-box: fill-box; transform-origin: center; }
+/* Target markers breathe softly as they move. */
+@keyframes target-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+.target-row > svg { animation: target-breathe 2.4s ease-in-out infinite; }
+[data-motion='off'] .target-row > svg { animation: none; }
+/* The turn order: a gold glow sweeps over the entry whose turn begins. */
+@keyframes turn-sweep {
+  0% { transform: translateX(-100%); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translateX(100%); opacity: 0; }
+}
+.turn-sweep {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent 20%, rgba(253, 230, 138, 0.65) 50%, transparent 80%);
+  animation: turn-sweep 0.9s ease-out forwards;
+}
+[data-motion='theatrical'] .turn-sweep { animation-duration: 1.4s; animation-iteration-count: 2; }
+
 /* A search result just opened: its row flashes once. */
 .search-flash { animation: search-flash 1.5s ease-out; }
 @keyframes search-flash {

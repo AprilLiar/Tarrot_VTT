@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { socket } from '../../socket.js';
 import { StatusIcon } from './StatusIcon.jsx';
 import { useT } from '../../i18n.jsx';
+import { useSetting } from '../../lib/settings.js';
 
 // Board animations (see the README): what the server tells every screen ('battle:fx', server/fx.js) drawn over the map for a moment.
 //  - An attack is ONE combined animation, whatever it used: the attacker charges up (0.6 s) with a layer for each source, all at once and
@@ -14,8 +15,9 @@ import { useT } from '../../i18n.jsx';
 //    A turn: a gold ring round the token and its name over the map.
 const COLORS = { stance: '#ef4444', spell: '#a78bfa', manifestation: '#fbbf24' };
 const PLAIN = '#f8fafc';
-const IMPACT_MS = 850;
-const LIFE = { attack: 1500, outcome: 1300, hp: 1400, status: 1300, save: 1100, turn: 1600 };
+// The impact lands later with the Theatrical Motion setting (its longer charge is in index.css).
+const IMPACT_MS = { off: 850, subtle: 850, theatrical: 1300 };
+const LIFE = { attack: 1500, theatricalAttack: 2100, outcome: 1300, hp: 1400, status: 1300, save: 1100, turn: 1600 };
 
 export function BattleFx({ tokens, boxOf, width, height }) {
   const t = useT();
@@ -23,6 +25,9 @@ export function BattleFx({ tokens, boxOf, width, height }) {
   const tokensRef = useRef(tokens);
   tokensRef.current = tokens;
   const impacts = useRef(new Map()); // tokenId -> when the attack on it lands
+  const [motion] = useSetting('motion');
+  const motionRef = useRef(motion);
+  motionRef.current = motion;
 
   useEffect(() => {
     let seq = 0;
@@ -37,12 +42,13 @@ export function BattleFx({ tokens, boxOf, width, height }) {
     const add = (item) => {
       const id = ++seq;
       setItems((list) => [...list, { ...item, id }]);
-      later(() => setItems((list) => list.filter((x) => x.id !== id)), LIFE[item.kind] ?? 1200);
+      const life = item.kind === 'attack' && motionRef.current === 'theatrical' ? LIFE.theatricalAttack : LIFE[item.kind];
+      later(() => setItems((list) => list.filter((x) => x.id !== id)), life ?? 1200);
     };
     const onFx = (f) => {
       const now = Date.now();
       if (f.kind === 'attack') {
-        for (const id of f.to) impacts.current.set(id, now + IMPACT_MS);
+        for (const id of f.to) impacts.current.set(id, now + IMPACT_MS[motionRef.current]);
         add(f);
         return;
       }
@@ -103,7 +109,14 @@ export function BattleFx({ tokens, boxOf, width, height }) {
               </g>
             );
           if (item.kind === 'turn') return <circle key={item.id} className="fx-part fx-ring" cx={c.x} cy={c.y} r={c.r * 1.2} fill="none" stroke="#fbbf24" strokeWidth={c.r * 0.14} data-testid="fx-turn" />;
-          if (item.kind === 'hp' && (item.loss || item.tempLoss)) return <circle key={item.id} className="fx-flash" cx={c.x} cy={c.y} r={c.r * 0.95} fill="#ef4444" />;
+          if (item.kind === 'hp' && (item.loss || item.tempLoss))
+            return (
+              <g key={item.id}>
+                <circle className="fx-flash" cx={c.x} cy={c.y} r={c.r * 0.95} fill="#ef4444" />
+                {motion === 'theatrical' && <Ink c={c} />}
+              </g>
+            );
+          if (item.kind === 'hp' && item.heal > 0 && motion === 'theatrical') return <Sparks key={item.id} c={c} />;
           return null;
         })}
       </svg>
@@ -156,6 +169,48 @@ export function BattleFx({ tokens, boxOf, width, height }) {
           </div>
         ))}
     </div>
+  );
+}
+
+// Theatrical extras (the Motion setting): dark red ink splashing out of a hit, gold sparkles rising from a heal.
+const RAYS = [0, 1, 2, 3, 4, 5, 6].map((i) => ({ a: (i / 7) * Math.PI * 2 + 0.4, k: 0.75 + ((i * 37) % 10) / 20 }));
+function Ink({ c }) {
+  return (
+    <g data-testid="fx-ink">
+      {RAYS.map(({ a, k }, i) => (
+        <circle
+          key={i}
+          className="fx-ink"
+          style={{ '--dx': `${Math.cos(a) * c.r * 1.3 * k}px`, '--dy': `${Math.sin(a) * c.r * 1.3 * k}px`, animationDelay: `${i * 25}ms` }}
+          cx={c.x}
+          cy={c.y}
+          r={c.r * (0.12 + k * 0.08)}
+          fill="#7f1d1d"
+        />
+      ))}
+    </g>
+  );
+}
+function Sparks({ c }) {
+  return (
+    <g data-testid="fx-sparks">
+      {RAYS.map(({ a, k }, i) => {
+        const s = c.r * 0.14 * k;
+        const x = c.x + Math.cos(a) * c.r * 0.6;
+        const y = c.y + Math.sin(a) * c.r * 0.4;
+        return (
+          <path
+            key={i}
+            className="fx-spark"
+            style={{ '--dx': `${Math.cos(a) * c.r * 0.3}px`, '--dy': `${-c.r * (0.9 + k * 0.6)}px`, animationDelay: `${i * 70}ms` }}
+            d={`M${x} ${y - s * 2}L${x + s * 0.5} ${y - s * 0.5}L${x + s * 2} ${y}L${x + s * 0.5} ${y + s * 0.5}L${x} ${y + s * 2}L${x - s * 0.5} ${y + s * 0.5}L${x - s * 2} ${y}L${x - s * 0.5} ${y - s * 0.5}Z`}
+            fill="#fde68a"
+            stroke="#f59e0b"
+            strokeWidth={s * 0.2}
+          />
+        );
+      })}
+    </g>
   );
 }
 

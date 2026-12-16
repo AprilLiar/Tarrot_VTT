@@ -10,6 +10,10 @@ export const SETTINGS = {
   deadzone: { type: 'number', min: 1.1, max: 3, step: 0.1, default: 1.5 },
   // The app's accent colour (buttons, highlights; violet at first), as #rrggbb.
   accent: { type: 'color', default: '#7c3aed' },
+  // Animations (0.2.41): Off keeps only what carries information (damage and heal numbers, status pops, Miss/Critical, Saves, whose
+  // turn), without movement; Subtle is the normal set; Theatrical adds flourishes and a longer attack. A device that asks for reduced
+  // motion starts at Off.
+  motion: { type: 'choice', values: ['off', 'subtle', 'theatrical'], default: 'subtle' },
 };
 
 // -> the value in its proper form, or null when it is not valid for that setting

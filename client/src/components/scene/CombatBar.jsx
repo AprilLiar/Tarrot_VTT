@@ -1,6 +1,7 @@
 import { CroppedImage } from '../Crop.jsx';
 import { mayOpenCard, openCombatCard } from '../sheet/CombatCard.jsx';
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { useSetting } from '../../lib/settings.js';
 import { RewindButton } from './Rewind.jsx';
 import { call, useApp } from '../../AppContext.jsx';
 import { imageUrl } from '../../lib/image.js';
@@ -18,6 +19,31 @@ export function CombatBar({ battle }) {
   const isGm = identity.role === 'gm';
   const combat = battle.combat;
   const [editing, setEditing] = useState(null); // tokenId whose initiative is being typed
+  const [motion] = useSetting('motion');
+  const listRef = useRef(null);
+  const tops = useRef(new Map()); // tokenId -> where its entry stood at the last render
+  const lastActive = useRef(null);
+
+  // The order slides (0.2.41): an entry that moved (reordered, someone added or removed) glides from where it stood; the entry whose turn
+  // begins scrolls into view. Off (the Motion setting): no sliding.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const next = new Map();
+    for (const el of list.querySelectorAll('[data-entry-id]')) {
+      const id = el.dataset.entryId;
+      const top = el.offsetTop;
+      next.set(id, top);
+      const before = tops.current.get(id);
+      if (motion !== 'off' && before != null && before !== top && el.animate) {
+        el.animate([{ transform: `translateY(${before - top}px)` }, { transform: 'translateY(0)' }], { duration: motion === 'theatrical' ? 450 : 250, easing: 'ease-out' });
+      }
+    }
+    tops.current = next;
+    const active = combat?.activeTokenId ?? null;
+    if (active != null && active !== lastActive.current) list.querySelector(`[data-entry-id="${active}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: motion === 'off' ? 'auto' : 'smooth' });
+    lastActive.current = active;
+  });
 
   async function run(event, payload) {
     const r = await call(event, payload);
@@ -60,18 +86,20 @@ export function CombatBar({ battle }) {
         </span>
       </div>
 
-      <ol className="flex flex-col gap-1" data-testid="combat-order">
+      <ol ref={listRef} className="relative flex flex-col gap-1" data-testid="combat-order">
         {order.map((e, i) => {
           const active = e.tokenId === combat.activeTokenId;
           return (
             <li
               key={e.tokenId}
+              data-entry-id={e.tokenId}
               data-testid="combat-entry"
               data-name={e.name}
               onDoubleClick={() => e.ownerKind === 'character' && mayOpenCard(identity, e.ownerId) && openCombatCard(e.ownerId)}
               data-active={active}
-              className={`flex items-center gap-2 rounded-lg p-1 ${active ? 'bg-amber-500/30 ring-2 ring-amber-400' : 'bg-white/5'}`}
+              className={`relative flex items-center gap-2 overflow-hidden rounded-lg p-1 transition-colors duration-500 ${active ? 'bg-amber-500/30 ring-2 ring-amber-400' : 'bg-white/5'}`}
             >
+              {active && <span key={`${combat.round}-${e.tokenId}`} className="turn-sweep" data-testid="turn-sweep" aria-hidden="true" />}
               <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 bg-black/40" style={{ borderColor: RING[e.kind] ?? '#94a3b8' }}>
                 {e.imageId && (e.portrait ? <CroppedImage imageId={e.imageId} kind="portrait" crop={e.crop} /> : <img src={imageUrl(e.imageId)} alt="" className="h-full w-full object-cover" draggable={false} />)}
               </span>

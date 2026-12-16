@@ -1038,6 +1038,8 @@ Decided:
   (`SettingRow`), which carries the button; `shared/settings.js` lists the settings the server accepts.
 - **Deadzone of the Area tool:** 1.1x to 3x in steps of 0.1, default 1.5x (`tarrot.deadzone`).
 - **Status icon size in Battle (decided):** 10% to 50% of one grid square, default 25% (`tarrot.statusIconSize`); see Status icons on tokens.
+- **Animations (0.2.41, decided):** Off, Subtle (default) or Theatrical (`tarrot.motion`; a device that asks for reduced motion starts
+  at Off). The page carries it as `<html data-motion>`, and the stylesheet tones the board animations down or up (see Board animations).
 - **Languages:** English and Russian. A first visit uses the browser's language (Russian if it starts
   with "ru", otherwise English); the choice is then remembered (`tarrot.lang`). Everything a person
   reads is translated: the interface, the game terms (stats, skills, statuses and their rule text,
@@ -2507,6 +2509,16 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
     sinks a little and carries a red cross.
   - HP and status animations come from comparing each sheet sent with the one sent before (a sheet not yet sent since the server started
     is remembered just before its first change).
+  - **Walking (0.2.41):** a token that goes more than one square at once (a drag, the GM placing it) walks there square by square along
+    the straight line, 110 ms a square (160 ms with Theatrical), at most 1.5 s; one square still glides. The one who dragged it sees it
+    where it was dropped.
+  - **Turn order (0.2.41):** when the turn passes, a gold glow sweeps over the new active entry (twice, slower, with Theatrical), it
+    scrolls into view, and entries that change place (reordered, added, removed) slide there. **Target markers** also breathe softly.
+  - **The Animations setting (0.2.41, decided):** **Off** turns off only decorative motion: the charge, streaks, bursts, flash, the turn
+    ring and glow, sliding and walking tokens and moving markers. What carries information stays, standing still and fading: the damage
+    and healing numbers, status icons with + or -, MISS and CRITICAL, the Save shield or cracks and the turn banner. **Theatrical** adds
+    dark red **ink** splashing out of a hit and gold **sparkles** rising from a heal, and a longer attack (the charge 1.35 s, the impact
+    at 1.3 s instead of 0.85 s).
 - **Crop editor** (`shared/crop.js`, `Crop.jsx`): a **Crop** button over the Portrait (with the round thumbnail it sets) and one in the
   Token section (for the default token only, not a custom token) open a round frame: drag the picture to move it, the slider or the
   mouse wheel to zoom (0.5x to 5x), Reset for the automatic cut. A crop is `{ x, y, zoom }` relative to the automatic square (the
