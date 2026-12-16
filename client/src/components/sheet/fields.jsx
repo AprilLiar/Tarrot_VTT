@@ -60,12 +60,13 @@ export function NumField({ value, onCommit, min, max, disabled, className = '', 
 
 // A text field for a whole number that may be negative. It uses the full
 // keyboard because the digit pad on iOS has no minus key. The parent validates.
-export function IntInput({ value, onChange, label, className = '' }) {
+export function IntInput({ value, onChange, label, className = '', testId }) {
   return (
     <input
       className={`${input} ${className}`}
       type="text"
       aria-label={label}
+      data-testid={testId}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />

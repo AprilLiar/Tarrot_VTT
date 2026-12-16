@@ -19,7 +19,7 @@ import { Avatar } from '../Avatar.jsx';
 import { AttackPresets } from '../arcane/AttackPresets.jsx';
 import { TargetPicker, useTargets } from './TargetPicker.jsx';
 import { BasicActions } from '../effects/BasicActions.jsx';
-import Dialog, { btn } from '../Dialog.jsx';
+import Dialog, { btn, useGrowOnly } from '../Dialog.jsx';
 import { effectSummary } from '../effects/effectText.js';
 
 // The combat card (see the README, "Combat card"): a double-click on a character's battle token or its row in the combat order opens a
@@ -66,6 +66,7 @@ function CombatCard({ characterId, onClose }) {
   const { data, error, set, list, roll, helpPrompt } = useSheet(characterId);
   const [adding, setAdding] = useState(false);
   const [actions, setActions] = useState(false); // the Basic Actions side panel
+  const cardBox = useGrowOnly(); // keeps its largest size, so a shorter view does not move the buttons
   const pressedOutside = useRef(false); // the press that ends in a click began on the backdrop
   const gm = identity?.role === 'gm';
   const s = data ? { sheet: data.sheet, character: data.character, set, list, roll, characterId } : null;
@@ -96,6 +97,7 @@ function CombatCard({ characterId, onClose }) {
         </button>
       )}
       <div
+        ref={cardBox}
         role="dialog"
         aria-label={t('Combat card')}
         className="h-full w-full overflow-y-auto rounded-2xl bg-[#1a1626] p-3 pr-7 text-sm sm:h-auto sm:max-h-[92dvh]"

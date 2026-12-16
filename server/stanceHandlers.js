@@ -117,6 +117,14 @@ export function registerStanceHandlers(ctx) {
       });
       emitSheet(c.id, paid);
 
+      // The band and the Cost's Effects come from the same library.
+      const cat = library.catalog(await library.listGlobal(db), sheet);
+      // The Cost's Effects, put on the user.
+      for (const r of cost.effects ?? []) {
+        const def = cat.find((e) => e.id === r.id);
+        if (def) own.rows.push(...(await library.giveEffect(db, journal, c.id, def, stance.name, emitSheet)).rows);
+      }
+
       // The Stance roll picks the band.
       const roll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
       roll.title = T('Stance roll');
@@ -126,7 +134,6 @@ export function registerStanceHandlers(ctx) {
       own.rows.push({ key: 'Stance roll {total}: {band}.', params: { total: { v: roll.total, c: 'num' }, band: { t: BANDS[hit.band].label, c: 'num' } } });
 
       // The band: Effects (each on the user or the targets), statuses on the targets and on the user, Unique Effects told.
-      const cat = library.catalog(await library.listGlobal(db), sheet);
       for (const r of band.effects) {
         const def = cat.find((e) => e.id === r.id);
         if (!def) continue;

@@ -31,6 +31,11 @@ export function costParts(c, t, items = []) {
   if (c.damage) cost.push(t('{n} {kind} damage to you', { n: c.damage.amount, kind: { t: c.damage.kind === 'true' ? 'True' : cap(c.damage.kind) } }));
   cost.push(...statusNames(c.statuses, t));
   if (c.item) cost.push(t('{n} uses of {item}', { n: c.item.uses, item: items.find((i) => i.id === c.item.itemId)?.name ?? '?' }));
+  if (c.effects?.length) cost.push(t('Effects on you: {n}', { n: c.effects.length }));
+  if (c.roll) cost.push(t('Attack roll -{n}', { n: c.roll }));
+  if (c.disadvantage) cost.push(t('Disadvantage {n}', { n: c.disadvantage }));
+  if (c.lessDamage) cost.push(t('Damage -{n}', { n: c.lessDamage }));
+  if (c.lessRange) cost.push(t('Range -{n}', { n: c.lessRange }));
   return cost;
 }
 

@@ -3,13 +3,13 @@ import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
 import { BANDS, defaultTable, groupTable, normalizeTable, resolveBand, visibleStances, defaultBase, normalizeStance, blankEffect } from '../../shared/stances.js';
-import { planAttack, enhancementCatalog } from '../../shared/arcane.js';
+import { planAttack, enhancementCatalog, normalizeEnhancement } from '../../shared/arcane.js';
 import { defaultSheet } from '../sheet.js';
 
 describe('a Stance\'s Cost', () => {
   it('is set per Stance, defaults to nothing and is cleaned like an Enhancement cost', () => {
     const base = defaultBase('aries');
-    expect(base.cost).toEqual({ ap: 0, damage: null, statuses: [], item: null });
+    expect(base.cost).toEqual({ ap: 0, damage: null, statuses: [], item: null, roll: 0, disadvantage: 0, lessDamage: 0, lessRange: 0, effects: [] });
     const next = normalizeStance({ cost: { ap: 2, damage: { amount: 3, kind: 'fire' }, statuses: [{ key: 'bleeding', stacks: 1 }] } }, base);
     expect(next.cost).toMatchObject({ ap: 2, damage: { amount: 3, kind: 'fire' }, statuses: [{ key: 'bleeding', stacks: 1 }] });
     expect(normalizeStance({ name: 'X' }, next).cost.ap).toBe(2); // untouched when not sent
@@ -24,6 +24,21 @@ describe('a Stance\'s Cost', () => {
     expect(plan.ap).toBe(3); // the Unarmed Attack's 1 AP and the Stance's 2
     expect(plan.costs.damage).toEqual([{ amount: 1, kind: 'true' }]);
     expect(plan.costs.statuses).toEqual([{ key: 'bleeding', stacks: 1 }]);
+  });
+
+  it('can cost the attack itself: a roll penalty, Disadvantage, less damage and range, and Effects on the user', () => {
+    const sheet = defaultSheet();
+    sheet.unarmed = { ...sheet.unarmed, base: 4, range: 3 };
+    const catalog = enhancementCatalog([normalizeEnhancement({ name: 'Reckless', repeatable: true, cost: { roll: 1, lessDamage: 1 } }, 'reckless')], sheet);
+    const cost = normalizeStance({ cost: { roll: 2, disadvantage: 1, lessDamage: 1, lessRange: 5, effects: [{ id: 'fx1', to: 'target' }] } }, defaultBase('aries')).cost;
+    expect(cost.effects).toEqual([{ id: 'fx1', to: 'self' }]);
+    const plan = planAttack(sheet, catalog, { weapon: { kind: 'unarmed' }, enhancements: [{ id: 'reckless', count: 2 }] }, [{ name: 'Aries', effect: blankEffect(), cost }]);
+    expect(plan.ok).toBe(true);
+    expect(plan.bonuses).toEqual([{ label: 'Reckless', value: -2 }, { label: 'Aries', value: -2 }]);
+    expect(plan.levels).toEqual([{ label: 'Aries', levels: -1 }]);
+    expect(plan.base).toBe(1); // 4, less 1 twice and 1 more
+    expect(plan.range).toBe(0); // never below 0
+    expect(plan.effectRefs).toContainEqual({ id: 'fx1', to: 'self' });
   });
 });
 

@@ -163,6 +163,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {n} AP | {n} ОД |
 | {n} {kind} damage to you | {n} урона ({kind}) вам |
 | {n} uses of {item} | {n} исп. предмета {item} |
+| Attack roll -{n} | Бросок атаки -{n} |
+| Damage -{n} | Урон -{n} |
+| Range -{n} | Дальность -{n} |
+| Effects on you: {n} | Эффекты на вас: {n} |
 | {n} Blood Oxidization | {n} Окисления крови |
 | More about it | Подробнее |
 | Unarmed Attack | Атака без оружия |
@@ -473,6 +477,13 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | You take damage | Вы получаете урон |
 | Damage taken | Получаемый урон |
 | You gain these statuses | Вы получаете эти статусы |
+| Effects put on you | Эффекты на вас |
+| On this attack | На эту атаку |
+| Attack roll penalty | Штраф к броску атаки |
+| Disadvantage levels | Уровни помехи |
+| Less damage | Меньше урона |
+| Less range (Spaces) | Меньше дальности (клетки) |
+| Each is a positive number taken off: 2 in Attack roll penalty is -2 to the roll. | Каждое значение — положительное число, которое вычитается: 2 в штрафе к броску атаки — это -2 к броску. |
 | It spends uses of an item | Тратит использования предмета |
 | Uses spent | Потрачено использований |
 | Repeatable (can be used several times in one attack) | Повторяемое (можно использовать несколько раз за атаку) |
@@ -587,6 +598,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Icon on the token | Значок на фишке |
 | What it does | Что делает |
 | Add Effect | Добавить эффект |
+| Put it on | На кого наложить |
 | Effects for everyone | Эффекты для всех |
 | Effects are modifiers a character has for a while. Put one on this character here; Basic Actions, Enhancements, Stances and weapons can put them on too. | Эффекты — это модификаторы, действующие на персонажа какое-то время. Наложите эффект на этого персонажа здесь; базовые действия, усиления, стойки и оружие тоже могут накладывать их. |
 | These are available to every PC and NPC. To make one for a single character, open its own Arcane tab. | Они доступны каждому ПИ и НИ. Чтобы создать эффект для одного персонажа, откройте его вкладку «Тайное». |
@@ -622,7 +634,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A status added by hand that works against its source asks who put it on, and an attack with no Range asks melee or ranged when a target is Prone. | Статус, добавленный вручную и работающий против своего источника, спрашивает, кто его наложил, а атака без дальности спрашивает, ближняя она или дальняя, когда цель сбита с ног. |
+| Stances and Enhancements can now cost an Attack roll penalty, Disadvantage, less damage or range, or an Effect on yourself; Effects pick the targets or the user with a clear choice; windows no longer shrink when you switch tabs or bands. | Стойки и Усиления теперь могут стоить штраф к броску атаки, помеху, меньше урона или дальности или Эффект на себя; Эффекты выбирают цели или пользователя явным выбором; окна больше не сжимаются при переключении вкладок и полос. |
 
 ## Characters and roster (GM)
 
@@ -2095,6 +2107,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| A status added by hand that works against its source asks who put it on, and an attack with no Range asks melee or ranged when a target is Prone. | Статус, добавленный вручную и работающий против своего источника, спрашивает, кто его наложил, а атака без дальности спрашивает, ближняя она или дальняя, когда цель сбита с ног. |
 | Statuses now change attacks by themselves: Blinded, Prone, Hidden, Invisible, cover, the helpless and more, and Taunted, Frightened, Intimidated and Charmed against whoever put them on. | Статусы теперь сами меняют атаки: Ослеплён, Лежит, Скрыт, Невидим, укрытие, беспомощные цели и другое, а Спровоцирован, Испуган, Запуган и Очарован работают против того, кто их наложил. |
 | A called shot is now -2 and a generic attack has no bonus; Exposed gives attackers Advantage; hands show what they hold; the healing bar fills as points are placed. | Прицельный удар теперь -2, а обычная атака без бонуса; статус «Раскрыт» даёт атакующим Преимущество; на руках видно, что в них; полоса лечения заполняется по мере распределения. |
 | The healing popup shows HP and what it will reach, every wound beside the figure with a line to its part, damage on each part, Place all and Undo last point. | Окно лечения показывает ОЗ и до скольки они дойдут, все раны рядом с фигурой с линией к их части тела, урон на каждой части, «Распределить всё» и «Отменить последний пункт». |

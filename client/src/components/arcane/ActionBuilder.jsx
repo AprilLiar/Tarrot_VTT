@@ -78,6 +78,21 @@ export function CostIcons({ cost, ox = 0, items = [], testId = 'cost-icons' }) {
       </span>,
     );
   }
+  // Costs on the attack itself, as short text.
+  const onAttack = [
+    c.roll && ['roll', t('Attack roll -{n}', { n: c.roll })],
+    c.disadvantage && ['disadvantage', t('Disadvantage {n}', { n: c.disadvantage })],
+    c.lessDamage && ['less-damage', t('Damage -{n}', { n: c.lessDamage })],
+    c.lessRange && ['less-range', t('Range -{n}', { n: c.lessRange })],
+    c.effects?.length && ['effects', t('Effects on you: {n}', { n: c.effects.length })],
+  ].filter(Boolean);
+  for (const [k, text] of onAttack) {
+    pieces.push(
+      <span key={k} className="text-amber-300" data-cost={k}>
+        {text}
+      </span>,
+    );
+  }
   if (ox) {
     pieces.push(
       <span key="ox" className="flex items-center gap-0.5 text-lime-300" title={t('{n} Blood Oxidization', { n: ox })} data-cost="ox">

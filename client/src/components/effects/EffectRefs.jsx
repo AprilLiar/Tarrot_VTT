@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { btn } from '../Dialog.jsx';
+import { Segmented } from '../Segmented.jsx';
 import { MAX_LIST } from '../../../../shared/arcane.js';
 import { useEffectLibrary } from './useEffectLibrary.js';
 import { useOwnEffects } from './ownEffects.js';
@@ -42,9 +43,7 @@ export function EffectRefs({ value, onChange, title, selfOnly = false, cycle = n
                 </button>
               )}
               {!selfOnly && !cycle && (
-                <button type="button" className={`${btn} min-h-9 px-3 text-xs`} data-testid="effect-ref-to" onClick={() => onChange(value.map((x, j) => (j === i ? { ...x, to: x.to === 'self' ? 'target' : 'self' } : x)))}>
-                  {r.to === 'self' ? t('On the user') : t('On the targets')}
-                </button>
+                <ToWhom value={r.to} onChange={(to) => onChange(value.map((x, j) => (j === i ? { ...x, to } : x)))} testPrefix="effect-ref-to" />
               )}
               <button type="button" className="h-8 w-8 rounded-full bg-white/10" aria-label={t('Remove')} onClick={() => onChange(value.filter((_, j) => j !== i))}>
                 x
@@ -69,5 +68,23 @@ export function EffectRefs({ value, onChange, title, selfOnly = false, cycle = n
       )}
       {lib.length === 0 && <p className="text-xs opacity-50">{t('No Effects exist yet. Make some in the Effects section of the General tab.')}</p>}
     </div>
+  );
+}
+
+// Who an Effect goes on: the targets or the user, as two choices side by side.
+export function ToWhom({ value, onChange, testPrefix }) {
+  const t = useT();
+  return (
+    <Segmented
+      className="w-52 shrink-0"
+      options={[
+        ['target', t('On the targets')],
+        ['self', t('On the user')],
+      ]}
+      value={value === 'self' ? 'self' : 'target'}
+      onChange={onChange}
+      label={t('Put it on')}
+      testPrefix={testPrefix}
+    />
   );
 }

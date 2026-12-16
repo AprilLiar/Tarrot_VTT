@@ -7,7 +7,7 @@ import { FormDialog } from '../sheet/SheetLists.jsx';
 import { IntInput } from '../sheet/fields.jsx';
 import { CostFields, DiceList, StatusList, UniqueList, costToForm, costValid, formToCost, isNum } from './editors.jsx';
 import { bandParts, costParts } from './summaries.js';
-import { EffectRefs } from '../effects/EffectRefs.jsx';
+import { EffectRefs, ToWhom } from '../effects/EffectRefs.jsx';
 import { EffectDialog, effectSummary } from '../effects/EffectEditor.jsx';
 import { useEffectLibrary } from '../effects/useEffectLibrary.js';
 import { useOwnEffects } from '../effects/ownEffects.js';
@@ -362,7 +362,7 @@ function StanceDialog({ sign, stance, parent, onClose, onDone }) {
   const r = rows[band];
 
   async function run() {
-    const body = { name: name.trim(), description, color, kind, known, learned: known ? learned : [], cost: formToCost(cost), table: rows.map(formToRow) };
+    const body = { name: name.trim(), description, color, kind, known, learned: known ? learned : [], cost: formToCost(cost, { attack: kind !== 'action' }), table: rows.map(formToRow) };
     const res = stance ? await call('stance:save', { id: stance.id, stance: body }) : await call('stance:save', { sign, parentId: parent.id, stance: body });
     if (res.ok && !stance) onDone?.(res.stance);
     return res;
@@ -440,7 +440,7 @@ function StanceDialog({ sign, stance, parent, onClose, onDone }) {
 
       {step === 'cost' && (
         <div className="flex flex-col gap-3">
-          <CostFields f={cost} up={(patch) => setCost({ ...cost, ...patch })} items={[]} />
+          <CostFields f={cost} up={(patch) => setCost({ ...cost, ...patch })} items={[]} attack={!action} />
           <p className="text-xs opacity-60">{action ? t('Paid when the Stance is used.') : t("This Stance's Cost is paid with the attack, like an Enhancement's (not for the whole Zodiac).")}</p>
         </div>
       )}
@@ -530,8 +530,9 @@ function StanceDialog({ sign, stance, parent, onClose, onDone }) {
 function BandEffects({ value, onChange, attack }) {
   const t = useT();
   const [editing, setEditing] = useState(null); // { index } (-1: a new one)
+  const [newTo, setNewTo] = useState('target'); // who a new Effect goes on
   const save = (def) => {
-    if (editing.index < 0) onChange([...value, { id: `inline-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, to: 'target', def }]);
+    if (editing.index < 0) onChange([...value, { id: `inline-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, to: newTo, def }]);
     else onChange(value.map((x, i) => (i === editing.index ? { ...x, def: { ...def, id: x.id } } : x)));
     return { ok: true };
   };
@@ -544,9 +545,7 @@ function BandEffects({ value, onChange, attack }) {
             <div className="truncate font-medium">{g.def.name}</div>
             <div className="text-xs opacity-70">{effectSummary(g.def, t)}</div>
           </div>
-          <button type="button" className={`${btn} min-h-9 px-3 text-xs`} data-testid="band-effect-to" onClick={() => onChange(value.map((x, j) => (j === i ? { ...x, to: x.to === 'self' ? 'target' : 'self' } : x)))}>
-            {g.to === 'self' ? t('On the user') : t('On the targets')}
-          </button>
+          <ToWhom value={g.to} onChange={(to) => onChange(value.map((x, j) => (j === i ? { ...x, to } : x)))} testPrefix="band-effect-to" />
           <button type="button" className={`${btn} min-h-9 px-3 text-xs`} data-testid="band-effect-edit" onClick={() => setEditing({ index: i })}>
             {t('Edit')}
           </button>
@@ -556,9 +555,12 @@ function BandEffects({ value, onChange, attack }) {
         </div>
       ))}
       {value.length < 10 && (
-        <button type="button" className={`${btn} self-start`} data-testid="band-effect-new" onClick={() => setEditing({ index: -1 })}>
-          {t('New Effect')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={btn} data-testid="band-effect-new" onClick={() => setEditing({ index: -1 })}>
+            {t('New Effect')}
+          </button>
+          <ToWhom value={newTo} onChange={setNewTo} testPrefix="band-effect-new-to" />
+        </div>
       )}
       {editing && <EffectDialog effect={editing.index < 0 ? null : value[editing.index].def} onClose={() => setEditing(null)} onSave={save} />}
     </div>

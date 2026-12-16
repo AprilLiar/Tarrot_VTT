@@ -221,16 +221,28 @@ export const costToForm = (cost, items = []) => ({
   itemOn: !!cost?.item,
   itemId: cost?.item?.itemId ?? items.find((i) => i.uses)?.id ?? '',
   itemUses: String(cost?.item?.uses ?? 1),
+  rollCost: String(cost?.roll ?? 0),
+  disCost: String(cost?.disadvantage ?? 0),
+  lessDamage: String(cost?.lessDamage ?? 0),
+  lessRange: String(cost?.lessRange ?? 0),
+  costEffects: cost?.effects ?? [],
 });
 
-export const formToCost = (f) => ({
+export const formToCost = (f, { attack = true } = {}) => ({
   ap: Number(f.ap),
   damage: f.dmgOn ? { amount: Number(f.dmgAmount), kind: f.dmgKind } : null,
   statuses: f.costStatuses,
   item: f.itemOn && f.itemId ? { itemId: f.itemId, uses: Number(f.itemUses) } : null,
+  // `attack` false (an action Stance): the costs on the attack itself are not kept.
+  roll: attack ? Number(f.rollCost) : 0,
+  disadvantage: attack ? Number(f.disCost) : 0,
+  lessDamage: attack ? Number(f.lessDamage) : 0,
+  lessRange: attack ? Number(f.lessRange) : 0,
+  effects: f.costEffects.map((r) => ({ id: r.id, to: 'self' })),
 });
 
-export const costValid = (f) => isNum(f.ap, 0, MAX_AP_COST) && isNum(f.dmgAmount, 1, 999) && isNum(f.itemUses, 1, D.ITEM_USES_MAX);
+export const costValid = (f) =>
+  isNum(f.ap, 0, MAX_AP_COST) && isNum(f.dmgAmount, 1, 999) && isNum(f.itemUses, 1, D.ITEM_USES_MAX) && isNum(f.rollCost, 0, 99) && isNum(f.disCost, 0, 10) && isNum(f.lessDamage, 0, 99) && isNum(f.lessRange, 0, 99);
 
 export const enhancementToForm = (e, items) => ({
   name: e?.name ?? '',
@@ -272,9 +284,11 @@ export const enhancementValid = (f) =>
   isNum(f.range, -99, 99) &&
   isNum(f.advantage, -10, 10);
 
-// The Cost fields (AP, damage taken, statuses gained, item uses). `items` are the items of the character it belongs to; a global
-// Enhancement or a Stance has none, so no item cost is offered there. Only items with uses can be spent from.
-export function CostFields({ f, up, items: all }) {
+// The Cost fields (AP, damage taken, statuses gained, item uses, Effects on the user, and on the attack itself: a roll penalty,
+// Disadvantage, less damage and range). `items` are the items of the character it belongs to; a global Enhancement or a Stance has
+// none, so no item cost is offered there. Only items with uses can be spent from. `attack` false (an action Stance) hides the costs on
+// the attack itself.
+export function CostFields({ f, up, items: all, attack = true }) {
   const t = useT();
   const items = all.filter((i) => i.uses);
   return (
@@ -295,6 +309,31 @@ export function CostFields({ f, up, items: all }) {
         </div>
       )}
       <StatusList plain value={f.costStatuses} onChange={(v) => up({ costStatuses: v })} title={t('You gain these statuses')} />
+      <EffectRefs selfOnly value={f.costEffects} onChange={(v) => up({ costEffects: v })} title={t('Effects put on you')} testId="cost-effects" />
+      {attack && (
+        <>
+          <div className="text-sm font-medium">{t('On this attack')}</div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className={label}>
+              {t('Attack roll penalty')}
+              <IntInput label={t('Attack roll penalty')} value={f.rollCost} onChange={(v) => up({ rollCost: v })} testId="cost-roll" />
+            </label>
+            <label className={label}>
+              {t('Disadvantage levels')}
+              <IntInput label={t('Disadvantage levels')} value={f.disCost} onChange={(v) => up({ disCost: v })} testId="cost-disadvantage" />
+            </label>
+            <label className={label}>
+              {t('Less damage')}
+              <IntInput label={t('Less damage')} value={f.lessDamage} onChange={(v) => up({ lessDamage: v })} testId="cost-less-damage" />
+            </label>
+            <label className={label}>
+              {t('Less range (Spaces)')}
+              <IntInput label={t('Less range (Spaces)')} value={f.lessRange} onChange={(v) => up({ lessRange: v })} testId="cost-less-range" />
+            </label>
+          </div>
+          <p className="text-xs opacity-50">{t('Each is a positive number taken off: 2 in Attack roll penalty is -2 to the roll.')}</p>
+        </>
+      )}
       {items.length > 0 && (
         <>
           <label className="flex min-h-10 items-center gap-2 text-sm">

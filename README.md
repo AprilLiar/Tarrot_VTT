@@ -1527,7 +1527,11 @@ Once a preset holds exactly this setup the star is **filled**; a filled star doe
   **Power Attack** (1 AP: +1 damage of the weapon's type, repeatable), **Precise Attack** (1 AP: +1
   Advantage, repeatable). Created by the GM globally (general Arcane tab) or by the GM or the owner
   on a character's sheet. **Cost** = any combination of: AP; Damage (a damage amount of a type taken
-  by the user); Status (a status applied to the user); Item (a number of uses of a chosen item).
+  by the user); Status (a status applied to the user); Item (a number of uses of a chosen item); **Effects put on the user**
+  (from the library, given when the attack is applied, hit or not); and **on this attack itself** (0.2.34, decided): an **Attack roll
+  penalty** (a number, -N on the roll as a labelled term), **Disadvantage levels**, **Less damage** and **Less range** (Spaces, never
+  below 0). A Repeatable one costs them once per use. `cost` = `{ ap, damage, statuses, item, effects: [{ id, to: 'self' }], roll,
+  disadvantage, lessDamage, lessRange }` (the last four are positive numbers taken off; 0 = none).
   **Effect** = any combination of: Damage; Range; Status; Dice Roll Bonus (a die from d4 to d20 rolled
   with the d20 and added or subtracted, positive and negative both possible); Unique Effect (a name
   and description shown in the chat, no automation). Each Enhancement is **Repeatable** (more than once
@@ -1740,6 +1744,12 @@ Stones, Spell Combinations, Spell Fine Tuning.
   to targets, Dice Roll Bonuses, Unique Effects. Repeatable Enhancements have a counter (at most 10 per attack),
   Singular ones a Choose button. A character's own Enhancements are edited by the owner or the GM on the sheet;
   global ones only in the GM's general Arcane tab. Power Attack and Precise Attack are built in.
+- **On the targets or on the user (0.2.34):** every Effect an attack or a Stance band puts on someone (from the library or made in the
+  band) has a two-choice selector, **On the targets | On the user**; an Effect made in a band picks it before it is made (beside New
+  Effect) and can change it afterwards.
+- **Windows keep their size (0.2.34, decided):** a dialog (and the combat card) never shrinks while it is open: picking a step, a band or
+  a choice with less in it leaves it at the largest size it has had, so the buttons stay where they were and a tap does not land on
+  something else. It still grows; a change of the screen size starts again from the current size (`useGrowOnly` in `Dialog.jsx`).
 - **Costs are paid at Apply** (like AP): the attacker loses the AP, takes the damage cost through their own
   resistances, gains the cost statuses and loses the item uses; each is a chat line. A discarded card costs
   nothing. Statuses from the weapon and Enhancements go on the card's status list (editable by the GM).
@@ -1831,7 +1841,9 @@ Stones, Spell Combinations, Spell Fine Tuning.
 - **Cost (decided):** every Stance has its own **Cost**, set by the GM **per unique Stance** (a base Stance and each
   variation separately), never for a whole Zodiac. It is the same pool as an Enhancement's cost: **AP**, **damage taken**
   by the user, **statuses gained** by the user (an item cost is not offered, because a Stance is global and an item belongs
-  to one character). The default is no cost. The Cost is part of the attack from the start: it is added to the AP total
+  to one character), and the same new costs as an Enhancement: Effects on the user, an Attack roll penalty, Disadvantage, Less damage
+  and Less range. **An action Stance** offers only AP, damage, statuses and Effects on the user (it has no attack to weigh on; the
+  others are dropped when it is saved). The default is no cost. The Cost is part of the attack from the start: it is added to the AP total
   (so the attack is blocked without the AP), shown in the Stance's card, and **paid when the attack is applied**, exactly
   like Enhancement costs (journal and Revert included). `Stance.cost` has the Enhancement's `cost` shape.
 - **Using it:** **Use in attack** (a tap again removes it) puts it in the footer; only one Stance per attack. When Done is

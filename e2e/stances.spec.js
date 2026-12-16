@@ -154,8 +154,8 @@ test('an action Stance: the GM makes it one in the editor, and a player who lear
   await gm.getByRole('dialog', { name: 'New Effect' }).getByRole('button', { name: 'Add', exact: true }).click();
   await expect(gm.getByRole('dialog', { name: 'Edit Stance' })).toBeVisible(); // the Stance editor stays open
   await expect(gm.getByTestId('band-effect-item')).toContainText('Applies Once');
-  await gm.getByTestId('band-effect-to').click(); // on the user
-  await expect(gm.getByTestId('band-effect-to')).toHaveText('On the user');
+  await gm.getByTestId('band-effect-to-self').click(); // on the user
+  await expect(gm.getByTestId('band-effect-to-self')).toHaveAttribute('aria-selected', 'true');
   await gm.getByRole('dialog', { name: 'Edit Stance' }).getByRole('button', { name: 'Save', exact: true }).click();
   await expect(gm.getByTestId('band-effect').first()).toContainText('Guard (on the user)');
   await expect(gm.getByTestId('stance-kind')).toHaveAttribute('data-kind', 'action');
@@ -172,5 +172,56 @@ test('an action Stance: the GM makes it one in the editor, and a player who lear
   await gm.getByTestId('chat-toggle').click();
   await expect(gm.getByTestId('chat-panel')).toContainText(`${name} uses Leo.`);
   await ctx.close();
+  await gmCtx.close();
+});
+
+test('the Stance Cost has costs on the attack itself (hidden for an action Stance), and the editor does not shrink between steps', async ({ browser }) => {
+  const gmCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const gm = await gmCtx.newPage();
+  await gm.goto('/');
+  await gm.getByTestId('pick-gm').click();
+  await gm.getByTestId('nav-arcane').click();
+  await gm.getByTestId('arcane-tab-stances').click();
+  await gm.getByTestId('stance-sign-gemini').click();
+  await gm.getByTestId('stance-edit').click();
+  const dialog = gm.getByRole('dialog');
+  await gm.getByTestId('stance-step-bands').click();
+  const tall = (await dialog.boundingBox()).height;
+  // Fewer things on the Basics step: the window keeps its size.
+  await gm.getByTestId('stance-step-basics').click();
+  expect((await dialog.boundingBox()).height).toBeGreaterThanOrEqual(tall - 1);
+
+  // An Effect made in a band is put on the user or the targets, chosen before it is made and changeable after.
+  await gm.getByTestId('stance-step-bands').click();
+  await gm.getByTestId('band-effect-new-to-self').click();
+  await gm.getByTestId('band-effect-new').click();
+  await gm.getByTestId('effect-name').fill('Brace');
+  await gm.getByRole('dialog', { name: 'New Effect' }).getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(gm.getByTestId('band-effect-item').getByTestId('band-effect-to-self')).toHaveAttribute('aria-selected', 'true');
+  await gm.getByTestId('band-effect-item').getByTestId('band-effect-to-target').click();
+  await expect(gm.getByTestId('band-effect-item').getByTestId('band-effect-to-target')).toHaveAttribute('aria-selected', 'true');
+  await gm.getByTestId('band-effect-item').getByRole('button', { name: 'Remove' }).click();
+
+  await gm.getByTestId('stance-step-cost').click();
+  await gm.getByTestId('cost-roll').fill('2');
+  await gm.getByTestId('cost-disadvantage').fill('1');
+  await expect(gm.getByTestId('cost-effects')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(gm.getByTestId('stance-cost')).toContainText('Attack roll -2');
+  await expect(gm.getByTestId('stance-cost')).toContainText('Disadvantage 1');
+
+  // An action Stance has no attack to weigh on: those costs are not offered, and saving drops them.
+  await gm.getByTestId('stance-edit').click();
+  await gm.getByTestId('stance-kind-action').click();
+  await gm.getByTestId('stance-step-cost').click();
+  await expect(gm.getByTestId('cost-roll')).toHaveCount(0);
+  await expect(gm.getByTestId('cost-effects')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(gm.getByTestId('stance-cost')).toHaveCount(0);
+
+  // Back to an attack Stance with no cost, as it started.
+  await gm.getByTestId('stance-edit').click();
+  await gm.getByTestId('stance-kind-attack').click();
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await gmCtx.close();
 });

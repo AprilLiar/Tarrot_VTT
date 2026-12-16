@@ -249,7 +249,7 @@ export function registerAttackHandlers(ctx) {
           advantage: Math.max(-MAX_MANUAL_LEVELS, Math.min(MAX_MANUAL_LEVELS, (p.advantage ?? 0) + made.advantage)),
           modifier: p.modifier ?? 0,
           bonuses: [...made.bonuses, ...h.terms, ...(generic ? [] : [CALLED])],
-          levels: [...h.levels, ...sourceLevels],
+          levels: [...h.levels, ...made.levels, ...sourceLevels],
           dice: [...made.dice, ...helpDiceFor(sheet, p.help)],
         }),
       );

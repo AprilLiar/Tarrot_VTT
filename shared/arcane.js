@@ -96,7 +96,19 @@ export function normalizeCost(raw) {
   const item = cost.item && typeof cost.item === 'object' && typeof cost.item.itemId === 'string' && cost.item.itemId
     ? { itemId: cost.item.itemId, uses: clampInt(cost.item.uses, 1, D.ITEM_USES_MAX, 1) }
     : null;
-  return { ap: clampInt(cost.ap, 0, MAX_AP_COST, 0), damage, statuses: normalizeStatuses(cost.statuses, { plain: true }), item };
+  return {
+    ap: clampInt(cost.ap, 0, MAX_AP_COST, 0),
+    damage,
+    statuses: normalizeStatuses(cost.statuses, { plain: true }),
+    item,
+    // On the attack itself (0.2.34): a penalty to its roll, levels of Disadvantage, less damage, less range (all 0 = none).
+    roll: clampInt(cost.roll, 0, 99, 0),
+    disadvantage: clampInt(cost.disadvantage, 0, 10, 0),
+    lessDamage: clampInt(cost.lessDamage, 0, 99, 0),
+    lessRange: clampInt(cost.lessRange, 0, 99, 0),
+    // Effects from the library put on the user, paid like the other costs.
+    effects: normalizeEffectRefs(cost.effects).map((r) => ({ id: r.id, to: 'self' })).filter((r, i, a) => a.findIndex((x) => x.id === r.id) === i),
+  };
 }
 
 const blankEffect = () => ({ damage: 0, range: 0, advantage: 0, statuses: [], dice: [], unique: [], effects: [], restores: [] });
@@ -252,6 +264,15 @@ export function planAttack(sheet, catalog, choice, extras = []) {
   const restores = [...(w.cfg.restores ?? [])]; // Heal and Temp HP (shared/restore.js), given hit or not
   const costs = { damage: [], statuses: [], items: [] };
   const bonuses = [];
+  const levels = []; // Disadvantage paid as a cost: [{ label, levels }]
+  // A cost on the attack itself (a roll penalty, Disadvantage, less damage or range, Effects on the user), `count` times.
+  const onAttack = (name, cost, count) => {
+    if (cost.roll) bonuses.push({ label: name, value: -cost.roll * count });
+    if (cost.disadvantage) levels.push({ label: name, levels: -cost.disadvantage * count });
+    base -= (cost.lessDamage ?? 0) * count;
+    if (range != null) range -= (cost.lessRange ?? 0) * count;
+    for (const r of cost.effects ?? []) effectRefs.push({ id: r.id, to: 'self' });
+  };
 
   for (const { e, count } of picked) {
     ap += e.cost.ap * count;
@@ -266,6 +287,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     if (e.cost.damage) costs.damage.push({ amount: e.cost.damage.amount * count, kind: e.cost.damage.kind });
     for (const s of e.cost.statuses) costs.statuses.push({ ...s });
     if (e.cost.item) costs.items.push({ itemId: e.cost.item.itemId, uses: e.cost.item.uses * count });
+    onAttack(e.name, e.cost, count);
   }
 
   for (const x of extras) {
@@ -275,6 +297,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
       if (x.cost.damage) costs.damage.push({ ...x.cost.damage });
       for (const s of x.cost.statuses) costs.statuses.push({ ...s });
       if (x.cost.item) costs.items.push({ ...x.cost.item });
+      onAttack(x.name, x.cost, 1);
     }
     base += x.effect.damage ?? 0;
     if (range != null) range += x.effect.range ?? 0;
@@ -316,8 +339,9 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     base: Math.max(0, base),
     kind: w.cfg.kind,
     defence: w.cfg.defence,
-    range,
+    range: range == null ? null : Math.max(0, range),
     advantage,
+    levels,
     statuses: merged,
     dice,
     bonuses,

@@ -17,7 +17,8 @@ export function draftPlan({ sheet, draft, ctx, info, t }) {
   const manual = plan.ok ? Math.max(-MAX_MANUAL_LEVELS, Math.min(MAX_MANUAL_LEVELS, draft.advantage + plan.advantage)) : draft.advantage;
   // Basic weapons roll the Prime stat; a spell rolls the Magic Mastery.
   const rollKind = plan.ok && plan.weapon.mastery ? { kind: 'mastery', key: plan.weapon.mastery, attack: plan.weapon.mastery } : { kind: 'weapon', key: 'prime', attack: 'weapon' };
-  const rp = planRoll(sheet, { ...rollKind, advantage: manual, modifier: modifierOk ? Number(draft.modifier) : 0, dice: plan.ok ? plan.dice : [] });
+  // The roll bonuses and Disadvantage the plan brings (a Stance band, a cost on the attack) are in the preview too.
+  const rp = planRoll(sheet, { ...rollKind, advantage: manual, modifier: modifierOk ? Number(draft.modifier) : 0, dice: plan.ok ? plan.dice : [], bonuses: plan.ok ? plan.bonuses : [], levels: plan.ok ? plan.levels : [] });
   const totalMod = rp.ok ? rp.terms.reduce((n, x) => n + x.value, 0) : 0;
   const targets = info?.targets ?? [];
 
@@ -33,7 +34,9 @@ export function draftPlan({ sheet, draft, ctx, info, t }) {
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 
 // The roll as one short line: "d20 +5 +d4, Advantage 1, 2 AP".
-export function rollLine({ plan, rp, totalMod, manual }, t) {
+export function rollLine({ plan, rp, totalMod, manual: chosen }, t) {
+  // The levels chosen by hand plus those paid as a cost.
+  const manual = chosen + (plan.ok ? (plan.levels ?? []).reduce((n, l) => n + l.levels, 0) : 0);
   return [
     rp.ok ? `d20 ${signed(totalMod)}` : '',
     plan.ok && plan.dice.length > 0 ? ` ${plan.dice.map((d) => `${d.sign < 0 ? '-' : '+'}d${d.sides}`).join(' ')}` : '',
