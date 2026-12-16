@@ -3,6 +3,7 @@ import { buildRoll } from './rolls.js';
 import { under } from './tape.js';
 import { gainTemp } from '../shared/hp.js';
 import { healRoom } from '../shared/body.js';
+import { healAfterDoom, healEndsBleeding } from '../shared/status-rules.js';
 import { autoDc } from '../shared/statuses.js';
 import { restoreAmount } from '../shared/restore.js';
 
@@ -34,8 +35,10 @@ export async function giveRestores(db, journal, { list, user, targets, emitSheet
         const next = structuredClone(s);
         if (r.kind === 'heal') {
           // Up to the maximum (and into the HP max-HP wounds hold); the healed points then go to the healing popup.
-          const gain = Math.max(0, Math.min(amount, healRoom(next)));
+          // Doomed X heals X less; any healing ends Bleeding (shared/status-rules.js).
+          const gain = Math.max(0, Math.min(healAfterDoom(next.statuses, amount), healRoom(next)));
           next.hp.current += gain;
+          healEndsBleeding(next, gain);
           row = { key: '{label} {n}.', params: { label: { t: 'Heals', c: 'heal' }, n: { v: gain, c: 'heal' } } };
         } else {
           const had = next.hp.temp ?? 0;

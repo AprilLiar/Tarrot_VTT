@@ -7,6 +7,8 @@ import * as library from './effectRuntime.js';
 import { buildRoll } from './rolls.js';
 import { AppError } from './errors.js';
 import { requireCanAct } from './statusGate.js';
+import { resolveStat } from '../shared/status-effects.js';
+import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
 
 // Socket events for Basic Actions (shared/basicActions.js).
@@ -27,6 +29,33 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
     await actions.deleteAction(db, p.id);
     await send();
   });
+
+  // The tokens a character aims at, as target infos (a token that has left the map is dropped).
+  async function targetsOf(characterId) {
+    const out = [];
+    for (const id of await battle.effectiveTargets(db, shared, characterId)) {
+      try {
+        out.push(await attack.targetInfo(db, id));
+      } catch {
+        // gone
+      }
+    }
+    return out;
+  }
+  // The Advantage levels of a check against its targets (see basic:use). Throws when a Charmed character aims at its charmer.
+  function againstWhom(c, sheet, action, aimed) {
+    const levels = [];
+    const ids = aimed.filter((tg) => tg.ownerKind === 'character').map((tg) => tg.ownerId);
+    const from = (key) => (sheet.statusGroups ?? []).filter((g) => g.key === key && Number.isInteger(g.by)).map((g) => g.by);
+    if (from('charmed').some((id) => ids.includes(id))) throw new AppError('charmed', '{name} is Charmed and cannot attack the one who charmed them.', { name: c.name });
+    const LABELS = { frightened: T('Frightened'), intimidated: T('Intimidated'), terrified: T('Terrified') };
+    for (const key of ['frightened', 'intimidated', 'terrified']) if (from(key).some((id) => ids.includes(id))) levels.push({ label: LABELS[key], levels: -1 });
+    const stat = resolveStat(sheet, action.roll.kind, action.roll.key);
+    const charmedBy = (tg) => (tg.statusGroups ?? []).some((g) => g.key === 'charmed' && g.by === c.id);
+    if (stat === 'spirit' && aimed.some(charmedBy)) levels.push({ label: T('Charmed'), levels: 1 });
+    if (action.roll.kind === 'skill' && action.roll.key === 'awareness' && aimed.some((tg) => tg.statuses?.partially_concealed)) levels.push({ label: T('Partially Concealed'), levels: -1 });
+    return levels;
+  }
 
   on('basic:use', { needsIdentity: true }, async ({ characterId, actionId }) => {
     const c = await requireControl(characterId);
@@ -53,7 +82,12 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
 
     // The roll, shown in the chat like any roll; what it means (a contest, a DC) is for the GM to judge.
     if (action.roll) {
-      const roll = buildRoll(sheet, { kind: action.roll.kind, key: action.roll.key, ...(action.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) });
+      // A check with targets selected counts against each of them (0.2.37, decided): Frightened, Intimidated and Terrified give
+      // Disadvantage against their source; the one who charmed a target has Advantage on Spirit checks against it; an Awareness check
+      // against a Partially Concealed target has Disadvantage; a Charmed character cannot use it on its charmer.
+      const aimed = targets.length ? targets : await targetsOf(c.id);
+      const levels = againstWhom(c, sheet, action, aimed);
+      const roll = buildRoll(sheet, { kind: action.roll.kind, key: action.roll.key, levels, ...(action.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) });
       roll.title = `${action.name}: ${roll.title}`;
       await library.spendRollUses(db, c.id, roll, emitSheet);
       const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });

@@ -635,7 +635,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Statuses now stop actions and moves: Incapacitated and the like cannot act, Physical Saves fail on their own, Slowed, Prone and Blinded cost Movement, Tethered and fear limit where you go, and Prone has Stand up. | Статусы теперь останавливают действия и перемещения: недееспособные не могут действовать, физические спасброски проваливаются сами, Замедление, Сбит с ног и Ослеплён стоят Движения, Привязь и страх ограничивают, куда можно идти, а у «Сбит с ног» есть «Встать». |
+| More statuses work on their own: Doomed lowers HP and healing, healing ends Bleeding, Petrified resists and takes no new statuses, flanking with Deafened and Unheard, and checks against the source of fear and charm. | Ещё больше статусов работают сами: статус «Обречён» снижает ОЗ и лечение, лечение останавливает Кровотечение, «Окаменел» даёт сопротивления и защищает от новых статусов, окружение с «Оглох» и «Бесшумен», и проверки против источника страха и очарования. |
 
 ## Characters and roster (GM)
 
@@ -1179,6 +1179,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Intimidated | Запуган |
 | Terrified | Охвачен ужасом |
 | Weapon Attack Roll | Бросок атаки оружием |
+| Charmed | Очарован |
+| Partially Concealed | Частично скрыт |
 | Fire | Огонь |
 | Exhaustion | Истощение |
 | Incapacitated | Недееспособен |
@@ -1281,7 +1283,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Cannot see; terrain is difficult unless guided. Auto-fail Awareness (sight). Attacks have Disadvantage; attackers have Advantage. | Не видит; местность труднопроходима без проводника. Проверки внимательности (зрение) автоматически проваливаются. Атаки с помехой; атакующие с преимуществом. |
 | Burning | Горение |
 | X fire damage at turn start. Ends when doused. A nearby creature can spend 1 AP to remove 1 stack. | X урона огнём в начале хода. Прекращается, если потушить. Существо рядом может потратить 1 ОД, чтобы снять 1 накопление. |
-| Charmed | Очарован |
 | Charmer has Advantage on Spirit checks against you. You cannot target the charmer with harmful attacks or effects. | Очаровавший имеет преимущество на проверки Духа против вас. Вы не можете выбирать очаровавшего целью вредных атак или эффектов. |
 | Dazed | Ошеломлён |
 | Disadvantage X on mental checks (Intelligence, Spirit). | Помеха X на ментальные проверки (Интеллект, Дух). |
@@ -1312,7 +1313,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Invisible | Невидим |
 | Creatures cannot see you unless they perceive invisibility. You have Advantage on attacks; attackers have Disadvantage. | Существа не видят вас, если не воспринимают невидимость. Ваши атаки с преимуществом; атакующие с помехой. |
 | Incapacitated. Auto-fail Physical Saves. Attacks against you have Advantage. Melee attacks within 1 Space are critical hits. | Недееспособен. Физические спасброски автоматически проваливаются. Атаки против вас с преимуществом. Атаки в ближнем бою с расстояния 1 клетка — критические попадания. |
-| Partially Concealed | Частично скрыт |
 | Creatures have Disadvantage on Awareness to see you. | У существ помеха на внимательность, чтобы вас увидеть. |
 | Incapacitated, 10x heavier, unaware. Auto-fail Physical Saves. Vulnerable to bludgeoning, resistant to other damage. Other statuses suspended; immune to new ones. | Недееспособен, в 10 раз тяжелее, без сознания. Физические спасброски автоматически проваливаются. Уязвим к дробящему урону, устойчив к прочему. Другие состояния приостановлены; новые не действуют. |
 | Disadvantage on attacks. Ranged attacks against you have Disadvantage; melee have Advantage. Movement costs +1 per space. Standing costs 2 movement. | Помеха на атаки. Дальние атаки против вас с помехой; ближние — с преимуществом. Движение стоит +1 за клетку. Подъём стоит 2 движения. |
@@ -1494,6 +1494,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {spell} lashes back: {n} {kind} damage to the {part}. | {spell} бьёт отдачей: {n} урона ({kind}) по части «{part}». |
 | {source}: {name}. {text} | {source}: {name}. {text} |
 | Combat | Бой |
+| Flanked and Deafened | Окружён и оглох |
+| Unheard while flanking | Бесшумен при окружении |
 | Attack roll (set by the GM) | Бросок атаки (задан ГМ) |
 | {name} is Charmed and cannot attack the one who charmed them. | {name} очарован и не может атаковать того, кто его очаровал. |
 | That attack is no longer waiting. | Эта атака больше не ожидает. |
@@ -1616,8 +1618,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {name} lets blood: {hp} HP for 1 Blood Oxidization ({ox} left). | {name} пускает кровь: {hp} ОЗ за 1 окисление крови (осталось {ox}). |
 | Healing | Лечение |
 | {name}: the wound {wound} is healed. | {name}: рана {wound} вылечена. |
-| {name} takes a Long Rest: {n} Rest Points spent for {n} HP, and 1 Rest Point back at the end ({rp} left). | {name} отдыхает долго: {n} очков отдыха потрачено на {n} ОЗ, и 1 очко отдыха вернулось в конце (осталось {rp}). |
-| {name} takes a Short Rest: {n} Rest Points spent for {n} HP ({rp} left). | {name} отдыхает коротко: {n} очков отдыха потрачено на {n} ОЗ (осталось {rp}). |
+| {name} takes a Long Rest: {n} Rest Points spent for {hp} HP, and 1 Rest Point back at the end ({rp} left). | {name} отдыхает долго: {n} очков отдыха потрачено на {hp} ОЗ, и 1 очко отдыха вернулось в конце (осталось {rp}). |
+| {name} takes a Short Rest: {n} Rest Points spent for {hp} HP ({rp} left). | {name} отдыхает коротко: {n} очков отдыха потрачено на {hp} ОЗ (осталось {rp}). |
 | {name} reached {gate} on {counter}: {text} | {name} достигает Врат «{gate}» на счётчике «{counter}»: {text} |
 | {name} reached {gate} on {counter}. | {name} достигает Врат «{gate}» на счётчике «{counter}». |
 | The Display Screen has no chat. | У экрана стола нет чата. |
@@ -1636,6 +1638,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Help Dice can only be added to one of the last 5 rolls. | Кубики помощи можно добавить только к одному из последних 5 бросков. |
 | Those Help Dice are not available. | Эти кубики помощи недоступны. |
 | That is not a valid value for this setting. | Недопустимое значение для этой настройки. |
+| {name} is Petrified and takes no new statuses. | {name} окаменел и не получает новых статусов. |
 | Pick who put this status on. | Выберите, кто наложил этот статус. |
 | Set how many Spaces the tether allows. | Укажите, на сколько клеток позволяет привязь. |
 | This character has no token on the map to tether. | У этого персонажа нет фишки на карте для привязи. |
@@ -1694,6 +1697,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {save} against {status}: {total} vs DC {dc}, {result}. | {save} против {status}: {total} против Сл {dc}, {result}. |
 | No wound: the damage stays plain damage on the {part}. | Раны нет: урон остаётся обычным уроном ({part}). |
 | {status}: {name} was already asked for this Save. | {status}: {name} уже спрашивали об этом спасброске. |
+| {name} is Petrified and takes no new statuses ({status}). | {name} окаменел и не получает новых статусов ({status}). |
 | {status}: {save} against DC {dc}, waiting for {name}. | {status}: {save} против Сл {dc}, ждём {name}. |
 | {name}: {status} | {name}: {status} |
 | {name} (copy) | {name} (копия) |
@@ -2126,6 +2130,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Statuses now stop actions and moves: Incapacitated and the like cannot act, Physical Saves fail on their own, Slowed, Prone and Blinded cost Movement, Tethered and fear limit where you go, and Prone has Stand up. | Статусы теперь останавливают действия и перемещения: недееспособные не могут действовать, физические спасброски проваливаются сами, Замедление, Сбит с ног и Ослеплён стоят Движения, Привязь и страх ограничивают, куда можно идти, а у «Сбит с ног» есть «Встать». |
 | The whole app now wears the grimoire look in plum and gold: navigation, the character sheet, dialogs, chat, the combat card and the scene tools. | Всё приложение теперь в стиле гримуара, в сливовом и золотом: навигация, лист персонажа, диалоги, чат, боевая карточка и инструменты сцены. |
 | The Arcane tab now looks like a grimoire: gilded frames and engraved lettering, a zodiac wheel for Stances, tall Tarot Cards, spell scrolls with wax seals and gem stones. | Вкладка «Аркана» теперь выглядит как гримуар: позолоченные рамки и гравированные буквы, зодиакальный круг для Стоек, высокие карты Таро, свитки заклинаний с сургучными печатями и камни-самоцветы. |
 | Stances and Enhancements can now cost an Attack roll penalty, Disadvantage, less damage or range, or an Effect on yourself; Effects pick the targets or the user with a clear choice; windows no longer shrink when you switch tabs or bands. | Стойки и Усиления теперь могут стоить штраф к броску атаки, помеху, меньше урона или дальности или Эффект на себя; Эффекты выбирают цели или пользователя явным выбором; окна больше не сжимаются при переключении вкладок и полос. |

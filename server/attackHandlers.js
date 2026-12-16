@@ -21,6 +21,8 @@ import { MAX_MANUAL_LEVELS } from '../shared/roll-plan.js';
 import { resolveBand, BANDS, blankEffect } from '../shared/stances.js';
 import { sharedAgainst, combatMods } from '../shared/effects.js';
 import { meleeMatters } from '../shared/status-effects.js';
+import { activeStatuses, flanks, incapacitatedBy } from '../shared/status-rules.js';
+import * as roster from './roster.js';
 import * as effectRuntime from './effectRuntime.js';
 import * as rewind from './rewind.js';
 import { AppError } from './errors.js';
@@ -152,6 +154,37 @@ export function registerAttackHandlers(ctx) {
     }
     return levels;
   }
+  // Flanking on a melee attack (0.2.37, decided: PCs against NPCs; shared/status-rules.js `flanks`): against a flanked Deafened
+  // target the attacker has Advantage, and an Unheard (or Hidden) attacker has Advantage against a flanked target. With several targets
+  // it counts only when it holds for every one of them.
+  async function flankLevels(c, sheet, infos) {
+    const sceneId = await scenes.getActiveSceneId(db);
+    if (sceneId == null || !infos.length) return [];
+    const tokens = await battle.listTokens(db, sceneId, { forGm: true });
+    const me = tokens.find((tk) => tk.ownerKind === 'character' && tk.ownerId === c.id);
+    if (!me) return [];
+    const scene = await scenes.getScene(db, sceneId);
+    const dist = (a, b) => tokenDistance(a, b, !scene.showGrid);
+    const sideOf = async (tk) => (tk.ownerKind === 'character' ? ((await roster.getCharacter(db, tk.ownerId))?.type ?? 'npc') : 'npc');
+    const mySide = c.type ?? (await sideOf(me));
+    const allies = [];
+    for (const tk of tokens) {
+      if (tk.id === me.id || (await sideOf(tk)) !== mySide) continue;
+      // An ally that cannot act does not flank.
+      if (tk.ownerKind === 'character' && incapacitatedBy((await sheets.getSheet(db, tk.ownerId)).statuses)) continue;
+      allies.push(tk);
+    }
+    const flanked = infos.every((t) => {
+      const target = tokens.find((tk) => tk.id === t.tokenId);
+      return target && flanks(me, target, allies.filter((a) => a.id !== target.id), dist);
+    });
+    if (!flanked) return [];
+    const out = [];
+    if (infos.every((t) => activeStatuses(t.statuses).deafened)) out.push({ label: T('Flanked and Deafened'), levels: 1 });
+    const mine = activeStatuses(sheet.statuses);
+    if (mine.unheard || mine.hidden) out.push({ label: T('Unheard while flanking'), levels: 1 });
+    return out;
+  }
   // A called shot (a part picked in the popup) has -2 to hit; a generic attack (a random part) has nothing (0.2.31, decided).
   const CALLED = { label: T('Called shot'), value: -2 };
 
@@ -205,7 +238,7 @@ export function registerAttackHandlers(ctx) {
     const { infos, hits, generic } = await aimAt(picked, p.calledShot, melee);
     if (!infos.length) throw new AppError('no_target', 'Select at least one target first.');
     if (melee == null && infos.some((t) => meleeMatters(t.statuses))) return { needsMelee: true };
-    const sourceLevels = sourcedLevels(c, sheet, infos);
+    const sourceLevels = [...sourcedLevels(c, sheet, infos), ...(melee ? await flankLevels(c, sheet, infos) : [])];
 
     if (stance && stancesLocked(locks, stance.sign)) throw lockedError();
     if (stance && !stance.learned.includes(c.id)) throw new AppError('forbidden', 'That Stance is not learned by this character.');

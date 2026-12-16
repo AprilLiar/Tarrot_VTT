@@ -1,3 +1,4 @@
+import { healAfterDoom } from './status-rules.js';
 import { healRoom } from './body.js';
 
 // Rests and Rest Points (see the README, "Rests"): a character has Rest Points (RP) up to its Strength score (at least 1). A Short Rest
@@ -14,7 +15,8 @@ export const restSpendMax = (sheet) => Math.max(0, Math.min(sheet.rest?.current 
 export function takeRest(sheet, kind, spend) {
   if (!REST_KINDS.includes(kind)) return { problem: 'bad_kind' };
   if (!Number.isInteger(spend) || spend < 0 || spend > restSpendMax(sheet)) return { problem: 'bad_spend' };
-  const hp = sheet.hp.current + spend;
+  // A rest is one healing: Doomed X heals X less (shared/status-rules.js).
+  const hp = sheet.hp.current + healAfterDoom(sheet.statuses, spend);
   let rp = sheet.rest.current - spend;
   if (kind === 'long') rp = Math.min(restMax(sheet), rp + 1);
   return { hp, rp };

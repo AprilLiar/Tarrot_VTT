@@ -9,6 +9,7 @@ import { effectiveDefence, effectiveResistances, againstMods, combatMods, hpOf, 
 import { HANDS, PARTS, PART_LABELS, bodyDice, partArmor, recordDamage } from '../shared/body.js';
 import { canWound } from './wounds.js';
 import { meleeCritsOn } from '../shared/status-effects.js';
+import { healAfterDoom, healEndsBleeding } from '../shared/status-rules.js';
 import { tokenDistance } from '../shared/arcane.js';
 import { castImbalance, backlashDamage, extraOxidization, spellBalance } from '../shared/fineTuning.js';
 import { putStatus, statusMsg } from './saves.js';
@@ -59,6 +60,7 @@ export async function targetInfo(db, tokenId, part = null, { melee = null } = {}
     hp: sheet.hp,
     against: againstMods(view, { melee }),
     statuses: sheet.statuses,
+    statusGroups: sheet.statusGroups,
   };
 }
 
@@ -177,9 +179,10 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
         let next = structuredClone(s);
         if (result.hit) {
           const before = next.hp.current;
-          const out = takeDamage(hpOf(next), result.damage, result.heal);
+          const out = takeDamage(hpOf(next), result.damage, healAfterDoom(next.statuses, result.heal));
           next.hp.current = out.current;
           next.hp.temp = out.temp;
+          healEndsBleeding(next, next.hp.current - before); // a Consumption heal ends Bleeding
           // The HP it took lands on the hit part as plain damage; a Heavy Hit or better then asks for a Save against a wound (below).
           const lost = Math.max(0, before - next.hp.current);
           if (lost > 0) recordDamage(next, t.part, lost);
@@ -319,7 +322,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       for (const d of costs.damage) {
         const res = d.kind === 'true' ? { damage: d.amount, heal: 0 } : applyResistance(effectiveResistances(next)[d.kind], d.amount);
         const before = next.hp.current;
-        const out = takeDamage(hpOf(next), res.damage, res.heal);
+        const out = takeDamage(hpOf(next), res.damage, healAfterDoom(next.statuses, res.heal));
         next.hp.current = out.current;
         next.hp.temp = out.temp;
         own.rows.push({ key: '{label} {n} {kind} damage as a cost (HP {from} to {to}).', params: { label: { t: 'Takes', c: 'damage' }, n: num(res.damage, 'damage'), kind: kw(d.kind === 'true' ? 'True' : capitalise(d.kind), 'damage'), from: before, to: next.hp.current } });
@@ -405,7 +408,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       const before = next.hp.current;
       // The caster's resistances to the spell's element apply, as to any damage of that type.
       res = applyResistance(effectiveResistances(next)[l.kind], l.damage);
-      const out = takeDamage(hpOf(next), res.damage, res.heal);
+      const out = takeDamage(hpOf(next), res.damage, healAfterDoom(next.statuses, res.heal));
       next.hp.current = out.current;
       next.hp.temp = out.temp;
       lost = Math.max(0, before - next.hp.current);

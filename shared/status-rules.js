@@ -36,7 +36,7 @@ export const TERRIFIED_ACTIONS = ['move', 'dodge'];
 // What each Space costs on top of its usual cost: Slowed X (+X), Prone (+1), Blinded (+1 unless the GM marked it Guided).
 // -> { extra, reasons: [{ t, c }] }
 export function extraPerSpace(statuses, groups = []) {
-  const s = statuses ?? {};
+  const s = activeStatuses(statuses);
   const reasons = [];
   let extra = 0;
   if (s.slowed) {
@@ -108,3 +108,33 @@ export const STATUS_NAMES = {
   incapacitated: T('Incapacitated'), paralyzed: T('Paralyzed'), unconscious: T('Unconscious'), petrified: T('Petrified'),
   fully_stunned: T('Fully Stunned'), stunned: T('Stunned'), immobilized: T('Immobilized'), grappled: T('Grappled'), restrained: T('Restrained'),
 };
+
+// A healing of `amount` received by a character (0.2.37): Doomed X takes X off. -> the HP it really heals
+export const healAfterDoom = (statuses, amount) => Math.max(0, amount - doomedOf(statuses));
+// After any healing (more than 0 HP): Bleeding ends. Mutates the sheet copy `next` (its statuses and groups).
+export function healEndsBleeding(next, gain) {
+  if (!(gain > 0) || !next.statuses?.bleeding) return false;
+  next.statusGroups = (next.statusGroups ?? []).filter((g) => g.key !== 'bleeding');
+  next.statuses = { ...next.statuses };
+  delete next.statuses.bleeding;
+  return true;
+}
+
+// Flanking (0.2.37, decided: PCs against NPCs): a target is flanked by an attacker when the attacker and another character of its side,
+// both within 1 Space of the target, stand on opposite sides of it (the angle between them, seen from the target, is at least 135
+// degrees). `dist(a, b)` measures Spaces; tokens are { col, row, size }.
+export function flanks(attacker, target, allies, dist) {
+  if (dist(attacker, target) > 1) return false;
+  const centre = (t) => ({ x: t.col + (t.size ?? 1) / 2, y: t.row + (t.size ?? 1) / 2 });
+  const c = centre(target);
+  const a = centre(attacker);
+  const va = { x: a.x - c.x, y: a.y - c.y };
+  for (const ally of allies) {
+    if (dist(ally, target) > 1) continue;
+    const b = centre(ally);
+    const vb = { x: b.x - c.x, y: b.y - c.y };
+    const len = Math.hypot(va.x, va.y) * Math.hypot(vb.x, vb.y);
+    if (len > 0 && (va.x * vb.x + va.y * vb.y) / len <= -0.7) return true;
+  }
+  return false;
+}

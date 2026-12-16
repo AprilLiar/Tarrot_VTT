@@ -13,6 +13,7 @@ import { under } from './tape.js';
 import { giveRestores } from './restore.js';
 import { AppError } from './errors.js';
 import { requireCanAct } from './statusGate.js';
+import { healAfterDoom } from '../shared/status-rules.js';
 import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
 import { applyResistance } from '../shared/damage.js';
@@ -102,7 +103,7 @@ export function registerStanceHandlers(ctx) {
         if (cost.damage) {
           const res = cost.damage.kind === 'true' ? { damage: cost.damage.amount, heal: 0 } : applyResistance(effectiveResistances(next)[cost.damage.kind], cost.damage.amount);
           const before = next.hp.current;
-          const out = takeDamage(hpOf(next), res.damage, res.heal);
+          const out = takeDamage(hpOf(next), res.damage, healAfterDoom(next.statuses, res.heal));
           next.hp.current = out.current;
           next.hp.temp = out.temp;
           const kind = cost.damage.kind === 'true' ? 'True' : cost.damage.kind.charAt(0).toUpperCase() + cost.damage.kind.slice(1);

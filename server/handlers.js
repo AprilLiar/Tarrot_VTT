@@ -2,7 +2,7 @@ import { takeRest, restSpendMax } from '../shared/rest.js';
 import { spellBalance } from '../shared/fineTuning.js';
 import { placeAllHeal, placeHeal, PARTS } from '../shared/body.js';
 import { SOURCED_STATUSES } from '../shared/status-effects.js';
-import { EXHAUSTION_DEATH } from '../shared/status-rules.js';
+import { EXHAUSTION_DEATH, healEndsBleeding } from '../shared/status-rules.js';
 import * as colors from './colors.js';
 import { oxState, oxOf, bleedProblem, BLEED_HP, BLEED_AP, OX_STATUS } from '../shared/oxidization.js';
 import { cleanCrop } from '../shared/crop.js';
@@ -549,6 +549,7 @@ export function registerHandlers(io, socket, db, shared) {
     const c = await requireControl(characterId);
     const apply = normalizeApply({ key, stacks, duration, dc });
     if (!apply) throw new AppError('bad_value', 'Unknown status.');
+    if (apply.key !== 'petrified' && (await sheets.getSheet(db, c.id)).statuses?.petrified) throw new AppError('petrified', '{name} is Petrified and takes no new statuses.', { name: c.name });
     if (by != null) {
       if (!SOURCED_STATUSES.includes(apply.key) || !Number.isInteger(by) || by === c.id) throw new AppError('bad_value', 'Pick who put this status on.');
       if (!(await roster.getCharacter(db, by))) throw new AppError('not_found', 'That character no longer exists.');
@@ -719,7 +720,9 @@ export function registerHandlers(io, socket, db, shared) {
     const c = await requireControl(characterId);
     if (shared.combat?.order.some((e) => e.ownerKind === 'character' && e.ownerId === c.id)) throw new AppError('in_combat', 'No resting in combat.');
     let done;
+    let restHpBefore = 0;
     const sheet = await sheets.updateSheet(db, c.id, (s) => {
+      restHpBefore = s.hp.current;
       const r = takeRest(s, kind, spend);
       if (r.problem === 'bad_kind') throw new AppError('bad_value', 'Choose a Short Rest or a Long Rest.');
       if (r.problem === 'bad_spend') throw new AppError('bad_value', 'You can spend from 0 to {n} Rest Points now.', { n: restSpendMax(s) });
@@ -727,14 +730,15 @@ export function registerHandlers(io, socket, db, shared) {
       const next = structuredClone(s);
       next.hp.current = r.hp;
       next.rest.current = r.rp;
+      healEndsBleeding(next, r.hp - s.hp.current);
       return sheets.normalizeSheet(next);
     });
     await emitSheet(c.id, sheet);
     const key =
       kind === 'long'
-        ? T('{name} takes a Long Rest: {n} Rest Points spent for {n} HP, and 1 Rest Point back at the end ({rp} left).')
-        : T('{name} takes a Short Rest: {n} Rest Points spent for {n} HP ({rp} left).');
-    const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Rest') }, ...chatLine({ key, params: { name: c.name, n: spend, rp: done.rp } }) });
+        ? T('{name} takes a Long Rest: {n} Rest Points spent for {hp} HP, and 1 Rest Point back at the end ({rp} left).')
+        : T('{name} takes a Short Rest: {n} Rest Points spent for {hp} HP ({rp} left).');
+    const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Rest') }, ...chatLine({ key, params: { name: c.name, n: spend, hp: done.hp - restHpBefore, rp: done.rp } }) });
     shared.chat.send(message);
     return { sheet };
   });

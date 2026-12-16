@@ -395,7 +395,8 @@ export function statMods(sheet) {
 
 // Exhaustion X takes X off (shared/status-rules.js).
 export const effectiveMovement = (sheet) => Math.max(0, sheet.movement + statMods(sheet).movement - (sheet.statuses?.exhaustion ?? 0));
-export const effectiveMaxHp = (sheet) => Math.max(0, sheet.hp.max + statMods(sheet).maxHp);
+// Doomed X takes X off the maximum (shared/status-rules.js).
+export const effectiveMaxHp = (sheet) => Math.max(0, sheet.hp.max + statMods(sheet).maxHp - (sheet.statuses?.doomed ?? 0));
 // The hp object with the maximum the Effects make of it, for shared/hp.js.
 export const hpOf = (sheet) => ({ ...sheet.hp, max: effectiveMaxHp(sheet) });
 
@@ -409,6 +410,10 @@ export function combatMods(sheet) {
 export function effectiveResistances(sheet) {
   const base = sheet.resistances ?? {};
   const out = { ...base };
+  // Petrified: Bludgeoning hurts double, every other type half (shared/status-rules.js).
+  if (sheet.statuses?.petrified) {
+    for (const kind of D.DAMAGE_TYPES) out[kind] = { flat: 0, half: false, double: false, immunity: false, consumption: false, ...out[kind], ...(kind === 'bludgeoning' ? { double: true } : { half: true }) };
+  }
   for (const e of list(sheet)) {
     for (const p of e.parts) {
       if (p.type !== 'resist') continue;

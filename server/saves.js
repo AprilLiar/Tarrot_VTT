@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { listWounds, openHitWound, woundRows, woundSave, woundDc } from './wounds.js';
 import { bodyDice, PART_LABELS } from '../shared/body.js';
 import { askOnce, under } from './tape.js';
-import { STATUS_NAMES, autoFailPhysicalBy, isPhysicalSave } from '../shared/status-rules.js';
+import { STATUS_NAMES, autoFailPhysicalBy, isPetrified, isPhysicalSave } from '../shared/status-rules.js';
 
 // Statuses and their Saves. A status that has a Save (shared/statuses.js) only lands when the character it is put on fails
 // that Save against a DC. A non-player character rolls at once, without AP; a player is asked (the prompt shows the Save, the DC
@@ -21,6 +21,8 @@ const MAX_AP_LEVELS = 10;
 
 // A sheet with a status put on it, lasting as `apply.duration` says (the totals follow the groups).
 export function putStatus(sheet, apply, dc) {
+  // Petrified takes no new statuses (shared/status-rules.js).
+  if (isPetrified(sheet.statuses) && apply.key !== 'petrified') return sheet;
   const next = structuredClone(sheet);
   const { groups } = addToGroups(next.statusGroups ?? [], apply, typeof dc === 'number' ? dc : 10, randomUUID);
   next.statusGroups = groups;
@@ -155,6 +157,9 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
     // A status is put on a character. `journal` is the card that does it (an attack card): no Save means it lands now, a
     // non-player character rolls now, and a player is asked. -> { rows, rolls: [{ roll, name }] }
     async begin(journal, { characterId, name, hidden = false, apply, dc, source }) {
+      if (apply.key !== 'petrified' && isPetrified((await sheets.getSheet(db, characterId)).statuses)) {
+        return { rows: [{ key: '{name} is Petrified and takes no new statuses ({status}).', params: { name, status: statusMsg(apply) } }], rolls: [] };
+      }
       const save = statusSave(apply.key);
       if (!save) {
         const out = await journal.update(db, characterId, (s) => sheets.normalizeSheet(putStatus(s, apply, dc)));

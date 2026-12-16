@@ -1,4 +1,5 @@
 import * as D from './rules-data.js';
+import { activeStatuses } from './status-rules.js';
 
 // How statuses change Attribute, Save and Skill rolls. Used by the server (which
 // makes every roll) and by the client (to preview the effects in the roll dialog).
@@ -52,7 +53,8 @@ export function resolveStat(sheet, kind, key) {
 
 // `key` is the Combat Mastery of a 'mastery' roll ('magic', 'stances', 'manifestation').
 // -> { levels: [{ label, levels }], modifiers: [{ label, value }] }
-export function statusEffects(statuses, kind, stat, key) {
+export function statusEffects(all, kind, stat, key) {
+  const statuses = activeStatuses(all); // under Petrified the others do nothing
   const out = { levels: [], modifiers: [] };
   for (const e of EFFECTS) {
     const stacks = statuses?.[e.status];
@@ -111,11 +113,12 @@ const levelsFrom = (list, statuses) =>
     .map((e) => ({ label: labelOf(e.status, statuses[e.status]), levels: e.levels * (e.scales ? statuses[e.status] : 1) }));
 
 // The attacker's statuses on its attack roll: [{ label, levels }].
-export const attackerStatusLevels = (statuses) => levelsFrom(ATTACKER, statuses);
+export const attackerStatusLevels = (statuses) => levelsFrom(ATTACKER, activeStatuses(statuses));
 
 // The target's statuses on an attack against it. `melee`: true for a melee weapon (no Range, or Range 1), false for a ranged one, null
 // when unknown (Prone then counts for neither). -> { levels: [{ label, levels }], terms: [{ label, value }] }
-export function targetStatusMods(statuses, { melee = null } = {}) {
+export function targetStatusMods(all, { melee = null } = {}) {
+  const statuses = activeStatuses(all);
   const levels = levelsFrom(TARGET, statuses);
   if (statuses?.prone && melee != null) levels.push({ label: labelOf('prone', 1), levels: melee ? 1 : -1 });
   const terms = Object.entries(COVER)
@@ -125,7 +128,10 @@ export function targetStatusMods(statuses, { melee = null } = {}) {
 }
 
 // A melee hit from within 1 Space on a Paralyzed or Unconscious character is a Critical Hit.
-export const meleeCritsOn = (statuses) => !!(statuses?.paralyzed || statuses?.unconscious);
+export const meleeCritsOn = (all) => {
+  const statuses = activeStatuses(all);
+  return !!(statuses?.paralyzed || statuses?.unconscious);
+};
 
 // The statuses that count against the one who put them on (`by` on the status group): a status added by hand asks who that is.
 export const SOURCED_STATUSES = ['taunted', 'frightened', 'intimidated', 'charmed', 'terrified'];

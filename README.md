@@ -402,6 +402,19 @@ the confirm card. Automation comes later. (decided) **Since then most of them ar
   and its Exhaustion row says "Dead".
 - **Sources:** Terrified joins Taunted, Frightened, Intimidated and Charmed in asking who put it on, and gives Disadvantage on attacks
   against its source like Frightened.
+- **Doomed X (0.2.38):** current and maximum HP -X, and every healing received is X less (Heal, a rest, a Consumption heal).
+- **Healing ends Bleeding (decided):** any healing of more than 0 HP removes it.
+- **Petrified (0.2.38):** Bludgeoning hurts double, every other damage type half; it takes **no new statuses** (adding one by hand is
+  refused, one from an attack or a Basic Action does not land); its other statuses do nothing while it lasts (rolls, attacks,
+  movement costs, Bleeding and Burning ticks, Stunned AP).
+- **Checks against someone (decided: a check made with targets selected counts against each target):** a Basic Action's roll with
+  targets gets Disadvantage when the roller is Frightened, Intimidated or Terrified by one of them; the one who charmed a target has
+  Advantage on Spirit checks against it; an Awareness check against a Partially Concealed target has Disadvantage; a Charmed character
+  cannot use one on its charmer (`charmed`).
+- **Flanking (0.2.38, decided: PCs against NPCs):** on a melee attack, the attacker flanks a target when it and another character of
+  its side (PCs, or NPCs and temporary NPCs; one that cannot act does not count), both within 1 Space of the target, stand on opposite
+  sides of it (at least 135 degrees apart, seen from the target). Then a Deafened target gives the attacker Advantage ("Flanked and
+  Deafened"), and an Unheard or Hidden attacker has Advantage ("Unheard while flanking"). With several targets it must hold for all.
 - Still for the GM: Awareness auto-fails by sight or hearing (decided: left to the GM).
 
 Rule text below was summarised from the Foundry system's `status-config.mjs`

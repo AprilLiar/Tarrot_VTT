@@ -1,3 +1,4 @@
+import { activeStatuses, healAfterDoom, healEndsBleeding } from '../shared/status-rules.js';
 import * as D from '../shared/rules-data.js';
 import { apMax, normalizeSheet } from './sheet.js';
 import { applyResistance } from '../shared/damage.js';
@@ -137,16 +138,19 @@ export function startOfTurn(sheet, name) {
       params: { name, amount: { v: amount, c: 'damage' }, source, detail, from: { v: before, c: 'hp' }, to: { v: next.hp.current, c: 'hp' } },
     });
   };
-  const bleeding = next.statuses?.bleeding ?? 0;
+  // Under Petrified the other statuses do nothing (shared/status-rules.js).
+  const live = activeStatuses(next.statuses);
+  const bleeding = live.bleeding ?? 0;
   if (bleeding > 0) hurt(bleeding, { t: `Bleeding ${bleeding}`, c: 'status' }, { key: 'true damage' }, 'bleeding');
-  const burning = next.statuses?.burning ?? 0;
+  const burning = live.burning ?? 0;
   if (burning > 0) {
     const out = applyResistance(effectiveResistances(next).fire, burning);
     const source = { t: `Burning ${burning}`, c: 'status' };
     const detail = joinMsgs([{ t: 'Fire' }, ...out.steps]);
     if (out.heal > 0) {
       const before = next.hp.current;
-      next.hp.current = Math.min(hpOf(next).max, before + out.heal);
+      next.hp.current = Math.min(hpOf(next).max, before + healAfterDoom(next.statuses, out.heal));
+      healEndsBleeding(next, next.hp.current - before);
       lines.push({
         key: '{name} is healed {n} by {source} ({detail}). HP {from} to {to}.',
         params: { name, n: { v: out.heal, c: 'heal' }, source, detail, from: { v: before, c: 'hp' }, to: { v: next.hp.current, c: 'hp' } },
@@ -157,8 +161,8 @@ export function startOfTurn(sheet, name) {
       lines.push({ key: '{name} takes no damage from {source} ({detail}).', params: { name, source, detail } });
     }
   }
-  const stunned = next.statuses?.stunned ?? 0;
-  const surprised = next.statuses?.surprised ? 2 : 0;
+  const stunned = live.stunned ?? 0;
+  const surprised = live.surprised ? 2 : 0;
   if (stunned + surprised > 0) {
     const max = apMax(next);
     next.ap.current = Math.max(0, max - stunned - surprised);

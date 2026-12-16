@@ -591,6 +591,52 @@ describe('statuses on attacks', () => {
     expect((await rollOnce(ctx)).r).toMatchObject({ ok: false, code: 'charmed' });
   });
 
+  it('flanking: a Deafened Ogre between two PCs gives the melee attacker Advantage; an Unheard attacker gets one more', async () => {
+    const ctx = await setup();
+    const b = await fighter(ctx.g, 'Bram');
+    await ctx.g.call('battle:place', { id: ctx.o.token, col: 5, row: 2 });
+    await ctx.g.call('battle:place', { id: ctx.a.token, col: 4, row: 2 });
+    await ctx.g.call('battle:place', { id: b.token, col: 6, row: 2 });
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.deafened', value: 1 });
+    expect((await rollOnce(ctx)).pending.roll.advantage.net).toBe(1);
+    await ctx.g.call('sheet:set', { characterId: ctx.a.id, path: 'statuses.unheard', value: 1 });
+    expect((await rollOnce(ctx)).pending.roll.advantage.net).toBe(2);
+    // Bram steps away: no flank.
+    await ctx.g.call('battle:place', { id: b.token, col: 5, row: 4 });
+    expect((await rollOnce(ctx)).pending.roll.advantage.net).toBe(0);
+  });
+
+  it('Doomed lowers max HP and every healing; healing ends Bleeding; Petrified takes no new statuses and halves damage', async () => {
+    const ctx = await setup();
+    await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.doomed', value: 2 });
+    expect((await sheetOf(ctx.g, ctx.o.id)).hp.max).toBe(30); // the stored maximum stays; Doomed counts on top
+    await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'hp.current', value: 10 });
+    await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.bleeding', value: 2 });
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    expect((await ctx.p.call('spontaneous:do', { characterId: ctx.a.id, ap: 1, effects: { heal: { value: 5 } } })).ok).toBe(true);
+    const o = await sheetOf(ctx.g, ctx.o.id);
+    expect(o.hp.current).toBe(13); // 5 - 2
+    expect(o.statuses.bleeding ?? 0).toBe(0);
+    await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.petrified', value: 1 });
+    expect(await ctx.g.call('status:add', { characterId: ctx.o.id, key: 'blinded', duration: 'long' })).toMatchObject({ ok: false, code: 'petrified' });
+    const { effectiveResistances } = await import('../../shared/effects.js');
+    const r = effectiveResistances(await sheetOf(ctx.g, ctx.o.id));
+    expect(r.bludgeoning.double).toBe(true);
+    expect(r.fire.half).toBe(true);
+  });
+
+  it('a check aimed at the source of Frightened has Disadvantage; a Charmed character cannot use one on its charmer', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    await ctx.g.call('status:add', { characterId: ctx.a.id, key: 'frightened', duration: 'long', by: ctx.o.id });
+    expect((await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:shove' })).ok).toBe(true);
+    const last = server.shared.chat.history().filter((m) => m.type === 'roll').at(-1);
+    expect(last.roll.advantage.net).toBe(-1);
+    await ctx.g.call('status:add', { characterId: ctx.a.id, key: 'charmed', duration: 'long', by: ctx.o.id });
+    expect(await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:shove' })).toMatchObject({ ok: false, code: 'charmed' });
+  });
+
   it('an Incapacitated (or Paralyzed, Stunned 4...) character cannot act; a Terrified one can only Move or Dodge', async () => {
     const ctx = await setup();
     await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
