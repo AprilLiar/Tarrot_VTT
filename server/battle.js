@@ -9,6 +9,8 @@ import { combatView } from './combat.js';
 import * as sheets from './sheet.js';
 import * as roster from './roster.js';
 import { effectiveMovement } from '../shared/effects.js';
+import { tokenDistance } from '../shared/arcane.js';
+import { STAND_COST, STATUS_NAMES, extraPerSpace, moveLimits, refusedStep, rootedBy } from '../shared/status-rules.js';
 
 // Battle mode: tokens on a square grid over the scene's battle picture, shared
 // drawings and spell templates, and the movement rules.
@@ -322,15 +324,77 @@ export function stepCost(diagonals, dc, dr) {
 //  - otherwise the step is paid from the banked Movement; if that is not enough, AP is spent
 //    to bank more (each AP banks `movement` squares), but only after the player confirms.
 // -> { free } | { needsConfirm, aps, movement } | { bank, diagonals, apSpent, cost }
-export function planMove({ bank, diagonals, movement, ap }, { dc, dr, free, confirmAp }) {
+// `extra`: what each Space costs on top (Slowed, Prone, Blinded; shared/status-rules.js).
+export function planMove({ bank, diagonals, movement, ap, extra = 0 }, { dc, dr, free, confirmAp }) {
   if (free) return { free: true };
-  const { cost, diagonals: nextDiagonals } = stepCost(diagonals, dc, dr);
+  const step = stepCost(diagonals, dc, dr);
+  const nextDiagonals = step.diagonals;
+  const cost = step.cost + extra;
   if (bank >= cost) return { bank: bank - cost, diagonals: nextDiagonals, apSpent: 0, cost };
   if (movement <= 0) throw new AppError('no_movement', 'This character has no Movement.');
   const aps = Math.ceil((cost - bank) / movement);
   if (aps > ap) throw new AppError('no_ap', 'Not enough AP left to move.');
   if (!confirmAp) return { needsConfirm: true, aps, movement: aps * movement, cost };
   return { bank: bank + aps * movement - cost, diagonals: nextDiagonals, apSpent: aps, cost };
+}
+
+// The statuses that stop a character's own move (0.2.37, decided; shared/status-rules.js): Immobilized, Grappled, Restrained and
+// everything that keeps it from acting refuse any step; Tethered refuses going beyond its tether; Frightened refuses ending closer to its
+// source, Terrified anything but ending farther away. `to` is { col, row }; `gridOff` measures in straight lines.
+export async function checkStepRules(db, token, sheet, to, gridOff = false) {
+  const rooted = rootedBy(sheet.statuses);
+  if (rooted) throw new AppError('cannot_move', '{name} is {status} and cannot move.', { name: token.name, status: { t: STATUS_NAMES[rooted] } });
+  const limits = moveLimits(sheet.statusGroups);
+  if (!limits.length) return;
+  const places = new Map();
+  for (const l of limits) {
+    try {
+      if (l.tether?.tokenId != null) places.set(`t${l.tether.tokenId}`, await getToken(db, l.tether.tokenId));
+      if (l.by != null) places.set(`c${l.by}`, await tokenForCharacter(db, token.sceneId, l.by));
+    } catch {
+      // A tether token that has left the map no longer holds.
+    }
+  }
+  const refused = refusedStep(limits, {
+    from: token,
+    to: { ...token, col: to.col, row: to.row },
+    dist: (a, b) => tokenDistance(a, b, gridOff),
+    placeOf: (q) => (q.tokenId != null ? places.get(`t${q.tokenId}`) : places.get(`c${q.characterId}`)) ?? null,
+  });
+  if (refused) throw new AppError('cannot_move', refused.key, refused.params);
+}
+
+// Standing up from Prone (0.2.37): on its own turn it costs STAND_COST Movement, paid like a step (banked Movement first, then AP after a
+// confirmation); outside its turn it is free. Prone is taken off. -> { stood } | { needsConfirm: { aps, movement } }
+export async function standUp(db, { characterId, token, isOwnTurn, confirmAp }) {
+  return sheets.withLock(characterId, async () => {
+    const sheet = await sheets.getSheet(db, characterId);
+    if (!sheet.statuses?.prone) throw new AppError('bad_value', 'This character is not Prone.');
+    const rooted = rootedBy(sheet.statuses);
+    if (rooted) throw new AppError('cannot_move', '{name} is {status} and cannot move.', { name: token?.name ?? '', status: { t: STATUS_NAMES[rooted] } });
+    const next = structuredClone(sheet);
+    let bank = null;
+    if (isOwnTurn && token) {
+      const movement = effectiveMovement(sheet);
+      const have = token.bank ?? 0;
+      let aps = 0;
+      if (have < STAND_COST) {
+        if (movement <= 0) throw new AppError('no_movement', 'This character has no Movement.');
+        aps = Math.ceil((STAND_COST - have) / movement);
+        if (aps > sheet.ap.current) throw new AppError('no_ap', 'Not enough AP left to move.');
+        if (!confirmAp) return { needsConfirm: { aps, movement: aps * movement } };
+      }
+      bank = have + aps * movement - STAND_COST;
+      next.ap.current -= aps;
+    }
+    next.statusGroups = (next.statusGroups ?? []).filter((g) => g.key !== 'prone');
+    next.statuses = { ...next.statuses };
+    delete next.statuses.prone;
+    const saved = sheets.normalizeSheet(next);
+    await sheets.saveSheet(db, characterId, saved);
+    if (bank != null) await db.execute({ sql: 'UPDATE battle_tokens SET bank = ? WHERE id = ?', args: [bank, token.id] });
+    return { stood: true, sheet: saved };
+  });
 }
 
 // One D-pad step for a character's token. `isOwnTurn` is decided by the combat tracker
@@ -346,6 +410,9 @@ export async function moveStep(db, { token, dc, dr, freeChecked, confirmAp, isOw
   const row = scene.showGrid ? Math.round(token.row) + dr : roundFree(token.row + dr);
   if (!inBounds(scene, token.size, col, row)) throw new AppError('out_of_bounds', 'That is off the map.');
 
+  // On its own turn the character's statuses decide whether it may go there at all (even a free step).
+  if (isOwnTurn && token.ownerKind === 'character') await checkStepRules(db, token, await sheets.getSheet(db, token.ownerId), { col, row }, !scene.showGrid);
+
   // Only a character on its own turn pays for movement; anyone else moves free.
   const free = freeChecked === true || !isOwnTurn || token.ownerKind !== 'character';
   if (free) {
@@ -356,7 +423,7 @@ export async function moveStep(db, { token, dc, dr, freeChecked, confirmAp, isOw
 
   return sheets.withLock(token.ownerId, async () => {
     const sheet = await sheets.getSheet(db, token.ownerId);
-    const plan = planMove({ bank: token.bank, diagonals: token.diagonals, movement: effectiveMovement(sheet), ap: sheet.ap.current }, { dc, dr, free: false, confirmAp });
+    const plan = planMove({ bank: token.bank, diagonals: token.diagonals, movement: effectiveMovement(sheet), ap: sheet.ap.current, extra: extraPerSpace(sheet.statuses, sheet.statusGroups).extra }, { dc, dr, free: false, confirmAp });
     if (plan.needsConfirm) return { moved: false, needsConfirm: { aps: plan.aps, movement: plan.movement } };
     if (plan.apSpent > 0) {
       const next = structuredClone(sheet);

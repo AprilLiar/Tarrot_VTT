@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { listWounds, openHitWound, woundRows, woundSave, woundDc } from './wounds.js';
 import { bodyDice, PART_LABELS } from '../shared/body.js';
 import { askOnce, under } from './tape.js';
+import { STATUS_NAMES, autoFailPhysicalBy, isPhysicalSave } from '../shared/status-rules.js';
 
 // Statuses and their Saves. A status that has a Save (shared/statuses.js) only lands when the character it is put on fails
 // that Save against a DC. A non-player character rolls at once, without AP; a player is asked (the prompt shows the Save, the DC
@@ -89,15 +90,17 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
   const settle = (req, ap, journal) => under(tapeLabel(req), () => settleNow(req, ap, journal));
   async function settleNow(req, ap, journal) {
     const sheet = await sheets.getSheet(db, req.characterId);
-    const spend = Math.max(0, Math.min(ap, sheet.ap.current, MAX_AP_LEVELS));
-    const { roll: r, pass, save } = await roll(sheet, req, spend);
+    // Paralyzed, Unconscious, Petrified, Fully Stunned and Stunned 4 or more: a Physical Save fails with no roll (0.2.37, decided).
+    const failsBy = isPhysicalSave(saveOf(req)) ? autoFailPhysicalBy(sheet.statuses) : null;
+    const spend = failsBy ? 0 : Math.max(0, Math.min(ap, sheet.ap.current, MAX_AP_LEVELS));
+    const { roll: r, pass, save } = failsBy ? { roll: null, pass: false, save: saveOf(req) } : await roll(sheet, req, spend);
     const defs = req.kind === 'wound' && !pass ? await listWounds(db) : null;
     let opened = null;
     const out = await journal.update(db, req.characterId, (s) => {
       let next = structuredClone(s);
       next.ap.current = Math.max(0, next.ap.current - spend);
       // The Save used up a use of each Effect with uses that touched it.
-      for (const id of r.effectsUsed ?? []) {
+      for (const id of r?.effectsUsed ?? []) {
         const e = next.effects.find((x) => x.id === id);
         if (e?.uses && (e.uses.current -= 1) <= 0) next.effects = next.effects.filter((x) => x.id !== id);
       }
@@ -108,7 +111,9 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
     });
     emitSheet(req.characterId, out);
     fx?.send({ kind: 'save', characterId: req.characterId, passed: pass });
-    const rows = [
+    const rows = failsBy
+      ? [{ key: '{save} against {status}: fails on its own ({by}).', params: { save: { t: `${D.GROUP_SAVES[save].label} Save`, c: 'num' }, status: againstMsg(req), by: { t: STATUS_NAMES[failsBy], c: 'status' } } }]
+      : [
       {
         key: '{save} against {status}: {total} vs DC {dc}, {result}.',
         params: {
@@ -126,6 +131,12 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
     if (req.kind === 'wound' && pass) rows.push({ key: 'No wound: the damage stays plain damage on the {part}.', params: { part: { t: PART_LABELS[req.wound.part] } } });
     if (req.kind === 'wound' && opened) rows.push(...woundRows(opened, statusMsg));
     return { rows, roll: r };
+  }
+
+  // A Physical Save that fails with no roll is never asked for.
+  async function failsOnItsOwn(req) {
+    if (!isPhysicalSave(saveOf(req))) return false;
+    return !!autoFailPhysicalBy((await sheets.getSheet(db, req.characterId)).statuses);
   }
 
   // The row of a Save the player was already asked for when the card was first made.
@@ -152,9 +163,9 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
       }
       const character = await roster.getCharacter(db, characterId);
       const req = { id: (shared.nextSaveId = (shared.nextSaveId ?? 0) + 1), characterId, name, hidden, apply, dc, source, kind: 'apply' };
-      if (character?.type === 'npc') {
+      if (character?.type === 'npc' || (await failsOnItsOwn(req))) {
         const { rows, roll: r } = await settle(req, 0, journal);
-        return { rows, rolls: [{ roll: r, name }] };
+        return { rows, rolls: r ? [{ roll: r, name }] : [] };
       }
       // A card being redone (a Help Die added afterwards) does not ask the player again.
       if (!under(tapeLabel(req), askOnce)) return { rows: [askedBefore(req)], rolls: [] };
@@ -189,11 +200,11 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
         const work = async (journal) => {
           const { rows, roll: r } = await settle(req, ap, journal);
           return {
-            rolls: [{ roll: r }],
+            rolls: r ? [{ roll: r }] : [],
             card: { kind: 'save', title: { key: '{name}: {status}', params: { name: req.name, status: againstMsg(req) } }, blocks: [{ name: req.name, rows, hidden: req.hidden }] },
           };
         };
-        const post = (r) => postRoll(req, r.roll, author);
+        const post = (r) => r?.roll && postRoll(req, r.roll, author);
         if (retro) await retro.make(work, { postRoll: post });
         else {
           const journal = createJournal();
@@ -214,9 +225,9 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
     async beginWound(journal, { characterId, name, hidden = false, part, kind, damage, result, source }) {
       const req = { id: (shared.nextSaveId = (shared.nextSaveId ?? 0) + 1), characterId, name, hidden, apply: null, wound: { part, kind, damage, result }, dc: woundDc(damage), source, kind: 'wound' };
       const character = await roster.getCharacter(db, characterId);
-      if (character?.type === 'npc') {
+      if (character?.type === 'npc' || (await failsOnItsOwn(req))) {
         const { rows, roll: r } = await settle(req, 0, journal);
-        return { rows, rolls: [{ roll: r, name }] };
+        return { rows, rolls: r ? [{ roll: r, name }] : [] };
       }
       if (!under(tapeLabel(req), askOnce)) return { rows: [askedBefore(req)], rolls: [] };
       await this.ask(req);
@@ -242,9 +253,9 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
       const apply = { key, stacks: group.stacks, duration: 'repeated', dc };
       const req = { id: (shared.nextSaveId = (shared.nextSaveId ?? 0) + 1), characterId, name, hidden, apply: { ...apply, stacks: info.stackable ? group.stacks : 1 }, dc, source: '', kind: 'repeated' };
       const character = await roster.getCharacter(db, characterId);
-      if (character?.type === 'npc') {
+      if (character?.type === 'npc' || (await failsOnItsOwn(req))) {
         const { rows, roll: r } = await settle(req, 0, journal);
-        return { rows, rolls: [{ roll: r, name }] };
+        return { rows, rolls: r ? [{ roll: r, name }] : [] };
       }
       await this.ask(req);
       return null;

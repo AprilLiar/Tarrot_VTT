@@ -458,6 +458,52 @@ describe('the D-pad', () => {
     await g.call('sheet:set', { characterId: a, path: 'ap.current', value: 0 });
     expect(await p.call('battle:move', { tokenId: id, dc: 1, dr: 0 })).toMatchObject({ ok: false, code: 'no_ap' });
   });
+
+  it('statuses on its own turn: Immobilized refuses a step (a free one too); Slowed and Prone raise the cost; Exhaustion lowers Movement', async () => {
+    const { g, p, a, id } = await ready();
+    await startCombat(g, [[id, 10]]);
+    await g.call('sheet:set', { characterId: a, path: 'statuses.immobilized', value: 1 });
+    expect(await p.call('battle:move', { tokenId: id, dc: 1, dr: 0, free: true })).toMatchObject({ ok: false, code: 'cannot_move' });
+    await g.call('sheet:set', { characterId: a, path: 'statuses.immobilized', value: 0 });
+    await g.call('sheet:set', { characterId: a, path: 'movement', value: 6 });
+    await g.call('sheet:set', { characterId: a, path: 'statuses.slowed', value: 2 });
+    await g.call('sheet:set', { characterId: a, path: 'statuses.prone', value: 1 });
+    await g.call('sheet:set', { characterId: a, path: 'statuses.exhaustion', value: 1 });
+    // Movement 6 - 1 (Exhaustion) banks 5; the step costs 1 + 2 (Slowed) + 1 (Prone).
+    expect(await p.call('battle:move', { tokenId: id, dc: 1, dr: 0, confirmAp: true })).toMatchObject({ moved: true, apSpent: 1 });
+    expect((await stageOf(p)).battle.tokens[0].bank).toBe(1);
+  });
+
+  it('Stand up costs 2 Movement on its own turn and takes Prone off', async () => {
+    const { g, p, a, id } = await ready();
+    await startCombat(g, [[id, 10]]);
+    await g.call('sheet:set', { characterId: a, path: 'statuses.prone', value: 1 });
+    expect(await p.call('status:stand', { characterId: a })).toMatchObject({ ok: true, needsConfirm: { aps: 1 } });
+    expect(await p.call('status:stand', { characterId: a, confirmAp: true })).toMatchObject({ ok: true, stood: true });
+    const sheet = (await g.call('sheet:get', { characterId: a })).sheet;
+    expect(sheet.statuses.prone ?? 0).toBe(0);
+    expect(sheet.ap.current).toBe(3);
+    expect((await stageOf(p)).battle.tokens[0].bank).toBe(sheet.movement - 2);
+    expect(await p.call('status:stand', { characterId: a })).toMatchObject({ ok: false });
+  });
+
+  it('Tethered refuses going beyond its tether; Frightened refuses moving closer to its source', async () => {
+    const { g, p, a, id } = await ready(); // at col 5, row 2
+    const bob = await withPicture(g, 'Bob', 'npc');
+    const bt = (await g.call('battle:add', { characterId: bob })).id;
+    await g.call('battle:place', { id: bt, col: 8, row: 2 });
+    await startCombat(g, [[id, 10], [bt, 5]]);
+    expect((await g.call('status:add', { characterId: a, key: 'tethered', duration: 'long', tether: { here: true, distance: 1 } })).ok).toBe(true);
+    expect((await p.call('battle:move', { tokenId: id, dc: -1, dr: 0, free: true })).moved).toBe(true); // 1 Space away: allowed
+    expect(await p.call('battle:move', { tokenId: id, dc: -1, dr: 0, free: true })).toMatchObject({ ok: false, code: 'cannot_move' });
+    expect((await p.call('battle:move', { tokenId: id, dc: 1, dr: 0, free: true })).moved).toBe(true); // back toward the tether
+    await g.call('sheet:set', { characterId: a, path: 'statuses.tethered', value: 0 });
+    expect((await g.call('status:add', { characterId: a, key: 'frightened', duration: 'long', by: bob })).ok).toBe(true);
+    expect(await p.call('battle:move', { tokenId: id, dc: 1, dr: 0, free: true })).toMatchObject({ ok: false, code: 'cannot_move' });
+    expect((await p.call('battle:move', { tokenId: id, dc: -1, dr: 0, free: true })).moved).toBe(true);
+    // A player's drag is bound the same way on its own turn.
+    expect(await p.call('battle:place', { id, col: 7, row: 2 })).toMatchObject({ ok: false, code: 'cannot_move' });
+  });
 });
 
 describe('targeting', () => {

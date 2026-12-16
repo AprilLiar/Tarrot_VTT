@@ -125,6 +125,13 @@ function normalizeGroups(raw) {
     // `once`: the stacks end after the first attack roll made against the character (the Exposed a natural 1 gives).
     if (g.once === true) group.once = true;
     if (Number.isInteger(g.by)) group.by = g.by; // who put it on (shared/statuses.js addToGroups)
+    // Tethered: to a token, or to a square, within a number of Spaces (shared/status-rules.js).
+    const t = g.tether;
+    if (key === 'tethered' && t && isInt(t.distance) && t.distance >= 0) {
+      if (isInt(t.tokenId)) group.tether = { tokenId: t.tokenId, distance: clampInt(t.distance, 0, 999, 1) };
+      else if (Number.isFinite(t.col) && Number.isFinite(t.row)) group.tether = { col: t.col, row: t.row, distance: clampInt(t.distance, 0, 999, 1) };
+    }
+    if (key === 'blinded' && g.guided === true) group.guided = true; // the GM says someone guides it: no difficult terrain
     out.push(group);
   }
   return out;

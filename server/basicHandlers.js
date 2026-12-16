@@ -6,6 +6,7 @@ import * as attack from './attack.js';
 import * as library from './effectRuntime.js';
 import { buildRoll } from './rolls.js';
 import { AppError } from './errors.js';
+import { requireCanAct } from './statusGate.js';
 import { autoDc } from '../shared/statuses.js';
 
 // Socket events for Basic Actions (shared/basicActions.js).
@@ -32,6 +33,7 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
     const action = (await actions.listActions(db)).find((a) => a.id === actionId);
     if (!action) throw new AppError('not_found', 'That Basic Action no longer exists.');
     const sheet = await sheets.getSheet(db, c.id);
+    requireCanAct(c.name, sheet, { basicId: action.id.replace(/^default:/, '') });
     if (sheet.ap.current < action.ap) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: action.ap, have: sheet.ap.current });
 
     // Who it is aimed at (only needed when something goes to the targets).

@@ -24,6 +24,7 @@ import { meleeMatters } from '../shared/status-effects.js';
 import * as effectRuntime from './effectRuntime.js';
 import * as rewind from './rewind.js';
 import { AppError } from './errors.js';
+import { requireCanAct } from './statusGate.js';
 import { line as chatLine } from './i18n.js';
 import { T } from '../shared/localization.js';
 import { PARTS, randomPart, armorOn, partArmor, handWoundMods } from '../shared/body.js';
@@ -144,8 +145,10 @@ export function registerAttackHandlers(ctx) {
     if (charmer) throw new AppError('charmed', '{name} is Charmed and cannot attack the one who charmed them.', { name: c.name });
     const taunts = groupsOf('taunted').map((g) => g.by);
     if (taunts.length && targetIds.some((id) => !taunts.includes(id))) levels.push({ label: T('Taunted'), levels: -1 });
-    for (const key of ['frightened', 'intimidated']) {
-      if (groupsOf(key).some((g) => targetIds.includes(g.by))) levels.push({ label: key === 'frightened' ? T('Frightened') : T('Intimidated'), levels: -1 });
+    // Terrified counts like Frightened on attacks (0.2.37, decided).
+    const LABELS = { frightened: T('Frightened'), intimidated: T('Intimidated'), terrified: T('Terrified') };
+    for (const key of ['frightened', 'intimidated', 'terrified']) {
+      if (groupsOf(key).some((g) => targetIds.includes(g.by))) levels.push({ label: LABELS[key], levels: -1 });
     }
     return levels;
   }
@@ -179,6 +182,7 @@ export function registerAttackHandlers(ctx) {
   on('attack:roll', { needsIdentity: true }, async (p) => {
     const c = await requireControl(p.characterId);
     const sheet = await sheets.getSheet(db, c.id);
+    requireCanAct(c.name, sheet);
     const catalog = enhancementCatalog(await arcane.listGlobal(db), sheet);
     const choice = { weapon: p.weapon, enhancements: p.enhancements };
     // A Stance must be learned by this character (a base Stance too); its Cost is part of the attack from the start.
@@ -392,6 +396,7 @@ export function registerAttackHandlers(ctx) {
     if (needsRoll && !['weapon', 'magic', 'stances', 'manifestation'].includes(p.roll)) throw new AppError('bad_value', 'Choose the roll to make.');
 
     const sheet = await sheets.getSheet(db, c.id);
+    requireCanAct(c.name, sheet);
     if (sheet.ap.current < p.ap) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost: p.ap, have: sheet.ap.current });
 
     // Who it is aimed at.

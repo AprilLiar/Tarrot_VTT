@@ -74,10 +74,10 @@ export function SearchBox() {
       </button>
       {open && (
         <div className="fixed inset-0 z-50 flex justify-center bg-black/60 p-3 pt-16" onClick={close}>
-          <div className="flex h-fit max-h-[80dvh] w-full max-w-lg flex-col rounded-2xl bg-[#1a1626] p-3" onClick={(e) => e.stopPropagation()} data-testid="search-panel">
+          <div className="grim-dialog flex h-fit max-h-[80dvh] w-full max-w-lg flex-col rounded-2xl p-3" onClick={(e) => e.stopPropagation()} data-testid="search-panel">
             <input
               autoFocus
-              className="min-h-11 w-full rounded-lg border border-white/20 bg-black/30 px-3 py-2 text-base"
+              className="g-input min-h-11 w-full rounded-lg border border-white/20 bg-black/30 px-3 py-2 text-base"
               placeholder={t('Search by name')}
               value={q}
               data-testid="search-input"

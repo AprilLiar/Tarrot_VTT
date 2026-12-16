@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { ShieldHalf, Activity } from 'lucide-react';
 import { SectionHeading } from '../Heading.jsx';
-import { btn, btnDanger, input } from '../Dialog.jsx';
+import { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 import { FormDialog } from './SheetLists.jsx';
 import { IntInput, isWholeNumber } from './fields.jsx';
 import * as D from '../../../../shared/rules-data.js';
 import { call, useApp } from '../../AppContext.jsx';
 import { SOURCED_STATUSES } from '../../../../shared/status-effects.js';
+import { EXHAUSTION_DEATH } from '../../../../shared/status-rules.js';
 import { DurationPicker } from '../StatusSetup.jsx';
 import { DURATION_LABELS, statusSave } from '../../../../shared/statuses.js';
 import { useT } from '../../i18n.jsx';
@@ -163,10 +164,14 @@ export function AddStatusDialog({ s, onClose }) {
   const [stacks, setStacks] = useState(1);
   const [duration, setDuration] = useState('long');
   const [dc, setDc] = useState(10);
-  const [by, setBy] = useState(''); // who put it on (Taunted, Frightened, Intimidated, Charmed): a character id, or '' for nobody
+  const [by, setBy] = useState(''); // who put it on (Taunted, Frightened, Intimidated, Charmed, Terrified): a character id, or '' for nobody
+  const [tetherTo, setTetherTo] = useState('here'); // Tethered: 'here' or a token id
+  const [tetherDistance, setTetherDistance] = useState('3');
   const { stage } = useApp();
   // Those who can be the source: the characters with a token in the scene (once each), not this one.
   const sources = [];
+  // A tether can be any other token on the map.
+  const tokens = (stage?.battle?.tokens ?? []).filter((tk) => !(tk.ownerKind === 'character' && tk.ownerId === s.characterId)).map((tk) => ({ tokenId: tk.id, name: tk.name }));
   for (const tk of stage?.battle?.tokens ?? []) {
     if (tk.ownerKind === 'character' && tk.ownerId !== s.characterId && !sources.some((x) => x.id === tk.ownerId)) sources.push({ id: tk.ownerId, name: tk.name });
   }
@@ -182,9 +187,39 @@ export function AddStatusDialog({ s, onClose }) {
         title={t(info.name)}
         submitLabel={t('Add status')}
         onClose={onClose}
-        run={() => call('status:add', { characterId: s.characterId, key: choice, stacks: info.stackable ? stacks : 1, duration, dc, by: sourced && by !== '' ? Number(by) : null })}
+        run={() =>
+          call('status:add', {
+            characterId: s.characterId,
+            key: choice,
+            stacks: info.stackable ? stacks : 1,
+            duration,
+            dc,
+            by: sourced && by !== '' ? Number(by) : null,
+            tether: choice === 'tethered' ? { ...(tetherTo === 'here' ? { here: true } : { tokenId: Number(tetherTo) }), distance: Number(tetherDistance) || 0 } : null,
+          })
+        }
       >
         <p className="text-sm opacity-70">{t(info.text)}</p>
+        {/* Tethered: to the square it stands on now, or to a character in the scene, within a number of Spaces. */}
+        {choice === 'tethered' && (
+          <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-2">
+            <label className="flex flex-col gap-1 text-sm">
+              {t('Tethered to')}
+              <select className={input} aria-label={t('Tethered to')} data-testid="status-add-tether" value={tetherTo} onChange={(e) => setTetherTo(e.target.value)}>
+                <option value="here">{t('Where it stands now')}</option>
+                {tokens.map((x) => (
+                  <option key={x.tokenId} value={x.tokenId}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-sm">
+              {t('Spaces')}
+              <input type="number" min="0" max="999" className={input} aria-label={t('Spaces')} data-testid="status-add-tether-distance" value={tetherDistance} onChange={(e) => setTetherDistance(e.target.value)} />
+            </label>
+          </div>
+        )}
         {sourced && (
           <label className="flex flex-col gap-1 text-sm">
             {t('Put on by')}
@@ -248,6 +283,50 @@ export function AddStatusDialog({ s, onClose }) {
   );
 }
 
+// What a status lets you do from its row (0.2.37): Prone has Stand up (2 Movement on your turn, paid like a step); the GM marks a Blinded
+// character as guided (no difficult terrain); Exhaustion 6 says the character is dead.
+export function StatusControls({ s, statusKey, stacks, groups }) {
+  const t = useT();
+  const { identity, toast } = useApp();
+  const [ask, setAsk] = useState(null); // { aps } when standing needs AP
+  async function stand(confirmAp) {
+    const r = await call('status:stand', { characterId: s.characterId, confirmAp });
+    if (!r.ok) return toast(r.error);
+    setAsk(r.needsConfirm ? { aps: r.needsConfirm.aps } : null);
+  }
+  if (statusKey === 'prone') {
+    return (
+      <div className="mt-1 flex flex-wrap gap-2">
+        <button className={`${btn} min-h-9 px-3`} data-testid="status-stand" onClick={() => stand(false)}>
+          {t('Stand up')}
+        </button>
+        {ask && (
+          <button className={`${btnPrimary} min-h-9 px-3`} data-testid="status-stand-confirm" onClick={() => stand(true)}>
+            {t('Spend {n} AP to stand up', { n: ask.aps })}
+          </button>
+        )}
+      </div>
+    );
+  }
+  if (statusKey === 'blinded' && identity?.role === 'gm') {
+    const guided = groups.some((g) => g.guided);
+    return (
+      <label className="mt-1 flex min-h-9 items-center gap-2 text-sm">
+        <input type="checkbox" className="h-5 w-5" data-testid="status-guided" checked={guided} onChange={(e) => call('status:guided', { characterId: s.characterId, on: e.target.checked })} />
+        {t('Guided (no difficult terrain)')}
+      </label>
+    );
+  }
+  if (statusKey === 'exhaustion' && stacks >= EXHAUSTION_DEATH) {
+    return (
+      <p className="mt-1 text-sm font-semibold text-red-400" data-testid="status-dead">
+        {t('Dead: Exhaustion {n}.', { n: stacks })}
+      </p>
+    );
+  }
+  return null;
+}
+
 export function Statuses({ s }) {
   const t = useT();
   const [adding, setAdding] = useState(false);
@@ -296,6 +375,7 @@ export function Statuses({ s }) {
                   ))}
                 </div>
               )}
+              <StatusControls s={s} statusKey={st.key} stacks={stacks} groups={groups} />
               <button
                 className="mt-1 w-full text-left"
                 aria-label={t('Toggle full text of {name}', { name: { t: st.name } })}

@@ -12,6 +12,7 @@ import { buildRoll } from './rolls.js';
 import { under } from './tape.js';
 import { giveRestores } from './restore.js';
 import { AppError } from './errors.js';
+import { requireCanAct } from './statusGate.js';
 import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
 import { applyResistance } from '../shared/damage.js';
@@ -61,6 +62,7 @@ export function registerStanceHandlers(ctx) {
     if (!isGm() && stancesLocked(await listLocks(db), stance.sign)) throw lockedError();
     if (!stance.learned.includes(c.id)) throw new AppError('forbidden', 'That Stance is not learned by this character.');
     const sheet = await sheets.getSheet(db, c.id);
+    requireCanAct(c.name, sheet);
     const cost = stance.cost;
     if (sheet.ap.current < cost.ap) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: cost.ap, have: sheet.ap.current });
 

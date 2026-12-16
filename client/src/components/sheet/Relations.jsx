@@ -117,7 +117,7 @@ export function Relations({ pcId }) {
           </span>
         )}
       </div>
-      <div ref={wrap} className="relative h-[70dvh] overflow-auto rounded-xl border border-white/10 bg-black/30">
+      <div ref={wrap} className="relative h-[70dvh] overflow-auto rounded-xl border border-[var(--orn-soft)] bg-black/30 outline outline-1 outline-offset-[3px] outline-[var(--orn-faint)]">
         <div className="relative" style={{ width: W + CARD, height: H + CARD }} data-testid="rel-board">
           <svg className="absolute inset-0" width={W + CARD} height={H + CARD}>
             <defs>
@@ -162,7 +162,7 @@ export function Relations({ pcId }) {
               <div
                 key={c.id}
                 className={`absolute flex w-[120px] -translate-x-1/2 -translate-y-1/2 cursor-grab touch-none select-none flex-col items-center gap-1 rounded-xl border bg-[#1a1626] p-2 text-center shadow-lg ${
-                  picked ? 'border-violet-400 ring-2 ring-violet-400' : c.self ? 'border-emerald-500/70' : 'border-white/15'
+                  picked ? 'border-violet-400 ring-2 ring-violet-400' : c.self ? 'border-emerald-500/70' : 'border-[var(--orn-soft)]'
                 }`}
                 style={{ left: p.x + CARD / 2, top: p.y + CARD / 2 }}
                 data-testid="rel-card"
@@ -177,7 +177,7 @@ export function Relations({ pcId }) {
                 }}
               >
                 <Avatar name={c.name} imageId={c.portraitImageId} crop={c.portraitCrop} size="h-12 w-12 text-lg" />
-                <span className="w-full truncate text-sm font-semibold">{c.name}</span>
+                <span className="grim-title w-full truncate text-base">{c.name}</span>
                 {c.kind === 'person' && <span className="text-[10px] uppercase tracking-wide opacity-50">{t('Person')}</span>}
                 {c.note && <span className="line-clamp-2 w-full text-[11px] opacity-70">{c.note}</span>}
               </div>

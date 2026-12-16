@@ -302,10 +302,10 @@ export function MusicPanel({ onClose }) {
       <aside
         data-testid="music-panel"
         aria-label={t('Music')}
-        className="fixed inset-y-0 right-0 z-[70] flex w-full max-w-md flex-col border-l border-white/15 bg-[#14111d] shadow-xl"
+        className="grim-dialog fixed inset-y-0 right-0 z-[70] flex w-full max-w-md flex-col border-l shadow-xl"
       >
-        <header className="flex items-center gap-2 border-b border-white/10 p-3">
-          <h2 className="flex-1 text-lg font-semibold">{t('Music')}</h2>
+        <header className="flex items-center gap-2 border-b border-[var(--orn-faint)] p-3">
+          <h2 className="grim-dialog-title flex-1">{t('Music')}</h2>
           <button className={btn} onClick={onClose}>
             {t('Close')}
           </button>

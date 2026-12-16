@@ -13,7 +13,7 @@ import ApCubes from './ApCubes.jsx';
 import { RestBar } from './RestBar.jsx';
 import { OxBar } from './OxBar.jsx';
 import { HelpTrack } from '../HelpDice.jsx';
-import { AddStatusDialog, describeResistance } from './SheetDefences.jsx';
+import { AddStatusDialog, StatusControls, describeResistance } from './SheetDefences.jsx';
 import { StatusIcon } from '../scene/StatusIcon.jsx';
 import { Avatar } from '../Avatar.jsx';
 import { AttackPresets } from '../arcane/AttackPresets.jsx';
@@ -151,6 +151,7 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
                 {[g.stacks > 1 ? `${g.stacks}x` : null, t(DURATION_LABELS[g.duration]), g.duration === 'minute' && g.rounds != null ? t('{n} rounds left', { n: g.rounds }) : null, g.duration === 'repeated' && g.dc != null ? t('Save DC {n} at the end of each turn', { n: g.dc }) : null].filter(Boolean).join(', ')}
               </p>
             ))}
+            {reading.status && s && <StatusControls s={s} statusKey={reading.status} stacks={sheet.statuses?.[reading.status] ?? 0} groups={(sheet.statusGroups ?? []).filter((g) => g.key === reading.status)} />}
             <div className="flex justify-end">
               <button className={btn} data-testid="card-reading-close" onClick={() => setReading(null)}>
                 {t('Close')}

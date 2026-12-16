@@ -591,6 +591,18 @@ describe('statuses on attacks', () => {
     expect((await rollOnce(ctx)).r).toMatchObject({ ok: false, code: 'charmed' });
   });
 
+  it('an Incapacitated (or Paralyzed, Stunned 4...) character cannot act; a Terrified one can only Move or Dodge', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    await ctx.g.call('sheet:set', { characterId: ctx.a.id, path: 'statuses.stunned', value: 4 });
+    expect((await rollOnce(ctx)).r).toMatchObject({ ok: false, code: 'incapacitated' });
+    expect((await rollOnce(ctx, ctx.g)).r).toMatchObject({ ok: false, code: 'incapacitated' }); // the GM too
+    await ctx.g.call('sheet:set', { characterId: ctx.a.id, path: 'statuses.stunned', value: 0 });
+    await ctx.g.call('sheet:set', { characterId: ctx.a.id, path: 'statuses.terrified', value: 1 });
+    expect((await rollOnce(ctx)).r).toMatchObject({ ok: false, code: 'terrified' });
+    expect((await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:dodge' })).ok).toBe(true);
+  });
+
   it('a weapon with no Range against a Prone target asks melee or ranged; the answer gives Advantage or Disadvantage', async () => {
     const ctx = await setup();
     await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });

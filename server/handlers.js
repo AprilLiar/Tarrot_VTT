@@ -2,6 +2,7 @@ import { takeRest, restSpendMax } from '../shared/rest.js';
 import { spellBalance } from '../shared/fineTuning.js';
 import { placeAllHeal, placeHeal, PARTS } from '../shared/body.js';
 import { SOURCED_STATUSES } from '../shared/status-effects.js';
+import { EXHAUSTION_DEATH } from '../shared/status-rules.js';
 import * as colors from './colors.js';
 import { oxState, oxOf, bleedProblem, BLEED_HP, BLEED_AP, OX_STATUS } from '../shared/oxidization.js';
 import { cleanCrop } from '../shared/crop.js';
@@ -33,7 +34,7 @@ import { deleteBoardOf } from './relationships.js';
 import { registerManifestHandlers } from './manifestHandlers.js';
 import * as lockStore from './locks.js';
 import { lockedError } from './locks.js';
-import { tokenStatuses, tokenEffects } from './battle.js';
+import { tokenStatuses, tokenEffects, tokenForCharacter } from './battle.js';
 import { storeImage, deleteImageIfUnused, storeChatImage } from './images.js';
 import { createFx, sheetFx } from './fx.js';
 import { hasSelectedCard } from '../shared/manifest.js';
@@ -95,6 +96,8 @@ export function registerHandlers(io, socket, db, shared) {
     if (!seenSheets.has(id)) seenSheets.set(id, { hp: { ...prev.hp }, statuses: { ...prev.statuses } });
     const ox = (shared.oxStates ??= new Map());
     if (!ox.has(id)) ox.set(id, oxState(prev));
+    const ex = (shared.exhaustDead ??= new Map());
+    if (!ex.has(id)) ex.set(id, (prev.statuses?.exhaustion ?? 0) >= EXHAUSTION_DEATH);
   });
   // Blood Oxidization over the limit (a coma) or over double it (death) is told in the chat when it happens, and so is waking up.
   const OX_LINES = {
@@ -113,12 +116,25 @@ export function registerHandlers(io, socket, db, shared) {
     const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Blood Oxidization') }, ...chatLine({ key: OX_LINES[now], params: { name: c.name } }) });
     shared.chat.send(message);
   }
+  // Exhaustion 6 is death (0.2.37, decided): told in the chat once, when it is reached.
+  async function exhaustionChanged(characterId, sheet) {
+    const dead = (shared.exhaustDead ??= new Map());
+    const now = (sheet.statuses?.exhaustion ?? 0) >= EXHAUSTION_DEATH;
+    const was = dead.get(characterId) ?? now;
+    dead.set(characterId, now);
+    if (!now || was) return;
+    const c = await roster.getCharacter(db, characterId);
+    if (!c) return;
+    const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Exhaustion') }, ...chatLine({ key: T('{name} dies of Exhaustion ({n} stacks).'), params: { name: c.name, n: sheet.statuses.exhaustion } }) });
+    shared.chat.send(message);
+  }
   const emitSheet = async (characterId, sheet) => {
     // Board animations: what changed on the sheet since it was last sent (HP lost or healed, statuses gained or lost).
     const seenSheets = (shared.fxSheets ??= new Map());
     for (const f of sheetFx(characterId, seenSheets.get(characterId), sheet)) fx.send(f);
     seenSheets.set(characterId, { hp: { ...sheet.hp }, statuses: { ...sheet.statuses } });
     await oxChanged(characterId, sheet);
+    await exhaustionChanged(characterId, sheet);
     io.to(GM_ROOM).emit('sheet:updated', { characterId, sheet });
     io.to(charRoom(characterId)).emit('sheet:updated', { characterId, sheet: redactSheet(sheet, await lockStore.listLocks(db), characterId) });
     // The statuses are shown on the character's token (and a character at 0 HP is drawn down), so the stage is sent again when they change.
@@ -527,7 +543,9 @@ export function registerHandlers(io, socket, db, shared) {
   // is only for statuses that have one, and comes with the DC of that Save (`dc`, a number).
   // `by`: for a status that counts against its source (Taunted, Frightened, Intimidated, Charmed), the character who put it on, or
   // null for nobody.
-  on('status:add', { needsIdentity: true }, async ({ characterId, key, stacks, duration, dc, by = null }) => {
+  // `tether` (Tethered only): { tokenId } (a character's token in the scene) or { here: true } (the square it stands on now), with
+  // `distance` in Spaces.
+  on('status:add', { needsIdentity: true }, async ({ characterId, key, stacks, duration, dc, by = null, tether = null }) => {
     const c = await requireControl(characterId);
     const apply = normalizeApply({ key, stacks, duration, dc });
     if (!apply) throw new AppError('bad_value', 'Unknown status.');
@@ -536,10 +554,29 @@ export function registerHandlers(io, socket, db, shared) {
       if (!(await roster.getCharacter(db, by))) throw new AppError('not_found', 'That character no longer exists.');
       apply.by = by;
     }
+    if (apply.key === 'tethered') {
+      const distance = tether?.distance;
+      if (!Number.isInteger(distance) || distance < 0 || distance > 999) throw new AppError('bad_value', 'Set how many Spaces the tether allows.');
+      const sceneId = await scenes.getActiveSceneId(db);
+      if (tether.here) {
+        const own = sceneId == null ? null : await tokenForCharacter(db, sceneId, c.id);
+        if (!own) throw new AppError('no_token', 'This character has no token on the map to tether.');
+        apply.tether = { col: Math.round(own.col), row: Math.round(own.row), distance };
+      } else if (Number.isInteger(tether.tokenId)) {
+        apply.tether = { tokenId: tether.tokenId, distance };
+      } else throw new AppError('bad_value', 'Pick what it is tethered to.');
+    }
     if (duration === 'repeated' && apply.duration !== 'repeated') throw new AppError('bad_value', 'This status has no Save, so it cannot be Repeated.');
     if (apply.duration === 'repeated' && apply.dc === 'auto') throw new AppError('bad_value', 'A Repeated status needs a DC for its Save.');
     const sheet = await sheets.updateSheet(db, c.id, (s) => sheets.normalizeSheet(putStatus(s, apply, apply.dc)));
     emitSheet(c.id, sheet);
+    return { sheet };
+  });
+
+  // Blinded with a guide (the GM's switch): its Movement is not slowed by difficult terrain (shared/status-rules.js).
+  on('status:guided', { gmOnly: true }, async ({ characterId, on: guided }) => {
+    const sheet = await sheets.updateSheet(db, characterId, (s) => sheets.normalizeSheet({ ...s, statusGroups: (s.statusGroups ?? []).map((g) => (g.key === 'blinded' ? { ...g, guided: guided === true } : g)) }));
+    emitSheet(characterId, sheet);
     return { sheet };
   });
 

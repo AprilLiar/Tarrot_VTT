@@ -41,8 +41,9 @@ export function normalizeApply(raw) {
 }
 
 // The Difficulty Class of an Automatic Save: 8 + the source's Experience Modifier + the source's Prime (its highest stat).
+// Exhaustion X lowers every Save DC the character sets by X.
 export function autoDc(sheet) {
-  return 8 + sheet.experience + D.skillStat(sheet.stats, { scaling: { prime: true } }).value + combatMods(sheet).dc;
+  return 8 + sheet.experience + D.skillStat(sheet.stats, { scaling: { prime: true } }).value + combatMods(sheet).dc - (sheet.statuses?.exhaustion ?? 0);
 }
 
 // ---- A character's statuses in groups ---------------------------------------------------------------------
@@ -93,6 +94,8 @@ export function addToGroups(groups, apply, dc, newId) {
   // `apply.by`: the character who put it on (Taunted, Frightened, Intimidated and Charmed count against them); stacks from another source
   // stay a group of their own.
   const by = Number.isInteger(apply.by) ? apply.by : null;
+  // A new tether replaces the old one (one tether at a time).
+  if (apply.tether) for (let i = next.length - 1; i >= 0; i--) if (next[i].key === 'tethered') next.splice(i, 1);
   const same = apply.duration === 'minute' ? null : next.find((g) => g.key === apply.key && g.duration === apply.duration && (g.by ?? null) === by);
   if (same) {
     same.stacks = info.stackable ? Math.min(99, same.stacks + apply.stacks) : 1;
@@ -102,6 +105,7 @@ export function addToGroups(groups, apply, dc, newId) {
   }
   const g = { id: newId(), key: apply.key, stacks: apply.stacks, duration: apply.duration };
   if (apply.part) g.part = apply.part;
+  if (apply.tether) g.tether = apply.tether;
   if (by != null) g.by = by;
   if (apply.duration === 'minute') g.rounds = MINUTE_ROUNDS;
   if (apply.duration === 'repeated') g.dc = dc;

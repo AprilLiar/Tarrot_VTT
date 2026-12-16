@@ -176,6 +176,17 @@ describe('a status with a Save put on a non-player character', () => {
     expect(cards().at(-1).text).toMatch(/Resisted/);
   });
 
+  it('a Physical Save of a Fully Stunned character fails on its own, with no roll', async () => {
+    const ctx = await fight();
+    await ctx.g.call('sheet:set', { characterId: ctx.foe, path: 'statuses.fully_stunned', value: 1 });
+    const rolled = server.shared.chat.history().filter((m) => m.type === 'roll').length;
+    await statusOn(ctx, ctx.foeToken, { key: 'bleeding', stacks: 1, duration: 'long', dc: 1 });
+    expect((await sheetOf2(ctx.g, ctx.foe)).statuses.bleeding).toBe(1); // even DC 1 is failed
+    expect(cards().at(-1).text).toMatch(/fails on its own \(Fully Stunned\)/);
+    expect(server.shared.chat.history().filter((m) => m.type === 'roll' && m.roll.title === 'Physical Save').length).toBe(0);
+    expect(server.shared.chat.history().filter((m) => m.type === 'roll').length).toBeGreaterThanOrEqual(rolled);
+  });
+
   it('a status without a Save lands at once and Mental statuses roll a Mental Save', async () => {
     const ctx = await fight();
     await statusOn(ctx, ctx.foeToken, { key: 'hidden', duration: 'round' });

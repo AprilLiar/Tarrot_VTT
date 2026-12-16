@@ -635,7 +635,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| The whole app now wears the grimoire look in plum and gold: navigation, the character sheet, dialogs, chat, the combat card and the scene tools. | Всё приложение теперь в стиле гримуара, в сливовом и золотом: навигация, лист персонажа, диалоги, чат, боевая карточка и инструменты сцены. |
+| Statuses now stop actions and moves: Incapacitated and the like cannot act, Physical Saves fail on their own, Slowed, Prone and Blinded cost Movement, Tethered and fear limit where you go, and Prone has Stand up. | Статусы теперь останавливают действия и перемещения: недееспособные не могут действовать, физические спасброски проваливаются сами, Замедление, Сбит с ног и Ослеплён стоят Движения, Привязь и страх ограничивают, куда можно идти, а у «Сбит с ног» есть «Встать». |
 
 ## Characters and roster (GM)
 
@@ -680,6 +680,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Disadvantage | Помеха |
 | Send | Отправить |
 | Area | Область |
+| Spaces | Клеток |
 | Upload failed. | Не удалось загрузить. |
 | Picture | Картинка |
 | Uploading... | Загрузка... |
@@ -789,12 +790,18 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | No resistances. | Сопротивлений нет. |
 | Add or edit resistance | Добавить или изменить сопротивление |
 | Add status | Добавить состояние |
+| Tethered to | Привязан к |
+| Where it stands now | Где стоит сейчас |
 | Put on by | Кто наложил |
 | Nobody | Никто |
 | The characters in the scene. This status works against the one who put it on. | Персонажи на сцене. Этот статус действует против того, кто его наложил. |
 | DC of the Repeated Save | Сл повторяющегося спасброска |
 | A status added by hand needs no Save. | Статус, добавленный вручную, не требует спасброска. |
 | No matching statuses. | Подходящих состояний нет. |
+| Stand up | Встать |
+| Spend {n} AP to stand up | Потратить {n} ОД, чтобы встать |
+| Guided (no difficult terrain) | С проводником (без труднопроходимой местности) |
+| Dead: Exhaustion {n}. | Мёртв: Истощение {n}. |
 | Increase {name} | Увеличить: {name} |
 | DC {n} | Сл {n} |
 | Toggle full text of {name} | Показать или скрыть полный текст: {name} |
@@ -1027,7 +1034,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Cancel combat | Отменить бой |
 | Lower by one Space | Ниже на одну клетку |
 | Down | Вниз |
-| Spaces | Клеток |
 | Raise by one Space | Выше на одну клетку |
 | Up | Вверх |
 
@@ -1171,8 +1177,21 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Taunted | Спровоцирован |
 | Frightened | Испуган |
 | Intimidated | Запуган |
+| Terrified | Охвачен ужасом |
 | Weapon Attack Roll | Бросок атаки оружием |
 | Fire | Огонь |
+| Exhaustion | Истощение |
+| Incapacitated | Недееспособен |
+| Paralyzed | Парализован |
+| Unconscious | Без сознания |
+| Petrified | Окаменел |
+| Fully Stunned | Полностью оглушён |
+| Stunned | Оглушён |
+| Immobilized | Обездвижен |
+| Grappled | Схвачен |
+| Restrained | Скован |
+| Prone | Сбит с ног |
+| Blinded | Ослеплён |
 | Strength | Сила |
 | Strength Attribute Roll | Проверка атрибута: Сила |
 | Strength Save | Спасбросок: Сила |
@@ -1259,7 +1278,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | The blood becomes acidic (from casting Learned Spells). 1: Disadvantage on Checks. 2: also Slowed and Disadvantage on Attacks. 3 or more: Disadvantage X-1 on both. Over the Oxidization Limit (Strength, at least 1): a deep coma. Over double the limit: death. | Кровь становится кислотной (от заклинаний, выученных наизусть). 1: помеха на проверки. 2: ещё замедление и помеха на атаки. 3 и больше: помеха X-1 на то и другое. Сверх предела окисления (Сила, не меньше 1): глубокая кома. Сверх двойного предела: смерть. |
 | Bleeding | Кровотечение |
 | X true damage at turn start. Removed only by healing, or by using a helpful item for 1 AP (wording only; item use is not automated). | X чистого урона в начале хода. Снимается только лечением или полезным предметом за 1 ОД (только формулировка; использование предметов не автоматизировано). |
-| Blinded | Ослеплён |
 | Cannot see; terrain is difficult unless guided. Auto-fail Awareness (sight). Attacks have Disadvantage; attackers have Advantage. | Не видит; местность труднопроходима без проводника. Проверки внимательности (зрение) автоматически проваливаются. Атаки с помехой; атакующие с преимуществом. |
 | Burning | Горение |
 | X fire damage at turn start. Ends when doused. A nearby creature can spend 1 AP to remove 1 stack. | X урона огнём в начале хода. Прекращается, если потушить. Существо рядом может потратить 1 ОД, чтобы снять 1 накопление. |
@@ -1273,55 +1291,43 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Disadvantage X on mental saves. | Помеха X на ментальные спасброски. |
 | Doomed | Обречён |
 | Current and max HP reduced by X. Healing received reduced by X. | Текущие и максимальные ОЗ уменьшены на X. Получаемое лечение уменьшено на X. |
-| Exhaustion | Истощение |
 | Penalty X on all checks and saves. Speed and Save DC reduced by X. Death at 6 stacks. | Штраф X ко всем проверкам и спасброскам. Скорость и СЛ спасбросков уменьшены на X. Смерть при 6 накоплениях. |
 | Exposed | Раскрыт |
 | Attacks against you have Advantage X. (Natural 1 gives one stack that ends after the first Attack roll against you.) | Атаки против вас имеют преимущество X. (Натуральная 1 даёт одно накопление, которое исчезает после первого броска атаки против вас.) |
 | Cannot willingly move closer to the source. Disadvantage on all checks against the source. | Не может добровольно приближаться к источнику. Помеха на все проверки против источника. |
 | Fully Concealed | Полностью скрыт |
 | Creatures treat you as Blinded to see you. Attackers have Disadvantage; you have Advantage. Auto-fail Awareness to see you. | Существа видят вас так, будто ослеплены. Атакующие с помехой; вы с преимуществом. Проверки внимательности, чтобы увидеть вас, автоматически проваливаются. |
-| Fully Stunned | Полностью оглушён |
 | Incapacitated. Attacks against you have Advantage. Auto-fail Physical Saves (except poison/disease). Cannot go below 0 AP. | Недееспособен. Атаки против вас с преимуществом. Физические спасброски автоматически проваливаются (кроме яда и болезней). ОД не опускаются ниже 0. |
-| Grappled | Схвачен |
 | Immobilized, Disadvantage on Dexterity Saves. Escape with a Body Movement roll against the grappler's Weight Manipulation, 1 AP. | Обездвижен, помеха на спасброски Ловкости. Вырваться можно проверкой движения тела против управления весом схватившего, 1 ОД. |
 | Half Cover | Половинное укрытие |
 | All Attacks and Spell Checks against you have -2. | Все атаки и проверки заклинаний против вас получают -2. |
 | Unseen and Unheard. Attackers have Disadvantage; you have Advantage on attacks. | Не виден и не слышен. Атакующие с помехой; ваши атаки с преимуществом. |
 | Hindered | Затруднён |
 | Disadvantage X on attacks. | Помеха X на атаки. |
-| Immobilized | Обездвижен |
 | Cannot move. Disadvantage on Dexterity Saves. | Не может двигаться. Помеха на спасброски Ловкости. |
 | Impaired | Стеснён |
 | Disadvantage X on physical checks (Strength, Dexterity). | Помеха X на физические проверки (Сила, Ловкость). |
-| Incapacitated | Недееспособен |
 | Cannot move or speak. Cannot spend AP or use Minor Actions. Movement 0. | Не может двигаться и говорить. Не может тратить ОД и использовать малые действия. Движение 0. |
 | Disadvantage on all checks against the source. | Помеха на все проверки против источника. |
 | Invisible | Невидим |
 | Creatures cannot see you unless they perceive invisibility. You have Advantage on attacks; attackers have Disadvantage. | Существа не видят вас, если не воспринимают невидимость. Ваши атаки с преимуществом; атакующие с помехой. |
-| Paralyzed | Парализован |
 | Incapacitated. Auto-fail Physical Saves. Attacks against you have Advantage. Melee attacks within 1 Space are critical hits. | Недееспособен. Физические спасброски автоматически проваливаются. Атаки против вас с преимуществом. Атаки в ближнем бою с расстояния 1 клетка — критические попадания. |
 | Partially Concealed | Частично скрыт |
 | Creatures have Disadvantage on Awareness to see you. | У существ помеха на внимательность, чтобы вас увидеть. |
-| Petrified | Окаменел |
 | Incapacitated, 10x heavier, unaware. Auto-fail Physical Saves. Vulnerable to bludgeoning, resistant to other damage. Other statuses suspended; immune to new ones. | Недееспособен, в 10 раз тяжелее, без сознания. Физические спасброски автоматически проваливаются. Уязвим к дробящему урону, устойчив к прочему. Другие состояния приостановлены; новые не действуют. |
-| Prone | Сбит с ног |
 | Disadvantage on attacks. Ranged attacks against you have Disadvantage; melee have Advantage. Movement costs +1 per space. Standing costs 2 movement. | Помеха на атаки. Дальние атаки против вас с помехой; ближние — с преимуществом. Движение стоит +1 за клетку. Подъём стоит 2 движения. |
-| Restrained | Скован |
 | Immobilized, Disadvantage on Dexterity Saves. Attacks by you have Disadvantage; attackers have Advantage. | Обездвижен, помеха на спасброски Ловкости. Ваши атаки с помехой; атакующие с преимуществом. |
 | Slowed | Замедлен |
 | Each space of movement costs X additional spaces. | Каждая клетка движения стоит на X клеток больше. |
-| Stunned | Оглушён |
 | Current and max AP reduced by X. At 4 or more: Incapacitated, attacks against you have Advantage, auto-fail Physical Saves. | Текущие и максимальные ОД уменьшены на X. При 4 и более: недееспособен, атаки против вас с преимуществом, физические спасброски автоматически проваливаются. |
 | Surprised | Застигнут врасплох |
 | Current and max AP reduced by 2. | Текущие и максимальные ОД уменьшены на 2. |
 | Disadvantage on attacks against targets other than the source. | Помеха на атаки по целям, кроме источника. |
-| Terrified | Охвачен ужасом |
 | Must spend turns moving away from the source. Only actions: Move to flee, or Dodge if cornered. | Обязан тратить ходы на бегство от источника. Только действия: бежать или уклоняться, если загнан в угол. |
 | Tethered | Привязан |
 | Cannot move farther than a set number of spaces from the tether point or creature. | Не может отойти дальше заданного числа клеток от точки или существа привязки. |
 | 3/4 Cover | Укрытие 3/4 |
 | All Attacks and Spell Checks against you have -5. | Все атаки и проверки заклинаний против вас получают -5. |
-| Unconscious | Без сознания |
 | Incapacitated and Prone. Unaware. Auto-fail Physical Saves. Attacks against you have Advantage; melee within 1 Space are critical hits. | Недееспособен и сбит с ног. Ничего не осознаёт. Физические спасброски автоматически проваливаются. Атаки против вас с преимуществом; ближние с расстояния 1 клетка — критические попадания. |
 | Unheard | Бесшумен |
 | Advantage on melee attacks against flanked enemies who cannot hear you. | Преимущество на атаки в ближнем бою по врагам с фланга, которые вас не слышат. |
@@ -1534,6 +1540,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | A height step is one Space up or down. | Высота меняется на одну клетку вверх или вниз. |
 | This character has no Movement. | У этого персонажа нет движения. |
 | Not enough AP left to move. | Не хватает ОД для движения. |
+| {name} is {status} and cannot move. | {name}: {status}, не может двигаться. |
+| This character is not Prone. | Этот персонаж не сбит с ног. |
 | A step is one square in one of eight directions. | Шаг — одна клетка в одном из восьми направлений. |
 | At most {max} drawings and templates. Clear some first. | Не более {max} рисунков и областей. Сначала очистите часть. |
 | Invalid mark. | Неверная отметка. |
@@ -1604,6 +1612,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {name} falls into a deep coma: Blood Oxidization is over the limit. | {name} впадает в глубокую кому: окисление крови сверх предела. |
 | {name} dissolves in acid: Blood Oxidization is over double the limit. | {name} растворяется в кислоте: окисление крови сверх двойного предела. |
 | {name} wakes from the coma. | {name} выходит из комы. |
+| {name} dies of Exhaustion ({n} stacks). | {name} умирает от Истощения ({n} ур.). |
 | {name} lets blood: {hp} HP for 1 Blood Oxidization ({ox} left). | {name} пускает кровь: {hp} ОЗ за 1 окисление крови (осталось {ox}). |
 | Healing | Лечение |
 | {name}: the wound {wound} is healed. | {name}: рана {wound} вылечена. |
@@ -1628,6 +1637,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Those Help Dice are not available. | Эти кубики помощи недоступны. |
 | That is not a valid value for this setting. | Недопустимое значение для этой настройки. |
 | Pick who put this status on. | Выберите, кто наложил этот статус. |
+| Set how many Spaces the tether allows. | Укажите, на сколько клеток позволяет привязь. |
+| This character has no token on the map to tether. | У этого персонажа нет фишки на карте для привязи. |
+| Pick what it is tethered to. | Выберите, к чему он привязан. |
 | This status has no Save, so it cannot be Repeated. | У этого статуса нет спасброска, поэтому он не может быть повторяющимся. |
 | A Repeated status needs a DC for its Save. | Повторяющемуся статусу нужна Сл для спасброска. |
 | That Save is no longer waiting. | Этот спасбросок больше не ожидается. |
@@ -1678,6 +1690,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Ends | Заканчивается |
 | {status} ({duration}) | {status} ({duration}) |
 | a wound on the {part} | рана ({part}) |
+| {save} against {status}: fails on its own ({by}). | {save} против {status}: автоматический провал ({by}). |
 | {save} against {status}: {total} vs DC {dc}, {result}. | {save} против {status}: {total} против Сл {dc}, {result}. |
 | No wound: the damage stays plain damage on the {part}. | Раны нет: урон остаётся обычным уроном ({part}). |
 | {status}: {name} was already asked for this Save. | {status}: {name} уже спрашивали об этом спасброске. |
@@ -1809,6 +1822,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Unknown sign. | Неизвестный знак. |
 | Too many Stances. | Слишком много Стоек. |
 | A base Stance cannot be deleted. | Базовую Стойку нельзя удалить. |
+| {name} is {status} and cannot act. | {name}: {status}, не может действовать. |
+| {name} is Terrified: it can only Move away or Dodge. | {name} охвачен ужасом: может только отступать или уклоняться. |
 | Wound roll for a Critical Hit, 7 + d3: {index}. | Бросок раны при критическом попадании, 7 + d3: {index}. |
 | Wound roll 2d10, the worse counts: {a} and {b}, so {index}. | Бросок раны 2d10, считается худший: {a} и {b}, итого {index}. |
 | Wound roll d10: {index}. | Бросок раны d10: {index}. |
@@ -1945,6 +1960,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | The Release cannot have an arrow leaving it. | Из Формы не может выходить стрелка. |
 | The Release of Circle {n} is the Base of the next Circle and needs exactly one arrow leaving it. | Форма Круга {n} — это Сбор следующего Круга, из неё должна выходить ровно одна стрелка. |
 | {stone} needs exactly one arrow leaving it. | Из {stone} должна выходить ровно одна стрелка. |
+| Tethered: it cannot go farther than {n} Spaces from its tether. | Привязан: не может отойти дальше {n} клеток от привязи. |
+| Frightened: it cannot move closer to what frightens it. | Испуган: не может приблизиться к тому, что его пугает. |
+| Terrified: it can only move away from what terrifies it. | Охвачен ужасом: может только удаляться от источника ужаса. |
 | 1 Round | 1 раунд |
 | Repeated | Повторяющийся |
 | Hand | Рука |
@@ -2108,6 +2126,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| The whole app now wears the grimoire look in plum and gold: navigation, the character sheet, dialogs, chat, the combat card and the scene tools. | Всё приложение теперь в стиле гримуара, в сливовом и золотом: навигация, лист персонажа, диалоги, чат, боевая карточка и инструменты сцены. |
 | The Arcane tab now looks like a grimoire: gilded frames and engraved lettering, a zodiac wheel for Stances, tall Tarot Cards, spell scrolls with wax seals and gem stones. | Вкладка «Аркана» теперь выглядит как гримуар: позолоченные рамки и гравированные буквы, зодиакальный круг для Стоек, высокие карты Таро, свитки заклинаний с сургучными печатями и камни-самоцветы. |
 | Stances and Enhancements can now cost an Attack roll penalty, Disadvantage, less damage or range, or an Effect on yourself; Effects pick the targets or the user with a clear choice; windows no longer shrink when you switch tabs or bands. | Стойки и Усиления теперь могут стоить штраф к броску атаки, помеху, меньше урона или дальности или Эффект на себя; Эффекты выбирают цели или пользователя явным выбором; окна больше не сжимаются при переключении вкладок и полос. |
 | A status added by hand that works against its source asks who put it on, and an attack with no Range asks melee or ranged when a target is Prone. | Статус, добавленный вручную и работающий против своего источника, спрашивает, кто его наложил, а атака без дальности спрашивает, ближняя она или дальняя, когда цель сбита с ног. |

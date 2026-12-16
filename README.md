@@ -381,7 +381,28 @@ Decay, Psychic.
 All statuses from the DC20 Foundry system are used, remapped to Tarrot stats: Might is Strength,
 Agility is Dexterity, Charisma is Spirit. (decided) At first a status is a name, a stack count where
 it stacks, and rule text shown on the sheet; the GM applies the mechanical effects by hand through
-the confirm card. Automation comes later. (decided)
+the confirm card. Automation comes later. (decided) **Since then most of them are automated** (rolls, attacks, and
+"Statuses beyond the roll" below); **all statuses are to be automated (decided, 0.2.37)**.
+
+**Statuses beyond the roll (0.2.37, decided; `shared/status-rules.js`, `server/statusGate.js`):**
+- **Cannot act:** Incapacitated, Paralyzed, Unconscious, Petrified, Fully Stunned and Stunned 4 or more refuse every attack,
+  Improvised Action, Basic Action, Stance and move of that character, **for everyone, the GM included** (`incapacitated`).
+  **Terrified:** only the Basic Actions Move and Dodge (`terrified`), and moves must end **farther** from its source.
+- **Physical Saves fail on their own** (Physical, Strength or Dexterity) under Paralyzed, Unconscious, Petrified, Fully Stunned and
+  Stunned 4+: **no roll** and no prompt; the card says "fails on its own (Paralyzed)". This covers Saves against statuses, wounds and
+  Repeated Saves (plain sheet rolls have no DC and are not touched).
+- **Moving on its own turn** (D-pad steps, the Free checkbox, and a player dragging their own token; the GM's drag stays free):
+  Immobilized, Grappled, Restrained and every "cannot act" status refuse any step (`cannot_move`); each Space costs **+X for Slowed X,
+  +1 for Prone, +1 for Blinded** unless the GM ticks **Guided** on its Blinded row; **Tethered** refuses going beyond its tether
+  (set when the status is added: *where it stands now* or a token in the scene, and a distance in Spaces; a new tether replaces the old);
+  **Frightened** refuses a move that ends closer to its source, **Terrified** one that does not end farther away.
+- **Stand up:** a Prone row (sheet and combat card) has **Stand up**: 2 Movement on its own turn, paid like a step (banked Movement,
+  then AP after a confirmation), free otherwise; Prone is taken off (`status:stand { characterId, confirmAp? }`).
+- **Exhaustion X:** Movement -X and every automatic Save DC the character sets -X; at **6 the character dies**: the chat says so once
+  and its Exhaustion row says "Dead".
+- **Sources:** Terrified joins Taunted, Frightened, Intimidated and Charmed in asking who put it on, and gives Disadvantage on attacks
+  against its source like Frightened.
+- Still for the GM: Awareness auto-fails by sight or hearing (decided: left to the GM).
 
 Rule text below was summarised from the Foundry system's `status-config.mjs`
 (`pazindorb/dc20rpg`) and adjusted by the user; remaining wording not yet verified against the

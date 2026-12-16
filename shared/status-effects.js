@@ -128,6 +128,6 @@ export function targetStatusMods(statuses, { melee = null } = {}) {
 export const meleeCritsOn = (statuses) => !!(statuses?.paralyzed || statuses?.unconscious);
 
 // The statuses that count against the one who put them on (`by` on the status group): a status added by hand asks who that is.
-export const SOURCED_STATUSES = ['taunted', 'frightened', 'intimidated', 'charmed'];
+export const SOURCED_STATUSES = ['taunted', 'frightened', 'intimidated', 'charmed', 'terrified'];
 // A target with one of these makes it matter whether an attack is melee or ranged (Prone; the melee Critical Hit on the helpless).
 export const meleeMatters = (statuses) => !!(statuses?.prone || meleeCritsOn(statuses));

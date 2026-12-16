@@ -58,7 +58,7 @@ export default function MusicBar() {
           )}
         </button>
         {volumeOpen && (
-          <div className="pointer-events-auto absolute right-0 top-full z-50 mt-2 w-56 rounded-xl bg-[#1a1626] p-3 shadow-xl" data-testid="volume-popover">
+          <div className="grim-dialog pointer-events-auto absolute right-0 top-full z-50 mt-2 w-56 rounded-xl p-3 shadow-xl" data-testid="volume-popover">
             <VolumeControl music={music} />
             <button className="mt-2 w-full rounded-lg bg-white/10 py-2 text-sm" onClick={() => setVolumeOpen(false)}>
               {t('Close')}

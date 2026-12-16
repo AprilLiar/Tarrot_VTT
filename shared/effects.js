@@ -393,7 +393,8 @@ export function statMods(sheet) {
   return out;
 }
 
-export const effectiveMovement = (sheet) => Math.max(0, sheet.movement + statMods(sheet).movement);
+// Exhaustion X takes X off (shared/status-rules.js).
+export const effectiveMovement = (sheet) => Math.max(0, sheet.movement + statMods(sheet).movement - (sheet.statuses?.exhaustion ?? 0));
 export const effectiveMaxHp = (sheet) => Math.max(0, sheet.hp.max + statMods(sheet).maxHp);
 // The hp object with the maximum the Effects make of it, for shared/hp.js.
 export const hpOf = (sheet) => ({ ...sheet.hp, max: effectiveMaxHp(sheet) });

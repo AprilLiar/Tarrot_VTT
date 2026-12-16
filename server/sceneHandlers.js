@@ -397,8 +397,28 @@ export function registerSceneHandlers(ctx) {
       throw new AppError('forbidden', 'You can only move your own character by dragging.');
     }
     const token = await battle.getToken(db, p.id);
+    // A player dragging their own character on its own turn is bound by its statuses like a step (the GM's drag is free).
+    const turn = combat.activeEntry(shared.combat);
+    if (!isGm() && !isDisplay() && turn && turn.tokenId === token.id && token.ownerKind === 'character' && Number.isFinite(p.col) && Number.isFinite(p.row)) {
+      const scene = await scenes.getScene(db, token.sceneId);
+      await battle.checkStepRules(db, token, await sheets.getSheet(db, token.ownerId), { col: p.col, row: p.row }, !scene.showGrid);
+    }
     await rewind.around(db, shared, { key: 'Move of {name}', params: { name: token.name } }, () => battle.placeToken(db, p.id, p.col, p.row));
     await broadcastStage();
+  });
+
+  // Stand up from Prone (`characterId`; `confirmAp` after the AP question): costs 2 Movement on its own turn (shared/status-rules.js).
+  on('status:stand', { needsIdentity: true }, async (p) => {
+    const c = await requireControl(p.characterId);
+    const sceneId = await scenes.getActiveSceneId(db);
+    const token = sceneId == null ? null : await battle.tokenForCharacter(db, sceneId, c.id);
+    const turn = combat.activeEntry(shared.combat);
+    const isOwnTurn = !!turn && !!token && turn.tokenId === token.id;
+    const r = await battle.standUp(db, { characterId: c.id, token: token ? { ...token, name: c.name } : null, isOwnTurn, confirmAp: p.confirmAp === true });
+    if (r.needsConfirm) return { needsConfirm: r.needsConfirm };
+    emitSheet(c.id, r.sheet);
+    await broadcastStage();
+    return { stood: true };
   });
 
   // One D-pad step. A player moves only their own PC's token; the GM moves any character's.
