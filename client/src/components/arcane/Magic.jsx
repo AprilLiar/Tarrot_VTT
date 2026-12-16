@@ -17,6 +17,7 @@ import { BACKLASH_FROM, castImbalance, extraOxidization, spellBalance } from '..
 import { SpellZoom } from './SpellZoom.jsx';
 import { useStoneTip } from './StoneTip.jsx';
 import { useT } from '../../i18n.jsx';
+import { roman } from '../../lib/roman.js';
 
 // The Magic tab: Spell Stones, the scheme editor, the compendium of saved drafts, and finished spells.
 
@@ -45,8 +46,8 @@ function StoneChip({ sign, size = 44, ...rest }) {
     <>
       <button
         type="button"
-        className="flex shrink-0 items-center justify-center rounded-full bg-[#14111d] text-2xl"
-        style={{ width: size, height: size, border: `3px solid ${KIND_COLORS[info.kind]}` }}
+        className="grim-stone flex shrink-0 items-center justify-center rounded-full text-2xl"
+        style={{ width: size, height: size, '--kind': KIND_COLORS[info.kind] }}
         aria-label={t(info.name)}
         {...over(sign)}
         {...rest}
@@ -68,7 +69,7 @@ export default function Magic({ s, draft, setDraft, work, setWork }) {
     <div className="flex flex-col gap-3" data-testid="magic">
       <div className="grid grid-cols-5 gap-1" role="tablist" aria-label={t('Magic')}>
         {SUBS.map((id) => (
-          <button key={id} role="tab" aria-selected={sub === id} data-testid={`magic-${id}`} className={`${btn} min-h-10 px-1 text-xs ${sub === id ? 'ring-2 ring-blue-400' : ''}`} onClick={() => setSub(id)}>
+          <button key={id} role="tab" aria-selected={sub === id} data-testid={`magic-${id}`} className="grim-ribbon" onClick={() => setSub(id)}>
             {names[id]}
           </button>
         ))}
@@ -104,8 +105,8 @@ function Stones({ s }) {
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6">
         {KINDS.flatMap((kind) => STONES.filter((x) => x.kind === kind)).map((x) => (
           <div key={x.sign} className={`${card} flex flex-col items-center gap-1 p-2`} data-testid={`stone-${x.sign}`}>
-            <StoneChip sign={x.sign} tabIndex={-1} />
-            <div className="text-xs">{t(x.name)}</div>
+            <StoneChip sign={x.sign} size={56} tabIndex={-1} />
+            <div className="grim-name !text-base">{t(x.name)}</div>
             <div className="w-full text-lg">
               <NumField label={t('{name} stones', { name: { t: x.name } })} testId={`stone-count-${x.sign}`} value={s.sheet.stones[x.sign]} min={0} max={MAX_STONE_COUNT} onCommit={(n) => s.set(`stones.${x.sign}`, n)} />
             </div>
@@ -212,11 +213,11 @@ function Editor({ s, work, setWork }) {
       <div className="flex flex-col gap-3 lg:col-start-1 lg:row-span-3 lg:row-start-1">
       <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label={t('Circles')} data-testid="circle-bar">
         {Array.from({ length: circles }, (_, i) => (
-          <button key={i} role="tab" aria-selected={active === i + 1} data-testid={`circle-tab-${i + 1}`} className={`${btn} min-h-10 px-3 ${active === i + 1 ? 'ring-2 ring-violet-400' : ''}`} onClick={() => setWork({ ...work, circle: i + 1 })}>
+          <button key={i} role="tab" aria-selected={active === i + 1} data-testid={`circle-tab-${i + 1}`} className={`${btn} grim-btn min-h-10 px-3 font-[var(--caps)] text-base font-bold ${active === i + 1 ? 'grim-chosen' : ''}`} onClick={() => setWork({ ...work, circle: i + 1 })}>
             {t('Circle {n}', { n: i + 1 })}
           </button>
         ))}
-        <button className={`${btn} min-h-10 px-3`} data-testid="circle-add" disabled={circles >= MAX_CIRCLES} onClick={addCircle}>
+        <button className={`${btn} grim-btn min-h-10 px-3`} data-testid="circle-add" disabled={circles >= MAX_CIRCLES} onClick={addCircle}>
           {t('Add Circle')}
         </button>
         {circles > 1 && (
@@ -307,7 +308,7 @@ function Editor({ s, work, setWork }) {
       </section>
       </Lockable>
 
-      <button className={btnPrimary} data-testid="spell-save" disabled={busy || !work.name.trim()} onClick={save}>
+      <button className={`${btn} grim-btn-main disabled:opacity-50`} data-testid="spell-save" disabled={busy || !work.name.trim()} onClick={save}>
         {work.id ? t('Save changes') : t('Save to Spell Drafts')}
       </button>
       {!check.ok && <p className="text-xs opacity-60">{t('An illegal scheme is still saved as a draft, marked Illegal, but it cannot be crafted.')}</p>}
@@ -386,9 +387,11 @@ function Drafts({ s, setWork, goEditor, goSpells }) {
       {list.map((d) => {
         const ok = validateScheme(d.scheme).ok;
         return (
-          <div key={d.id} className={card} data-testid="draft" data-name={d.name}>
-            <div className="flex items-baseline gap-2">
-              <span className="min-w-0 flex-1 truncate font-medium">{d.name}</span>
+          <div key={d.id} className={`${card} grim-scroll`} data-testid="draft" data-name={d.name}>
+            {/* A wax seal with the number of Circles. */}
+            <span className="grim-seal-wax" aria-hidden="true">{roman(d.scheme.circles)}</span>
+            <div className="flex items-baseline gap-2 pr-10">
+              <span className="grim-name min-w-0 flex-1 truncate">{d.name}</span>
               {d.scheme.circles > 1 && (
                 <span className="rounded bg-white/10 px-1.5 text-xs" data-testid="draft-circles" data-circles={d.scheme.circles}>
                   {t('Circle {n}', { n: d.scheme.circles })}
@@ -416,10 +419,10 @@ function Drafts({ s, setWork, goEditor, goSpells }) {
             <RuneRows rows={normalizeRows(d.runes, d.scheme.circles)} size={28} testId="draft-runes" />
             <SpellBalance rows={normalizeRows(d.runes, d.scheme.circles)} testId="draft-balance" />
             <div className="mt-2 flex flex-wrap gap-2">
-              <button className={btn} data-testid="draft-edit" onClick={() => { setWork(workOf(d)); goEditor(); }}>
+              <button className={`${btn} grim-btn`} data-testid="draft-edit" onClick={() => { setWork(workOf(d)); goEditor(); }}>
                 {t('Edit')}
               </button>
-              <button className={btnPrimary} data-testid="draft-craft" onClick={() => setCraft(d)}>
+              <button className={`${btn} grim-btn-main`} data-testid="draft-craft" onClick={() => setCraft(d)}>
                 {t('Craft')}
               </button>
               <button className={btnDanger} onClick={() => setRemove(d)}>
@@ -510,12 +513,13 @@ function Spells({ s, draft, setDraft, learnedTab }) {
         const isWeapon = sp.effect.kind === 'weapon';
         const enhId = `spell:${sp.id}`;
         return (
-          <div key={sp.id} className={`${card} ${sp.destroyed ? 'opacity-50' : ''} ${chosenWeapon === `spell:${sp.id}` || (draft.counts[enhId] ?? 0) > 0 ? 'ring-2 ring-blue-400' : ''}`} data-testid="spell" data-search-id={`spell:${sp.id}`} data-name={sp.name} data-destroyed={sp.destroyed ? 'true' : 'false'}>
-            <div className="flex items-center gap-2">
+          <div key={sp.id} className={`${card} grim-scroll ${sp.destroyed ? 'opacity-50' : ''} ${chosenWeapon === `spell:${sp.id}` || (draft.counts[enhId] ?? 0) > 0 ? 'grim-chosen' : ''}`} data-testid="spell" data-search-id={`spell:${sp.id}`} data-name={sp.name} data-destroyed={sp.destroyed ? 'true' : 'false'}>
+            <span className="grim-seal-wax" aria-hidden="true">{roman(sp.circles)}</span>
+            <div className="flex items-center gap-2 pr-10">
               <DamageIcon kind={sp.icon} size={30} />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">
-                  {sp.name}{' '}
+                <div className="truncate">
+                  <span className="grim-name">{sp.name}</span>{' '}
                   {sp.circles > 1 && (
                     <span className="rounded bg-white/10 px-1.5 text-xs" data-testid="spell-circles" data-circles={sp.circles}>
                       {t('Circle {n}', { n: sp.circles })}
@@ -554,11 +558,11 @@ function Spells({ s, draft, setDraft, learnedTab }) {
             <div className="mt-2 flex flex-wrap gap-2">
               {!sp.destroyed &&
                 (isWeapon ? (
-                  <button className={chosenWeapon === `spell:${sp.id}` ? btnPrimary : btn} data-testid="spell-use" aria-pressed={chosenWeapon === `spell:${sp.id}`} onClick={() => setDraft({ ...draft, weapon: `spell:${sp.id}` })}>
+                  <button className={`${btn} ${chosenWeapon === `spell:${sp.id}` ? 'grim-btn-main' : 'grim-btn'}`} data-testid="spell-use" aria-pressed={chosenWeapon === `spell:${sp.id}`} onClick={() => setDraft({ ...draft, weapon: `spell:${sp.id}` })}>
                     {chosenWeapon === `spell:${sp.id}` ? t('Chosen as weapon') : t('Use as weapon')}
                   </button>
                 ) : (
-                  <button className={(draft.counts[enhId] ?? 0) > 0 ? btnPrimary : btn} data-testid="spell-use" aria-pressed={(draft.counts[enhId] ?? 0) > 0} onClick={() => setDraft({ ...draft, counts: { ...draft.counts, [enhId]: (draft.counts[enhId] ?? 0) > 0 ? 0 : 1 } })}>
+                  <button className={`${btn} ${(draft.counts[enhId] ?? 0) > 0 ? 'grim-btn-main' : 'grim-btn'}`} data-testid="spell-use" aria-pressed={(draft.counts[enhId] ?? 0) > 0} onClick={() => setDraft({ ...draft, counts: { ...draft.counts, [enhId]: (draft.counts[enhId] ?? 0) > 0 ? 0 : 1 } })}>
                     {(draft.counts[enhId] ?? 0) > 0 ? t('Chosen') : t('Add to attack')}
                   </button>
                 ))}

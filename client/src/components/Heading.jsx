@@ -9,7 +9,7 @@ export const headingClass = 'text-sm uppercase tracking-wide opacity-60';
 // `icon`: a Lucide icon component drawn before the title, in the accent colour, so a section is recognised at a glance.
 export function SectionHeading({ as: Tag = 'h2', children, hint = null, icon: Icon = null, className = 'mb-2', testId }) {
   return (
-    <div className={`flex items-center gap-1.5 ${className}`}>
+    <div className={`section-heading flex items-center gap-1.5 ${className}`}>
       {Icon && <Icon className="h-4 w-4 shrink-0 text-violet-300" strokeWidth={2.2} aria-hidden="true" />}
       <Tag className={headingClass} data-testid={testId}>
         {children}

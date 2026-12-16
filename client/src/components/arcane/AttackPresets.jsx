@@ -138,7 +138,7 @@ export function AttackPresets({ s, onLoad, compact = false, builder = false, imp
           )}
         </div>
       )}
-      <h3 className={`mb-2 uppercase tracking-wide opacity-60 ${compact ? 'text-[10px]' : 'text-sm'}`}>
+      <h3 className={`grim-heading mb-2 uppercase tracking-wide opacity-60 ${compact ? 'text-[10px]' : 'text-sm'}`}>
         {t('Attack Presets')} <span data-testid="preset-count">({presets.length})</span>
       </h3>
       {presets.length === 0 ? (

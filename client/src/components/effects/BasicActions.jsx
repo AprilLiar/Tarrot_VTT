@@ -139,13 +139,15 @@ function ActionDialog({ action, onClose }) {
 // uses the action (spends the AP, rolls, puts the Effects and statuses on); tapping a name shows its text. Without one (the GM's
 // general tab) each row can be edited or deleted.
 // `panel`: shown in the combat card's side panel: the list always open, one column, without its own toggle.
-export function BasicActions({ s = null, panel = false }) {
+// `open` (with no toggle of its own): opened and closed from outside (the action plaques of the Arcane General tab).
+export function BasicActions({ s = null, panel = false, open: shownFromOutside }) {
   const t = useT();
   const { identity, toast } = useApp();
   const actions = useBasicActions();
   const globals = useEffectLibrary();
   const [opened, setOpen] = useState(false);
-  const open = panel || opened;
+  const outside = shownFromOutside !== undefined;
+  const open = panel || (outside ? shownFromOutside : opened);
   const [shown, setShown] = useState(null); // the action whose text is open
   const [dialog, setDialog] = useState(null); // { action } to edit or add, or { remove }
   const gm = identity.role === 'gm';
@@ -162,7 +164,7 @@ export function BasicActions({ s = null, panel = false }) {
   ];
   return (
     <section aria-label={t('Basic Actions')}>
-      {!panel && (
+      {!panel && !outside && (
         <button className={`${btn} flex w-full items-center justify-between sm:w-auto sm:min-w-56`} data-testid="basic-actions-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span>{t('Basic Actions')}</span>
           <span aria-hidden className="ml-3 opacity-60">

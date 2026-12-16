@@ -1,0 +1,471 @@
+/* The Arcane tab's Grimoire look (0.2.35, decided with the user): gilded hairline frames with corner flourishes, a double rule,
+   engraved Cormorant lettering (it has Cyrillic, for Russian) and filigree under the headings. Each sub-tab keeps its colour and has a
+   flourish of its own: General a dot, Magic a star, Stances a sun, Manifest a diamond (data-tone on .grimoire). */
+@import '@fontsource/cormorant-garamond/500.css';
+@import '@fontsource/cormorant-garamond/600.css';
+@import '@fontsource/cormorant-garamond/700.css';
+@import '@fontsource/cormorant-sc/500.css';
+@import '@fontsource/cormorant-sc/600.css';
+@import '@fontsource/cormorant-sc/700.css';
+
+.grimoire {
+  --orn: #d9b866;            /* gold of the frames and flourishes */
+  --orn-soft: rgba(217, 184, 102, 0.38);
+  --orn-faint: rgba(217, 184, 102, 0.16);
+  --tone: #475569;           /* the sub-tab's own colour */
+  --tone-deep: #1e293b;
+  --ink-gold: #f3e2b0;
+  --serif: 'Cormorant Garamond', 'Cormorant', Georgia, 'Times New Roman', serif;
+  --caps: 'Cormorant SC', 'Cormorant Garamond', Georgia, serif;
+}
+.grimoire[data-tone='magic'] { --tone: #1d4ed8; --tone-deep: #172554; }
+.grimoire[data-tone='stances'] { --tone: #b91c1c; --tone-deep: #450a0a; }
+.grimoire[data-tone='manifest'] { --tone: #b45309; --tone-deep: #451a03; }
+
+.grimoire { --corners: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 0%29 scale%281 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 0%29 scale%28-1 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top right / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 24%29 scale%281 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 24%29 scale%28-1 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.7' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom right / 22px 22px no-repeat; }
+.grimoire[data-tone='magic'] { --corners: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 0%29 scale%281 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .4L5 3 7.6 4 5 5 4 7.6 3 5 .4 4 3 3z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 0%29 scale%28-1 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .4L5 3 7.6 4 5 5 4 7.6 3 5 .4 4 3 3z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top right / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 24%29 scale%281 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .4L5 3 7.6 4 5 5 4 7.6 3 5 .4 4 3 3z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 24%29 scale%28-1 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .4L5 3 7.6 4 5 5 4 7.6 3 5 .4 4 3 3z' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom right / 22px 22px no-repeat; }
+.grimoire[data-tone='stances'] { --corners: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 0%29 scale%281 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.3' fill='black' stroke='none'/%3E%3Cpath d='M4 0v1.3M4 6.7V8M0 4h1.3M6.7 4H8' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") top left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 0%29 scale%28-1 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.3' fill='black' stroke='none'/%3E%3Cpath d='M4 0v1.3M4 6.7V8M0 4h1.3M6.7 4H8' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") top right / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 24%29 scale%281 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.3' fill='black' stroke='none'/%3E%3Cpath d='M4 0v1.3M4 6.7V8M0 4h1.3M6.7 4H8' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") bottom left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 24%29 scale%28-1 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Ccircle cx='4' cy='4' r='1.3' fill='black' stroke='none'/%3E%3Cpath d='M4 0v1.3M4 6.7V8M0 4h1.3M6.7 4H8' stroke-width='.8'/%3E%3C/g%3E%3C/svg%3E") bottom right / 22px 22px no-repeat; }
+.grimoire[data-tone='manifest'] { --corners: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 0%29 scale%281 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .7L7.3 4 4 7.3 .7 4z' stroke-width='.9'/%3E%3Ccircle cx='4' cy='4' r='.8' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 0%29 scale%28-1 1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .7L7.3 4 4 7.3 .7 4z' stroke-width='.9'/%3E%3Ccircle cx='4' cy='4' r='.8' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") top right / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%280 24%29 scale%281 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .7L7.3 4 4 7.3 .7 4z' stroke-width='.9'/%3E%3Ccircle cx='4' cy='4' r='.8' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom left / 22px 22px no-repeat, url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg transform='translate%2824 24%29 scale%28-1 -1%29' fill='none' stroke='black'%3E%3Cpath d='M1.5 23V9a7.5 7.5 0 0 1 7.5-7.5H23' stroke-width='1.3'/%3E%3Cpath d='M5.5 23V12a6.5 6.5 0 0 1 6.5-6.5h11' stroke-width='.7'/%3E%3Cpath d='M4 .7L7.3 4 4 7.3 .7 4z' stroke-width='.9'/%3E%3Ccircle cx='4' cy='4' r='.8' fill='black' stroke='none'/%3E%3C/g%3E%3C/svg%3E") bottom right / 22px 22px no-repeat; }
+.grimoire { --gem: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 12'%3E%3Cpath d='M7 1l5 5-5 5-5-5z' fill='none' stroke='black' stroke-width='1.2'/%3E%3Ccircle cx='7' cy='6' r='1.4' fill='black'/%3E%3C/svg%3E"); }
+
+/* The page behind the cards: a faint glow of the sub-tab's colour from the top. */
+.grimoire {
+  position: relative;
+  border-radius: 1rem;
+  padding: 0.75rem;
+  background:
+    radial-gradient(120% 60% at 50% 0%, color-mix(in srgb, var(--tone) 22%, transparent), transparent 70%),
+    linear-gradient(#16111d, #0f0c14);
+  box-shadow: inset 0 0 0 1px var(--orn-faint);
+}
+
+/* Cards: a gilded double rule with a flourish in each corner. */
+.grimoire .group-card {
+  position: relative;
+  border-radius: 6px;
+  border: 1px solid var(--orn-soft);
+  outline: 1px solid var(--orn-faint);
+  outline-offset: 3px;
+  background:
+    linear-gradient(160deg, color-mix(in srgb, var(--tone) 12%, transparent), transparent 60%),
+    #17121f;
+  box-shadow: 0 6px 18px -10px rgba(0, 0, 0, 0.8);
+}
+.grimoire .group-card::before {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+  background: var(--orn);
+  -webkit-mask: var(--corners);
+  mask: var(--corners);
+}
+
+/* Names in cards: engraved, gold. */
+.grimoire .grim-name {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1.2;
+  color: var(--ink-gold);
+}
+
+/* Headings: small capitals in gold, with filigree running to the end of the line. */
+.grimoire .section-heading > :is(h2, h3, h4) {
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  color: var(--orn);
+  opacity: 1;
+}
+.grimoire .section-heading > svg { color: var(--orn); }
+.grimoire .section-heading::after {
+  content: '';
+  flex: 1;
+  height: 12px;
+  margin-left: 0.5rem;
+  background: var(--orn);
+  opacity: 0.6;
+  -webkit-mask: var(--gem) left center / 14px 12px no-repeat, linear-gradient(90deg, #000, #000 40%, transparent) 18px center / calc(100% - 18px) 1px no-repeat;
+  mask: var(--gem) left center / 14px 12px no-repeat, linear-gradient(90deg, #000, #000 40%, transparent) 18px center / calc(100% - 18px) 1px no-repeat;
+}
+
+/* The sub-tab bar: engraved plaques, each in its colour; the open one is ringed in gold and glows. */
+.grim-tabs { display: flex; gap: 6px; }
+.grim-tab {
+  position: relative;
+  min-height: 2.9rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0 0.5rem;
+  border-radius: 6px;
+  border: 1px solid var(--orn-soft);
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.06em;
+  color: rgba(243, 226, 176, 0.62);
+  background: linear-gradient(color-mix(in srgb, var(--c) 55%, #000), color-mix(in srgb, var(--c) 25%, #000));
+  transition: color 150ms, box-shadow 150ms, filter 150ms;
+}
+.grim-tab:hover { color: var(--ink-gold, #f3e2b0); }
+.grim-tab[aria-selected='true'] {
+  color: #fff7dc;
+  background: linear-gradient(color-mix(in srgb, var(--c) 85%, #000), color-mix(in srgb, var(--c) 45%, #000));
+  box-shadow: inset 0 0 0 1px var(--orn), 0 0 20px -6px var(--orn);
+}
+.grim-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 7px;
+  height: 7px;
+  translate: -50% 0;
+  rotate: 45deg;
+  background: var(--orn);
+  border-radius: 1px;
+}
+
+/* Buttons inside the Grimoire: a thin gold edge; the main one in the sub-tab's colour. */
+.grimoire .grim-btn {
+  border: 1px solid var(--orn-faint);
+  background: rgba(255, 255, 255, 0.05);
+}
+.grimoire .grim-btn:hover { border-color: var(--orn-soft); }
+.grimoire .grim-btn-main {
+  border: 1px solid var(--orn-soft);
+  color: #fff7dc;
+  background: linear-gradient(color-mix(in srgb, var(--tone) 80%, #000), color-mix(in srgb, var(--tone) 45%, #000));
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+}
+/* A chosen card: the gold ring glows instead of the violet one. */
+.grimoire .grim-chosen { box-shadow: 0 0 0 2px var(--orn), 0 0 22px -6px var(--orn); }
+
+@media (prefers-reduced-motion: reduce) { .grim-tab { transition: none; } }
+/* On a phone the four plaques must fit one row. */
+@media (max-width: 640px) {
+  .grim-tabs { gap: 4px; }
+  .grim-tab { font-size: 0.95rem; letter-spacing: 0.01em; padding: 0 0.25rem; min-height: 2.75rem; }
+  .grimoire { padding: 0.5rem; }
+}
+
+/* The attack footer: a gilded rule on top, the sub-tab's colour faintly behind. */
+.grimoire .grim-footer {
+  border-top: 1px solid var(--orn-soft);
+  box-shadow: 0 -1px 0 0 var(--orn-faint), 0 -12px 30px -12px rgba(0, 0, 0, 0.9);
+  background: linear-gradient(color-mix(in srgb, var(--tone) 14%, #14111d), #120e19);
+}
+
+/* Headings that are not a SectionHeading (the Attack Presets): the same engraved gold. */
+.grimoire .grim-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: none;
+  color: var(--orn);
+  opacity: 1;
+}
+.grimoire .grim-heading::after {
+  content: '';
+  flex: 1;
+  height: 12px;
+  margin-left: 0.5rem;
+  background: var(--orn);
+  opacity: 0.6;
+  -webkit-mask: var(--gem) left center / 14px 12px no-repeat, linear-gradient(90deg, #000, #000 40%, transparent) 18px center / calc(100% - 18px) 1px no-repeat;
+  mask: var(--gem) left center / 14px 12px no-repeat, linear-gradient(90deg, #000, #000 40%, transparent) 18px center / calc(100% - 18px) 1px no-repeat;
+}
+
+/* Attack Presets and Basic Actions inside the Grimoire: rows with a gold hairline and engraved names. */
+.grimoire .preset-row {
+  border-color: var(--orn-faint);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 10%, transparent), transparent 70%), #17121f;
+}
+.grimoire .preset-row [data-testid='preset-name'] {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--ink-gold);
+}
+.grimoire [data-testid='basic-actions-toggle'] {
+  border: 1px solid var(--orn-faint);
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 1.05rem;
+  letter-spacing: 0.04em;
+  color: var(--ink-gold);
+}
+
+/* The three action plaques of the General tab: engraved, an icon over the name; the Action Builder in the sub-tab's colour. */
+.grimoire .grim-plaque {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 4.25rem;
+  padding: 0.5rem 0.4rem;
+  border-radius: 6px;
+  border: 1px solid var(--orn-soft);
+  outline: 1px solid var(--orn-faint);
+  outline-offset: 2px;
+  background: linear-gradient(#1f1829, #15111c);
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 1.05rem;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  text-align: center;
+  color: var(--ink-gold);
+}
+.grimoire .grim-plaque > svg:first-child { width: 1.35rem; height: 1.35rem; color: var(--orn); }
+.grimoire .grim-plaque:hover { border-color: var(--orn); }
+.grimoire .grim-plaque[aria-expanded='true'] { box-shadow: inset 0 0 0 1px var(--orn); }
+.grimoire .grim-plaque-main {
+  color: #fff7dc;
+  background: linear-gradient(color-mix(in srgb, var(--tone) 80%, #000), color-mix(in srgb, var(--tone) 40%, #000));
+}
+.grimoire .grim-plaque-chev { position: absolute; right: 0.4rem; top: 0.4rem; width: 0.9rem; height: 0.9rem; opacity: 0.6; transition: rotate 150ms; }
+@media (max-width: 640px) { .grimoire .grim-plaque { font-size: 0.9rem; min-height: 4rem; } }
+
+/* The Enhancement counter: a gilded seal with the count, a small round knob each side. */
+.grimoire .grim-seal {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--ink-gold);
+  background: radial-gradient(circle at 35% 30%, #2a2133, #120e18);
+  box-shadow: inset 0 0 0 1px var(--orn), inset 0 0 0 4px #120e18, inset 0 0 0 5px var(--orn-soft);
+}
+.grimoire .grim-seal.lit {
+  color: #fff7dc;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--orn) 55%, #3a2a10), #2a1d08);
+  box-shadow: inset 0 0 0 1px var(--orn), inset 0 0 0 4px #2a1d08, inset 0 0 0 5px var(--orn), 0 0 14px -3px var(--orn);
+}
+.grimoire .grim-knob {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 1px solid var(--orn-soft);
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: var(--ink-gold);
+}
+.grimoire .grim-knob:hover { border-color: var(--orn); }
+
+/* A Roman numeral in the corner of a card, like a page number. */
+.grimoire .grim-numeral {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.7rem;
+  font-family: var(--caps);
+  font-weight: 600;
+  font-size: 0.8rem;
+  letter-spacing: 0.12em;
+  color: var(--orn-soft);
+  pointer-events: none;
+}
+
+/* Cormorant's figures are old-style (a 0 looks like an o): numbers use lining figures. */
+.grimoire { font-variant-numeric: lining-nums; }
+.grimoire .grim-numeral { font-size: 0.9rem; color: var(--orn); opacity: 0.7; }
+
+/* ---- Stances: the zodiac wheel ---- */
+.zodiac-wheel {
+  position: relative;
+  width: min(100%, 680px, calc(100dvh - 24rem));
+  min-width: min(100%, 440px);
+  aspect-ratio: 1;
+  margin: 0.25rem auto 0.75rem;
+}
+.zodiac-rings { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--orn); opacity: 0.85; }
+.zodiac-wheel::before {
+  /* a soft red glow inside the inner ring */
+  content: '';
+  position: absolute;
+  inset: 22%;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--tone) 30%, transparent), transparent 70%);
+  pointer-events: none;
+}
+.zodiac-centre {
+  position: absolute;
+  inset: 30%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  text-align: center;
+  padding: 0.5rem;
+}
+.zodiac-centre-glyph { font-size: 3.25rem; line-height: 1; text-shadow: 0 0 18px currentColor; }
+.zodiac-sign {
+  position: absolute;
+  translate: -50% -50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  width: 6.5rem;
+}
+.zodiac-medal {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  font-size: 2rem;
+  color: var(--sign);
+  background: radial-gradient(circle at 35% 30%, #2a2133, #120e18);
+  box-shadow: inset 0 0 0 1.5px var(--orn), inset 0 0 0 5px #120e18, inset 0 0 0 6px color-mix(in srgb, var(--sign) 70%, transparent), 0 4px 14px -6px #000;
+  transition: box-shadow 150ms, scale 150ms;
+}
+.zodiac-sign:hover .zodiac-medal,
+.zodiac-sign:focus-visible .zodiac-medal {
+  scale: 1.08;
+  box-shadow: inset 0 0 0 1.5px var(--orn), inset 0 0 0 5px #120e18, inset 0 0 0 6px var(--sign), 0 0 22px -4px var(--sign);
+}
+.zodiac-sign:focus-visible { outline: none; }
+.zodiac-sign.locking .zodiac-medal { outline: 1px dashed #fbbf24; outline-offset: 3px; }
+.zodiac-label { font-family: var(--caps); font-weight: 700; font-size: 1rem; letter-spacing: 0.05em; color: var(--ink-gold); }
+.zodiac-lock { position: absolute; top: -0.2rem; right: 1.1rem; color: #fcd34d; }
+@media (prefers-reduced-motion: reduce) { .zodiac-medal { transition: none; } }
+
+/* ---- Magic ---- */
+/* The sub-tabs as ribbon bookmarks: a notch at the bottom; the open one is longer, in blue with a gold edge. */
+.grimoire .grim-ribbon {
+  position: relative;
+  min-height: 2.6rem;
+  padding: 0.35rem 0.25rem 0.7rem;
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 0.95rem;
+  line-height: 1.05;
+  letter-spacing: 0.03em;
+  color: rgba(243, 226, 176, 0.7);
+  background: linear-gradient(#232032, #191523);
+  border: 1px solid var(--orn-faint);
+  border-bottom: 0;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 0.45rem), 0 100%);
+  transition: padding 150ms, color 150ms;
+}
+.grimoire .grim-ribbon:hover { color: var(--ink-gold); }
+.grimoire .grim-ribbon[aria-selected='true'] {
+  color: #fff7dc;
+  padding-bottom: 1.05rem;
+  background: linear-gradient(color-mix(in srgb, var(--tone) 85%, #000), color-mix(in srgb, var(--tone) 50%, #000));
+  border-color: var(--orn-soft);
+}
+@media (max-width: 640px) { .grimoire .grim-ribbon { font-size: 0.78rem; letter-spacing: 0; } }
+
+/* Spell Stones as gems: the kind's colour inside a gold ring. */
+.grim-stone {
+  color: #f8fafc;
+  background: radial-gradient(circle at 35% 30%, #2c2338, #100c16);
+  box-shadow: inset 0 0 0 3px var(--kind), 0 0 0 1.5px #d9b866, 0 3px 10px -4px #000;
+}
+.grim-stone:hover { box-shadow: inset 0 0 0 3px var(--kind), 0 0 0 1.5px #d9b866, 0 0 14px -3px var(--kind); }
+
+/* Drafts and spells as scrolls: a rolled edge top and bottom, and a wax seal with the number of Circles. */
+.grimoire .grim-scroll {
+  background:
+    linear-gradient(#0000 0 0) padding-box,
+    linear-gradient(180deg, rgba(217, 184, 102, 0.22), transparent 10px) top / 100% 10px no-repeat,
+    linear-gradient(0deg, rgba(217, 184, 102, 0.22), transparent 10px) bottom / 100% 10px no-repeat,
+    linear-gradient(160deg, color-mix(in srgb, var(--tone) 14%, transparent), transparent 60%),
+    #17121f;
+}
+.grimoire .grim-seal-wax {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.6rem;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: #fde7c0;
+  background: radial-gradient(circle at 35% 30%, #c0392b, #6d1212 75%);
+  box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25), inset 0 0 0 4px rgba(255, 255, 255, 0.08), 0 2px 6px -2px #000;
+  rotate: -8deg;
+}
+
+/* ---- Manifest: tall tarot cards ---- */
+.tarot { display: flex; flex-direction: column; }
+.tarot-face {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  aspect-ratio: 7 / 12;
+  width: 100%;
+  padding: 0.9rem 0.7rem 0.7rem;
+  border-radius: 46% 46% 8px 8px / 16% 16% 8px 8px;
+  border: 1.5px solid var(--orn);
+  outline: 1px solid var(--orn-soft);
+  outline-offset: -7px;
+  background:
+    radial-gradient(90% 55% at 50% 38%, color-mix(in srgb, var(--tone) 38%, transparent), transparent 70%),
+    linear-gradient(#211726, #120d17);
+  box-shadow: 0 10px 24px -12px #000;
+  text-align: center;
+  transition: box-shadow 160ms, translate 160ms;
+}
+.tarot-face:hover { translate: 0 -3px; }
+.tarot.active .tarot-face { box-shadow: 0 0 0 2px var(--orn), 0 0 28px 2px rgba(234, 179, 8, 0.5); }
+.tarot-num { font-family: var(--caps); font-weight: 700; font-size: 1.1rem; letter-spacing: 0.15em; color: var(--orn); margin-top: 0.4rem; }
+.tarot-star { width: 42%; flex: none; fill: var(--orn); stroke: var(--orn); opacity: 0.85; }
+.tarot-star path { fill: none; }
+.tarot-text {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+  font-size: 0.78rem;
+  line-height: 1.35;
+  opacity: 0.78;
+  white-space: pre-wrap;
+}
+.tarot-banner {
+  margin-top: auto;
+  width: calc(100% + 0.8rem);
+  padding: 0.3rem 0.6rem;
+  background: linear-gradient(color-mix(in srgb, var(--tone) 70%, #000), color-mix(in srgb, var(--tone) 40%, #000));
+  border-block: 1px solid var(--orn);
+  clip-path: polygon(0 0, 100% 0, 96% 50%, 100% 100%, 0 100%, 4% 50%);
+}
+.tarot-name { font-family: var(--serif); font-weight: 700; font-size: 1.1rem; line-height: 1.15; color: #fff7dc; overflow-wrap: anywhere; }
+.tarot-hidden { position: absolute; top: 0.6rem; right: 0.7rem; font-size: 0.65rem; padding: 0 0.35rem; border-radius: 4px; background: rgba(255, 255, 255, 0.12); }
+@media (prefers-reduced-motion: reduce) { .tarot-face { transition: none; } }
+
+/* The band table of a Stance: engraved column names, gold hairlines. */
+.grimoire .grim-table th { font-family: var(--caps); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.06em; text-transform: none; color: var(--orn); opacity: 1; }
+.grimoire .grim-table tr { border-color: var(--orn-faint); }
+.grimoire .grim-table td { border-color: var(--orn-faint); }

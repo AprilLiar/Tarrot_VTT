@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Sword, Zap } from 'lucide-react';
+import { Sword, Zap, Feather, Hammer, ScrollText, ChevronDown } from 'lucide-react';
+import { DamageIcon, damageColor } from './DamageIcon.jsx';
+import { roman } from '../../lib/roman.js';
 import { ChevronUp, Crosshair } from 'lucide-react';
 import { SectionHeading } from '../Heading.jsx';
 import { isHeld, PART_LABELS } from '../../../../shared/body.js';
@@ -72,13 +74,13 @@ function useFooterHeight() {
   return setEl;
 }
 
-// The tabs: General is grey and takes 10% of the width; the other three share the rest, in the colours
+// The tabs, engraved plaques (grimoire.css): General is grey and narrower (2 parts of 11); the other three share the rest, in the colours
 // of the Combat Masteries on the sheet.
 const TABS = [
-  { id: 'general', label: 'General', width: '10%', bg: 'bg-slate-600', active: 'ring-slate-300' },
-  { id: 'magic', label: 'Magic', width: '30%', bg: 'bg-blue-700', active: 'ring-blue-300' },
-  { id: 'stances', label: 'Stances', width: '30%', bg: 'bg-red-700', active: 'ring-red-300' },
-  { id: 'manifest', label: 'Manifest', width: '30%', bg: 'bg-yellow-700', active: 'ring-yellow-300' },
+  { id: 'general', label: 'General', grow: 2, color: '#64748b' },
+  { id: 'magic', label: 'Magic', grow: 3, color: '#1d4ed8' },
+  { id: 'stances', label: 'Stances', grow: 3, color: '#b91c1c' },
+  { id: 'manifest', label: 'Manifest', grow: 3, color: '#b45309' },
 ];
 
 export const emptyDraft = () => ({ weapon: 'unarmed', counts: {}, stance: null, advantage: 0, modifier: '0' });
@@ -116,9 +118,10 @@ function Arcane({ s, draft, setDraft, locking, setLocking }) {
   }
 
   return (
-    <div data-testid="arcane" className="flex flex-col gap-3">
+    // The Grimoire look (grimoire.css): gilded frames, engraved lettering, each sub-tab in its colour with a flourish of its own.
+    <div data-testid="arcane" className="grimoire flex flex-col gap-4" data-tone={tab}>
       <div className="flex items-center gap-2">
-        <div className="flex flex-1 overflow-hidden rounded-xl text-sm font-medium" role="tablist" aria-label={t('Arcane')}>
+        <div className="grim-tabs flex-1" role="tablist" aria-label={t('Arcane')}>
           {TABS.map((x) => (
             <button
               key={x.id}
@@ -126,8 +129,8 @@ function Arcane({ s, draft, setDraft, locking, setLocking }) {
               aria-selected={tab === x.id}
               data-testid={`arcane-tab-${x.id}`}
               data-locked={has(`tab:${x.id}`) ? 'true' : 'false'}
-              style={{ width: x.width }}
-              className={`${x.bg} flex min-h-11 items-center justify-center gap-1 truncate px-1 ${tab === x.id ? `ring-2 ring-inset ${x.active}` : 'opacity-70'}`}
+              style={{ flex: `${x.grow} 1 0`, minWidth: 0, '--c': x.color }}
+              className="grim-tab truncate"
               onClick={() => pick(x.id)}
             >
               {t(x.label)}
@@ -200,6 +203,7 @@ function General({ s, draft, setDraft }) {
   const info = useTargets(characterId);
   const catalog = useMemo(() => enhancementCatalog(globals, sheet), [globals, sheet]);
   const [dialog, setDialog] = useState(null); // { type: 'weapon', item } | { type: 'enhancement', enhancement } | { type: 'delete', enhancement }
+  const [basicOpen, setBasicOpen] = useState(false); // the Basic Actions list under the plaques
 
   const weapons = [{ id: 'unarmed', name: t('Unarmed Attack'), cfg: sheet.unarmed }, ...sheet.items.filter((i) => i.weapon).map((i) => ({ id: i.id, name: i.name, cfg: i.weapon, item: i }))];
   const setCount = (id, n) => setDraft({ ...draft, counts: { ...draft.counts, [id]: Math.max(0, n) } });
@@ -208,40 +212,43 @@ function General({ s, draft, setDraft }) {
   const own = catalog.filter((e) => e.origin === 'character');
 
   // (Shared Enhancements are edited in the GM's general Arcane tab, not here.)
-  const renderEnhancement = (e) => {
+  const renderEnhancement = (e, i) => {
     const n = draft.counts[e.id] ?? 0;
     return (
-      <div key={e.id} className={`${card} ${n > 0 ? 'ring-2 ring-violet-400' : ''}`} data-testid="enhancement" data-name={e.name} data-count={n}>
+      <div key={e.id} className={`${card} ${n > 0 ? 'grim-chosen' : ''}`} data-testid="enhancement" data-name={e.name} data-count={n}>
+        {/* Numbered like the pages of a book. */}
+        <span className="grim-numeral" aria-hidden="true">{roman(i + 1)}</span>
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <div className="truncate font-medium">
-              {e.origin === 'default' ? t(e.name) : e.name}{' '}
-              <span className="rounded bg-white/10 px-1.5 text-xs opacity-70">{e.origin === 'default' ? t('Default') : e.origin === 'global' ? t('Everyone') : t('This character')}</span>
+            <div className="truncate">
+              <span className="grim-name">{e.origin === 'default' ? t(e.name) : e.name}</span>{' '}
+              <span className="rounded border border-[var(--orn-faint)] px-1.5 align-middle text-xs opacity-70">{e.origin === 'default' ? t('Default') : e.origin === 'global' ? t('Everyone') : t('This character')}</span>
             </div>
             <div className="text-xs opacity-70">{enhancementSummary(e, sheet.items, t)}</div>
             {e.description && <div className="mt-1 whitespace-pre-wrap text-xs opacity-60">{e.origin === 'default' ? t(e.description) : e.description}</div>}
           </div>
           {e.repeatable ? (
-            <div className="flex items-center gap-1">
-              <button className={`${btn} min-w-10`} aria-label={t('Fewer')} data-testid="enh-minus" onClick={() => setCount(e.id, n - 1)}>
+            // A gilded seal with the count, a small round button on each side.
+            <div className="flex items-center gap-1.5">
+              <button className="grim-knob" aria-label={t('Fewer')} data-testid="enh-minus" onClick={() => setCount(e.id, n - 1)}>
                 -
               </button>
-              <span className="w-6 text-center text-lg" data-testid="enh-count">
+              <span className={`grim-seal ${n > 0 ? 'lit' : ''}`} data-testid="enh-count">
                 {n}
               </span>
-              <button className={`${btn} min-w-10`} aria-label={t('More')} data-testid="enh-plus" onClick={() => setCount(e.id, Math.min(MAX_COUNT, n + 1))}>
+              <button className="grim-knob" aria-label={t('More')} data-testid="enh-plus" onClick={() => setCount(e.id, Math.min(MAX_COUNT, n + 1))}>
                 +
               </button>
             </div>
           ) : (
-            <button className={`${n > 0 ? btnPrimary : btn}`} aria-pressed={n > 0} data-testid="enh-toggle" onClick={() => setCount(e.id, n > 0 ? 0 : 1)}>
+            <button className={`${btn} ${n > 0 ? 'grim-btn-main' : 'grim-btn'}`} aria-pressed={n > 0} data-testid="enh-toggle" onClick={() => setCount(e.id, n > 0 ? 0 : 1)}>
               {n > 0 ? t('Chosen') : t('Choose')}
             </button>
           )}
         </div>
         {e.origin === 'character' && (
           <div className="mt-2 flex gap-2">
-            <button className={btn} data-testid="enh-edit" onClick={() => setDialog({ type: 'enhancement', enhancement: e })}>
+            <button className={`${btn} grim-btn`} data-testid="enh-edit" onClick={() => setDialog({ type: 'enhancement', enhancement: e })}>
               {t('Edit')}
             </button>
             <button className={btnDanger} onClick={() => setDialog({ type: 'delete', enhancement: e })}>
@@ -255,17 +262,25 @@ function General({ s, draft, setDraft }) {
 
   return (
     <>
-      {/* Improvised Action and the Action Builder, for the GM and the player alike. */}
-      <section aria-label={t('Improvised Action')} className="grid grid-cols-2 gap-2 sm:flex">
-        <button className={btn} data-testid="spontaneous-open" onClick={() => setDialog({ type: 'spontaneous' })}>
-          {t('Improvised Action')}
+      {/* Three engraved plaques, for the GM and the player alike: Improvised Action, the Action Builder, and the Basic Actions (which
+          open their list below). */}
+      <section aria-label={t('Improvised Action')} className="grid grid-cols-3 gap-2">
+        <button className="grim-plaque" data-testid="spontaneous-open" onClick={() => setDialog({ type: 'spontaneous' })}>
+          <Feather aria-hidden="true" />
+          <span>{t('Improvised Action')}</span>
         </button>
-        <button className={btnPrimary} data-testid="builder-open" onClick={() => setDialog({ type: 'builder' })}>
-          {t('Action Builder')}
+        <button className="grim-plaque grim-plaque-main" data-testid="builder-open" onClick={() => setDialog({ type: 'builder' })}>
+          <Hammer aria-hidden="true" />
+          <span>{t('Action Builder')}</span>
+        </button>
+        <button className="grim-plaque" data-testid="basic-actions-toggle" aria-expanded={basicOpen} onClick={() => setBasicOpen(!basicOpen)}>
+          <ScrollText aria-hidden="true" />
+          <span>{t('Basic Actions')}</span>
+          <ChevronDown className={`grim-plaque-chev ${basicOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
       </section>
 
-      <BasicActions s={s} />
+      <BasicActions s={s} open={basicOpen} />
 
       <AttackPresets s={s} onLoad={setDraft} />
 
@@ -273,7 +288,7 @@ function General({ s, draft, setDraft }) {
         <SectionHeading icon={Sword} as="h3" hint={t('Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). A weapon is used only while held: hold it from the Inventory first.')}>{t('Weapons')}</SectionHeading>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label={t('Weapons')}>
           {weapons.map((w) => (
-            <div key={w.id} className={`${card} ${draft.weapon === w.id ? 'ring-2 ring-violet-400' : ''} ${w.item ? 'bg-amber-500/10' : ''} ${w.item && !isHeld(w.item) ? 'opacity-60' : ''}`}>
+            <div key={w.id} className={`${card} ${draft.weapon === w.id ? 'grim-chosen' : ''} ${w.item && !isHeld(w.item) ? 'opacity-60' : ''}`}>
               <button
                 role="radio"
                 aria-checked={draft.weapon === w.id}
@@ -285,8 +300,15 @@ function General({ s, draft, setDraft }) {
                 disabled={!!w.item && !isHeld(w.item)}
                 onClick={() => setDraft({ ...draft, weapon: w.id })}
               >
-                <div className="flex items-center gap-2 font-medium">
-                  <span className="min-w-0 flex-1 truncate">{w.name}</span>
+                <div className="flex items-center gap-2">
+                  {/* The damage of a regular hit, big, in the colour of its type with its icon. */}
+                  <span className="flex shrink-0 items-center gap-1" data-testid="weapon-damage" data-kind={w.cfg.kind}>
+                    <DamageIcon kind={w.cfg.kind} size={22} title={t(cap(w.cfg.kind))} />
+                    <span className="font-[var(--serif)] text-2xl font-bold leading-none tabular-nums" style={{ color: damageColor(w.cfg.kind) }}>
+                      {w.cfg.base}
+                    </span>
+                  </span>
+                  <span className="grim-name min-w-0 flex-1 truncate">{w.name}</span>
                   {w.item && (
                     <span className="shrink-0 rounded bg-white/10 px-1.5 text-[10px] font-normal" data-testid="weapon-held">
                       {isHeld(w.item) ? w.item.equipped.parts.map((p) => t(PART_LABELS[p])).join(' + ') : t('Not held')}
@@ -297,7 +319,7 @@ function General({ s, draft, setDraft }) {
                 {w.item?.description && <div className="mt-1 whitespace-pre-wrap text-xs opacity-60">{w.item.description}</div>}
               </button>
               {!w.item && (
-                <button className={`${btn} mt-2`} data-testid="unarmed-edit" onClick={() => setDialog({ type: 'weapon' })}>
+                <button className={`${btn} grim-btn mt-2`} data-testid="unarmed-edit" onClick={() => setDialog({ type: 'weapon' })}>
                   {t('Edit')}
                 </button>
               )}
@@ -310,7 +332,7 @@ function General({ s, draft, setDraft }) {
         <SectionHeading as="h3" icon={Zap}>{t('Enhancements')}</SectionHeading>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {[...mine, ...own].map(renderEnhancement)}
-          <button className={`${btn} col-span-full`} data-testid="add-enhancement" onClick={() => setDialog({ type: 'enhancement', enhancement: null })}>
+          <button className={`${btn} grim-btn col-span-full`} data-testid="add-enhancement" onClick={() => setDialog({ type: 'enhancement', enhancement: null })}>
             {t('New Enhancement')}
           </button>
         </div>
@@ -370,7 +392,7 @@ function AttackFooter({ s, draft, setDraft }) {
   return (
     <>
       {/* The footer: what this attack is made of, and Done. */}
-      <div ref={footerRef} className="fixed inset-x-0 bottom-0 z-20 border-t border-white/15 bg-[#14111d] px-3 py-2" data-testid="arcane-footer">
+      <div ref={footerRef} className="grim-footer fixed inset-x-0 bottom-0 z-20 px-3 py-2" data-testid="arcane-footer">
         {/* Who the attack goes to, right beside Done: a one-line summary that opens the picker. Tinted with the viewer's own target
             colour (the colour of their target markers on the map) and marked with a crosshair, so it reads as targeting at a glance. */}
         {info && (
@@ -392,18 +414,18 @@ function AttackFooter({ s, draft, setDraft }) {
         )}
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <div className="truncate text-sm" data-testid="arcane-chosen">
+            <div className="grim-name truncate !text-base" data-testid="arcane-chosen">
               {chosenNames.length ? chosenNames.join(' + ') : t('Nothing chosen')}
             </div>
             <div className="text-xs opacity-70" data-testid="arcane-modifier">
               {rollLine(planned, t)}
             </div>
           </div>
-          <button className={btn} data-testid="arcane-options" onClick={() => setOptions(true)}>
+          <button className={`${btn} grim-btn`} data-testid="arcane-options" onClick={() => setOptions(true)}>
             {t('Options')}
           </button>
           {plan.ok && rp.ok && modifierOk && <PresetStar s={s} draft={draft} ctx={presetCtx} />}
-          <button className={btnPrimary} data-testid="arcane-done" disabled={!!blocked || busy || !rp.ok} onClick={done}>
+          <button className={`${btn} grim-btn-main min-w-24 disabled:opacity-50`} data-testid="arcane-done" disabled={!!blocked || busy || !rp.ok} onClick={done}>
             {t('Done')}
           </button>
           <div ref={setChatSlot} className="contents" data-testid="footer-chat-slot" />
@@ -475,7 +497,7 @@ function GlobalGeneral() {
             <div className="text-xs opacity-70">{enhancementSummary(e, [], t)}</div>
             {e.description && <div className="mt-1 whitespace-pre-wrap text-xs opacity-60">{e.description}</div>}
             <div className="mt-2 flex gap-2">
-              <button className={btn} data-testid="enh-edit" onClick={() => setDialog({ enhancement: e })}>
+              <button className={`${btn} grim-btn`} data-testid="enh-edit" onClick={() => setDialog({ enhancement: e })}>
                 {t('Edit')}
               </button>
               <button className={btnDanger} onClick={() => setDialog({ remove: e })}>

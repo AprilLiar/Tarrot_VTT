@@ -6,6 +6,9 @@ import { useT } from '../../i18n.jsx';
 const C = 72; // pixels of one cell in the drawing
 const R = 27; // radius of a stone
 const MAX_SCALE = 1.25; // the editor's picture is drawn at most this much larger than its units, so a stone stays a stone however wide the screen
+// The Grimoire look (0.2.35): gilded bands for the rows, a faint rune ring behind them, stones as gems in a gold ring.
+const GOLD = '#d9b866';
+const CAPS = "'Cormorant SC', 'Cormorant Garamond', Georgia, serif";
 
 // A spell scheme drawn as a table: Bases on top, Modifiers and Links below, the Release at the bottom, with
 // arrows between the stones. It is only a drawing: the parent decides what a tap means.
@@ -48,12 +51,21 @@ export function SchemeView({ scheme, selected = null, source = null, noteOpen = 
         <filter id={`${uid}-g`} x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="4" />
         </filter>
+        <radialGradient id={`${uid}-gem`} cx="35%" cy="30%" r="75%">
+          <stop offset="0" stopColor="#2c2338" />
+          <stop offset="1" stopColor="#100c16" />
+        </radialGradient>
       </defs>
+      {/* A faint rune ring behind the rows. */}
+      <g aria-hidden="true" fill="none" stroke={GOLD} opacity={mini ? 0.1 : 0.16}>
+        <circle cx={(width * C) / 2} cy={(height * C) / 2} r={(Math.min(width, height) * C) / 2 - 6} strokeWidth="1.2" />
+        <circle cx={(width * C) / 2} cy={(height * C) / 2} r={(Math.min(width, height) * C) / 2 - 12} strokeWidth="0.6" strokeDasharray="2 6" />
+      </g>
       {lanes.map((l) => (
         <g key={`${l.circle}${l.kind}`} data-testid="scheme-lane" data-circle={l.circle} data-kind={l.kind}>
-          <rect x="0" y={l.y * C} width={width * C} height={l.height * C} fill={tints[l.kind]} fillOpacity="0.13" />
+          <rect x="2" y={l.y * C + 2} width={width * C - 4} height={l.height * C - 4} rx="10" fill={tints[l.kind]} fillOpacity="0.12" stroke={GOLD} strokeOpacity="0.4" strokeWidth="1" />
           {!mini && (
-            <text x="6" y={l.y * C + 14} fontSize="12" fill="#e2e8f0" fillOpacity="0.55">
+            <text x="12" y={l.y * C + 19} fontSize="15" fontWeight="700" fontFamily={CAPS} letterSpacing="0.06em" fill={GOLD} fillOpacity="0.85">
               {laneLabel[l.kind]}
             </text>
           )}
@@ -105,7 +117,8 @@ export function SchemeView({ scheme, selected = null, source = null, noteOpen = 
           >
             {special.has(s.id) && <circle r={R + 5} fill={KIND_COLORS.base} filter={`url(#${uid}-g)`} opacity="0.6" data-testid="special-base-glow" />}
             {hasNote && <circle r={R + 2} fill="#3b82f6" filter={`url(#${uid}-g)`} opacity="0.95" />}
-            <circle r={R} fill="#14111d" stroke={color} strokeWidth="4" />
+            <circle r={R + 3} fill="none" stroke={GOLD} strokeWidth="1.3" />
+            <circle r={R} fill={`url(#${uid}-gem)`} stroke={color} strokeWidth="3.5" />
             {(selected === s.id || source === s.id) && <circle r={R + 6} fill="none" stroke={source === s.id ? '#fbbf24' : '#ffffff'} strokeWidth="2.5" strokeDasharray="5 4" />}
             <text textAnchor="middle" dominantBaseline="central" fontSize="30" fill="#f8fafc">
               {info.glyph}

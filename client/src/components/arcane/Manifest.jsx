@@ -8,22 +8,23 @@ import { weaponSummary, enhancementSummary } from './summaries.js';
 import { defaultWeapon } from '../../../../shared/arcane.js';
 import * as D from '../../../../shared/rules-data.js';
 import { useT } from '../../i18n.jsx';
+import { roman } from '../../lib/roman.js';
 
 // The Manifest tab: Tarot Cards and Manifestations. Players can only read and make a few choices; the GM makes
 // everything. It has the gold background of the Manifest Mastery.
 
 const card = 'group-card p-3';
 const label = 'flex flex-col gap-1 text-sm';
-const heading = 'mb-2 text-sm uppercase tracking-wide opacity-60';
+const heading = 'grim-heading mb-2 text-sm';
 
 export default function Manifest({ s, draft, setDraft }) {
   const t = useT();
   const [sub, setSub] = useState('tarot');
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-yellow-900/20 p-2" data-testid="manifest">
+    <div className="flex flex-col gap-3" data-testid="manifest">
       <div className="grid grid-cols-2 gap-1" role="tablist" aria-label={t('Manifest')}>
         {[['tarot', t('Tarot Cards')], ['manifestations', t('Manifestations')]].map(([id, text]) => (
-          <button key={id} role="tab" aria-selected={sub === id} data-testid={`manifest-${id}`} className={`${btn} min-h-10 px-1 text-sm ${sub === id ? 'ring-2 ring-yellow-400' : ''}`} onClick={() => setSub(id)}>
+          <button key={id} role="tab" aria-selected={sub === id} data-testid={`manifest-${id}`} className="grim-ribbon" onClick={() => setSub(id)}>
             {text}
           </button>
         ))}
@@ -61,39 +62,45 @@ function Tarot({ s }) {
   }
 
   return (
-    <section aria-label={t('Tarot Cards')} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+    <section aria-label={t('Tarot Cards')} className="grid grid-cols-2 gap-x-3 gap-y-4 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
       <h3 className={`${heading} col-span-full`}>{t('Tarot Cards')}</h3>
       {cards.length === 0 && <p className="col-span-full text-sm opacity-60">{t('No Tarot Cards yet.')}</p>}
-      {cards.map((c) => (
+      {cards.map((c, i) => (
+        // A tall tarot card: an arched gold frame, its number in Roman numerals on top, a star in the middle, the name on a banner.
         <div
           key={c.id}
-          className={`${card} ${active === c.id ? 'border-yellow-400 ring-2 ring-yellow-400' : ''}`}
-          style={active === c.id ? { boxShadow: '0 0 22px 4px rgba(234,179,8,0.55)' } : undefined}
+          className={`tarot ${active === c.id ? 'active' : ''}`}
           data-testid="tarot-card"
           data-search-id={`tarot:${c.id}`}
           data-name={c.name}
           data-active={active === c.id ? 'true' : 'false'}
           data-hidden={c.hidden ? 'true' : 'false'}
         >
-          <button type="button" className="block w-full text-left" aria-pressed={active === c.id} data-testid="tarot-tap" onClick={() => tap(c)}>
-            <div className="font-medium">
-              {c.name}
-              {gm && c.hidden && <span className="ml-2 rounded bg-white/10 px-1.5 text-xs opacity-80">{t('Hidden')}</span>}
-            </div>
-            {c.description && <p className="whitespace-pre-wrap text-sm opacity-80">{c.description}</p>}
+          <button type="button" className="tarot-face" aria-pressed={active === c.id} data-testid="tarot-tap" onClick={() => tap(c)}>
+            <span className="tarot-num" aria-hidden="true">{roman(i + 1)}</span>
+            <svg className="tarot-star" viewBox="0 0 40 40" aria-hidden="true">
+              <circle cx="20" cy="20" r="17" fill="none" strokeWidth="0.8" />
+              <path d="M20 4l3.2 12.8L36 20l-12.8 3.2L20 36l-3.2-12.8L4 20l12.8-3.2z" strokeWidth="0.9" />
+              <circle cx="20" cy="20" r="3" />
+            </svg>
+            {c.description && <span className="tarot-text">{c.description}</span>}
+            <span className="tarot-banner">
+              <span className="tarot-name">{c.name}</span>
+            </span>
+            {gm && c.hidden && <span className="tarot-hidden">{t('Hidden')}</span>}
           </button>
           {gm && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button className={btn} data-testid="tarot-edit" onClick={() => setDialog({ edit: c })}>
+            <div className="mt-2 flex flex-wrap justify-center gap-1.5">
+              <button className={`${btn} grim-btn !min-h-9 !px-2.5 text-xs`} data-testid="tarot-edit" onClick={() => setDialog({ edit: c })}>
                 {t('Edit')}
               </button>
-              <button className={`${btn} ${c.hidden ? 'ring-2 ring-yellow-400' : ''}`} aria-pressed={c.hidden} data-testid="tarot-hide" title={t('Hide this card from the other players')} onClick={() => send('tarot:update', { id: c.id, card: { ...c, hidden: !c.hidden } })}>
+              <button className={`${btn} grim-btn !min-h-9 !px-2.5 text-xs ${c.hidden ? 'grim-chosen' : ''}`} aria-pressed={c.hidden} data-testid="tarot-hide" title={t('Hide this card from the other players')} onClick={() => send('tarot:update', { id: c.id, card: { ...c, hidden: !c.hidden } })}>
                 {c.hidden ? t('Show') : t('Hide')}
               </button>
-              <button className={btn} data-testid="tarot-transfer" onClick={() => setDialog({ transfer: c })}>
+              <button className={`${btn} grim-btn !min-h-9 !px-2.5 text-xs`} data-testid="tarot-transfer" onClick={() => setDialog({ transfer: c })}>
                 {t('Transfer')}
               </button>
-              <button className={btnDanger} onClick={() => setDialog({ remove: c })}>
+              <button className={`${btnDanger} !min-h-9 !px-2.5 text-xs`} onClick={() => setDialog({ remove: c })}>
                 {t('Delete')}
               </button>
             </div>
@@ -102,7 +109,7 @@ function Tarot({ s }) {
       ))}
       {gm && (
         <div className="col-span-full flex flex-wrap gap-2">
-          <button className={btn} data-testid="tarot-add" onClick={() => setDialog({ edit: null })}>
+          <button className={`${btn} grim-btn`} data-testid="tarot-add" onClick={() => setDialog({ edit: null })}>
             {t('Add Tarot Card')}
           </button>
         </div>
@@ -180,8 +187,8 @@ function Manifestations({ s, draft, setDraft }) {
         const key = `manifest:${m.id}`;
         const chosen = isWeapon ? draft.weapon === key : (draft.counts[key] ?? 0) > 0;
         return (
-          <div key={m.id} className={`${card} ${chosen ? 'ring-2 ring-yellow-400' : ''}`} data-testid="manifestation" data-name={m.name}>
-            <div className="font-medium">{m.name}</div>
+          <div key={m.id} className={`${card} ${chosen ? 'grim-chosen' : ''}`} data-testid="manifestation" data-name={m.name}>
+            <div className="grim-name">{m.name}</div>
             {m.description && <p className="whitespace-pre-wrap text-sm opacity-80">{m.description}</p>}
             <p className="mt-1 text-xs opacity-70">{isWeapon ? `${t('Weapon')}: ${weaponSummary(m.effect.weapon, t)}` : `${t('Enhancement')}: ${enhancementSummary(m.effect.enhancement, s.sheet.items, t)}`}</p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -209,7 +216,7 @@ function Manifestations({ s, draft, setDraft }) {
         );
       })}
       {gm && (
-        <button className={`${btn} col-span-full`} data-testid="manifestation-add" onClick={() => setDialog({ edit: null })}>
+        <button className={`${btn} grim-btn col-span-full`} data-testid="manifestation-add" onClick={() => setDialog({ edit: null })}>
           {t('Add Manifestation')}
         </button>
       )}

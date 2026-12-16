@@ -17,6 +17,7 @@ import { BANDS, SIGN_VIBES, blankEffect, groupTable } from '../../../../shared/s
 import { STONES, stoneInfo } from '../../../../shared/spells.js';
 import * as D from '../../../../shared/rules-data.js';
 import { useT } from '../../i18n.jsx';
+import { useIsPhone } from '../../lib/useMedia.js';
 import { Segmented } from '../Segmented.jsx';
 import { T } from '../../../../shared/localization.js';
 
@@ -47,6 +48,7 @@ export default function Stances({ s, draft, setDraft }) {
   const { stances, vibes, ready } = useStances();
   const { has, locking, toggle } = useLocks();
   const [open, setOpen] = useState(null); // the sign whose tree is shown
+  const phone = useIsPhone();
   if (!ready) return <ListSkeleton rows={3} />;
   // A locked Zodiac is a blur for players (the server does not even send its Stances).
   if (open && !gm && has(`stances:${open}`)) {
@@ -61,6 +63,14 @@ export default function Stances({ s, draft, setDraft }) {
   }
   if (open) return <Tree sign={open} all={stances.filter((x) => x.sign === open)} vibes={vibes} s={s} draft={draft} setDraft={setDraft} gm={gm} onBack={() => setOpen(null)} />;
 
+  const info = (x) => {
+    const base = stances.find((st) => st.id === `base:${x.sign}`);
+    return { color: base?.color ?? '#ffffff', count: stances.filter((st) => st.sign === x.sign && st.parentId).length, vibe: vibes[x.sign] ?? t(SIGN_VIBES[x.sign]) };
+  };
+  const pick = (sign) => (locking ? toggle(`stances:${sign}`) : setOpen(sign));
+  // On a computer the twelve signs stand around a gilded zodiac wheel; on a phone they are a list (0.2.35, decided).
+  if (!phone) return <ZodiacWheel info={info} pick={pick} has={has} locking={locking} />;
+
   return (
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="stances-list">
       {ZODIAC.map(signOf).map((x) => {
@@ -70,13 +80,84 @@ export default function Stances({ s, draft, setDraft }) {
           <button key={x.sign} className={`${card} flex items-center gap-3 text-left ${locking ? 'border-dashed border-amber-400/60' : ''}`} data-testid={`stance-sign-${x.sign}`} data-locked={has(`stances:${x.sign}`) ? 'true' : 'false'} onClick={() => (locking ? toggle(`stances:${x.sign}`) : setOpen(x.sign))}>
             <Glyph sign={x.sign} color={base?.color ?? '#ffffff'} size={64} />
             <span className="min-w-0 flex-1">
-              <span className="block text-lg font-medium">{t(x.name)}</span>
+              <span className="grim-name block">{t(x.name)}</span>
               <span className="block text-sm opacity-70">{vibes[x.sign] ?? t(SIGN_VIBES[x.sign])}</span>
               {count > 0 && <span className="block text-xs opacity-50">{t('Variations: {n}', { n: count })}</span>}
             </span>
             {has(`stances:${x.sign}`) && (
               <span className="text-amber-300">
                 <LockIcon size={20} />
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+// The twelve signs around a gilded wheel: a medallion for each in the order of the zodiac, starting with Aries at the top. The centre
+// tells the sign under the pointer (or the keyboard focus): its glyph, name, vibe and how many variations it has.
+function ZodiacWheel({ info, pick, has, locking }) {
+  const t = useT();
+  const [hover, setHover] = useState(null);
+  const shown = hover ? signOf(hover) : null;
+  const about = shown ? info(shown) : null;
+  return (
+    <div className="zodiac-wheel" data-testid="stances-list">
+      <svg className="zodiac-rings" viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="98" strokeWidth="0.8" />
+        <circle cx="100" cy="100" r="95.5" strokeWidth="0.35" />
+        <circle cx="100" cy="100" r="58" strokeWidth="0.8" />
+        <circle cx="100" cy="100" r="55.5" strokeWidth="0.35" />
+        <circle cx="100" cy="100" r="77" strokeWidth="0.25" strokeDasharray="0.6 2.2" />
+        {ZODIAC.map((_, i) => {
+          const a = ((i * 30 - 75) * Math.PI) / 180; // between two signs
+          return <line key={i} x1={100 + Math.cos(a) * 58} y1={100 + Math.sin(a) * 58} x2={100 + Math.cos(a) * 95.5} y2={100 + Math.sin(a) * 95.5} strokeWidth="0.35" />;
+        })}
+        {Array.from({ length: 72 }, (_, i) => {
+          const a = (i * 5 * Math.PI) / 180;
+          const long = i % 6 === 0;
+          return <line key={`t${i}`} x1={100 + Math.cos(a) * 95.5} y1={100 + Math.sin(a) * 95.5} x2={100 + Math.cos(a) * (long ? 92.5 : 94)} y2={100 + Math.sin(a) * (long ? 92.5 : 94)} strokeWidth="0.3" />;
+        })}
+      </svg>
+      <div className="zodiac-centre" aria-live="polite">
+        {shown ? (
+          <>
+            <span className="zodiac-centre-glyph" style={{ color: about.color }}>{shown.glyph}</span>
+            <span className="grim-name !text-2xl">{t(shown.name)}</span>
+            <span className="text-sm opacity-75">{about.vibe}</span>
+            {about.count > 0 && <span className="text-xs opacity-60">{t('Variations: {n}', { n: about.count })}</span>}
+          </>
+        ) : (
+          <>
+            <span className="grim-heading !text-xl justify-center after:!hidden">{t('Stances')}</span>
+            <span className="text-sm opacity-70">{t('Choose a sign to see its Stances.')}</span>
+          </>
+        )}
+      </div>
+      {ZODIAC.map(signOf).map((x, i) => {
+        const a = ((i * 30 - 90) * Math.PI) / 180;
+        const { color } = info(x);
+        return (
+          <button
+            key={x.sign}
+            className={`zodiac-sign ${locking ? 'locking' : ''}`}
+            style={{ left: `${50 + Math.cos(a) * 38.5}%`, top: `${50 + Math.sin(a) * 38.5}%`, '--sign': color }}
+            data-testid={`stance-sign-${x.sign}`}
+            data-locked={has(`stances:${x.sign}`) ? 'true' : 'false'}
+            aria-label={t(x.name)}
+            onPointerEnter={() => setHover(x.sign)}
+            onPointerLeave={() => setHover(null)}
+            onFocus={() => setHover(x.sign)}
+            onBlur={() => setHover(null)}
+            onClick={() => pick(x.sign)}
+          >
+            <span className="zodiac-medal">{x.glyph}</span>
+            <span className="zodiac-label">{t(x.name)}</span>
+            {has(`stances:${x.sign}`) && (
+              <span className="zodiac-lock">
+                <LockIcon size={14} />
               </span>
             )}
           </button>
@@ -135,7 +216,7 @@ function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
           {t('Back')}
         </button>
         <div className="min-w-0 flex-1">
-          <div className="text-lg font-medium">{t(stoneInfo(sign).name)}</div>
+          <div className="grim-name !text-2xl">{t(stoneInfo(sign).name)}</div>
           <div className="text-sm opacity-70" data-testid="stance-vibe">
             {vibe}
           </div>
@@ -176,7 +257,7 @@ function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
             <div className="flex items-center gap-2">
               <Glyph sign={sign} color={current.color} size={44} />
               <div className="min-w-0 flex-1">
-                <div className="truncate text-lg font-medium" data-testid="stance-name">
+                <div className="grim-name truncate !text-xl" data-testid="stance-name">
                   {current.name}
                 </div>
                 <div className="text-xs opacity-70" data-testid="stance-state">
@@ -196,13 +277,13 @@ function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
             <BandTable table={current.table} action={current.kind === 'action'} />
             <div className="mt-3 flex flex-wrap gap-2">
               {s && learned(current) && current.kind !== 'action' && (
-                <button className={chosen ? btnPrimary : btn} data-testid="stance-use" aria-pressed={chosen} onClick={() => setDraft({ ...draft, stance: chosen ? null : current.id })}>
+                <button className={`${btn} ${chosen ? 'grim-btn-main' : 'grim-btn'}`} data-testid="stance-use" aria-pressed={chosen} onClick={() => setDraft({ ...draft, stance: chosen ? null : current.id })}>
                   {chosen ? t('Chosen for the attack') : t('Use in attack')}
                 </button>
               )}
               {s && learned(current) && current.kind === 'action' && (
                 <button
-                  className={btnPrimary}
+                  className={`${btn} grim-btn-main`}
                   data-testid="stance-act"
                   onClick={async () => {
                     const r = await call('stance:act', { characterId, stanceId: current.id });
@@ -263,7 +344,7 @@ function BandTable({ table, action = false }) {
   const nameOf = (id) => [...globals, ...own].find((e) => e.id === id)?.name ?? t('(missing Effect)');
   const groups = groupTable(table);
   return (
-    <table className="mt-3 w-full border-collapse text-sm" data-testid="band-table">
+    <table className="grim-table mt-3 w-full border-collapse text-sm" data-testid="band-table">
       <thead>
         <tr className="text-left text-xs uppercase tracking-wide opacity-60">
           <th className="w-28 py-1 pr-2">{t('Stance roll')}</th>

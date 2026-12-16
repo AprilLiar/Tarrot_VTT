@@ -1468,9 +1468,30 @@ Behaviour:
   the first Render playtest is the real test of sound.
 
 ### Arcane tab (decided, built in four PRs: General, Magic, Stances, Manifest and Locks; all implemented)
-The Arcane tab is a major part of Combat. Header: **General** (grey, 10% of the width) and three
-sub-tabs sharing the other 90%: **Magic**, **Stances**, **Manifest** (same colours as the sheet's
-Combat Masteries). The GM can also open the Arcane tab **without choosing a character** (the general
+The Arcane tab is a major part of Combat. Header: **General** (grey, the narrowest: 2 parts of 11) and three
+sub-tabs sharing the rest: **Magic**, **Stances**, **Manifest** (same colours as the sheet's
+Combat Masteries).
+
+**The Grimoire look (0.2.35, decided with the user; `client/src/grimoire.css`).** The whole Arcane tab is dressed like an old
+spellbook: gilded hairline frames with a double rule and a flourish in each corner, engraved **Cormorant** lettering (Cormorant SC for
+headings, Cormorant Garamond for names; bundled with the app, both have Cyrillic for Russian; numbers use lining figures), gold headings
+with a gem and a fading rule, and a faint glow of the open sub-tab's colour behind everything. Each sub-tab keeps its colour and has a
+flourish of its own in the card corners: General a dot, Magic a star, Stances a sun, Manifest a diamond. The sub-tabs are engraved plaques
+(the open one ringed in gold). Per sub-tab:
+- **General:** Improvised Action, Action Builder and Basic Actions are one row of three engraved plaques with icons (Basic Actions opens
+  its list below); weapon cards show the damage type's icon and a large damage number in its colour; the Enhancement counter is a round
+  gilded seal (lit when used) between two round knobs; Enhancement cards carry Roman numerals like page numbers.
+- **Magic:** its five sections are ribbon bookmarks; the scheme keeps its table layout (decided) but the rows are gilded bands with
+  engraved names inside a faint rune ring, and every stone is a gem in a gold ring (the same everywhere the scheme is drawn: editor,
+  drafts, chat, zoom); Spell Stones are gems; drafts and spells are scrolls with a rolled edge and a red wax seal with their number of
+  Circles in Roman numerals.
+- **Stances:** on a computer the twelve signs stand around a **gilded zodiac wheel** (Aries at the top, in zodiac order clockwise); the
+  centre shows the sign under the pointer or keyboard focus (glyph, name, vibe, variations). On a phone they stay a list. A sign's tree
+  and band table use the engraved lettering.
+- **Manifest:** its two sections are ribbons; **Tarot Cards are tall cards** with an arched gold frame, a Roman numeral on top, a star in
+  the middle, the text below it and the name on a banner (the selected card glows); Manifestations are gilded cards.
+- The attack footer has a gold rule on top and the sub-tab's colour faintly behind it.
+- The dialogs opened from the Arcane tab get the look in a later pass (decided). The GM can also open the Arcane tab **without choosing a character** (the general
 Arcane tab): what is created there applies to every character, PCs and NPCs alike; the same actions
 inside a character's sheet affect only that character.
 

@@ -88,7 +88,7 @@ test('Stances: the GM edits the tree and the table, teaches a Stance; the player
   await gmCtx.close();
 });
 
-test('the Arcane cards fill the width: three to a row on a PC, one on a phone; the sheet has three columns', async ({ browser }) => {
+test('the Stances: a zodiac wheel on a PC, one card per row on a phone; the sheet has three columns', async ({ browser }) => {
   const name = `Wide-${uid()}`;
   const gmCtx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const gm = await gmCtx.newPage();
@@ -104,14 +104,18 @@ test('the Arcane cards fill the width: three to a row on a PC, one on a phone; t
   await gm.getByTestId('view-arcane').click();
   await gm.getByTestId('arcane-tab-stances').click();
   await expect(gm.locator('[data-testid^="stance-sign-"]')).toHaveCount(12);
-  const tops = await gm.locator('[data-testid^="stance-sign-"]').evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(tops[0]).toBe(tops[1]);
-  expect(tops[1]).toBe(tops[2]);
-  expect(tops[3]).toBeGreaterThan(tops[2]); // the fourth starts a new row
-  // The signs follow the zodiac.
+  // On a PC the signs stand around the zodiac wheel in its order: Aries at the top, Cancer at the right, Libra at the bottom,
+  // Capricorn at the left.
   await expect(gm.locator('[data-testid^="stance-sign-"]').first()).toHaveAttribute('data-testid', 'stance-sign-aries');
+  const at = (sign) => gm.getByTestId(`stance-sign-${sign}`).evaluate((e) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  const [aries, cancer, libra, capricorn] = [await at('aries'), await at('cancer'), await at('libra'), await at('capricorn')];
+  expect(aries.y).toBeLessThan(cancer.y);
+  expect(libra.y).toBeGreaterThan(cancer.y);
+  expect(cancer.x).toBeGreaterThan(aries.x);
+  expect(capricorn.x).toBeLessThan(aries.x);
+  expect(Math.abs(aries.x - libra.x)).toBeLessThan(3);
 
-  // On a phone the cards are one per row.
+  // On a phone the signs are a list, one per row.
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const p = await ctx.newPage();
   await p.goto('/');

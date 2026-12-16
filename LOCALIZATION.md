@@ -212,6 +212,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | This character | Этот персонаж |
 | Chosen | Выбрано |
 | Choose | Выбрать |
+| Basic Actions | Базовые действия |
 | Choose one weapon. Weapons are items with the Weapon switch on (see the Inventory on the sheet). A weapon is used only while held: hold it from the Inventory first. | Выберите одно оружие. Оружие — это предметы с включённым переключателем «Оружие» (см. инвентарь на листе). Оружие используется, только когда его держат: сначала возьмите его в руку в инвентаре. |
 | New Enhancement | Новое усиление |
 | Delete Enhancement | Удалить усиление |
@@ -397,6 +398,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | vs Mental Defence | против ментальной защиты |
 | Not enough AP: this attack costs {cost} and you have {have}. | Не хватает ОД: атака стоит {cost}, а у вас {have}. |
 | Variations: {n} | Вариаций: {n} |
+| Choose a sign to see its Stances. | Выберите знак, чтобы увидеть его Стойки. |
 | Edit vibe | Изменить описание знака |
 | You have not seen this Stance yet. | Вы ещё не видели эту Стойку. |
 | Stance tree | Дерево Стоек |
@@ -576,7 +578,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Statuses it puts on the selected targets | Состояния, накладываемые на выбранные цели |
 | Gives a Help Die to the selected targets | Даёт выбранным целям кубик помощи |
 | Help Die d{n} | Кубик помощи d{n} |
-| Basic Actions | Базовые действия |
 | The Basic Actions every character has (from DC20). Edit them, delete them or add your own. | Базовые действия, доступные каждому персонажу (из DC20). Меняйте их, удаляйте или добавляйте свои. |
 | Delete Basic Action | Удалить базовое действие |
 | Remove part | Убрать часть |
@@ -634,7 +635,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Stances and Enhancements can now cost an Attack roll penalty, Disadvantage, less damage or range, or an Effect on yourself; Effects pick the targets or the user with a clear choice; windows no longer shrink when you switch tabs or bands. | Стойки и Усиления теперь могут стоить штраф к броску атаки, помеху, меньше урона или дальности или Эффект на себя; Эффекты выбирают цели или пользователя явным выбором; окна больше не сжимаются при переключении вкладок и полос. |
+| The Arcane tab now looks like a grimoire: gilded frames and engraved lettering, a zodiac wheel for Stances, tall Tarot Cards, spell scrolls with wax seals and gem stones. | Вкладка «Аркана» теперь выглядит как гримуар: позолоченные рамки и гравированные буквы, зодиакальный круг для Стоек, высокие карты Таро, свитки заклинаний с сургучными печатями и камни-самоцветы. |
 
 ## Characters and roster (GM)
 
@@ -2107,6 +2108,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Stances and Enhancements can now cost an Attack roll penalty, Disadvantage, less damage or range, or an Effect on yourself; Effects pick the targets or the user with a clear choice; windows no longer shrink when you switch tabs or bands. | Стойки и Усиления теперь могут стоить штраф к броску атаки, помеху, меньше урона или дальности или Эффект на себя; Эффекты выбирают цели или пользователя явным выбором; окна больше не сжимаются при переключении вкладок и полос. |
 | A status added by hand that works against its source asks who put it on, and an attack with no Range asks melee or ranged when a target is Prone. | Статус, добавленный вручную и работающий против своего источника, спрашивает, кто его наложил, а атака без дальности спрашивает, ближняя она или дальняя, когда цель сбита с ног. |
 | Statuses now change attacks by themselves: Blinded, Prone, Hidden, Invisible, cover, the helpless and more, and Taunted, Frightened, Intimidated and Charmed against whoever put them on. | Статусы теперь сами меняют атаки: Ослеплён, Лежит, Скрыт, Невидим, укрытие, беспомощные цели и другое, а Спровоцирован, Испуган, Запуган и Очарован работают против того, кто их наложил. |
 | A called shot is now -2 and a generic attack has no bonus; Exposed gives attackers Advantage; hands show what they hold; the healing bar fills as points are placed. | Прицельный удар теперь -2, а обычная атака без бонуса; статус «Раскрыт» даёт атакующим Преимущество; на руках видно, что в них; полоса лечения заполняется по мере распределения. |
