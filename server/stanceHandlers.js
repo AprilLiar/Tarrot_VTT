@@ -13,6 +13,7 @@ import { under } from './tape.js';
 import { giveRestores } from './restore.js';
 import { AppError } from './errors.js';
 import { requireCanAct } from './statusGate.js';
+import { isOffTurn } from './reactions.js';
 import { healAfterDoom } from '../shared/status-rules.js';
 import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
@@ -131,6 +132,7 @@ export function registerStanceHandlers(ctx) {
       // The Stance roll picks the band.
       const roll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
       roll.title = T('Stance roll');
+      if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
       const posts = [{ roll, post: () => shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, secret: ['stances'] }) }];
       const hit = resolveBand(stance.table, roll.total);
       const band = hit.effect;

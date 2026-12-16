@@ -176,7 +176,8 @@ function Part({ title, open, onToggle, testId, children }) {
   );
 }
 
-export default function ActionBuilder({ s, onClose }) {
+// `reaction`: the Opportunity Attack offer this attack answers (server/reactions.js), sent with the attack.
+export default function ActionBuilder({ s, onClose, reaction = null }) {
   const t = useT();
   const { toast, colors } = useApp();
   const { sheet, characterId } = s;
@@ -263,7 +264,7 @@ export default function ActionBuilder({ s, onClose }) {
       if (!r.ok) return toast(r.error);
       return onClose();
     }
-    runner.run(planned.request, onClose);
+    runner.run(reaction != null ? { ...planned.request, reaction } : planned.request, onClose);
   }
 
   const aimColor = (info && colors?.[info.key]) || '#f59e0b';

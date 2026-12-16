@@ -629,7 +629,17 @@ export default function BattleView() {
       const cell = dropCell(f.u, f.v, tk.size, battle.grid, aspect, battle.cols, battle.rows, !battle.showGrid);
       setPlaced({ id: tk.id, ...cell });
       setDrag(null);
-      const r = await call('battle:place', { id: tk.id, ...cell });
+      let r = await call('battle:place', { id: tk.id, ...cell });
+      // Leaving an enemy's reach: it waits for their Opportunity Attacks, then the same drop is sent again (server/reactions.js).
+      if (r.ok && r.waiting) {
+        toast(t('Waiting for Opportunity Attacks: {names}', { names: r.waiting.names.join(', ') }));
+        const id = r.waiting.id;
+        await new Promise((resolve) => {
+          const done = (e) => e.id === id && (socket.off('reaction:done', done), resolve());
+          socket.on('reaction:done', done);
+        });
+        r = await call('battle:place', { id: tk.id, ...cell, reactionId: id });
+      }
       if (!r.ok) {
         toast(r.error);
         setPlaced((p) => (p?.id === tk.id ? null : p)); // refused: it goes back

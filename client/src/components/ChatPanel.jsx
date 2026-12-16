@@ -146,6 +146,12 @@ function RollCard({ m, canHelp = false }) {
       {helping && <RetroHelpDialog message={m} onClose={() => setHelping(false)} />}
       <div className="text-sm font-medium uppercase tracking-wide" data-testid="roll-title">
         {m.redacted ? <HiddenText /> : t(roll.title)}
+        {/* Made outside its own turn (server/reactions.js). */}
+        {roll.reactionKind && (
+          <span className="ml-2 rounded-full border border-[var(--orn-soft)] px-2 py-0.5 align-middle text-[10px] normal-case tracking-normal text-[var(--ink-gold)]" data-testid="roll-reaction" data-kind={roll.reactionKind}>
+            {roll.reactionKind === 'opportunity' ? t('Opportunity Attack') : t('Reaction')}
+          </span>
+        )}
       </div>
       {roll.against ? (
         // A roll against something (an attack against a Defence): the number rolled next to the number to beat.

@@ -7,6 +7,7 @@ import * as library from './effectRuntime.js';
 import { buildRoll } from './rolls.js';
 import { AppError } from './errors.js';
 import { requireCanAct } from './statusGate.js';
+import { isOffTurn } from './reactions.js';
 import { resolveStat } from '../shared/status-effects.js';
 import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
@@ -89,6 +90,7 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
       const levels = againstWhom(c, sheet, action, aimed);
       const roll = buildRoll(sheet, { kind: action.roll.kind, key: action.roll.key, levels, ...(action.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) });
       roll.title = `${action.name}: ${roll.title}`;
+      if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
       await library.spendRollUses(db, c.id, roll, emitSheet);
       const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
       shared.chat.send(message);

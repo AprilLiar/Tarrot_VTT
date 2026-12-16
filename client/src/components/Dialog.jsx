@@ -12,7 +12,8 @@ export function useGrowOnly() {
     if (!el || typeof ResizeObserver === 'undefined') return undefined;
     let max = 0;
     const keep = () => {
-      const h = el.getBoundingClientRect().height;
+      // The layout height, not the drawn one: the opening animation scales the window, and a scaled size would be too small.
+      const h = el.offsetHeight;
       if (h > max) {
         max = h;
         el.style.minHeight = `${h}px`;

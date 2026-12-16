@@ -1112,7 +1112,8 @@ test('a status with a Save: the player gets a prompt with the DC and their modif
   await expect(p.getByTestId('effects-card').last()).toContainText('Failed');
   await p.getByTestId('chat-panel').getByRole('button', { name: 'Close' }).click();
   await expect(p.getByTestId('ap-current')).toHaveAttribute('data-current', '2');
-  await expect(p.getByTestId('status-group')).toContainText('Repeated (DC 99)');
+  // (A natural 1 can add an Exposed group of its own, so look at the Repeated one.)
+  await expect(p.locator('[data-testid="status-group"][data-duration="repeated"]')).toContainText('Repeated (DC 99)');
   await ctx.close();
   await gmCtx.close();
 });
@@ -1745,6 +1746,48 @@ test('a status added by hand names who put it on; an Improvised Action against a
   await expect(card).toBeVisible();
   await expect(card).toContainText('Prone');
   await expect(card).toContainText('Frightened');
+  await ctx.close();
+  await gmCtx.close();
+});
+
+test('leaving an enemy\'s reach on your turn waits for its Opportunity Attack: the GM is asked and passes, then the step goes on', async ({ browser }) => {
+  const pc = `Runner-${uid()}`;
+  const npc = `Guard-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await createCharacter(gm, npc, 'NPC');
+  await battleScene(gm, `Gate-${uid()}`);
+  await placeToken(gm, pc); // the first free square
+  await placeToken(gm, npc); // right beside it
+  const ctx = await phone(browser);
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: pc }).click();
+
+  const entry = (page, name) => page.getByTestId('combat-entry').filter({ hasText: name });
+  const setInitiative = async (name, value) => {
+    await entry(gm, name).getByTestId('initiative').click();
+    await entry(gm, name).getByTestId('initiative-input').fill(String(value));
+    await entry(gm, name).getByTestId('initiative-input').press('Enter');
+  };
+  await gm.getByTestId('combat-start').click();
+  await setInitiative(pc, 20);
+  await setInitiative(npc, 3);
+  await gm.getByTestId('combat-begin').click();
+  await expect(p.getByTestId('remote-turn')).toContainText('Your turn');
+
+  await p.getByTestId('free-movement').check();
+  const startRow = Number(await token(gm, pc).getAttribute('data-row'));
+  await p.getByTestId('dpad-S').click(); // still beside the guard (a diagonal)
+  await expect(token(gm, pc)).toHaveAttribute('data-row', String(startRow + 1));
+  await p.getByTestId('dpad-S').click(); // out of its reach: it may react first
+  await expect(p.getByTestId('reaction-waiting')).toContainText(npc);
+  await expect(gm.getByTestId('reaction-prompt')).toContainText(`${pc} leaves the reach of ${npc}`);
+  await expect(token(gm, pc)).toHaveAttribute('data-row', String(startRow + 1));
+  await gm.getByTestId('reaction-pass').click();
+  await expect(token(gm, pc)).toHaveAttribute('data-row', String(startRow + 2));
+  await expect(p.getByTestId('reaction-waiting')).toHaveCount(0);
   await ctx.close();
   await gmCtx.close();
 });

@@ -23,6 +23,7 @@ import { sharedAgainst, combatMods } from '../shared/effects.js';
 import { meleeMatters } from '../shared/status-effects.js';
 import { activeStatuses, flanks, incapacitatedBy } from '../shared/status-rules.js';
 import * as roster from './roster.js';
+import { isOffTurn } from './reactions.js';
 import * as effectRuntime from './effectRuntime.js';
 import * as rewind from './rewind.js';
 import { AppError } from './errors.js';
@@ -36,7 +37,7 @@ import { PARTS, randomPart, armorOn, partArmor, handWoundMods } from '../shared/
 //                  the Arcane tab, posts it in the chat and sends a pending attack to the GM's confirm card.
 //  - attack:list / attack:targets / attack:apply / attack:cancel   (GM only)
 export function registerAttackHandlers(ctx) {
-  const { io, db, on, requireControl, emitSheet, effects: cards, saves, retro, authorName, shared, isGm, rooms, fx } = ctx;
+  const { io, db, on, requireControl, emitSheet, effects: cards, saves, retro, authorName, shared, isGm, rooms, fx, reactions } = ctx;
   const { GM_ROOM, CHAT_ROOM } = rooms;
   const pending = shared.attacks;
 
@@ -239,6 +240,9 @@ export function registerAttackHandlers(ctx) {
     if (!infos.length) throw new AppError('no_target', 'Select at least one target first.');
     if (melee == null && infos.some((t) => meleeMatters(t.statuses))) return { needsMelee: true };
     const sourceLevels = [...sourcedLevels(c, sheet, infos), ...(melee ? await flankLevels(c, sheet, infos) : [])];
+    // An Opportunity Attack (p.reaction: the offer it answers; server/reactions.js): a Disengaged target gives it Disadvantage.
+    const offer = reactions?.forAttack(p.reaction ?? null, c.id) ?? null;
+    if (offer?.disengage) sourceLevels.push({ label: T('Disengage'), levels: -1 });
 
     if (stance && stancesLocked(locks, stance.sign)) throw lockedError();
     if (stance && !stance.learned.includes(c.id)) throw new AppError('forbidden', 'That Stance is not learned by this character.');
@@ -291,6 +295,9 @@ export function registerAttackHandlers(ctx) {
         }),
       );
       if (made.weapon.mastery) roll.title = `${D.MASTERY_LABELS[made.weapon.mastery]} attack`;
+      // Made outside its own turn in combat: a Reaction (an Opportunity Attack when it answers an offer).
+      if (offer) roll.reactionKind = 'opportunity';
+      else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
       // The number to beat, shown big next to the total on the roll card.
       roll.against = {
         label: `${made.defence === 'physical' ? 'Physical' : 'Mental'} Defence`,
@@ -360,6 +367,8 @@ export function registerAttackHandlers(ctx) {
     const message = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, ...tag(secretOf(entry)) });
     shared.chat.send(message);
     io.to(GM_ROOM).emit('attack:pending', entry);
+    // The attack answers the Opportunity Attack offer: the move waiting for it may go on once everyone answered.
+    if (offer) reactions.answer(offer.id, c.id);
 
     // A Help Die added afterwards to the attack roll or the Stance roll: both are rolled again on the tape (the same dice, the die
     // added), the band and the attack are worked out again, and the attack follows (waiting, or redone when applied).
@@ -497,6 +506,7 @@ export function registerAttackHandlers(ctx) {
     await spendAfterRoll(c.id, roll, infos, against);
     const mine = combatMods(sheet);
     roll.title = mastery ? `${D.MASTERY_LABELS[mastery]} attack` : T('Weapon Attack Roll');
+    if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
     roll.against = {
       label: `${p.defence === 'physical' ? 'Physical' : 'Mental'} Defence`,
       targets: infos.map((t) => ({ name: t.name, value: t.defence[p.defence] })),

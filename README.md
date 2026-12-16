@@ -1436,7 +1436,18 @@ Decided:
     Intimidated and Charmed ask **"Put on by"**: the characters with a token in the scene, or Nobody (`status:add` takes `by`, a
     character id or null). Nobody means no source, so none of this applies; the other statuses do not ask.
   - Still the GM's to judge: flanking (Deafened, Unheard), and the parts of statuses that are not about attacks.
-- **Not yet:** automatic Exposed from a natural 1 on other rolls, reactions, and stored attacks and abilities.
+- **Reactions (0.2.39, decided; `server/reactions.js`, `client/src/components/ReactionPrompt.jsx`):**
+  - **Any action outside one's own turn** in combat (an attack, an Improvised Action, a Basic Action or a Stance) works as before and
+    is **marked "Reaction"** on its roll in the chat (`roll.reactionKind`).
+  - **Opportunity Attack:** when a character moves on its own turn (a D-pad step, the Free checkbox, or a player's drag) out of the
+    **reach (1 Space)** of a character of the other side (PCs against NPCs) that can act and has AP, **each of them is asked** (the
+    player of a PC, the GM for NPCs; the GM sees every prompt and can **Pass** for a player who is away). The move **waits until
+    everyone answered** (`{ moved: false, waiting: { id, names } }`; the D-pad shows "Waiting for Opportunity Attacks", then sends the
+    same step again with `reactionId`). **Attack** aims the reactor at the one leaving and opens the Action Builder; the attack
+    (`attack:roll` with `reaction: id`) answers the prompt and is marked "Opportunity Attack". **Disengage** on the mover gives those
+    attacks Disadvantage; **Full Disengage**: nobody is asked. Events: `reaction:offer`, `reaction:done`, `reaction:answer { id,
+    characterId }` (Pass), `reaction:list`.
+- **Not yet:** automatic Exposed from a natural 1 on other rolls, and stored attacks and abilities.
 
 ### Mobile remote (implemented in Phase 5a)
 Phones do not render the Scene. On the character sheet a **Battle remote** shows when the character

@@ -1,7 +1,8 @@
 import { effectiveMovement, statMods } from '../../../../shared/effects.js';
 import { Swords } from 'lucide-react';
 import { SectionHeading } from '../Heading.jsx';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { socket } from '../../socket.js';
 import { TargetPicker, useTargets } from './TargetPicker.jsx';
 import ApCubes from './ApCubes.jsx';
 import { useHelpPrompt } from '../HelpDice.jsx';
@@ -35,6 +36,19 @@ export function BattleRemote({ s, onAttack }) {
   const battle = stage.battle;
   const [free, setFree] = useState(false);
   const [ask, setAsk] = useState(null); // { dc, dr, aps, movement }
+  const [waiting, setWaiting] = useState(null); // { id, names, dc, dr, confirmAp }: the step waits for Opportunity Attacks
+  const stepRef = useRef(null);
+  // Everyone answered: the same step is sent again and goes through.
+  useEffect(() => {
+    if (!waiting) return undefined;
+    const done = ({ id }) => {
+      if (id !== waiting.id) return;
+      setWaiting(null);
+      stepRef.current?.(waiting.dc, waiting.dr, waiting.confirmAp, waiting.id);
+    };
+    socket.on('reaction:done', done);
+    return () => socket.off('reaction:done', done);
+  }, [waiting]);
   const info = useTargets(s.characterId);
   const helpPrompt = useHelpPrompt(s.sheet.helpDice);
   if (stage.mode !== 'battle' || !battle?.imageId) return null;
@@ -48,11 +62,13 @@ export function BattleRemote({ s, onAttack }) {
   const active = combat?.order.find((e) => e.tokenId === combat.activeTokenId);
   const place = mine ? combat.order.indexOf(mine) + 1 : null;
 
-  async function step(dc, dr, confirmAp = false) {
-    const r = await call('battle:move', { tokenId: token.id, dc, dr, free, confirmAp });
+  async function step(dc, dr, confirmAp = false, reactionId = null) {
+    const r = await call('battle:move', { tokenId: token.id, dc, dr, free, confirmAp, reactionId });
     if (!r.ok) toast(r.error ?? t('You cannot move there.'));
+    else if (r.waiting) setWaiting({ ...r.waiting, dc, dr, confirmAp }); // Opportunity Attacks first (server/reactions.js)
     else if (r.needsConfirm) setAsk({ dc, dr, ...r.needsConfirm });
   }
+  stepRef.current = step;
 
   async function rollInitiative() {
     const help = await helpPrompt.ask();
@@ -141,6 +157,11 @@ export function BattleRemote({ s, onAttack }) {
                 ),
               )}
             </div>
+            {waiting && (
+              <p className="mt-2 text-center text-sm text-amber-300" data-testid="reaction-waiting">
+                {t('Waiting for Opportunity Attacks: {names}', { names: waiting.names.join(', ') })}
+              </p>
+            )}
             <label className="mt-3 flex min-h-10 items-center justify-center gap-3 text-sm">
               <input type="checkbox" className="h-5 w-5" data-testid="free-movement" checked={free} onChange={(e) => setFree(e.target.checked)} />
               {t('Free Movement (does not spend Movement or AP)')}

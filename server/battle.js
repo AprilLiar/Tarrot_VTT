@@ -397,6 +397,11 @@ export async function standUp(db, { characterId, token, isOwnTurn, confirmAp }) 
   });
 }
 
+// Where one D-pad step takes a token (the same rule as moveStep).
+export function stepDestination(scene, token, dc, dr) {
+  return { col: scene.showGrid ? Math.round(token.col) + dc : roundFree(token.col + dc), row: scene.showGrid ? Math.round(token.row) + dr : roundFree(token.row + dr) };
+}
+
 // One D-pad step for a character's token. `isOwnTurn` is decided by the combat tracker
 // (null when there is no combat: every move is free then).
 export async function moveStep(db, { token, dc, dr, freeChecked, confirmAp, isOwnTurn }) {

@@ -487,6 +487,32 @@ describe('the D-pad', () => {
     expect(await p.call('status:stand', { characterId: a })).toMatchObject({ ok: false });
   });
 
+  it('leaving an enemy\'s reach on its own turn waits for their Opportunity Attack; Full Disengage asks nobody', async () => {
+    const { g, p, a, id } = await ready(); // Aria (PC) at col 5, row 2
+    const ogre = await withPicture(g, 'Ogre', 'npc');
+    const ot = (await g.call('battle:add', { characterId: ogre })).id;
+    await g.call('battle:place', { id: ot, col: 6, row: 2 });
+    await startCombat(g, [[id, 10], [ot, 5]]);
+    const offered = new Promise((resolve) => g.once('reaction:offer', resolve));
+    const r = await p.call('battle:move', { tokenId: id, dc: -1, dr: 0, free: true });
+    expect(r).toMatchObject({ ok: true, moved: false, waiting: { names: ['Ogre'] } });
+    const offer = await offered;
+    expect(offer).toMatchObject({ tokenId: id, targetName: 'Aria', waiting: [{ characterId: ogre, name: 'Ogre' }] });
+    expect((await p.call('battle:move', { tokenId: id, dc: -1, dr: 0, free: true, reactionId: offer.id })).moved).toBe(false); // still waiting
+    // The Ogre answers with an attack: it is marked as an Opportunity Attack, and the step may go on.
+    const done = new Promise((resolve) => p.once('reaction:done', resolve));
+    const pending = new Promise((resolve) => g.once('attack:pending', resolve));
+    await g.call('battle:target', { characterId: ogre, tokenId: id, only: true });
+    expect((await g.call('attack:roll', { characterId: ogre, weapon: { kind: 'unarmed' }, enhancements: [], reaction: offer.id })).ok).toBe(true);
+    expect((await pending).roll.reactionKind).toBe('opportunity');
+    await done;
+    expect((await p.call('battle:move', { tokenId: id, dc: -1, dr: 0, free: true, reactionId: offer.id })).moved).toBe(true);
+    // Moving within reach again and away under Full Disengage: nobody is asked.
+    await g.call('battle:place', { id, col: 5, row: 2 });
+    expect((await p.call('basic:use', { characterId: a, actionId: 'default:full_disengage' })).ok).toBe(true);
+    expect((await p.call('battle:move', { tokenId: id, dc: -1, dr: 0, free: true })).moved).toBe(true);
+  });
+
   it('Tethered refuses going beyond its tether; Frightened refuses moving closer to its source', async () => {
     const { g, p, a, id } = await ready(); // at col 5, row 2
     const bob = await withPicture(g, 'Bob', 'npc');

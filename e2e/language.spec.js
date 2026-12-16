@@ -38,6 +38,7 @@ test('Settings on the picker switch the whole app to Russian, and the choice is 
   await page.getByLabel('Имя').fill(name);
   await page.getByRole('button', { name: 'Создать' }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
+  await page.getByTestId('roster-search').fill(name); // only this card, so nothing floating over the grid can cover it
   await page.getByTestId('character-row').filter({ hasText: name }).click();
   await expect(page.getByText('Очки действий')).toBeVisible();
   await expect(page.getByText('Физическая защита').first()).toBeVisible();

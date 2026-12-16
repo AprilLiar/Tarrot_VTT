@@ -23,6 +23,7 @@ import { registerSpellHandlers } from './spellHandlers.js';
 import { helpDiceFor, spendHelp } from './help.js';
 import { registerStanceHandlers } from './stanceHandlers.js';
 import { createJournal } from './journal.js';
+import { createReactions } from './reactions.js';
 import { registerEffectHandlers } from './effectHandlers.js';
 import { registerBasicHandlers } from './basicHandlers.js';
 import { spendRollUses } from './effectRuntime.js';
@@ -159,6 +160,7 @@ export function registerHandlers(io, socket, db, shared) {
   // Cards that can be redone when a Help Die is added to one of their rolls afterwards (server/retro.js).
   const retro = createRetro({ shared, cards: effects });
   const saves = createSaves({ io, db, shared, emitSheet, effects, retro, fx, rooms: { GM_ROOM, CHAT_ROOM, charRoom } });
+  const reactions = createReactions({ io, db, shared, rooms: { GM_ROOM, charRoom } });
 
   // The GM controls every character; a player controls only their own PC.
   async function requireControl(characterId) {
@@ -581,6 +583,13 @@ export function registerHandlers(io, socket, db, shared) {
     return { sheet };
   });
 
+  // Reactions (server/reactions.js): an Opportunity Attack offer answered with Pass (an attack answers it by itself), and what is waiting.
+  on('reaction:answer', { needsIdentity: true }, async ({ id, characterId }) => {
+    await requireControl(characterId);
+    reactions.answer(id, characterId);
+  });
+  on('reaction:list', { needsIdentity: true }, () => ({ reactions: reactions.list(identity().characterId, isGm()) }));
+
   // A Save a status asks for (server/saves.js): the player of the character it is put on answers, with the AP they spend for
   // Advantage; the GM can answer for a player who is not there (no AP is spent then). `save:list` is what is waiting for me.
   on('save:answer', { needsIdentity: true }, async ({ id, ap }) => {
@@ -608,6 +617,7 @@ export function registerHandlers(io, socket, db, shared) {
     io,
     socket,
     db,
+    reactions,
     on,
     identity,
     isGm,
@@ -873,7 +883,7 @@ export function registerHandlers(io, socket, db, shared) {
 
   // ---- Attacks ---------------------------------------------------------------
 
-  registerAttackHandlers({ io, db, on, requireControl, emitSheet, effects, saves, retro, authorName, shared, isGm, fx, rooms: { GM_ROOM, CHAT_ROOM } });
+  registerAttackHandlers({ io, db, on, reactions, requireControl, emitSheet, effects, saves, retro, authorName, shared, isGm, fx, rooms: { GM_ROOM, CHAT_ROOM } });
 
   registerSpellHandlers({ io, db, on, requireControl, emitSheet, effects, authorName, shared, isGm, rooms: { GM_ROOM, CHAT_ROOM } });
   registerManifestHandlers({ io, db, on, requireControl, emitSheet, isGm, identity });

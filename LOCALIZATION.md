@@ -36,6 +36,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Roll | Бросок |
 | Add a Help Die | Добавить кубик помощи |
 | Help | Помощь |
+| Opportunity Attack | Атака по возможности |
 | Advantage | Преимущество |
 | Attack | Атака |
 | Improvised Action | Импровизированное действие |
@@ -90,6 +91,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Shows the current scene on the table screen | Показывает текущую сцену на экране стола |
 | Player characters | Персонажи игроков |
 | No characters yet. Ask the GM to create one. | Персонажей пока нет. Попросите мастера создать персонажа. |
+| {target} leaves the reach of {name}. Make an Opportunity Attack? | {target} выходит из досягаемости {name}. Совершить атаку по возможности? |
+| It Disengaged: the attack has Disadvantage. | Цель совершила Отход: у атаки Помеха. |
+| Pass for {name} | Пропустить за {name} |
+| Pass | Пропустить |
 | PC | Игрок |
 | NPC | НПС |
 | Show | Показать |
@@ -635,7 +640,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| More statuses work on their own: Doomed lowers HP and healing, healing ends Bleeding, Petrified resists and takes no new statuses, flanking with Deafened and Unheard, and checks against the source of fear and charm. | Ещё больше статусов работают сами: статус «Обречён» снижает ОЗ и лечение, лечение останавливает Кровотечение, «Окаменел» даёт сопротивления и защищает от новых статусов, окружение с «Оглох» и «Бесшумен», и проверки против источника страха и очарования. |
+| Reactions: leaving an enemy's reach on your turn waits for its Opportunity Attack, Disengage counts, and actions made outside your turn are marked as Reactions. | Реакции: выход из досягаемости врага в свой ход ждёт его атаки по возможности, Отход учитывается, а действия вне своего хода помечаются как Реакции. |
 
 ## Characters and roster (GM)
 
@@ -680,6 +685,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Disadvantage | Помеха |
 | Send | Отправить |
 | Area | Область |
+| Waiting for Opportunity Attacks: {names} | Ожидание атак по возможности: {names} |
 | Spaces | Клеток |
 | Upload failed. | Не удалось загрузить. |
 | Picture | Картинка |
@@ -899,6 +905,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | --- | --- |
 | A GIF can be at most {mb} MB. | GIF может весить не больше {mb} МБ. |
 | Hidden by the GM | Скрыто ведущим |
+| Reaction | Реакция |
 | Attack Value | Значение атаки |
 | Target Value | Значение цели |
 | Critical | Критический |
@@ -1496,6 +1503,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Combat | Бой |
 | Flanked and Deafened | Окружён и оглох |
 | Unheard while flanking | Бесшумен при окружении |
+| Disengage | Отход |
 | Attack roll (set by the GM) | Бросок атаки (задан ГМ) |
 | {name} is Charmed and cannot attack the one who charmed them. | {name} очарован и не может атаковать того, кто его очаровал. |
 | That attack is no longer waiting. | Эта атака больше не ожидает. |
@@ -1668,6 +1676,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | A name is required. | Нужно указать имя. |
 | Too many cards. | Слишком много карт. |
 | Too many Manifestations. | Слишком много Проявлений. |
+| That reaction is no longer waiting. | Эта реакция больше не ожидается. |
+| That character was not asked. | Этого персонажа не спрашивали. |
 | Only a PC has a Relationships board. | Доска отношений есть только у персонажа игрока. |
 | Only the GM can put an NPC on the board. | Только мастер может добавить NPC на доску. |
 | Choose one of the arrow colours. | Выберите один из цветов стрелки. |
@@ -1844,7 +1854,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | The next attack made against you before your next turn starts has Disadvantage. | Следующая атака против вас до начала вашего следующего хода совершается с помехой. |
 | Full Dodge | Полное уклонение |
 | Every attack made against you until your next turn starts has Disadvantage. | Каждая атака против вас до начала вашего следующего хода совершается с помехой. |
-| Disengage | Отход |
 | Opportunity Attacks against you have Disadvantage until your next turn starts. | Атаки по возможности против вас совершаются с помехой до начала вашего следующего хода. |
 | Opportunity Attacks against you have Disadvantage. | Атаки по возможности против вас совершаются с помехой. |
 | Full Disengage | Полный отход |
@@ -2130,6 +2139,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| More statuses work on their own: Doomed lowers HP and healing, healing ends Bleeding, Petrified resists and takes no new statuses, flanking with Deafened and Unheard, and checks against the source of fear and charm. | Ещё больше статусов работают сами: статус «Обречён» снижает ОЗ и лечение, лечение останавливает Кровотечение, «Окаменел» даёт сопротивления и защищает от новых статусов, окружение с «Оглох» и «Бесшумен», и проверки против источника страха и очарования. |
 | Statuses now stop actions and moves: Incapacitated and the like cannot act, Physical Saves fail on their own, Slowed, Prone and Blinded cost Movement, Tethered and fear limit where you go, and Prone has Stand up. | Статусы теперь останавливают действия и перемещения: недееспособные не могут действовать, физические спасброски проваливаются сами, Замедление, Сбит с ног и Ослеплён стоят Движения, Привязь и страх ограничивают, куда можно идти, а у «Сбит с ног» есть «Встать». |
 | The whole app now wears the grimoire look in plum and gold: navigation, the character sheet, dialogs, chat, the combat card and the scene tools. | Всё приложение теперь в стиле гримуара, в сливовом и золотом: навигация, лист персонажа, диалоги, чат, боевая карточка и инструменты сцены. |
 | The Arcane tab now looks like a grimoire: gilded frames and engraved lettering, a zodiac wheel for Stances, tall Tarot Cards, spell scrolls with wax seals and gem stones. | Вкладка «Аркана» теперь выглядит как гримуар: позолоченные рамки и гравированные буквы, зодиакальный круг для Стоек, высокие карты Таро, свитки заклинаний с сургучными печатями и камни-самоцветы. |

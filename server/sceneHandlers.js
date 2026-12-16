@@ -28,7 +28,7 @@ import { T } from '../shared/localization.js';
 //  - Hidden summons are filtered out on the server for everyone but the GM.
 
 export function registerSceneHandlers(ctx) {
-  const { io, socket, db, on, identity, isGm, isPlayer, isDisplay, requireControl, emitSheet, effects, saves, retro, shared, rooms, fx } = ctx;
+  const { io, socket, db, on, identity, isGm, isPlayer, isDisplay, requireControl, emitSheet, effects, saves, retro, shared, rooms, fx, reactions } = ctx;
   const targets = shared.targets;
   const areaPicks = shared.areaPicks; // per character: the characters each area added to their targets last time it was picked
   const { GM_ROOM, VIEW_ROOM, CHAT_ROOM, charRoom } = rooms;
@@ -402,6 +402,9 @@ export function registerSceneHandlers(ctx) {
     if (!isGm() && !isDisplay() && turn && turn.tokenId === token.id && token.ownerKind === 'character' && Number.isFinite(p.col) && Number.isFinite(p.row)) {
       const scene = await scenes.getScene(db, token.sceneId);
       await battle.checkStepRules(db, token, await sheets.getSheet(db, token.ownerId), { col: p.col, row: p.row }, !scene.showGrid);
+      // Leaving an enemy's reach: they may make an Opportunity Attack first; the move waits (server/reactions.js).
+      const held = await reactions?.check(token, { col: p.col, row: p.row }, p.reactionId ?? null);
+      if (held) return held;
     }
     await rewind.around(db, shared, { key: 'Move of {name}', params: { name: token.name } }, () => battle.placeToken(db, p.id, p.col, p.row));
     await broadcastStage();
@@ -433,6 +436,15 @@ export function registerSceneHandlers(ctx) {
     // Movement is only paid on the character's own turn; outside combat every move is free.
     const turn = combat.activeEntry(shared.combat);
     const isOwnTurn = !!turn && turn.tokenId === token.id && token.ownerKind === 'character';
+    // Leaving an enemy's reach on its own turn: they may make an Opportunity Attack first; the step waits (server/reactions.js).
+    if (isOwnTurn && reactions && [-1, 0, 1].includes(p.dc) && [-1, 0, 1].includes(p.dr)) {
+      const scene = await scenes.getScene(db, token.sceneId);
+      const sheet = await sheets.getSheet(db, token.ownerId);
+      // A step its statuses refuse anyway asks nobody.
+      await battle.checkStepRules(db, token, sheet, battle.stepDestination(scene, token, p.dc, p.dr), !scene.showGrid);
+      const held = await reactions.check(token, battle.stepDestination(scene, token, p.dc, p.dr), p.reactionId ?? null);
+      if (held) return { moved: false, ...held };
+    }
     // Saved for Rewind first; forgotten again when the step does not happen (refused, or waiting for the AP to be confirmed).
     const result = await rewind.around(db, shared, { key: 'Move of {name}', params: { name: token.name } }, () =>
       battle.moveStep(db, {

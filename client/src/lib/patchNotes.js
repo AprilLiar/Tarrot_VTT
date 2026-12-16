@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.38',
-  note: T('More statuses work on their own: Doomed lowers HP and healing, healing ends Bleeding, Petrified resists and takes no new statuses, flanking with Deafened and Unheard, and checks against the source of fear and charm.'),
+  version: '0.2.39',
+  note: T('Reactions: leaving an enemy\'s reach on your turn waits for its Opportunity Attack, Disengage counts, and actions made outside your turn are marked as Reactions.'),
 };
