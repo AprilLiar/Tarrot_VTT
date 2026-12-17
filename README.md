@@ -28,6 +28,12 @@ Statuses: `decided`, `open`, `implemented`.
 - **Database:** Turso / libSQL in production, local `local.db` file in development. (decided)
 - **Hosting:** Render free tier (sleeps when idle, about 30-60s wake-up; no persistent disk). Keep
   boot and reads light. (decided)
+- **Loading (0.2.48, decided: faster first load):** the first download is only the picker (about 250 kB instead of 1.3 MB). The top
+  bar and each page (roster, sheet, scene, Arcane, events, music bar) are fetched when first needed, the top bar already in the
+  background while the picker shows; a page on its way shows "Loading...". The Russian table (`LOCALIZATION.md`) is fetched only when
+  the language is Russian (the page waits that moment so it never flashes English), and the rune drawings only when a rune is first
+  drawn. Built files are named by their content and cached for good; `index.html` is always checked again, so a deploy shows at
+  once. A page opened before a deploy that asks for a file the new build no longer has reloads itself once.
 - **Tests:** Vitest for server logic, Playwright with a mobile viewport for flows. E2e tests run one at a time because they share one stage. (decided) A test that measures a dialog's layout first waits for its opening animation to finish (it scales the dialog).
 - **Reference:** `AprilLiar/Custom-VTT` (Dogfight) for Scene, Music player, image pipeline, socket
   patterns. Tarrot is a rewrite from scratch, not a copy. (decided)

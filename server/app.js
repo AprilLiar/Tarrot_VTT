@@ -65,9 +65,16 @@ export function createServer({ db, fetchTitle } = {}) {
   });
 
   if (existsSync(clientDist)) {
-    app.use(express.static(clientDist));
+    // The built files in /assets carry a hash of their content in their names, so a browser keeps them for good; index.html (which
+    // names them) is always asked for again, so a new deploy is picked up at once.
+    app.use(
+      express.static(clientDist, {
+        setHeaders: (res, file) => res.set('Cache-Control', file.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache'),
+      }),
+    );
     // SPA fallback: any non-API route serves the client.
     app.get(/^(?!\/(api|socket\.io)\/).*/, (_req, res) => {
+      res.set('Cache-Control', 'no-cache');
       res.sendFile(path.join(clientDist, 'index.html'));
     });
   }

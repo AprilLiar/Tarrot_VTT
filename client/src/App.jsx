@@ -1,20 +1,53 @@
 import { useApplyAccent } from './lib/accent.js';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { AppProvider, useApp } from './AppContext.jsx';
-import { useState } from 'react';
+import { Suspense, lazy, useEffect, useState } from 'react';
 import Picker from './components/Picker.jsx';
 import Settings from './components/Settings.jsx';
 import { useT } from './i18n.jsx';
-import Shell from './components/Shell.jsx';
-import { TarotInfo } from './components/TarotStar.jsx';
-import Roster from './components/Roster.jsx';
-import SheetPage from './components/sheet/SheetPage.jsx';
-import ScenePage from './components/scene/ScenePage.jsx';
-import ArcanePage from './components/arcane/ArcanePage.jsx';
-import EventsPage from './components/EventsPage.jsx';
 import { useIsDesktop } from './lib/useMedia.js';
 import { MusicProvider } from './music/MusicContext.jsx';
-import MusicBar from './music/MusicBar.jsx';
+
+// Faster first load (0.2.48, see the README, "Loading"): the picker comes in the first download; the top bar and every page are fetched
+// when they are first needed (and the top bar is fetched in the background while the picker is shown).
+// A page opened before a new deploy asks for a file the new build no longer has: the page then reloads once to get the new build.
+const fresh = (load) => () =>
+  load()
+    .then((m) => {
+      try {
+        sessionStorage.removeItem('tarrot.reloaded');
+      } catch {}
+      return m;
+    })
+    .catch((err) => {
+    try {
+      if (!sessionStorage.getItem('tarrot.reloaded')) {
+        sessionStorage.setItem('tarrot.reloaded', '1');
+        window.location.reload();
+        return new Promise(() => {});
+      }
+    } catch {}
+    throw err;
+  });
+const loadShell = fresh(() => import('./components/Shell.jsx'));
+const Shell = lazy(loadShell);
+const Roster = lazy(fresh(() => import('./components/Roster.jsx')));
+const SheetPage = lazy(fresh(() => import('./components/sheet/SheetPage.jsx')));
+const ScenePage = lazy(fresh(() => import('./components/scene/ScenePage.jsx')));
+const ArcanePage = lazy(fresh(() => import('./components/arcane/ArcanePage.jsx')));
+const EventsPage = lazy(fresh(() => import('./components/EventsPage.jsx')));
+const MusicBar = lazy(fresh(() => import('./music/MusicBar.jsx')));
+const TarotInfo = lazy(fresh(() => import('./components/TarotStar.jsx').then((m) => ({ default: m.TarotInfo }))));
+
+// What shows while a page's code is on its way: the page's own space, quietly.
+function Loading() {
+  const t = useT();
+  return (
+    <main className="flex h-full min-h-[50vh] items-center justify-center" data-testid="page-loading">
+      <p className="text-sm opacity-60">{t('Loading...')}</p>
+    </main>
+  );
+}
 import { CrashScreen } from './components/CrashScreen.jsx';
 import { CardCutscene } from './components/CardCutscene.jsx';
 
@@ -46,8 +79,24 @@ function Screen() {
       </main>
     );
   }
-  if (!identity) return settingsOpen ? <Settings onBack={() => setSettingsOpen(false)} /> : <Picker onSettings={() => setSettingsOpen(true)} />;
+  if (!identity) return settingsOpen ? <Settings onBack={() => setSettingsOpen(false)} /> : <PickerScreen onSettings={() => setSettingsOpen(true)} />;
+  return (
+    <Suspense fallback={<Loading />}>
+      <Chosen identity={identity} desktop={desktop} switchIdentity={switchIdentity} />
+    </Suspense>
+  );
+}
 
+// The picker, and the top bar's code fetched in the background meanwhile (so choosing is quick too).
+function PickerScreen({ onSettings }) {
+  useEffect(() => {
+    const id = setTimeout(() => loadShell().catch(() => {}), 1500);
+    return () => clearTimeout(id);
+  }, []);
+  return <Picker onSettings={onSettings} />;
+}
+
+function Chosen({ identity, desktop, switchIdentity }) {
   // The Display Screen: only the scene, no menus, no chat.
   if (identity.role === 'display') {
     return (
@@ -78,17 +127,20 @@ function Screen() {
   if (identity.role === 'player') {
     return (
       <Shell>
+        <Suspense fallback={<Loading />}>
         <Routes>
           <Route path="/" element={<SheetPage characterId={identity.characterId} />} />
           {desktop && <Route path="/scene" element={<SceneFrame />} />}
           <Route path="/events" element={<EventsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        </Suspense>
       </Shell>
     );
   }
   return (
     <Shell>
+      <Suspense fallback={<Loading />}>
       <Routes>
         <Route path="/" element={<Roster />} />
         <Route path="/character/:id" element={<GmSheetRoute />} />
@@ -97,6 +149,7 @@ function Screen() {
         <Route path="/arcane" element={<main className="w-full p-3"><ArcanePage s={null} /></main>} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      </Suspense>
     </Shell>
   );
 }

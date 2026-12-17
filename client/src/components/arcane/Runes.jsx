@@ -1,6 +1,25 @@
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useIsPhone } from '../../lib/useMedia.js';
-import { GLYPHS, RUNE_VIEWBOX } from './runeGlyphs.js';
+
+// The rune drawings (runeGlyphs.js, about 110 kB) are fetched the first time a rune is drawn (0.2.48), not with the page; until they
+// arrive a rune keeps its place, empty.
+const RUNE_VIEWBOX = '-20 -20 40 40';
+let GLYPHS = null;
+let loading = null;
+const glyphWaiters = new Set();
+function useGlyphs() {
+  return useSyncExternalStore(
+    (fn) => {
+      glyphWaiters.add(fn);
+      loading ??= import('./runeGlyphs.js').then((m) => {
+        GLYPHS = m.GLYPHS;
+        glyphWaiters.forEach((f) => f());
+      });
+      return () => glyphWaiters.delete(fn);
+    },
+    () => GLYPHS,
+  );
+}
 import { btn, btnDanger } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { ALL_CATEGORIES, MAX_CHAIN, runeInfo, runeSentence } from '../../../../shared/runes.js';
@@ -15,6 +34,7 @@ import { useValuesHidden } from './Locks.jsx';
 
 // The picture of one rune, drawn in the current text colour. A Spell Stone rune is the stone's symbol.
 export function RuneGlyph({ id, size = 40 }) {
+  const glyphs = useGlyphs();
   const info = runeInfo(id);
   if (!info) return null;
   if (isBracket(id)) {
@@ -34,10 +54,10 @@ export function RuneGlyph({ id, size = 40 }) {
       </svg>
     );
   }
-  const g = GLYPHS[id];
+  const g = glyphs?.[id];
   return (
     <svg width={size} height={size} viewBox={RUNE_VIEWBOX} aria-hidden="true" className="shrink-0" data-rune={id}>
-      <path d={g.d} fill="currentColor" fillRule={g.eo ? 'evenodd' : 'nonzero'} />
+      {g && <path d={g.d} fill="currentColor" fillRule={g.eo ? 'evenodd' : 'nonzero'} />}
     </svg>
   );
 }

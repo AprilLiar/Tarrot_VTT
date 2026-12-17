@@ -14,6 +14,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Loading... | Загрузка... |
 | Connecting... | Подключение... |
 | {character} reached the secret Gate {gate} on {counter}. | {character} достигает тайных Врат «{gate}» на счётчике «{counter}». |
 | on the user | на пользователя |
@@ -82,7 +83,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Proceed with {n} | Продолжить ({n}) |
 | Proceed | Продолжить |
 | The die is rolled and added to the roll of {name} ({total}). Whatever the roll decided follows, as if it had been rolled that way. | Кубик бросается и прибавляется к броску {name} ({total}). Всё, что решал этот бросок, пересчитывается, как будто он сразу так и выпал. |
-| Loading... | Загрузка... |
 | No Help Dice to give. | Нет кубиков помощи, которые можно отдать. |
 | Help Dice | Кубики помощи |
 | Remove this die | Убрать этот кубик |
@@ -667,7 +667,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Contested Basic Actions: the target defends (its player picks the roll), the winner is shown and the result lands on its own; DC actions are judged too. | Состязательные базовые действия: цель защищается (её игрок выбирает бросок), победитель показан, а результат накладывается сам; действия со Сл тоже оцениваются. |
+| Faster first load: the picker comes first and each page is fetched when it is opened; Russian loads only for Russian. | Быстрая первая загрузка: сначала приходит выбор персонажа, а каждая страница загружается, когда её открывают; русский язык загружается только для русского. |
 
 ## Characters and roster (GM)
 
@@ -2186,6 +2186,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Contested Basic Actions: the target defends (its player picks the roll), the winner is shown and the result lands on its own; DC actions are judged too. | Состязательные базовые действия: цель защищается (её игрок выбирает бросок), победитель показан, а результат накладывается сам; действия со Сл тоже оцениваются. |
 | The combat card shows every Basic Action at once as small tiles: no scrolling; tap one for its text, Store and Use. | Карточка боя показывает все базовые действия сразу маленькими плитками: без прокрутки; нажмите на одну, чтобы увидеть её текст, «Отложить» и «Использовать». |
 | Status texts reviewed: 17 of them now say exactly what the app does, in English and Russian. | Тексты статусов проверены: 17 из них теперь говорят ровно то, что делает приложение, на английском и русском. |
 | Advantage from an Enhancement or a Stance now shows under its own name on the roll, not as Manual. | Преимущество от Усиления или Стойки теперь показано на броске под своим именем, а не как «Вручную». |
