@@ -44,6 +44,7 @@ import { normalizeRows } from '../shared/spells.js';
 import { redactSheet, stonesLocked, combinationsLocked, fineTuningLocked } from '../shared/locks.js';
 import { createEffects } from './effects.js';
 import { createSaves, putStatus } from './saves.js';
+import { createContests } from './contests.js';
 import { createRetro } from './retro.js';
 import { normalizeApply } from '../shared/statuses.js';
 import { cleanSetting } from '../shared/settings.js';
@@ -161,6 +162,7 @@ export function registerHandlers(io, socket, db, shared) {
   // Cards that can be redone when a Help Die is added to one of their rolls afterwards (server/retro.js).
   const retro = createRetro({ shared, cards: effects });
   const saves = createSaves({ io, db, shared, emitSheet, effects, retro, fx, rooms: { GM_ROOM, CHAT_ROOM, charRoom } });
+  const contests = createContests({ io, db, shared, emitSheet, retro, rooms: { GM_ROOM, charRoom } });
   const reactions = createReactions({ io, db, shared, rooms: { GM_ROOM, charRoom } });
 
   // The GM controls every character; a player controls only their own PC.
@@ -600,6 +602,18 @@ export function registerHandlers(io, socket, db, shared) {
     const spend = isGm() ? 0 : Number.isInteger(ap) && ap >= 0 ? ap : 0;
     await saves.answer(id, spend, await authorName());
   });
+  // A contested Basic Action (server/contests.js): the defender's player picks the roll they defend with; the GM can answer for them.
+  on('contest:answer', { needsIdentity: true }, async ({ id, choice }) => {
+    const req = shared.contests?.get(id);
+    if (!req) throw new AppError('not_found', 'That contest is no longer waiting.');
+    await requireControl(req.characterId);
+    await contests.answer(id, choice, await authorName());
+  });
+  on('contest:list', { needsIdentity: true }, async () => {
+    const mine = contests.list(identity().characterId, isGm());
+    const described = await Promise.all(mine.map((r) => contests.describe(r).catch(() => null)));
+    return { contests: described.filter(Boolean) };
+  });
   on('save:list', { needsIdentity: true }, async () => {
     const mine = saves.list(identity().characterId, isGm());
     // A Save whose character has gone since is left out.
@@ -894,7 +908,7 @@ export function registerHandlers(io, socket, db, shared) {
 
   registerStanceHandlers({ io, db, on, isGm, identity, requireControl, emitSheet, effects, saves, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
   registerEffectHandlers({ io, db, on, requireControl, emitSheet, effects });
-  registerBasicHandlers({ io, db, on, requireControl, emitSheet, effects, saves, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
+  registerBasicHandlers({ io, db, on, requireControl, emitSheet, effects, saves, contests, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
   registerStoredHandlers({ db, on, requireControl, emitSheet, shared });
 
   // ---- Music -----------------------------------------------------------------

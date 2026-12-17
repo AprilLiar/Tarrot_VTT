@@ -44,6 +44,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Edit | Изменить |
 | Close | Закрыть |
 | Cancel | Отмена |
+| Contests waiting: {n} | Ждут состязания: {n} |
+| Contest for {name} | Состязание за {name} |
+| Contest | Состязание |
+| {user} uses {action} on {name}: {total}. | {user} использует {action} против {name}: {total}. |
+| Defend with one of these. {user} must beat your total; a tie is yours. | Защищайтесь одним из этих бросков. {user} должен превзойти ваш итог; ничья — ваша. |
 | Something went wrong. | Что-то пошло не так. |
 | This page stopped working. Reloading it usually helps; nothing you saved is lost. | Эта страница перестала работать. Обычно помогает перезагрузка; ничего сохранённого не пропадёт. |
 | Reload | Перезагрузить |
@@ -593,11 +598,18 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Edit Basic Action | Изменить базовое действие |
 | New Basic Action | Новое базовое действие |
 | No roll | Без броска |
+| The roll is judged | Как оценивается бросок |
+| By the GM | Мастером |
+| In a contest: each target defends | В состязании: каждая цель защищается |
+| Against a DC | Против Сл |
+| The targets defend with | Цели защищаются броском |
+| The Effects and statuses below then land only on a success, with no Save. | Тогда Эффекты и статусы ниже накладываются только при успехе, без спасброска. |
 | Effects it puts on | Накладываемые эффекты |
 | Statuses it puts on the user | Состояния, накладываемые на пользователя |
 | Statuses it puts on the selected targets | Состояния, накладываемые на выбранные цели |
 | Gives a Help Die to the selected targets | Даёт выбранным целям кубик помощи |
 | Help Die d{n} | Кубик помощи d{n} |
+| {action}: how? | {action}: как? |
 | The Basic Actions every character has (from DC20). Edit them, delete them or add your own. | Базовые действия, доступные каждому персонажу (из DC20). Меняйте их, удаляйте или добавляйте свои. |
 | Delete Basic Action | Удалить базовое действие |
 | Remove part | Убрать часть |
@@ -655,7 +667,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| The combat card shows every Basic Action at once as small tiles: no scrolling; tap one for its text, Store and Use. | Карточка боя показывает все базовые действия сразу маленькими плитками: без прокрутки; нажмите на одну, чтобы увидеть её текст, «Отложить» и «Использовать». |
+| Contested Basic Actions: the target defends (its player picks the roll), the winner is shown and the result lands on its own; DC actions are judged too. | Состязательные базовые действия: цель защищается (её игрок выбирает бросок), победитель показан, а результат накладывается сам; действия со Сл тоже оцениваются. |
 
 ## Characters and roster (GM)
 
@@ -1549,8 +1561,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Only the GM and the Display play music. | Музыку воспроизводят только мастер и экран стола. |
 | Invalid position. | Неверное положение. |
 | Too many Basic Actions. | Слишком много базовых действий. |
+| {total} vs DC {dc}: success. | {total} против Сл {dc}: успех. |
+| {total} vs DC {dc}: failure. | {total} против Сл {dc}: провал. |
 | That Basic Action no longer exists. | Этого базового действия больше нет. |
 | Not enough AP: this action costs {cost} and you have {have}. | Недостаточно ОД: это действие стоит {cost}, а у вас {have}. |
+| Choose how to use {action} first. | Сначала выберите, как использовать {action}. |
 | {name} uses {action}. | {name} использует: {action}. |
 | Invalid token. | Неверная фишка. |
 | That token is no longer on the map. | Этой фишки больше нет на карте. |
@@ -1600,6 +1615,14 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {name} takes no damage from {source} ({detail}). | {name} не получает урона от источника: {source} ({detail}). |
 | {name}'s stored action ({action}) goes unused. | Отложенное действие {name} ({action}) пропадает. |
 | {name} starts with {ap} AP instead of {max} ({reasons}). | {name} начинает ход с {ap} ОД вместо {max} ({reasons}). |
+| That contest is no longer waiting. | Это состязание больше не ждёт. |
+| Pick one of the rolls. | Выберите один из бросков. |
+| Ends | Заканчивается |
+| Pushed {n} Spaces: move the token. | Отброшен на {n} клет.: передвиньте фишку. |
+| {user} {a} vs {name} ({roll}) {b}: {user} wins. | {user} {a} против {name} ({roll}) {b}: побеждает {user}. |
+| {user} {a} vs {name} ({roll}) {b}: {name} holds. | {user} {a} против {name} ({roll}) {b}: {name} устоял. |
+| {name} was already asked to contest this. | {name} уже попросили защититься в этом состязании. |
+| {user} {a}: waiting for {name} to contest. | {user} {a}: ждём защиты {name}. |
 | Give the counter a name. | Назовите счётчик. |
 | A counter has from {min} to {max} pips. | У счётчика от {min} до {max} делений. |
 | Invalid counter. | Неверный счётчик. |
@@ -1716,7 +1739,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Type the exact name to confirm deletion. | Введите точное имя для подтверждения удаления. |
 | Resisted | Устоял |
 | Failed | Провал |
-| Ends | Заканчивается |
 | {status} ({duration}) | {status} ({duration}) |
 | a wound on the {part} | рана ({part}) |
 | {save} against {status}: fails on its own ({by}). | {save} против {status}: автоматический провал ({by}). |
@@ -1875,6 +1897,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Every attack made against you until your next turn starts has Disadvantage. | Каждая атака против вас до начала вашего следующего хода совершается с помехой. |
 | Opportunity Attacks against you have Disadvantage until your next turn starts. | Атаки по возможности против вас совершаются с помехой до начала вашего следующего хода. |
 | Opportunity Attacks against you have Disadvantage. | Атаки по возможности против вас совершаются с помехой. |
+| Feinted | Обманут |
+| The next attack against you before the start of the feinter's next turn has Advantage and deals 1 more damage. | Следующая атака против вас до начала следующего хода обманувшего получает преимущество и наносит на 1 урона больше. |
 | Full Disengage | Полный отход |
 | You are immune to Opportunity Attacks until your next turn starts. | Вы неуязвимы для атак по возможности до начала вашего следующего хода. |
 | Immune to Opportunity Attacks. | Неуязвим для атак по возможности. |
@@ -1899,6 +1923,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | With a free hand, spend 1 AP to grab a creature within 1 Space. Roll against its Body Movement or Weight Manipulation; on a success it is Grappled. | Свободной рукой потратьте 1 ОД, чтобы схватить существо в пределах 1 клетки. Бросьте против его Движения тела или Управления весом; при успехе оно Схвачено. |
 | Shove | Толчок |
 | Spend 1 AP to push a creature within 1 Space. Roll against its Body Movement or Weight Manipulation; on a success it is pushed 1 Space (1 more for every 5 over), or knocked Prone instead. | Потратьте 1 ОД, чтобы толкнуть существо в пределах 1 клетки. Бросьте против его Движения тела или Управления весом; при успехе оно отброшено на 1 клетку (на 1 больше за каждые 5 сверх) или сбито с ног. |
+| Push | Оттолкнуть |
+| Knock Prone | Сбить с ног |
 | Tackle | Бросок в ноги |
 | After moving at least 2 Spaces in a straight line, spend 1 AP to tackle a creature your size or smaller. Roll against its Body Movement or Weight Manipulation; on a success you Grapple it and you both fall Prone. | Пройдя не менее 2 клеток по прямой, потратьте 1 ОД, чтобы сбить существо вашего размера или меньше. Бросьте против его Движения тела или Управления весом; при успехе вы схватываете его, и вы оба падаете. |
 | Throw | Бросок предмета |
@@ -1907,6 +1933,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Spend 1 AP to make an attack roll against a creature's Body Movement, Weight Manipulation or Fine Motor Skills (its choice). On a success the object it holds falls within 1 Space. | Потратьте 1 ОД и совершите бросок атаки против Движения тела, Управления весом или Мелкой моторики существа (на его выбор). При успехе предмет в его руках падает в пределах 1 клетки. |
 | Analyze Creature | Изучить существо |
 | Spend 1 AP to recall or discern information about a creature you can see or hear. Roll a DC 10 Symbolism check; each 5 over teaches one more statistic. | Потратьте 1 ОД, чтобы вспомнить или разглядеть сведения о существе, которое вы видите или слышите. Бросьте проверку Символизма со сложностью 10; каждые 5 сверх открывают ещё один показатель. |
+| Statistics learned: {n}. | Узнано характеристик: {n}. |
 | Calm Animal | Успокоить животное |
 | Spend 1 AP to beguile a beast that can see or hear you. Roll against its Mental Save; on a success it is Taunted by you for 1 minute. | Потратьте 1 ОД, чтобы очаровать зверя, который видит или слышит вас. Бросьте против его ментального спасброска; при успехе он Спровоцирован вами на 1 минуту. |
 | Combat Insight | Боевая проницательность |
@@ -1922,6 +1949,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Spend 1 AP to move through the Space of a hostile creature within 1 size of you. Roll against it; on a success its Space is difficult terrain for you (no penalty if you beat it by 5). | Потратьте 1 ОД, чтобы пройти через клетку враждебного существа, отличающегося от вас не более чем на 1 размер. Бросьте против него; при успехе его клетка для вас — труднопроходимая местность (без штрафа, если вы превзошли его на 5). |
 | Extend Jump | Дальний прыжок |
 | When you jump, spend 1 AP to increase the distance. Roll a DC 10 Body Movement check: on a failure +1, on a success +2, and +1 more for every 5 over. | Прыгая, потратьте 1 ОД, чтобы увеличить дальность. Бросьте проверку Движения тела со сложностью 10: при провале +1, при успехе +2 и ещё +1 за каждые 5 сверх. |
+| Jump distance +{n} Spaces. | Дальность прыжка +{n} клет. |
 | Head | Голова |
 | Chest | Грудь |
 | Left Hand | Левая рука |
@@ -2158,6 +2186,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| The combat card shows every Basic Action at once as small tiles: no scrolling; tap one for its text, Store and Use. | Карточка боя показывает все базовые действия сразу маленькими плитками: без прокрутки; нажмите на одну, чтобы увидеть её текст, «Отложить» и «Использовать». |
 | Status texts reviewed: 17 of them now say exactly what the app does, in English and Russian. | Тексты статусов проверены: 17 из них теперь говорят ровно то, что делает приложение, на английском и русском. |
 | Advantage from an Enhancement or a Stance now shows under its own name on the roll, not as Manual. | Преимущество от Усиления или Стойки теперь показано на броске под своим именем, а не как «Вручную». |
 | Phone sheet: the Sheet \| Arcane bar stays pinned and forms a gilded frame with the section rail; the Arcane footer fits the screen; the Action Builder names the chosen Action and shows Stance Effects by name. | Лист на телефоне: панель «Лист \| Аркана» закреплена и вместе с полосой разделов образует золочёную рамку; нижняя панель Арканы помещается на экране; Конструктор действий называет выбранное действие и показывает Эффекты Стоек по имени. |

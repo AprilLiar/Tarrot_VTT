@@ -357,9 +357,14 @@ describe('Basic Actions', () => {
     const g = await client({ role: 'gm' });
     const id = (await g.call('character:create', { name: 'Mira', type: 'pc' })).id;
     await g.call('sheet:set', { characterId: id, path: 'ap.current', value: 4 });
-    const shove = (await g.call('basic:list')).actions.find((a) => a.name === 'Shove');
-    expect((await g.call('basic:use', { characterId: id, actionId: shove.id })).ok).toBe(true);
+    // Hide rolls and is judged by the GM (no contest, no target needed).
+    const hide = (await g.call('basic:list')).actions.find((a) => a.name === 'Hide');
+    expect((await g.call('basic:use', { characterId: id, actionId: hide.id })).ok).toBe(true);
     const roll = server.shared.chat.history().filter((m) => m.type === 'roll').at(-1);
-    expect(roll.roll.title).toMatch(/^Shove: /);
+    expect(roll.roll.title).toMatch(/^Hide: /);
+    // A contested action needs a target, and Shove its choice (push or knock Prone) first.
+    const shove = (await g.call('basic:list')).actions.find((a) => a.name === 'Shove');
+    expect(await g.call('basic:use', { characterId: id, actionId: shove.id })).toMatchObject({ ok: false, code: 'bad_value' });
+    expect(await g.call('basic:use', { characterId: id, actionId: shove.id, option: 0 })).toMatchObject({ ok: false, code: 'no_target' });
   });
 });

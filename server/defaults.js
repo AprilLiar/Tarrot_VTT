@@ -15,5 +15,33 @@ export async function ensureDefaults(db) {
     statements.push({ sql: 'INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)', args: [KEY, '1'] });
     await db.batch(statements, 'write');
   }
+  await addContests(db);
   done.add(db);
+}
+
+// 0.2.47: the shipped actions learned contests, DCs and what a success puts on (shared/basicActions.js). A database seeded before that
+// gets them once: the new Feinted Effect, and on each shipped action still in the list (as stored before then: no `contest` field), its
+// contest, DC, options and success, and its statuses and Effects when the GM has not given it any.
+const KEY2 = 'defaults_contests_v2';
+async function addContests(db) {
+  const have = await db.execute({ sql: 'SELECT value FROM meta WHERE key = ?', args: [KEY2] });
+  if (have.rows.length) return;
+  const statements = [];
+  const pos = Number((await db.execute('SELECT COALESCE(MAX(position), 0) + 1 AS p FROM effect_defs')).rows[0].p);
+  DEFAULT_EFFECTS.forEach((e, i) => statements.push({ sql: 'INSERT OR IGNORE INTO effect_defs (id, data, position) VALUES (?, ?, ?)', args: [e.id, JSON.stringify(e), pos + i] }));
+  const rows = (await db.execute("SELECT id, data FROM basic_actions WHERE id LIKE 'default:%'")).rows;
+  for (const row of rows) {
+    const def = DEFAULT_ACTIONS.find((a) => a.id === row.id);
+    let data = {};
+    try {
+      data = JSON.parse(row.data);
+    } catch {}
+    if (!def || 'contest' in data) continue;
+    const next = { ...data, contest: def.contest, dc: def.dc, options: def.options, success: def.success };
+    if (!(data.statuses ?? []).length) next.statuses = def.statuses;
+    if (!(data.effects ?? []).length) next.effects = def.effects;
+    statements.push({ sql: 'UPDATE basic_actions SET data = ? WHERE id = ?', args: [JSON.stringify(next), row.id] });
+  }
+  statements.push({ sql: 'INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)', args: [KEY2, '1'] });
+  await db.batch(statements, 'write');
 }

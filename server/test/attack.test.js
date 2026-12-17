@@ -632,11 +632,11 @@ describe('statuses on attacks', () => {
     const ctx = await setup();
     await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
     await ctx.g.call('status:add', { characterId: ctx.a.id, key: 'frightened', duration: 'long', by: ctx.o.id });
-    expect((await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:shove' })).ok).toBe(true);
-    const last = server.shared.chat.history().filter((m) => m.type === 'roll').at(-1);
+    expect((await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:shove', option: 1 })).ok).toBe(true);
+    const last = server.shared.chat.history().filter((m) => m.type === 'roll' && m.characterName === 'Aria').at(-1);
     expect(last.roll.advantage.net).toBe(-1);
     await ctx.g.call('status:add', { characterId: ctx.a.id, key: 'charmed', duration: 'long', by: ctx.o.id });
-    expect(await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:shove' })).toMatchObject({ ok: false, code: 'charmed' });
+    expect(await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:shove', option: 1 })).toMatchObject({ ok: false, code: 'charmed' });
   });
 
   it('a stored attack pays its AP when stored and none when released (at whoever is targeted then); Cancel keeps the AP spent', async () => {
@@ -719,5 +719,76 @@ describe('statuses on attacks', () => {
     expect(r.ok).toBe(true);
     expect(r.sheet.statusGroups.find((g) => g.key === 'frightened').by).toBe(ctx.o.id);
     expect((await rollOnce(ctx)).pending.roll.advantage.net).toBe(-1);
+  });
+});
+
+describe('contested and DC Basic Actions (0.2.47)', () => {
+  const lastRoll = (name) => server.shared.chat.history().filter((m) => m.type === 'roll' && m.characterName === name).at(-1);
+  const lastCard = () => server.shared.chat.history().filter((m) => m.type === 'effects').at(-1);
+
+  it('Shove needs a choice; knocked Prone lands only when the user beats the defender (a tie goes to the defender), with no Save', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    expect(await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:shove' })).toMatchObject({ ok: false, code: 'bad_value' });
+    for (let i = 0; i < 6; i++) {
+      await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.prone', value: 0 });
+      await ctx.g.call('sheet:set', { characterId: ctx.a.id, path: 'ap.current', value: 4 });
+      expect((await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:shove', option: 1 })).ok).toBe(true);
+      // The Ogre (an NPC) defends at once with its best roll.
+      const mine = lastRoll('Aria').roll.total;
+      const theirs = lastRoll('Ogre').roll.total;
+      expect(lastRoll('Ogre').roll.title).toMatch(/^Shove: /);
+      const prone = !!(await sheetOf(ctx.g, ctx.o.id)).statuses.prone;
+      expect(prone).toBe(mine > theirs);
+    }
+  });
+
+  it('a contest against a PC asks its player, who picks the roll; Taunt then lands as Taunted (1 Round) by the user', async () => {
+    const ctx = await setup();
+    await ctx.g.call('battle:target', { characterId: ctx.o.id, tokenId: ctx.a.token });
+    const asked = new Promise((resolve) => ctx.p.once('contest:ask', resolve));
+    expect((await ctx.g.call('basic:use', { characterId: ctx.o.id, actionId: 'default:taunt' })).ok).toBe(true);
+    const ask = await asked;
+    expect(ask).toMatchObject({ characterId: ctx.a.id, actionName: 'Taunt', userName: 'Ogre' });
+    expect(ask.choices.map((c) => c.label)).toEqual(['Mental Save']);
+    expect((await ctx.p.call('contest:list')).contests).toHaveLength(1);
+    expect((await ctx.p.call('contest:answer', { id: ask.id, choice: 0 })).ok).toBe(true);
+    const mine = lastRoll('Ogre').roll.total;
+    const theirs = lastRoll('Aria').roll.total;
+    const a = await sheetOf(ctx.g, ctx.a.id);
+    expect(!!a.statuses.taunted).toBe(mine > theirs);
+    if (mine > theirs) expect(a.statusGroups.find((g) => g.key === 'taunted')).toMatchObject({ duration: 'round', by: ctx.o.id });
+    expect((await ctx.p.call('contest:list')).contests).toHaveLength(0);
+    expect(await ctx.p.call('contest:answer', { id: ask.id, choice: 0 })).toMatchObject({ ok: false, code: 'not_found' });
+  });
+
+  it('every shipped Basic Action can be used on a target: none fails, and each costs its AP', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    const list = (await ctx.p.call('basic:list')).actions.filter((x) => x.id.startsWith('default:'));
+    expect(list).toHaveLength(27);
+    for (const action of list) {
+      await ctx.g.call('sheet:set', { characterId: ctx.a.id, path: 'ap.current', value: 4 });
+      await ctx.g.call('sheet:set', { characterId: ctx.a.id, path: 'statuses.prone', value: 0 });
+      const r = await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: action.id, ...(action.options.length ? { option: 0 } : {}) });
+      expect({ id: action.id, ok: r.ok, error: r.error }).toEqual({ id: action.id, ok: true, error: undefined });
+      expect((await sheetOf(ctx.g, ctx.a.id)).ap.current).toBe(4 - action.ap);
+    }
+  });
+
+  it('Medicine is judged against DC 10: a success ends Bleeding and gives 1 Temp HP for every 5 over', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    for (let i = 0; i < 5; i++) {
+      await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.bleeding', value: 2 });
+      await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'hp.temp', value: 0 });
+      await ctx.g.call('sheet:set', { characterId: ctx.a.id, path: 'ap.current', value: 4 });
+      expect((await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:medicine' })).ok).toBe(true);
+      const total = lastRoll('Aria').roll.total;
+      const o = await sheetOf(ctx.g, ctx.o.id);
+      expect(!!o.statuses.bleeding).toBe(total < 10);
+      expect(o.hp.temp ?? 0).toBe(total >= 10 ? Math.floor((total - 10) / 5) : 0);
+      expect(lastCard()).toBeTruthy();
+    }
   });
 });

@@ -591,9 +591,28 @@ Martial Enhancements, the MP/SP converters, Opportunity Attack, Spell Duel and S
 Insight and Awareness Awareness, Trickery Fine Motor Skills, Influence and Intimidation Likability, Knowledge and Medicine
 Symbolism; the GM can change each), **Effects** and **statuses (conditions)** it puts on the user or the selected targets, and an optional **Help Die**. A status goes through the same rule as an attack's statuses (see Status Saves and Durations): one with a Save is only put on after that Save fails, with its Duration and DC (Automatic DC is the user's).
 **Using an action** (the GM, or the player of the character) is **instant, with no GM confirm card**: it spends the AP, posts
-the roll (contested rolls and DCs are judged by the GM, nothing is decided for them: so actions whose effect depends on winning a
-contest, like Feint or Taunt, put nothing on automatically), puts the Effects on and gives the Help Die, and posts **one chat card
-with Revert**. An action that aims at others needs a selected target. The shipped Dodge, Full Dodge, Disengage and
+the roll, puts the Effects on and gives the Help Die, and posts **one chat card with Revert**.
+**Contests and DCs (0.2.47, decided; replaces "judged by the GM" and Open question 16; `server/contests.js`):**
+- A **contested** action (`contest.against`: the rolls a target may defend with) makes **each selected target defend**: a PC's
+  player gets a prompt (the user's total, and one button per allowed roll with its modifier; the GM can roll for an absent player),
+  the GM's characters defend at once with their **best** roll. The user must **beat** the defence: **a tie goes to the defender**.
+  The card shows both totals and who won; the defender's roll is posted in the chat.
+- A **DC** action is judged against its DC (meeting it is a success), and "each 5 over" counts for its steps and Temp HP.
+- On a **success** the action's statuses land **with no Save** (the contest took its place; a status from a contest is marked as put on
+  by the user), its Effects go on, and its extras happen; on a failure nothing does.
+- The shipped ones: **Feint** (vs Awareness: the target gets *Feinted*, the next attack against it has Advantage and +1 damage),
+  **Taunt** and **Calm Animal** (vs Mental Save: Taunted for 1 Round / 1 Minute), **Intimidate** (vs Mental Save: Intimidated 1
+  Round), **Grapple** (vs Body Movement or Weight Manipulation: Grappled), **Shove** (the same: the user first picks **Push**, "pushed
+  1 Space and 1 more for every 5 over: move the token", or **Knock Prone**), **Tackle** (Grappled and Prone on the target, Prone on the
+  user), **Disarm** (vs Body Movement, Weight Manipulation or Fine Motor Skills; dropping the item is for the table), **Combat
+  Insight** (vs Likability or Fine Motor Skills), **Pass Through** (vs Body Movement or Weight Manipulation); **Analyze Creature**
+  (DC 10: statistics learned, 1 and 1 more per 5 over), **Medicine** (DC 10 on the selected target, or the user: ends Bleeding, 1 Temp
+  HP per 5 over) and **Extend Jump** (DC 10: +1 Space on a failure, +2 and 1 more per 5 over on a success). Hide, Search, Conceal,
+  Investigate, Object and Throw stay for the GM (against creatures nobody selects, or a ranged attack).
+- The GM's editor has **The roll is judged**: by the GM, in a contest (pick the rolls the targets defend with), or against a DC.
+  A database made before 0.2.47 gets the shipped contests once, on the shipped actions still in its list.
+- Events: `basic:use { ..., option }`, `contest:ask` (to the defender's player), `contest:pending` (to the GM), `contest:answer
+  { id, choice }`, `contest:resolved`, `contest:list`. An action that aims at others needs a selected target. The shipped Dodge, Full Dodge, Disengage and
 Full Disengage Effects are global Effects of their own (`default:*`).
 
 ## Feature design
@@ -2465,7 +2484,7 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
 14. **Board margin:** Yes, **2 squares**: the grid runs on 2 squares past every edge of the battle map through a darker ring, and tokens may
     stand there.
 15. **Interrupts:** No.
-16. **Contests (opposed checks tool):** No.
+16. **Contests (opposed checks tool):** No. **Overturned in 0.2.47:** contested Basic Actions are automated (see Basic Actions).
 17. **GM Tools button:** Yes, a round floating GM-only button gathering the GM's tools, **only on the Scene page** (Scene and Battle
     modes), not on the Arcane tab or character sheets.
 18. **Patch note on the picker:** Yes, **in English and Russian**: the version and one sentence on what the latest update changed,

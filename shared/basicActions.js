@@ -33,6 +33,49 @@ const text = (v, max, fallback = '') => (typeof v === 'string' ? v.slice(0, max)
 // The rolls an action can make: see shared/rollChoice.js.
 export { normalizeActionRoll };
 
+// ---- Contests and DCs (0.2.47, decided with the user; replaces "contests are judged by the GM") ----------------------------------
+// `contest`: { against: [choice] } - each selected target defends with one of these (its player picks; the GM's NPCs take their best),
+//   a choice being { kind: 'skill' | 'attribute' | 'save', key }. The user must BEAT the defender's total (a tie goes to the defender).
+// `dc`: a number - the roll is judged against it (meeting it is a success).
+// With either, the action's statuses and Effects only land on a success, with no Save (the contest or DC took its place), and:
+//   `options`  [{ name, push?, statuses }]  the user picks one before rolling (Shove: push, or knock Prone); `push` says how far the
+//                                          target is pushed (1 Space, 1 more for every 5 over; the token is moved by hand)
+//   `success`  { removes: [statusKey], tempPerFive, steps: { fail, success, perFive, text } }  more on a success: statuses taken off the
+//                                          target, 1 Temp HP for every 5 over, and a number told in the card (a jump's extra Spaces)
+export const CONTEST_KINDS = ['skill', 'attribute', 'save'];
+export function normalizeChoice(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  if (raw.kind === 'save' && ['physical', 'mental', ...D.STATS].includes(raw.key)) return { kind: 'save', key: raw.key };
+  if (raw.kind === 'attribute' && D.STATS.includes(raw.key)) return { kind: 'attribute', key: raw.key };
+  if (raw.kind === 'skill' && D.SKILLS.some((s) => s.key === raw.key)) return { kind: 'skill', key: raw.key };
+  return null;
+}
+export function normalizeContest(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const seen = new Set();
+  const against = [];
+  for (const c of Array.isArray(raw.against) ? raw.against : []) {
+    const ok = normalizeChoice(c);
+    if (!ok || seen.has(`${ok.kind}:${ok.key}`) || against.length >= 6) continue;
+    seen.add(`${ok.kind}:${ok.key}`);
+    against.push(ok);
+  }
+  return against.length ? { against } : null;
+}
+function normalizeOptions(raw) {
+  return (Array.isArray(raw) ? raw : []).slice(0, 4).map((o) => ({ name: text(o?.name, D.NAME_MAX, 'Option').trim() || 'Option', push: o?.push === true, statuses: normalizeActionStatuses(o?.statuses) }));
+}
+function normalizeSuccess(raw) {
+  const r = raw && typeof raw === 'object' ? raw : {};
+  const removes = (Array.isArray(r.removes) ? r.removes : []).filter((k) => D.STATUSES.some((s) => s.key === k)).slice(0, 10);
+  const st = r.steps && typeof r.steps === 'object' ? r.steps : null;
+  const steps = st ? { fail: clampInt(st.fail, 0, 99, 0), success: clampInt(st.success, 0, 99, 1), perFive: clampInt(st.perFive, 0, 99, 1), text: text(st.text, D.TEXT_MAX, '{n}') } : null;
+  const tempPerFive = clampInt(r.tempPerFive, 0, 99, 0);
+  return removes.length || steps || tempPerFive ? { removes, tempPerFive, steps } : null;
+}
+// What a roll that beat (or met, against a DC) by `over` comes to in steps of 5.
+export const fivesOver = (over) => Math.max(0, Math.floor(over / 5));
+
 // Statuses an action puts on: { key, stacks, duration, dc, to: 'self' | 'target' }.
 export function normalizeActionStatuses(raw) {
   const seen = new Set();
@@ -59,6 +102,10 @@ export function normalizeAction(raw, id) {
     effects: normalizeEffectRefs(r.effects),
     statuses: normalizeActionStatuses(r.statuses),
     help: r.help && HELP_SIDES.includes(r.help.sides) ? { sides: r.help.sides } : null,
+    contest: normalizeContest(r.contest),
+    dc: isInt(r.dc) && r.dc >= 1 && r.dc <= 99 ? r.dc : null,
+    options: normalizeOptions(r.options),
+    success: normalizeSuccess(r.success),
   };
 }
 
@@ -71,11 +118,14 @@ export const DEFAULT_EFFECTS = [
   fx('dodge', { name: T('Dodge'), description: T('The next attack made against you before your next turn starts has Disadvantage.'), duration: 'next_turn', uses: 1, parts: [{ type: 'against', adv: -1 }] }),
   fx('full_dodge', { name: T('Full Dodge'), description: T('Every attack made against you until your next turn starts has Disadvantage.'), duration: 'next_turn', uses: null, parts: [{ type: 'against', adv: -1 }] }),
   fx('disengage', { name: T('Disengage'), description: T('Opportunity Attacks against you have Disadvantage until your next turn starts.'), duration: 'next_turn', uses: null, parts: [{ type: 'text', text: T('Opportunity Attacks against you have Disadvantage.') }] }),
+  fx('feinted', { name: T('Feinted'), description: T('The next attack against you before the start of the feinter\'s next turn has Advantage and deals 1 more damage.'), duration: 'next_turn', uses: 1, parts: [{ type: 'against', adv: 1 }, { type: 'combat', damageTaken: 1 }] }),
   fx('full_disengage', { name: T('Full Disengage'), description: T('You are immune to Opportunity Attacks until your next turn starts.'), duration: 'next_turn', uses: null, parts: [{ type: 'text', text: T('Immune to Opportunity Attacks.') }] }),
 ].map((e) => normalizeDefinition(e, e.id));
 
 const eff = (id) => [{ id: `${DEFAULT_ACTION_PREFIX}${id}`, to: 'self' }];
 const skill = (key) => ({ kind: 'skill', key });
+const vs = (...keys) => ({ against: keys.map((k) => (k === 'mental' || k === 'physical' ? { kind: 'save', key: k } : { kind: 'skill', key: k })) });
+const on = (key, duration = 'long', to = 'target') => ({ key, stacks: 1, duration, dc: 10, to });
 // The icon the Foundry DC20 system gives each of them (its Dodge and Disengage icons are shared with their Full versions).
 export const DEFAULT_ACTION_ICONS = {
   attack: 'sword', move: 'wingfoot', spell: 'explosion', dodge: 'paralysis', full_dodge: 'paralysis', disengage: 'combat', full_disengage: 'combat',
@@ -97,21 +147,21 @@ export const DEFAULT_ACTIONS = [
   a('hide', T('Hide'), T('Spend 1 AP to hide from creatures that cannot see you. Roll against their Awareness; on a success you become Hidden (add the status).'), 1, { roll: skill('body_movement') }),
   a('help', T('Help'), T('Spend 1 AP to give another creature a d8 Help Die until the start of your next turn. Select the creature first.'), 1, { help: { sides: 8 } }),
   a('object', T('Object'), T('Spend 1 AP to drink or give a potion, work a lock or a mechanism, or hand an item to another creature.'), 1, { roll: skill('fine_motor_skills') }),
-  a('feint', T('Feint'), T('Spend 1 AP and roll against the target\'s Awareness. On a success the next attack against the target before the start of your next turn has Advantage and +1 damage.'), 1, { roll: skill('fine_motor_skills') }),
-  a('taunt', T('Taunt'), T('Spend 1 AP to taunt a creature that can see or hear you within 10 Spaces. Roll against its Mental Save; on a success it is Taunted for 1 Round.'), 1, { roll: skill('likability') }),
-  a('intimidate', T('Intimidate'), T('Spend 1 AP to intimidate a creature that can see or hear you within 10 Spaces. Roll against its Mental Save; on a success it is Intimidated until the end of your next turn.'), 1, { roll: skill('likability') }),
-  a('grapple', T('Grapple'), T('With a free hand, spend 1 AP to grab a creature within 1 Space. Roll against its Body Movement or Weight Manipulation; on a success it is Grappled.'), 1, { roll: skill('weight_manipulation') }),
-  a('shove', T('Shove'), T('Spend 1 AP to push a creature within 1 Space. Roll against its Body Movement or Weight Manipulation; on a success it is pushed 1 Space (1 more for every 5 over), or knocked Prone instead.'), 1, { roll: skill('weight_manipulation') }),
-  a('tackle', T('Tackle'), T('After moving at least 2 Spaces in a straight line, spend 1 AP to tackle a creature your size or smaller. Roll against its Body Movement or Weight Manipulation; on a success you Grapple it and you both fall Prone.'), 1, { roll: skill('weight_manipulation') }),
+  a('feint', T('Feint'), T('Spend 1 AP and roll against the target\'s Awareness. On a success the next attack against the target before the start of your next turn has Advantage and +1 damage.'), 1, { roll: skill('fine_motor_skills'), contest: vs('awareness'), effects: [{ id: `${DEFAULT_ACTION_PREFIX}feinted`, to: 'target' }] }),
+  a('taunt', T('Taunt'), T('Spend 1 AP to taunt a creature that can see or hear you within 10 Spaces. Roll against its Mental Save; on a success it is Taunted for 1 Round.'), 1, { roll: skill('likability'), contest: vs('mental'), statuses: [on('taunted', 'round')] }),
+  a('intimidate', T('Intimidate'), T('Spend 1 AP to intimidate a creature that can see or hear you within 10 Spaces. Roll against its Mental Save; on a success it is Intimidated until the end of your next turn.'), 1, { roll: skill('likability'), contest: vs('mental'), statuses: [on('intimidated', 'round')] }),
+  a('grapple', T('Grapple'), T('With a free hand, spend 1 AP to grab a creature within 1 Space. Roll against its Body Movement or Weight Manipulation; on a success it is Grappled.'), 1, { roll: skill('weight_manipulation'), contest: vs('body_movement', 'weight_manipulation'), statuses: [on('grappled')] }),
+  a('shove', T('Shove'), T('Spend 1 AP to push a creature within 1 Space. Roll against its Body Movement or Weight Manipulation; on a success it is pushed 1 Space (1 more for every 5 over), or knocked Prone instead.'), 1, { roll: skill('weight_manipulation'), contest: vs('body_movement', 'weight_manipulation'), options: [{ name: T('Push'), push: true, statuses: [] }, { name: T('Knock Prone'), statuses: [on('prone')] }] }),
+  a('tackle', T('Tackle'), T('After moving at least 2 Spaces in a straight line, spend 1 AP to tackle a creature your size or smaller. Roll against its Body Movement or Weight Manipulation; on a success you Grapple it and you both fall Prone.'), 1, { roll: skill('weight_manipulation'), contest: vs('body_movement', 'weight_manipulation'), statuses: [on('grappled'), on('prone'), on('prone', 'long', 'self')] }),
   a('throw', T('Throw'), T('Spend 1 AP to throw an object, or a creature you have Grappled. The distance depends on your Strength; a throw at a target is a ranged attack.'), 1, { roll: skill('weight_manipulation') }),
-  a('disarm', T('Disarm'), T('Spend 1 AP to make an attack roll against a creature\'s Body Movement, Weight Manipulation or Fine Motor Skills (its choice). On a success the object it holds falls within 1 Space.'), 1, { roll: { kind: 'weapon', key: 'prime' } }),
-  a('analyze', T('Analyze Creature'), T('Spend 1 AP to recall or discern information about a creature you can see or hear. Roll a DC 10 Symbolism check; each 5 over teaches one more statistic.'), 1, { roll: skill('symbolism') }),
-  a('calm_animal', T('Calm Animal'), T('Spend 1 AP to beguile a beast that can see or hear you. Roll against its Mental Save; on a success it is Taunted by you for 1 minute.'), 1, { roll: skill('likability') }),
-  a('combat_insight', T('Combat Insight'), T('Spend 1 AP to discern what a creature will do on its next turn. Roll against its Likability or Fine Motor Skills; on a success you learn whether it attacks, casts or flees.'), 1, { roll: skill('awareness') }),
+  a('disarm', T('Disarm'), T('Spend 1 AP to make an attack roll against a creature\'s Body Movement, Weight Manipulation or Fine Motor Skills (its choice). On a success the object it holds falls within 1 Space.'), 1, { roll: { kind: 'weapon', key: 'prime' }, contest: vs('body_movement', 'weight_manipulation', 'fine_motor_skills') }),
+  a('analyze', T('Analyze Creature'), T('Spend 1 AP to recall or discern information about a creature you can see or hear. Roll a DC 10 Symbolism check; each 5 over teaches one more statistic.'), 1, { roll: skill('symbolism'), dc: 10, success: { steps: { fail: 0, success: 1, perFive: 1, text: T('Statistics learned: {n}.') } } }),
+  a('calm_animal', T('Calm Animal'), T('Spend 1 AP to beguile a beast that can see or hear you. Roll against its Mental Save; on a success it is Taunted by you for 1 minute.'), 1, { roll: skill('likability'), contest: vs('mental'), statuses: [on('taunted', 'minute')] }),
+  a('combat_insight', T('Combat Insight'), T('Spend 1 AP to discern what a creature will do on its next turn. Roll against its Likability or Fine Motor Skills; on a success you learn whether it attacks, casts or flees.'), 1, { roll: skill('awareness'), contest: vs('likability', 'fine_motor_skills') }),
   a('conceal', T('Conceal'), T('Spend 1 AP to hide an object on yourself or nearby. Roll Fine Motor Skills against the Awareness of creatures that can see you; on a success it is Hidden from those you beat.'), 1, { roll: skill('fine_motor_skills') }),
   a('investigate', T('Investigate'), T('Spend 1 AP to uncover a concealed object, a secret compartment or the function of a mechanism within 1 Space. Roll Awareness against the concealing roll or a DC.'), 1, { roll: skill('awareness') }),
   a('search', T('Search'), T('Spend 1 AP to locate hidden creatures and concealed objects in your line of sight. Roll Awareness against their hiding roll.'), 1, { roll: skill('awareness') }),
-  a('medicine', T('Medicine'), T('Spend 1 AP to tend to a creature you touch. Roll a DC 10 Symbolism check. Success: you stop its Bleeding or stabilize it; each 5 over gives it 1 Temp HP.'), 1, { roll: skill('symbolism') }),
-  a('pass_through', T('Pass Through'), T('Spend 1 AP to move through the Space of a hostile creature within 1 size of you. Roll against it; on a success its Space is difficult terrain for you (no penalty if you beat it by 5).'), 1, { roll: skill('body_movement') }),
-  a('extend_jump', T('Extend Jump'), T('When you jump, spend 1 AP to increase the distance. Roll a DC 10 Body Movement check: on a failure +1, on a success +2, and +1 more for every 5 over.'), 1, { roll: skill('body_movement') }),
+  a('medicine', T('Medicine'), T('Spend 1 AP to tend to a creature you touch. Roll a DC 10 Symbolism check. Success: you stop its Bleeding or stabilize it; each 5 over gives it 1 Temp HP.'), 1, { roll: skill('symbolism'), dc: 10, success: { removes: ['bleeding'], tempPerFive: 1 } }),
+  a('pass_through', T('Pass Through'), T('Spend 1 AP to move through the Space of a hostile creature within 1 size of you. Roll against it; on a success its Space is difficult terrain for you (no penalty if you beat it by 5).'), 1, { roll: skill('body_movement'), contest: vs('body_movement', 'weight_manipulation') }),
+  a('extend_jump', T('Extend Jump'), T('When you jump, spend 1 AP to increase the distance. Roll a DC 10 Body Movement check: on a failure +1, on a success +2, and +1 more for every 5 over.'), 1, { roll: skill('body_movement'), dc: 10, success: { steps: { fail: 1, success: 2, perFive: 1, text: T('Jump distance +{n} Spaces.') } } }),
 ];

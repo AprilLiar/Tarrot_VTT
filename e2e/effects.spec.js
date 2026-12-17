@@ -33,11 +33,11 @@ test('Effects: the GM builds one from parts, puts it on a character, a Basic Act
   await expect(iconOf('Full Dodge')).toHaveAttribute('data-icon', 'paralysis');
   await gm.locator('[data-testid="basic-action"][data-name="Grapple"]').getByTestId('action-edit').click();
   await gm.getByTestId('action-icon-select').selectOption('lever');
-  await gm.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await gm.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(iconOf('Grapple')).toHaveAttribute('data-icon', 'lever');
   await gm.locator('[data-testid="basic-action"][data-name="Grapple"]').getByTestId('action-edit').click();
   await gm.getByTestId('action-icon-select').selectOption('grappled');
-  await gm.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await gm.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
   await expect(iconOf('Grapple')).toHaveAttribute('data-icon', 'grappled');
   await gm.getByTestId('add-effect').click();
   await gm.getByTestId('effect-name').fill(effect);

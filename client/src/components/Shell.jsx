@@ -7,6 +7,7 @@ import ChatPanel from './ChatPanel.jsx';
 import { TarotInfo } from './TarotStar.jsx';
 import { AttackInbox } from './AttackCard.jsx';
 import { SaveInbox } from './SavePrompt.jsx';
+import { ContestInbox } from './ContestPrompt.jsx';
 import { ReactionInbox } from './ReactionPrompt.jsx';
 import { HealInbox } from './body/HealDialog.jsx';
 import MusicBar from '../music/MusicBar.jsx';
@@ -110,6 +111,7 @@ export default function Shell({ children }) {
       <TarotInfo />
       {isGm && <AttackInbox />}
       <SaveInbox />
+      <ContestInbox />
       <ReactionInbox />
       <HealInbox />
 

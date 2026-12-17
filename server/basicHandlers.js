@@ -12,13 +12,14 @@ import { releasing } from './stored.js';
 import { resolveStat } from '../shared/status-effects.js';
 import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
+import { applyOutcome } from './contests.js';
 
 // Socket events for Basic Actions (shared/basicActions.js).
 //  - basic:list                    the actions (everyone); `basic:actions` is sent again after every change
 //  - basic:save / basic:delete     the GM edits the list
 //  - basic:use { characterId, actionId }   spends the AP, makes the action's roll, puts its Effects on the user or the selected targets
 //                                  and gives its Help Die: at once, as one chat card with Revert. The GM or the player of the character.
-export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, saves, retro, authorName, shared, rooms }) {
+export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, saves, contests, retro, authorName, shared, rooms }) {
   const send = async () => io.emit('basic:actions', { actions: await actions.listActions(db) });
 
   on('basic:list', { needsIdentity: true }, async () => ({ actions: await actions.listActions(db) }));
@@ -71,9 +72,16 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
     const apCost = fromStore ? 0 : action.ap;
     if (sheet.ap.current < apCost) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: apCost, have: sheet.ap.current });
 
-    // Who it is aimed at (only needed when something goes to the targets).
+    // An action with options (Shove: push, or knock Prone) is used with one of them (`p.option`, its index).
+    const option = action.options.length ? (action.options[p.option] ?? null) : null;
+    if (action.options.length && !option) throw new AppError('bad_value', 'Choose how to use {action} first.', { action: action.name });
+    // A contest or a DC judges the roll (0.2.47): its statuses and Effects then land only on a success (see server/contests.js).
+    const contested = !!(action.roll && action.contest);
+    const judged = !!(action.roll && (action.contest || action.dc != null));
+
+    // Who it is aimed at (only needed when something goes to the targets, or for a contest).
     const toTargets = action.effects.filter((r) => r.to === 'target');
-    const needsTargets = !!action.help || toTargets.length > 0 || action.statuses.some((s) => s.to === 'target');
+    const needsTargets = contested || !!action.help || toTargets.length > 0 || [...action.statuses, ...(option?.statuses ?? [])].some((s) => s.to === 'target');
     const targets = [];
     if (needsTargets) {
       for (const id of await battle.effectiveTargets(db, shared, c.id)) {
@@ -84,17 +92,21 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
         }
       }
       if (!targets.length) throw new AppError('no_target', 'Select at least one target first.');
+    } else if (judged) {
+      // A DC action (Medicine) goes to whoever is selected, or to the user when nobody is.
+      targets.push(...(await targetsOf(c.id)));
     }
 
-    // The roll, shown in the chat like any roll; what it means (a contest, a DC) is for the GM to judge.
+    // The roll, shown in the chat like any roll; a contest or a DC judges it in the card below.
+    let roll = null;
     if (action.roll) {
       // A check with targets selected counts against each of them (0.2.37, decided): Frightened, Intimidated and Terrified give
       // Disadvantage against their source; the one who charmed a target has Advantage on Spirit checks against it; an Awareness check
       // against a Partially Concealed target has Disadvantage; a Charmed character cannot use it on its charmer.
       const aimed = targets.length ? targets : await targetsOf(c.id);
       const levels = againstWhom(c, sheet, action, aimed);
-      const roll = buildRoll(sheet, { kind: action.roll.kind, key: action.roll.key, levels, ...(action.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) });
-      roll.title = `${action.name}: ${roll.title}`;
+      roll = buildRoll(sheet, { kind: action.roll.kind, key: action.roll.key, levels, ...(action.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) });
+      roll.title = `${action.name}${option ? ` (${option.name})` : ''}: ${roll.title}`;
       if (fromStore) roll.reactionKind = 'stored';
       else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
       await library.spendRollUses(db, c.id, roll, emitSheet);
@@ -118,7 +130,54 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
 
       // The Effects: the library resolves them (global, and the character's own).
       const cat = library.catalog(await library.listGlobal(db), sheet);
-      for (const r of action.effects) {
+      const rolls = [];
+      const blockOf = (w) => {
+        let block = w.tokenId == null ? own : blocks.find((b) => b.tokenId === w.tokenId);
+        if (!block) blocks.push((block = { name: w.name, hidden: w.hidden, rows: [], tokenId: w.tokenId }));
+        return block;
+      };
+      const characterTargets = async () => {
+        const out = [];
+        for (const t of targets) {
+          const token = await battle.getToken(db, t.tokenId);
+          if (token.ownerKind === 'character') out.push({ id: token.ownerId, name: token.name, hidden: token.hidden, tokenId: t.tokenId });
+        }
+        return out;
+      };
+      if (judged) {
+        // What a success brings: the statuses (the option's too), the Effects, and the rest (shared/basicActions.js).
+        const outcome = {
+          statuses: [...action.statuses, ...(option?.statuses ?? [])],
+          effects: action.effects.map((r) => ({ def: cat.find((e) => e.id === r.id), to: r.to })).filter((x) => x.def),
+          push: !!option?.push,
+          success: action.success ? { ...action.success, steps: null } : null,
+        };
+        const user = { id: c.id, name: c.name };
+        if (contested) {
+          for (const w of await characterTargets()) {
+            const out = await contests.begin(journal, { characterId: w.id, name: w.name, hidden: w.hidden, actionId: action.id, actionName: action.name, user, userTotal: roll.total, against: action.contest.against, outcome });
+            blockOf(w).rows.push(...out.rows);
+            own.rows.push(...out.own);
+            rolls.push(...out.rolls);
+          }
+        } else {
+          // Against a DC: meeting it is a success; each full 5 over counts for the steps, Temp HP and so on.
+          const won = roll.total >= action.dc;
+          const over = roll.total - action.dc;
+          own.rows.push({ key: won ? T('{total} vs DC {dc}: success.') : T('{total} vs DC {dc}: failure.'), params: { total: { v: roll.total, c: 'num' }, dc: { v: action.dc, c: 'num' } } });
+          if (action.success?.steps) {
+            const st = action.success.steps;
+            own.rows.push({ key: st.text, params: { n: { v: won ? st.success + Math.max(0, Math.floor(over / 5)) * st.perFive : st.fail, c: 'num' } } });
+          }
+          const whos = targets.length ? await characterTargets() : [{ id: c.id, name: c.name, hidden: false, tokenId: null }];
+          for (const w of whos) {
+            const out = await applyOutcome(db, journal, emitSheet, { user, who: w, outcome, over, won, sourceName: action.name });
+            blockOf(w).rows.push(...out.rows);
+            own.rows.push(...out.own);
+          }
+        }
+      }
+      for (const r of judged ? [] : action.effects) {
         const def = cat.find((e) => e.id === r.id);
         if (!def) continue;
         if (r.to === 'self') {
@@ -134,8 +193,7 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
         }
       }
       // The statuses (conditions): each lands at once, or after the Save its status asks for.
-      const rolls = [];
-      for (const st of action.statuses) {
+      for (const st of judged ? [] : action.statuses) {
         const { to: toWho, ...apply } = st;
         const who = toWho === 'self' ? [{ id: c.id, name: c.name, hidden: false, tokenId: null }] : [];
         if (toWho !== 'self') {

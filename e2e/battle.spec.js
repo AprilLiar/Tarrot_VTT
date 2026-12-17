@@ -1885,3 +1885,52 @@ test('Animations setting: Off, Subtle, Theatrical; a token dragged several squar
   await tvCtx.close();
   await gmCtx.close();
 });
+
+test('contested Basic Actions: Shove asks push or Prone and the NPC defends at once; a Taunt on a PC asks its player which roll defends', async ({ browser }) => {
+  const pc = `Brawler-${uid()}`;
+  const npc = `Bandit-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await createCharacter(gm, npc, 'NPC');
+  await battleScene(gm, `Alley-${uid()}`);
+  await placeToken(gm, pc);
+  await placeToken(gm, npc);
+  const ctx = await desktop(browser);
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: pc }).click();
+  await p.getByTestId('nav-scene').click();
+  await token(p, npc).click({ button: 'right' });
+
+  // Shove from the player's Arcane tab: it asks how first, then the Bandit (an NPC) defends with its best roll at once.
+  await p.goto('/');
+  await p.getByTestId('view-arcane').click();
+  await p.getByTestId('basic-actions-toggle').click();
+  await p.getByTestId('basic-action').filter({ hasText: 'Shove' }).getByTestId('action-use').click();
+  await expect(p.getByTestId('action-options')).toBeVisible();
+  await p.getByTestId('action-option').filter({ hasText: 'Knock Prone' }).click();
+  await gm.getByTestId('chat-toggle').click();
+  const card = gm.getByTestId('effects-card').last();
+  await expect(card).toContainText(npc);
+  await expect(card).toContainText(/(wins|holds)/);
+
+  // The GM's Bandit taunts the PC: the player is asked which roll defends (Mental Save), and the card follows.
+  await gm.getByTestId('chat-toggle').click();
+  await gm.getByTestId('nav-scene').click();
+  await token(gm, pc).click({ button: 'right' });
+  await gm.getByTestId('nav-characters').click();
+  await gm.getByTestId('character-row').filter({ hasText: npc }).click();
+  await gm.getByTestId('view-arcane').click();
+  await gm.getByTestId('basic-actions-toggle').click();
+  await gm.getByTestId('basic-action').filter({ hasText: 'Taunt' }).getByTestId('action-use').click();
+  const prompt = p.getByTestId('contest-prompt');
+  await expect(prompt).toBeVisible();
+  await expect(prompt).toContainText('Taunt');
+  await prompt.getByTestId('contest-choice').filter({ hasText: 'Mental Save' }).click();
+  await expect(prompt).toHaveCount(0);
+  await gm.getByTestId('chat-toggle').click();
+  await expect(gm.getByTestId('effects-card').last()).toContainText(/(wins|holds)/);
+  await ctx.close();
+  await gmCtx.close();
+});

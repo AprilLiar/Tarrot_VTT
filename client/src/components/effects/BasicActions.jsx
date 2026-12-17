@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
-import { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
+import Dialog, { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { IntInput } from '../sheet/fields.jsx';
 import { StatusList, isNum, label, select } from '../arcane/editors.jsx';
@@ -58,13 +58,25 @@ function ActionDialog({ action, onClose }) {
   const [targetStatuses, setTargetStatuses] = useState((action?.statuses ?? []).filter((s) => s.to !== 'self'));
   const [help, setHelp] = useState(action?.help?.sides ?? 0);
   const [icon, setIcon] = useState(action?.icon ?? '');
+  // How the roll is judged (0.2.47): nothing (the GM), a contest (the targets defend with one of the picked rolls) or a DC.
+  const [judge, setJudge] = useState(action?.contest ? 'contest' : action?.dc != null ? 'dc' : 'none');
+  const [against, setAgainst] = useState(action?.contest?.against ?? []);
+  const [dc, setDc] = useState(String(action?.dc ?? 10));
   const keys = rollKeys[kind]?.() ?? [];
   const rollKey = keys.some(([k]) => k === key) ? key : keys[0]?.[0];
-  const valid = name.trim() && isNum(ap, 0, MAX_AP_COST);
+  const valid = name.trim() && isNum(ap, 0, MAX_AP_COST) && (judge !== 'contest' || against.length > 0) && (judge !== 'dc' || isNum(dc, 1, 99));
+  const defenceChoices = [{ kind: 'save', key: 'physical', label: 'Physical Save' }, { kind: 'save', key: 'mental', label: 'Mental Save' }, ...D.SKILLS.map((s) => ({ kind: 'skill', key: s.key, label: s.label }))];
+  const has = (c) => against.some((x) => x.kind === c.kind && x.key === c.key);
   const run = () =>
     call('basic:save', {
       id: action?.id,
-      action: { name: name.trim(), description, icon, ap: Number(ap), roll: kind === 'none' ? null : kind === 'weapon' ? { kind: 'weapon', key: 'prime' } : { kind, key: rollKey }, effects, statuses: [...selfStatuses.map((s) => ({ ...s, to: 'self' })), ...targetStatuses.map((s) => ({ ...s, to: 'target' }))], help: help ? { sides: help } : null },
+      action: { name: name.trim(), description, icon, ap: Number(ap), roll: kind === 'none' ? null : kind === 'weapon' ? { kind: 'weapon', key: 'prime' } : { kind, key: rollKey }, effects, statuses: [...selfStatuses.map((s) => ({ ...s, to: 'self' })), ...targetStatuses.map((s) => ({ ...s, to: 'target' }))], help: help ? { sides: help } : null,
+        contest: kind !== 'none' && judge === 'contest' ? { against } : null,
+        dc: kind !== 'none' && judge === 'dc' ? Number(dc) : null,
+        // Kept as they are (the shipped Shove, Medicine...): not edited here.
+        options: action?.options ?? [],
+        success: action?.success ?? null,
+      },
     });
   return (
     <FormDialog title={action ? t('Edit Basic Action') : t('New Basic Action')} submitLabel={action ? t('Save') : t('Add')} onClose={onClose} canSubmit={!!valid} run={run}>
@@ -118,6 +130,34 @@ function ActionDialog({ action, onClose }) {
           </label>
         )}
       </div>
+      {kind !== 'none' && (
+        <div className="flex flex-col gap-2" data-testid="action-judge">
+          <label className={label}>
+            {t('The roll is judged')}
+            <select className={select} aria-label={t('The roll is judged')} data-testid="action-judge-kind" value={judge} onChange={(e) => setJudge(e.target.value)}>
+              <option value="none">{t('By the GM')}</option>
+              <option value="contest">{t('In a contest: each target defends')}</option>
+              <option value="dc">{t('Against a DC')}</option>
+            </select>
+          </label>
+          {judge === 'contest' && (
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('The targets defend with')}>
+              {defenceChoices.map((c) => (
+                <button key={`${c.kind}:${c.key}`} type="button" aria-pressed={has(c)} data-testid="action-defence" className={`${btn} min-h-9 px-2.5 text-xs ${has(c) ? 'ring-2 ring-violet-400' : ''}`} onClick={() => setAgainst(has(c) ? against.filter((x) => !(x.kind === c.kind && x.key === c.key)) : [...against, { kind: c.kind, key: c.key }])}>
+                  {t(c.label)}
+                </button>
+              ))}
+            </div>
+          )}
+          {judge === 'dc' && (
+            <label className={label}>
+              {t('DC')}
+              <IntInput label={t('DC')} value={dc} onChange={setDc} />
+            </label>
+          )}
+          {judge !== 'none' && <p className="text-xs opacity-60">{t('The Effects and statuses below then land only on a success, with no Save.')}</p>}
+        </div>
+      )}
       <EffectRefs value={effects} onChange={setEffects} title={t('Effects it puts on')} />
       <StatusList value={selfStatuses} onChange={setSelfStatuses} title={t('Statuses it puts on the user')} />
       <StatusList value={targetStatuses} onChange={setTargetStatuses} title={t('Statuses it puts on the selected targets')} />
@@ -155,10 +195,19 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
   const gm = identity.role === 'gm';
   const nameOf = (id) => globals.find((e) => e.id === id)?.name ?? t('(missing Effect)');
   const to = (w) => (w === 'self' ? t('on the user') : t('on the targets'));
-  async function use(a) {
-    const r = await call('basic:use', { characterId: s.characterId, actionId: a.id });
+  // An action with options (Shove: push, or knock Prone) asks which first; then it is used or stored with that choice.
+  const [choosing, setChoosing] = useState(null); // { action, mode: 'use' | 'store' }
+  async function run(a, mode, option) {
+    if (mode === 'store') return storer.store('basic', { actionId: a.id, ...(option != null ? { option } : {}) }, a.name);
+    const r = await call('basic:use', { characterId: s.characterId, actionId: a.id, ...(option != null ? { option } : {}) });
     if (!r.ok) toast(r.error);
+    return r.ok;
   }
+  const start = (a, mode = 'use') => {
+    if (a.options?.length) return setChoosing({ action: a, mode });
+    return run(a, mode, null);
+  };
+  const use = (a) => start(a, 'use');
   const gives = (a) => [
     ...a.effects.map((r) => `${nameOf(r.id)} (${to(r.to)})`),
     ...a.statuses.map((st) => `${t(D.STATUSES.find((x) => x.key === st.key)?.name)} (${to(st.to)})`),
@@ -174,7 +223,27 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
           </span>
         </button>
       )}
-      {panel && s && <ActionTiles s={s} actions={actions} gives={gives} use={use} storer={storer} />}
+      {panel && s && <ActionTiles s={s} actions={actions} gives={gives} use={use} store={(a) => start(a, 'store')} />}
+      {choosing && (
+        <Dialog title={t('{action}: how?', { action: choosing.action.id.startsWith(DEFAULT_ACTION_PREFIX) ? t(choosing.action.name) : choosing.action.name })} onClose={() => setChoosing(null)}>
+          <div className="flex flex-col gap-2" data-testid="action-options">
+            {choosing.action.options.map((o, i) => (
+              <button
+                key={i}
+                className={btnPrimary}
+                data-testid="action-option"
+                onClick={async () => {
+                  const { action, mode } = choosing;
+                  setChoosing(null);
+                  await run(action, mode, i);
+                }}
+              >
+                {choosing.action.id.startsWith(DEFAULT_ACTION_PREFIX) ? t(o.name) : o.name}
+              </button>
+            ))}
+          </div>
+        </Dialog>
+      )}
       {open && !panel && (
         <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="basic-actions">
           {!s && <p className="col-span-full text-xs opacity-50">{t('The Basic Actions every character has (from DC20). Edit them, delete them or add your own.')}</p>}
@@ -192,7 +261,7 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
                   {s && (
                     <>
                       {a.ap > 0 && (
-                        <button className={`${btn} min-h-9 px-3`} data-testid="action-store" disabled={s.sheet.ap.current < a.ap} onClick={() => storer.store('basic', { actionId: a.id }, a.name)}>
+                        <button className={`${btn} min-h-9 px-3`} data-testid="action-store" disabled={s.sheet.ap.current < a.ap} onClick={() => start(a, 'store')}>
                           {t('Store')}
                         </button>
                       )}
@@ -244,7 +313,7 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
 // The combat card's panel (0.2.46, decided): all the Basic Actions at once as small tiles, three to a row (icon, name, AP), so the
 // panel never scrolls. Tapping a tile picks it: its text, Store and Use show in a strip over the bottom of the panel; tapping it again
 // (or Close) lets it go.
-function ActionTiles({ s, actions, gives, use, storer }) {
+function ActionTiles({ s, actions, gives, use, store }) {
   const t = useT();
   const [picked, setPicked] = useState(null);
   const a = actions.find((x) => x.id === picked) ?? null;
@@ -285,11 +354,17 @@ function ActionTiles({ s, actions, gives, use, storer }) {
               {t('Close')}
             </button>
             {a.ap > 0 && (
-              <button className={`${btn} min-h-9 px-3`} data-testid="action-store" disabled={short < a.ap} onClick={async () => (await storer.store('basic', { actionId: a.id }, a.name)) && setPicked(null)}>
+              <button className={`${btn} min-h-9 px-3`} data-testid="action-store" disabled={short < a.ap} onClick={() => {
+                  setPicked(null);
+                  store(a);
+                }}>
                 {t('Store')}
               </button>
             )}
-            <button className={`${btnPrimary} min-h-9 px-3`} data-testid="action-use" disabled={short < a.ap} onClick={async () => { await use(a); setPicked(null); }}>
+            <button className={`${btnPrimary} min-h-9 px-3`} data-testid="action-use" disabled={short < a.ap} onClick={() => {
+                setPicked(null);
+                use(a);
+              }}>
               {t('Use')}
             </button>
           </div>
