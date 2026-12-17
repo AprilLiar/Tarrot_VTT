@@ -667,7 +667,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Faster first load: the picker comes first and each page is fetched when it is opened; Russian loads only for Russian. | Быстрая первая загрузка: сначала приходит выбор персонажа, а каждая страница загружается, когда её открывают; русский язык загружается только для русского. |
+| Targets follow who acts: the GM using a PC's action or attack uses the GM's own map targets. | Цели следуют за тем, кто действует: Мастер, используя действие или атаку персонажа игрока, бьёт по своим собственным целям на карте. |
 
 ## Characters and roster (GM)
 
@@ -2186,6 +2186,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Faster first load: the picker comes first and each page is fetched when it is opened; Russian loads only for Russian. | Быстрая первая загрузка: сначала приходит выбор персонажа, а каждая страница загружается, когда её открывают; русский язык загружается только для русского. |
 | Contested Basic Actions: the target defends (its player picks the roll), the winner is shown and the result lands on its own; DC actions are judged too. | Состязательные базовые действия: цель защищается (её игрок выбирает бросок), победитель показан, а результат накладывается сам; действия со Сл тоже оцениваются. |
 | The combat card shows every Basic Action at once as small tiles: no scrolling; tap one for its text, Store and Use. | Карточка боя показывает все базовые действия сразу маленькими плитками: без прокрутки; нажмите на одну, чтобы увидеть её текст, «Отложить» и «Использовать». |
 | Status texts reviewed: 17 of them now say exactly what the app does, in English and Russian. | Тексты статусов проверены: 17 из них теперь говорят ровно то, что делает приложение, на английском и русском. |

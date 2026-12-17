@@ -80,7 +80,7 @@ export function registerStanceHandlers(ctx) {
     const usesTargets = needsTargets || rows.some((e) => (e.restores ?? []).some((x) => x.to !== 'self'));
     const targets = [];
     if (usesTargets) {
-      for (const id of await battle.effectiveTargets(db, shared, c.id)) {
+      for (const id of await battle.effectiveTargets(db, shared, c.id, { asGm: isGm() })) {
         try {
           targets.push(await battle.getToken(db, id));
         } catch {

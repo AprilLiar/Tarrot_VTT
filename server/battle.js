@@ -606,8 +606,9 @@ export async function targetKey(db, characterId) {
 
 // Everything a character has selected as targets: the tokens picked one by one (picking an area adds the characters inside it at that
 // moment, see `battle:target_area`). Hidden tokens are included.
-export async function effectiveTargets(db, shared, characterId) {
-  return [...(shared.targets.get(await targetKey(db, characterId)) ?? [])];
+// `asGm`: the GM is the one acting (0.2.49, decided: targets follow who USES the action): the GM's own list, also on a PC's sheet.
+export async function effectiveTargets(db, shared, characterId, { asGm = false } = {}) {
+  return [...(shared.targets.get(asGm ? 'gm' : await targetKey(db, characterId)) ?? [])];
 }
 
 // The battle part of the stage. Hidden tokens are left out for everyone but the GM.

@@ -1349,8 +1349,10 @@ Decided:
 - **Targeting:** from the phone a player selects any number of visible tokens as targets (tap to
   select, tap again to deselect). Targets live in server memory. Attacks use them (see Targeting and attacks).
 - **Whose targets (decided, 0.2.13):** a target list belongs to a **user**: each PC's player (`pc:<id>`) and the GM (`gm`). **The GM has one
-  list of their own**, used by every NPC attack the GM makes (an NPC's sheet shows and changes the GM's list); the GM changing a PC's
-  targets from its sheet changes that PC's list.
+  list of their own**, used by every NPC attack the GM makes (an NPC's sheet shows and changes the GM's list). **Targets follow who
+  acts (0.2.49, decided; replaces "the GM changing a PC's targets from its sheet changes that PC's list"):** it is the list of whoever
+  presses the button, so the GM using a **PC's** action, attack or Stance (from its sheet, combat card or Arcane tab) uses the **GM's**
+  own triangles, and the target picker the GM sees on a PC's sheet edits the GM's list.
 - **Dropping a token (fixed in 0.2.14):** a dragged token stays where it was dropped while the move goes to the server (it used to jump back
   to its old square for a moment and only then glide to the new one); a refused move takes it back.
 - **Targeting from the map (decided, 0.2.13):** on a computer, for the GM and players (not the Display), any token, one's own included:

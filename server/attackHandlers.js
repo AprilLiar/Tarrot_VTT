@@ -232,7 +232,7 @@ export function registerAttackHandlers(ctx) {
     const locks = isGm() ? [] : await listLocks(db);
     if ((plan.spellIds.length && magicLocked(locks)) || (plan.manifestationIds.length && manifestationsLocked(locks))) throw lockedError();
     if (!fromStore && sheet.ap.current < plan.ap) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost: plan.ap, have: sheet.ap.current });
-    const picked = await battle.effectiveTargets(db, shared, c.id);
+    const picked = await battle.effectiveTargets(db, shared, c.id, { asGm: isGm() });
     if (!picked.length) throw new AppError('no_target', 'Select at least one target first.');
     // Where it lands: `p.calledShot` ({ part }) is the part picked in the popup (one target only); anything else is a generic attack.
     // Melee or ranged, for a target's Prone and the melee Critical Hit on the helpless (decided): a Range of 1 is melee, a longer one
@@ -449,7 +449,7 @@ export function registerAttackHandlers(ctx) {
     if (sheet.ap.current < apCost) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost: apCost, have: sheet.ap.current });
 
     // Who it is aimed at.
-    const picked = await battle.effectiveTargets(db, shared, c.id);
+    const picked = await battle.effectiveTargets(db, shared, c.id, { asGm: isGm() });
     const sceneId = await scenes.getActiveSceneId(db);
     const ownToken = sceneId == null ? null : await battle.tokenForCharacter(db, sceneId, c.id);
     // An Improvised Action is always a generic attack (no popup): each target is hit on a weighted random part.
@@ -565,7 +565,7 @@ export function registerAttackHandlers(ctx) {
   // { aim: { tokenId, name, armored: [part], armor } }: everyone sees which parts are armored; only the GM gets the numbers.
   on('body:aim', { needsIdentity: true }, async (p) => {
     const c = await requireControl(p.characterId);
-    const picked = await battle.effectiveTargets(db, shared, c.id);
+    const picked = await battle.effectiveTargets(db, shared, c.id, { asGm: isGm() });
     if (picked.length !== 1) return { aim: null };
     const token = await battle.getToken(db, picked[0]);
     if (token.ownerKind !== 'character') return { aim: null };

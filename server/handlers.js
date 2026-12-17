@@ -908,7 +908,7 @@ export function registerHandlers(io, socket, db, shared) {
 
   registerStanceHandlers({ io, db, on, isGm, identity, requireControl, emitSheet, effects, saves, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
   registerEffectHandlers({ io, db, on, requireControl, emitSheet, effects });
-  registerBasicHandlers({ io, db, on, requireControl, emitSheet, effects, saves, contests, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
+  registerBasicHandlers({ io, db, on, isGm, requireControl, emitSheet, effects, saves, contests, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
   registerStoredHandlers({ db, on, requireControl, emitSheet, shared });
 
   // ---- Music -----------------------------------------------------------------

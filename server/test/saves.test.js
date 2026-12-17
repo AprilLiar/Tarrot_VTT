@@ -148,8 +148,8 @@ const sheetOf2 = async (s, id) => (await s.call('sheet:get', { characterId: id }
 
 // Puts a status on one target through an Improvised Action and applies the card (a sure hit).
 async function statusOn(ctx, tokenId, status, ap = 1) {
-  await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: null });
-  await ctx.p.call('battle:target', { characterId: ctx.a, tokenId });
+  await ctx.g.call('battle:target', { characterId: ctx.a, tokenId: null });
+  await ctx.g.call('battle:target', { characterId: ctx.a, tokenId });
   const seen = seenPending(ctx.g);
   const r = await act(ctx.g, ctx, { ap, effects: { status } });
   expect(r.ok).toBe(true);

@@ -245,6 +245,7 @@ async function setup() {
   const p = await client();
   await p.call('identity:set', { role: 'player', characterId: a.id });
   await p.call('battle:target', { characterId: a.id, tokenId: o.token });
+  await g.call('battle:target', { tokenId: o.token }); // the GM's own list, for when the GM acts
   return { g, p, a, o };
 }
 const sheetOf = async (g, id) => (await g.call('sheet:get', { characterId: id })).sheet;

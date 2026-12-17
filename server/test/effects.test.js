@@ -82,7 +82,7 @@ const cards = () => server.shared.chat.history().filter((m) => m.type === 'effec
 const lastCard = () => cards().at(-1);
 // Applies an Improvised Action with damage on the Ogre (a natural 10, total 20: a Heavy Hit).
 async function applyOnFoe(ctx, apply = {}) {
-  await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken });
+  await ctx.g.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken });
   const seen = seenPending(ctx.g);
   await act(ctx.g, ctx, { ap: 2, roll: 'stances', effects: { damage: { amount: 5, kind: 'fire' }, status: { key: 'burning', stacks: 2, dc: 99 }, temp: { value: 4 } } });
   const pending = await seen;
@@ -149,7 +149,7 @@ describe('Revert and Edit on effect cards', () => {
 
   it('Advantage keeps the d20 that counted, adds d20s, and drops every other earlier die', async () => {
     const ctx = await fight();
-    await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken });
+    await ctx.g.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken });
     const seen = seenPending(ctx.g);
     await act(ctx.g, ctx, { roll: 'stances', effects: { damage: { amount: 5, kind: 'fire' } } });
     const pending = await seen;

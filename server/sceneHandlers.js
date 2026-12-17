@@ -473,7 +473,8 @@ export function registerSceneHandlers(ctx) {
   async function listKey(p) {
     if (p.characterId != null) {
       await requireControl(p.characterId);
-      return battle.targetKey(db, p.characterId);
+      // The GM targets with the GM's own list, whichever character's picker it is (targets follow who acts, 0.2.49).
+      return isGm() ? 'gm' : battle.targetKey(db, p.characterId);
     }
     if (isGm()) return 'gm';
     if (isPlayer()) return `pc:${identity().characterId}`;

@@ -115,13 +115,13 @@ describe('Improvised Action', () => {
 
   it('goes to every selected target, and to the actor when nobody is selected', async () => {
     const ctx = await fight();
-    await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: ctx.allyToken });
-    await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken });
+    await ctx.g.call('battle:target', { characterId: ctx.a, tokenId: ctx.allyToken });
+    await ctx.g.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken });
     expect((await act(ctx.g, ctx, { effects: { temp: { value: 4 } } })).ok).toBe(true);
     expect((await sheetOf(ctx.g, ctx.ally)).hp.temp).toBe(4);
     expect((await sheetOf(ctx.g, ctx.foe)).hp.temp).toBe(4);
     expect((await sheetOf(ctx.g, ctx.a)).hp.temp).toBe(0); // the actor is not a target
-    await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: null });
+    await ctx.g.call('battle:target', { characterId: ctx.a, tokenId: null });
     expect((await act(ctx.g, ctx, { effects: { temp: { value: 3 } } })).ok).toBe(true);
     expect((await sheetOf(ctx.g, ctx.a)).hp.temp).toBe(3);
   });
@@ -129,7 +129,7 @@ describe('Improvised Action', () => {
   it('a combination with Damage or Status is rolled and confirmed on the card, then everything is applied', async () => {
     const ctx = await fight();
     await ctx.g.call('sheet:set', { characterId: ctx.foe, path: 'hp.temp', value: 3 });
-    await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken });
+    await ctx.g.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken });
     const seen = seenPending(ctx.g);
     const r = await act(ctx.g, ctx, { ap: 2, roll: 'stances', defence: 'physical', effects: { damage: { amount: 5, kind: 'fire' }, status: { key: 'burning', stacks: 2, dc: 99 }, help: { sides: 6 }, temp: { value: 9 } } });
     expect(r.ok).toBe(true);
@@ -192,7 +192,7 @@ describe('spending Help Dice', () => {
   it('works on the attack roll too, and a track of five takes no more by hand', async () => {
     const ctx = await withDice([4, 4, 4, 4, 4]);
     expect(await ctx.g.call('sheet:list', { characterId: ctx.a, list: 'helpDice', action: 'add', sides: 6 })).toMatchObject({ ok: false, code: 'limit' });
-    await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken });
+    await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken }); // the player attacks: the player's list
     const seen = seenPending(ctx.g);
     expect((await ctx.p.call('attack:roll', { characterId: ctx.a, weapon: { kind: 'unarmed' }, enhancements: [], help: [4] })).ok).toBe(true);
     const pending = await seen;
@@ -213,7 +213,7 @@ describe('Heal and Temp HP (shared/restore.js)', () => {
   it('a fixed Heal on the targets heals them; Temp HP on the user goes to the user', async () => {
     const ctx = await fight();
     await ctx.g.call('sheet:set', { characterId: ctx.ally, path: 'hp.current', value: 10 });
-    await ctx.p.call('battle:target', { characterId: ctx.a, tokenId: ctx.allyToken });
+    await ctx.g.call('battle:target', { characterId: ctx.a, tokenId: ctx.allyToken });
     const r = await act(ctx.g, ctx, { ap: 1, effects: { heal: { pass: 4, to: 'target' }, temp: { pass: 3, to: 'self' } } });
     expect(r).toMatchObject({ ok: true, instant: true });
     expect((await ctx.g.call('sheet:get', { characterId: ctx.ally })).sheet.hp.current).toBe(14);

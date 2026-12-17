@@ -248,6 +248,7 @@ describe('Manifestations', () => {
     await g.call('picture:add', { characterId: foe, data: png() });
     const foeToken = (await g.call('battle:add', { characterId: foe })).id;
     await p.call('battle:target', { characterId: id, tokenId: foeToken });
+    await g.call('battle:target', { tokenId: foeToken }); // the GM's own list, for when the GM acts
     return ctx;
   }
 

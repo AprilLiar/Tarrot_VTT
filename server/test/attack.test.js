@@ -762,6 +762,20 @@ describe('contested and DC Basic Actions (0.2.47)', () => {
     expect(await ctx.p.call('contest:answer', { id: ask.id, choice: 0 })).toMatchObject({ ok: false, code: 'not_found' });
   });
 
+  it('targets follow who acts: the GM targets the Ogre on the map and uses the PC\'s Shove, which goes to the Ogre', async () => {
+    const ctx = await setup();
+    await ctx.g.call('battle:target', { tokenId: ctx.o.token }); // the GM's triangles (the player has none)
+    const before = server.shared.chat.history().filter((m) => m.type === 'roll' && m.characterName === 'Ogre').length;
+    expect((await ctx.g.call('basic:use', { characterId: ctx.a.id, actionId: 'default:shove', option: 1 })).ok).toBe(true);
+    expect(server.shared.chat.history().filter((m) => m.type === 'roll' && m.characterName === 'Ogre').length).toBe(before + 1); // it defended
+    // The player, with no targets of their own, cannot.
+    expect(await ctx.p.call('basic:use', { characterId: ctx.a.id, actionId: 'default:shove', option: 1 })).toMatchObject({ ok: false, code: 'no_target' });
+    // An attack too: the GM's list.
+    const seen = nextPending(ctx.g);
+    expect((await ctx.g.call('attack:roll', { characterId: ctx.a.id, weapon: { kind: 'unarmed' }, enhancements: [] })).ok).toBe(true);
+    expect((await seen).targets).toEqual([ctx.o.token]);
+  });
+
   it('every shipped Basic Action can be used on a target: none fails, and each costs its AP', async () => {
     const ctx = await setup();
     await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });

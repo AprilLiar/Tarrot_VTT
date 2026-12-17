@@ -19,7 +19,7 @@ import { applyOutcome } from './contests.js';
 //  - basic:save / basic:delete     the GM edits the list
 //  - basic:use { characterId, actionId }   spends the AP, makes the action's roll, puts its Effects on the user or the selected targets
 //                                  and gives its Help Die: at once, as one chat card with Revert. The GM or the player of the character.
-export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, saves, contests, retro, authorName, shared, rooms }) {
+export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSheet, saves, contests, retro, authorName, shared, rooms }) {
   const send = async () => io.emit('basic:actions', { actions: await actions.listActions(db) });
 
   on('basic:list', { needsIdentity: true }, async () => ({ actions: await actions.listActions(db) }));
@@ -36,7 +36,7 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
   // The tokens a character aims at, as target infos (a token that has left the map is dropped).
   async function targetsOf(characterId) {
     const out = [];
-    for (const id of await battle.effectiveTargets(db, shared, characterId)) {
+    for (const id of await battle.effectiveTargets(db, shared, characterId, { asGm: isGm() })) {
       try {
         out.push(await attack.targetInfo(db, id));
       } catch {
@@ -84,7 +84,7 @@ export function registerBasicHandlers({ io, db, on, requireControl, emitSheet, s
     const needsTargets = contested || !!action.help || toTargets.length > 0 || [...action.statuses, ...(option?.statuses ?? [])].some((s) => s.to === 'target');
     const targets = [];
     if (needsTargets) {
-      for (const id of await battle.effectiveTargets(db, shared, c.id)) {
+      for (const id of await battle.effectiveTargets(db, shared, c.id, { asGm: isGm() })) {
         try {
           targets.push(await attack.targetInfo(db, id));
         } catch {

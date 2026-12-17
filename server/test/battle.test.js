@@ -593,9 +593,9 @@ describe('targeting', () => {
     expect(await by(bt)).toEqual([`pc:${a}`]);
     await p.call('battle:target', { tokenId: ct });
     expect(await by(ct)).toEqual(['gm', `pc:${a}`]);
-    // The GM targeting for a PC changes that PC's list.
+    // Targets follow who acts (0.2.49): the GM targeting from a PC's picker changes the GM's own list, not the PC's.
     expect(await g.call('battle:target', { characterId: b, tokenId: bt })).toMatchObject({ ok: true });
-    expect(await by(bt)).toEqual([`pc:${a}`, `pc:${b}`]);
+    expect(await by(bt)).toEqual([`pc:${a}`, 'gm']);
   });
 });
 

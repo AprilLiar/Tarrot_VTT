@@ -9,18 +9,20 @@ import { useT } from '../../i18n.jsx';
 // deselects it, so any number can be selected. Shown on the sheet's Battle remote and, mirrored, in the
 // Arcane tab so nobody has to leave the tab they attack from. A switch changes between picking characters one by one
 // (Individual) and picking areas drawn on the map (Area): an area stands for everyone inside it.
-// Whose target list a character uses (see server/battle.js, targetKey): a PC its player's ('pc:<id>'), every NPC the GM's ('gm').
-export function targetKeyOf(characterId, { pcs, roster }) {
+// Whose target list is used (see server/battle.js, targetKey): the one of whoever acts (0.2.49): the GM's ('gm') for the GM, on any
+// sheet; for a player, their PC's ('pc:<id>').
+export function targetKeyOf(characterId, { pcs, roster, identity }) {
+  if (identity?.role === 'gm') return 'gm';
   const pc = (pcs ?? []).some((c) => c.id === characterId) || roster?.characters?.some((c) => c.id === characterId && c.type === 'pc');
   return pc ? `pc:${characterId}` : 'gm';
 }
 
 export function useTargets(characterId) {
-  const { stage, pcs, roster } = useApp();
+  const { stage, pcs, roster, identity } = useApp();
   const battle = stage.battle;
   if (stage.mode !== 'battle' || !battle?.imageId) return null;
   const token = battle.tokens.find((tk) => tk.ownerKind === 'character' && tk.ownerId === characterId);
-  const key = targetKeyOf(characterId, { pcs, roster });
+  const key = targetKeyOf(characterId, { pcs, roster, identity });
   return {
     token,
     battle,

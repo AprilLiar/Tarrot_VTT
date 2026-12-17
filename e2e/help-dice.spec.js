@@ -32,6 +32,14 @@ test('Help Dice: granted by an Improvised Action, asked before a roll, spent onc
   // The GM gives the character a Help Die and Temp HP with no targets (the actor gets them).
   await gm.getByTestId('character-row').filter({ hasText: name }).click();
   await gm.getByTestId('view-arcane').click();
+  // Targets follow who acts (0.2.49): the GM's own list is used here, so the GM clears what earlier tests left targeted.
+  const aim = gm.getByTestId('footer-targets-toggle');
+  if (await aim.count()) {
+    await aim.click();
+    if (await gm.getByTestId('clear-target').count()) await gm.getByTestId('clear-target').dispatchEvent('click'); // an earlier test's Attacks badge may cover it
+    await expect(gm.getByTestId('footer-targets')).toHaveText('None');
+    await aim.click();
+  }
   await gm.getByTestId('spontaneous-open').click();
   await gm.getByTestId('spont-help').check();
   await gm.getByTestId('spont-die-8').click();
