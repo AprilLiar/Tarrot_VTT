@@ -28,7 +28,9 @@ export function draftPlan({ sheet, draft, ctx, info, t }) {
   else if (targets.length === 0) blocked = t('Select a target first (Targets, above Done).');
   else if (sheet.ap.current < plan.ap) blocked = t('Not enough AP: this attack costs {cost} and you have {have}.', { cost: plan.ap, have: sheet.ap.current });
   else if (!modifierOk) blocked = t('The custom modifier must be a whole number from -99 to 99.');
-  return { stance, request, plan, modifierOk, manual, rp, totalMod, targets, blocked };
+  // What is said under the footer: every reason but "no Battle map" (Done is greyed then, and the line told nothing new).
+  const note = blocked && !(plan.ok && !info) ? blocked : null;
+  return { stance, request, plan, modifierOk, manual, rp, totalMod, targets, blocked, note };
 }
 
 const signed = (n) => (n > 0 ? `+${n}` : String(n));

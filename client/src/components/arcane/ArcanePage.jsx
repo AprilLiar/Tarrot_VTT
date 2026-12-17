@@ -384,7 +384,7 @@ function AttackFooter({ s, draft, setDraft }) {
   const { busy } = runner;
 
   const planned = draftPlan({ sheet, draft, ctx: presetCtx, info, t });
-  const { request, plan, modifierOk, rp, targets, blocked } = planned;
+  const { request, plan, modifierOk, rp, targets, blocked, note } = planned;
 
   // Done: the Help Dice question, the roll, and the range warning; the parts are cleared once the attack has gone out.
   const done = () => runner.run(request, () => setDraft({ ...draft, counts: {}, stance: null }));
@@ -414,33 +414,37 @@ function AttackFooter({ s, draft, setDraft }) {
             )}
           </div>
         )}
-        <div className="flex items-center gap-2">
-          <div className="min-w-0 flex-1">
-            <div className="grim-name truncate !text-base" data-testid="arcane-chosen">
-              {chosenNames.length ? chosenNames.join(' + ') : t('Nothing chosen')}
-            </div>
-            <div className="text-xs opacity-70" data-testid="arcane-modifier">
-              {rollLine(planned, t)}
+        {/* On a phone the buttons come first, in one row that fits the screen (the Chat button shrinks to its icon), and what the attack
+            is made of reads as one line under them; on a wider screen it stands at the left of the buttons. */}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:flex-nowrap">
+          <div className="order-last min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1" data-testid="arcane-summary">
+            <div className="flex min-w-0 items-baseline gap-2 sm:block">
+              <span className="grim-name min-w-0 truncate !text-base sm:block" data-testid="arcane-chosen">
+                {chosenNames.length ? chosenNames.join(' + ') : t('Nothing chosen')}
+              </span>
+              <span className="shrink-0 whitespace-nowrap text-xs opacity-70 sm:block" data-testid="arcane-modifier">
+                {rollLine(planned, t)}
+              </span>
             </div>
           </div>
-          <button className={`${btn} grim-btn`} data-testid="arcane-options" onClick={() => setOptions(true)}>
+          <button className={`${btn} grim-btn max-sm:!px-3`} data-testid="arcane-options" onClick={() => setOptions(true)}>
             {t('Options')}
           </button>
           {plan.ok && rp.ok && modifierOk && <PresetStar s={s} draft={draft} ctx={presetCtx} />}
           {/* Store it for later (server/stored.js): AP paid now, released later at whoever is targeted then. */}
           {plan.ok && modifierOk && (
-            <button className={`${btn} grim-btn`} data-testid="arcane-store" onClick={async () => (await storer.store('attack', request, chosenNames.join(' + '))) && setDraft({ ...draft, counts: {}, stance: null })}>
+            <button className={`${btn} grim-btn max-sm:!px-3`} data-testid="arcane-store" onClick={async () => (await storer.store('attack', request, chosenNames.join(' + '))) && setDraft({ ...draft, counts: {}, stance: null })}>
               {t('Store')}
             </button>
           )}
-          <button className={`${btn} grim-btn-main min-w-24 disabled:opacity-50`} data-testid="arcane-done" disabled={!!blocked || busy || !rp.ok} onClick={done}>
+          <button className={`${btn} grim-btn-main min-w-20 flex-1 disabled:opacity-50 sm:min-w-24 sm:flex-none`} data-testid="arcane-done" disabled={!!blocked || busy || !rp.ok} onClick={done}>
             {t('Done')}
           </button>
           <div ref={setChatSlot} className="contents" data-testid="footer-chat-slot" />
         </div>
-        {blocked && (
+        {note && (
           <p className="mt-1 text-xs opacity-60" data-testid="attack-blocked">
-            {blocked}
+            {note}
           </p>
         )}
       </div>

@@ -3,7 +3,7 @@ import { Segmented } from '../Segmented.jsx';
 import { ChevronLeft, Dices, ListChecks, Network, ScrollText, Sparkles, WandSparkles } from 'lucide-react';
 import { SectionHeading } from '../Heading.jsx';
 import { SheetSkeleton } from '../Skeleton.jsx';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { call, useApp } from '../../AppContext.jsx';
 import * as D from '../../../../shared/rules-data.js';
@@ -66,16 +66,6 @@ export default function SheetPage({ characterId }) {
   }, [focus]);
   const [draft, setDraft] = useState(emptyDraft); // the attack being drafted in the Arcane tab
 
-  // The large name: when it has scrolled under the top bar, the compact title shows.
-  const titleRef = useRef(null);
-  const [compact, setCompact] = useState(false);
-  useEffect(() => {
-    const el = titleRef.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return undefined;
-    const io = new IntersectionObserver(([e]) => setCompact(!e.isIntersecting && e.boundingClientRect.top < 80), { rootMargin: '-56px 0px 0px 0px' });
-    io.observe(el);
-    return () => io.disconnect();
-  });
   // Loading, live updates, edits and rolls (shared with the combat card, see useSheet.js).
   const { data, error, set, list, roll, helpPrompt } = useSheet(characterId);
   const wide = useIsDesktop(); // three columns
@@ -106,15 +96,22 @@ export default function SheetPage({ characterId }) {
     </>
   );
 
+  const viewSwitch = (
+    <Segmented
+      className={`w-full lg:ml-auto lg:w-auto ${character.type === 'pc' ? 'lg:min-w-[22rem]' : 'lg:min-w-[16rem]'}`}
+      label={t('View')}
+      value={view}
+      onChange={setView}
+      options={[
+        ['sheet', t('Sheet'), ScrollText],
+        ['arcane', t('Arcane'), WandSparkles],
+        ...(character.type === 'pc' ? [['relations', t('Relations'), Network]] : []),
+      ]}
+    />
+  );
+
   return (
     <main className="mx-auto flex w-full max-w-[2000px] flex-col gap-3 p-3 pb-24" data-testid="sheet">
-      {/* The compact title: once the large name has scrolled under the top bar, the name shows small in a glass strip there (phones and
-          tablets, like an iPhone's navigation bar). */}
-      <div className="sticky top-14 z-10 -mx-3 -mt-3 h-0 lg:hidden" aria-hidden={!compact}>
-        <div className={`glass-bar absolute inset-x-0 top-0 flex h-11 items-center justify-center px-14 text-[17px] font-semibold transition-opacity duration-200 ${compact ? 'opacity-100' : 'pointer-events-none opacity-0'}`} data-testid="sheet-compact-title">
-          <span className="truncate">{character.name}</span>
-        </div>
-      </div>
       {/* The header: the way back, the large name and the Sheet | Arcane | Relations switch. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
         {identity.role === 'gm' && !isPopout() && (
@@ -124,23 +121,20 @@ export default function SheetPage({ characterId }) {
           </Link>
         )}
         <div className="flex w-full min-w-0 items-baseline gap-2 lg:w-auto">
-          <h1 ref={titleRef} className="grim-title min-w-0 truncate text-[34px] leading-tight lg:text-3xl" data-testid="sheet-name">
+          <h1 className="grim-title min-w-0 truncate text-[34px] leading-tight lg:text-3xl" data-testid="sheet-name">
             {character.name}
           </h1>
           <span className="shrink-0 rounded-md bg-slate-700/80 px-2 py-0.5 text-xs">{character.type === 'pc' ? t('PC') : t('NPC')}</span>
         </div>
-        <Segmented
-          className={`w-full lg:ml-auto lg:w-auto ${character.type === 'pc' ? 'lg:min-w-[22rem]' : 'lg:min-w-[16rem]'}`}
-          label={t('View')}
-          value={view}
-          onChange={setView}
-          options={[
-            ['sheet', t('Sheet'), ScrollText],
-            ['arcane', t('Arcane'), WandSparkles],
-            ...(character.type === 'pc' ? [['relations', t('Relations'), Network]] : []),
-          ]}
-        />
+        {wide && viewSwitch}
       </div>
+      {/* On a phone or tablet the switch is a bar of its own that stays pinned under the top bar while the page scrolls; on the Sheet
+          the section rail hangs from its right end, and the two make one gilded L-shaped frame (see the README, "Sheet frame"). */}
+      {!wide && (
+        <div className="sheet-tabs-bar sticky top-14 z-20 -mx-3 px-3 py-1.5" data-sheet-tabs data-testid="sheet-tabs-bar">
+          {viewSwitch}
+        </div>
+      )}
 
       {view === 'relations' && character.type === 'pc' ? (
         <Relations pcId={s.characterId} />
@@ -153,7 +147,7 @@ export default function SheetPage({ characterId }) {
       <SectionRail />
       {/* Three equal columns on a computer (see the README, Layout): Combat Masteries and the Resistances, Statuses and Effects sit in the
           middle there, so the columns come out about as long as each other; on a phone everything stays in one column in the usual order. */}
-      <div className="sheet-sections grid gap-3 pr-10 lg:grid-cols-3 lg:items-start lg:pr-0" data-testid="sheet-columns">
+      <div className="sheet-sections grid gap-3 pr-12 lg:grid-cols-3 lg:items-start lg:pr-0" data-testid="sheet-columns">
         <div className="flex min-w-0 flex-col gap-3">
           <RailAnchor id="vitals" />
           <PortraitSection s={s} />

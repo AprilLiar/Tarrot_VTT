@@ -312,15 +312,49 @@ html[data-hide-ui='true'] .ui-chrome {
 .target-row-right { animation: target-in-left 2.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .target-row { animation: none; } }
 
-/* The section rail on a phone's sheet: frosted glass over the page (see the README, "Section rail"). */
-.section-rail {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+/* The phone sheet's frame (0.2.43, see the README, "Sheet frame"): the pinned Sheet | Arcane bar along the top and the gilded spine the
+   section rail sits on along the right edge make one L-shaped frame, joined by a gem where they meet. */
+.sheet-tabs-bar {
+  background: linear-gradient(color-mix(in srgb, var(--tone) 26%, #120e19), #120e19);
+  border-bottom: 1px solid var(--orn-soft);
+  box-shadow: 0 1px 0 0 var(--orn-faint), 0 3px 0 -2px var(--orn-faint), 0 12px 22px -14px rgba(0, 0, 0, 0.95);
 }
-
+.sheet-spine {
+  background: linear-gradient(90deg, #120e19, color-mix(in srgb, var(--tone) 22%, #120e19));
+  border-left: 1px solid var(--orn-soft);
+  box-shadow: -12px 0 22px -14px rgba(0, 0, 0, 0.95);
+}
+.sheet-spine::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 3px;
+  width: 1px;
+  background: var(--orn-faint);
+}
+.sheet-spine::after {
+  content: '';
+  position: absolute;
+  top: -6px;
+  left: -8px;
+  width: 15px;
+  height: 13px;
+  background: var(--orn);
+  -webkit-mask: var(--gem) center / contain no-repeat;
+  mask: var(--gem) center / contain no-repeat;
+}
+.rail-icon { color: rgba(243, 226, 176, 0.5); }
+.rail-icon-on { color: #fff7dc; }
+.rail-bubble {
+  color: #fff7dc;
+  font-family: var(--caps);
+  letter-spacing: 0.03em;
+  background: linear-gradient(color-mix(in srgb, var(--tone) 85%, #000), color-mix(in srgb, var(--tone) 45%, #000));
+  box-shadow: inset 0 0 0 1px var(--orn), 0 6px 18px rgba(0, 0, 0, 0.6);
+}
+/* The floating Chat button keeps clear of the spine. */
+@media (max-width: 1023px) {
+  html[data-rail='true'] [data-testid='chat-toggle'].fixed { right: 64px; }
+}
 /* Feedback on every control (see the README, "Interface feedback"). In the base layer, so a control's own classes still win.
    - Hover (mouse and pen only): a control brightens under the pointer.
    - Keyboard focus: a clear violet ring, only when focus came from the keyboard (Tab), never on a tap or click.
@@ -382,15 +416,14 @@ html[data-placing-area='true'] [data-testid='chat-toggle'] {
   display: none !important;
 }
 
-/* The rail's oval: a brighter glass lens over the section in view; a little larger while a finger drags it. */
+/* The rail's oval: a plum plaque with a gold ring over the section in view (like the open nav plaque); a little larger while dragged. */
 .rail-oval {
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.14));
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  background: linear-gradient(color-mix(in srgb, var(--tone) 85%, #000), color-mix(in srgb, var(--tone) 45%, #000));
+  box-shadow: inset 0 0 0 1px var(--orn), 0 0 14px -4px var(--orn);
 }
 .rail-oval-drag {
   transform: scale(1.12);
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0.2));
+  box-shadow: inset 0 0 0 1px var(--orn), 0 0 20px -2px var(--orn);
 }
 /* While the rail is shown (a phone's sheet), it stands in for the page's scroll bar. */
 @media (max-width: 1023px) {

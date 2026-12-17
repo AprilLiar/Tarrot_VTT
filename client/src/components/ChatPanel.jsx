@@ -493,14 +493,17 @@ export default function ChatPanel() {
       tabIndex={away ? -1 : undefined}
       className={
         slot
-          ? 'g-btn-primary ui-chrome min-h-11 rounded-lg bg-violet-700 px-4 py-2 text-sm font-medium hover:bg-violet-600 active:bg-violet-600'
+          ? 'g-btn-primary ui-chrome min-h-11 shrink-0 rounded-lg bg-violet-700 px-3 py-2 text-sm font-medium hover:bg-violet-600 active:bg-violet-600 sm:px-4'
           : `g-btn-primary ui-chrome fixed bottom-4 right-4 z-30 min-h-12 rounded-full bg-violet-700 px-5 text-sm font-medium shadow-lg transition-[transform,opacity] duration-200 hover:bg-violet-600 active:bg-violet-600 ${away ? 'pointer-events-none translate-y-24 opacity-0' : ''}`
       }
       onClick={() => setChatOpen(!chatOpen)}
     >
       <span className="flex items-center gap-1.5">
         <MessageCircle className="h-[18px] w-[18px]" aria-hidden="true" />
-        {t('Chat')}{unread > 0 ? ` (${unread})` : ''}
+        {/* In the Arcane footer on a phone the button is its icon (and the unread count), so the row fits the screen. */}
+        <span className={slot ? 'max-sm:sr-only' : ''}>{t('Chat')}</span>
+        {unread > 0 && <span className={slot ? 'sm:hidden' : 'hidden'}>{unread}</span>}
+        <span className={slot ? 'max-sm:hidden' : ''}>{unread > 0 ? ` (${unread})` : ''}</span>
       </span>
     </button>
   );

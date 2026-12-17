@@ -41,7 +41,10 @@ test('Action Builder on a phone: pick an Action and Enhancements, see the costs,
   const unarmed = p.getByTestId('builder-action').filter({ hasText: 'Unarmed Attack' });
   await expect(unarmed).toHaveAttribute('data-group', 'weapon');
   await expect(unarmed.locator('[data-cost="ap"]')).toHaveText('1');
+  await expect(p.getByTestId('builder-chosen')).toHaveCount(0);
   await unarmed.getByRole('button').first().click();
+  // The bar names the main Action chosen.
+  await expect(p.getByTestId('builder-chosen')).toHaveText('Unarmed Attack');
   await expect(p.getByTestId('builder-actions')).toHaveAttribute('data-open', 'false');
   await expect(p.getByTestId('builder-enhancements')).toHaveAttribute('data-open', 'true');
 
@@ -58,15 +61,33 @@ test('Action Builder on a phone: pick an Action and Enhancements, see the costs,
   await expect(p.getByTestId('builder-damage')).toContainText('2');
   await power.getByTestId('builder-more').click();
   await expect(power.getByTestId('builder-more-text')).toContainText('Adds 1 damage');
-  // No Battle map: it cannot be made, but it can be saved.
+  // No target (or no Battle map): it cannot be made, but it can be saved.
   await expect(p.getByTestId('builder-go')).toBeDisabled();
   await p.getByTestId('builder-save').click();
   await expect(p.getByTestId('builder-save')).toHaveAttribute('data-saved', 'true');
   await p.getByTestId('builder-close').click();
   await expect(p.getByTestId('preset').filter({ hasText: 'Power Attack x2' })).toBeVisible();
 
+  // The phone sheet's frame: the Sheet | Arcane bar stays pinned under the top bar, and the rail's spine hangs from its bottom edge.
+  const bar = p.getByTestId('sheet-tabs-bar');
+  await p.mouse.wheel(0, 1500);
+  await expect.poll(async () => Math.round((await bar.boundingBox()).y)).toBe(56);
+  const spineTop = async () => Math.round((await p.getByTestId('sheet-spine').boundingBox()).y);
+  await expect.poll(spineTop).toBe(Math.round((await bar.boundingBox()).y + (await bar.boundingBox()).height));
+  // The sheet's columns keep clear of the spine.
+  const cols = await p.getByTestId('sheet-columns').locator(':scope > div').first().boundingBox();
+  const spine = await p.getByTestId('sheet-spine').boundingBox();
+  expect(cols.x + cols.width).toBeLessThanOrEqual(spine.x);
+
   // Improvised Action and the builder in the player's Arcane tab.
   await p.getByTestId('view-arcane').click();
+  // The footer on a phone: the buttons in one row that fits (Chat as its icon), the attack's name and roll as one line under them.
+  const options = await p.getByTestId('arcane-options').boundingBox();
+  const line = await p.getByTestId('arcane-modifier').boundingBox();
+  expect(line.y).toBeGreaterThan(options.y + options.height - 1);
+  expect(line.height).toBeLessThan(22);
+  const chat = await p.getByTestId('chat-toggle').boundingBox();
+  expect(chat.x + chat.width).toBeLessThanOrEqual(390);
   await expect(p.getByTestId('spontaneous-open')).toBeVisible();
   await p.getByTestId('builder-open').click();
   await expect(p.getByTestId('action-builder')).toBeVisible();

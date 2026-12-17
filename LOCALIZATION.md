@@ -180,6 +180,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Effects on you: {n} | Эффекты на вас: {n} |
 | {n} Blood Oxidization | {n} Окисления крови |
 | More about it | Подробнее |
+| (missing Effect) | (эффект удалён) |
 | Unarmed Attack | Атака без оружия |
 | Choose an Action. | Выберите Действие. |
 | Not enough AP: this costs {cost} and you have {have}. | Не хватает ОД: это стоит {cost}, а у вас {have}. |
@@ -430,7 +431,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Add variation | Добавить вариацию |
 | Delete Stance | Удалить Стойку |
 | Delete {name} and every variation hanging from it? This cannot be undone. | Удалить «{name}» и все вариации, зависящие от неё? Это нельзя отменить. |
-| (missing Effect) | (эффект удалён) |
 | Stance roll | Бросок Стойки |
 | No effect | Без эффекта |
 | Vibe of {name} | Описание знака: {name} |
@@ -655,7 +655,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| A test now waits for the status list to finish opening before measuring it; nothing in the app changed. | Тест теперь ждёт, пока список состояний откроется, прежде чем его измерять; в приложении ничего не изменилось. |
+| Phone sheet: the Sheet \| Arcane bar stays pinned and forms a gilded frame with the section rail; the Arcane footer fits the screen; the Action Builder names the chosen Action and shows Stance Effects by name. | Лист на телефоне: панель «Лист \| Аркана» закреплена и вместе с полосой разделов образует золочёную рамку; нижняя панель Арканы помещается на экране; Конструктор действий называет выбранное действие и показывает Эффекты Стоек по имени. |
 
 ## Characters and roster (GM)
 
@@ -856,9 +856,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Delete item | Удалить предмет |
 | Add item | Добавить предмет |
 | With Effects: {n} | С эффектами: {n} |
-| Back to roster | Назад к списку |
 | View | Вид |
 | Relations | Связи |
+| Back to roster | Назад к списку |
 | Action Points | Очки действий |
 | Minion | Приспешник |
 | Hit Points | Очки здоровья |
@@ -2158,6 +2158,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| A test now waits for the status list to finish opening before measuring it; nothing in the app changed. | Тест теперь ждёт, пока список состояний откроется, прежде чем его измерять; в приложении ничего не изменилось. |
 | Animations setting (Off, Subtle, Theatrical): tokens walk their path, the turn order glows and slides, and Theatrical adds ink and sparkles. | Настройка анимаций (Выкл., Сдержанно, Театрально): фишки идут по пути, порядок ходов светится и сдвигается, а «Театрально» добавляет чернила и искры. |
 | Stored actions: prepare an attack, Improvised Action, Basic Action or Stance with a trigger, pay its AP now and release it later at whoever is targeted then. | Отложенные действия: подготовьте атаку, импровизированное действие, базовое действие или Стойку с условием, потратьте ОД сейчас и выпустите позже по тем, кто тогда выбран целью. |
 | Reactions: leaving an enemy's reach on your turn waits for its Opportunity Attack, Disengage counts, and actions made outside your turn are marked as Reactions. | Реакции: выход из досягаемости врага в свой ход ждёт его атаки по возможности, Отход учитывается, а действия вне своего хода помечаются как Реакции. |

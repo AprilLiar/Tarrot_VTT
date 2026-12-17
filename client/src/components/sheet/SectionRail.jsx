@@ -27,6 +27,7 @@ export const RAIL = [
 ];
 const ITEM = 34; // px per icon
 const PAD = 6;
+const SPINE = 52; // px: the gilded strip on the right edge the rail sits on (the sheet's columns keep clear of it)
 const OFFSET = 112; // a section counts as reached when its start is this far below the top of the window (under the bars)
 
 // Where a section starts. Zero height; its negative margin takes back the gap the column puts after it.
@@ -79,6 +80,28 @@ export function SectionRail() {
     posRef.current = p;
     setPos(p);
   };
+
+  // The spine the rail sits on hangs from the pinned Sheet | Arcane bar: its top follows the bar's bottom edge (the bar scrolls up with the
+  // page until it pins under the top bar). Set on the element directly, so scrolling never re-renders the rail.
+  const spine = useRef(null);
+  useEffect(() => {
+    let frame = 0;
+    const place = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const bar = document.querySelector('[data-sheet-tabs]');
+        if (spine.current) spine.current.style.top = `${Math.max(0, bar ? bar.getBoundingClientRect().bottom : 112)}px`;
+      });
+    };
+    place();
+    window.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', place);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', place);
+      window.removeEventListener('resize', place);
+    };
+  }, []);
 
   // The page's scroll bar gives way to the rail while it is shown.
   useLayoutEffect(() => {
@@ -183,13 +206,14 @@ export function SectionRail() {
   const ovalTop = PAD + pos * ITEM;
   return (
     <>
+      <div ref={spine} className="sheet-spine pointer-events-none fixed bottom-0 right-0 z-[15] lg:hidden" style={{ width: SPINE, top: 112 }} aria-hidden="true" data-testid="sheet-spine" />
       <nav
         ref={ref}
         aria-label={t('Jump to a section')}
         data-testid="section-rail"
         data-current={RAIL[near][0]}
-        className="section-rail ui-chrome fixed right-1.5 top-1/2 z-20 -translate-y-1/2 touch-none select-none rounded-full lg:hidden"
-        style={{ width: ITEM + PAD * 2, padding: PAD }}
+        className="rail-column ui-chrome fixed z-20 -translate-y-1/2 touch-none select-none lg:hidden"
+        style={{ width: ITEM + PAD * 2, padding: PAD, right: (SPINE - ITEM - PAD * 2) / 2, top: 'calc(50% + 56px)' }}
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}
@@ -211,7 +235,7 @@ export function SectionRail() {
             aria-label={t(text)}
             aria-current={near === i ? 'location' : undefined}
             title={t(text)}
-            className={`relative flex items-center justify-center rounded-full transition-[color,transform] duration-200 ${near === i ? 'scale-110 text-white' : 'text-white/60'}`}
+            className={`rail-icon relative flex items-center justify-center rounded-full transition-[color,transform] duration-200 ${near === i ? 'rail-icon-on scale-110' : ''}`}
             style={{ width: ITEM, height: ITEM }}
             onClick={() => tap(i)}
           >
@@ -221,7 +245,7 @@ export function SectionRail() {
       </nav>
       {drag && (
         <div
-          className="section-rail pointer-events-none fixed right-16 z-30 -translate-y-1/2 rounded-full px-3.5 py-1.5 text-sm font-semibold lg:hidden"
+          className="rail-bubble pointer-events-none fixed right-16 z-30 -translate-y-1/2 rounded-full px-3.5 py-1.5 text-sm font-semibold lg:hidden"
           style={{ top: (railRect.current?.top ?? ref.current?.getBoundingClientRect().top ?? 0) + ovalTop + ITEM / 2 }}
           data-testid="rail-bubble"
         >

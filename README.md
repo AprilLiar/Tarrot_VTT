@@ -951,8 +951,15 @@ findings to fix and how.
   tab it stays in the footer row, as before.
 - **Arcane footer:** the footer's height is measured (CSS variable `--footer-h`); the tab leaves that much room plus a margin at its
   bottom, so no card is hidden behind it, and the chat panel and chat pop-ups open above it.
+- **Sheet frame (phone and tablet, 0.2.43, decided):** the **Sheet | Arcane | Relations** switch is a bar of its own under the name and
+  **stays pinned** under the top bar while the page scrolls (only the switch: the name is not repeated). On the Sheet the section rail
+  sits on a **gilded spine** along the right edge that hangs from the bar's right end (its top follows the bar's bottom edge as the bar
+  scrolls up and pins), so the bar and the spine make one **L-shaped frame**, joined by a gold gem where they meet: plum with a gold
+  edge, a second faint gold hairline. The sheet's columns keep clear of the spine (the frames' corner flourishes no longer run under
+  it), and the floating Chat button stands left of it. The rail's oval is a plum plaque with a gold ring (like the open nav plaque),
+  the icons are gold, and the bubble with the section's name is a plaque too.
 - **Section rail (phone and tablet sheet; reworked in 0.2.16):** where the sheet is one column (narrower than 1024 px), a vertical row
-  of 11 Lucide icons floats on the right edge, vertically centred, in frosted glass, and **replaces the page's scroll bar** (hidden
+  of 11 Lucide icons stands on the right edge (on the spine of the Sheet frame, since 0.2.43), and **replaces the page's scroll bar** (hidden
   while the rail is shown): Vitals, Combat Masteries, Attacks (Battle remote and Attack Presets), Stats, Skills, Features, Body,
   Inventory, Defences (Resistances, Statuses, Effects), Counters, Appearance (Stage, Pictures, Token).
   - A **glass oval** marks the section in view. It is placed before the page is first drawn and stays on the tapped icon while the page
@@ -1012,8 +1019,8 @@ it on, or null).
 - **Phone sheet look** (the user chose all four):
   - **System font:** the phone's own (SF Pro on an iPhone, Roboto on Android), smoothed; no grey flash on a tap.
   - **Glass top bar:** translucent and blurred; the page scrolls under it.
-  - **Large title:** the character's name is large (34 px, bold) under a "< Back to roster" link; once it scrolls under the top bar a
-    compact glass strip with the name in the middle shows below the top bar (phones and tablets).
+  - **Large title:** the character's name is large (34 px, bold) under a "< Back to roster" link. (The compact strip with the name that
+    showed once it scrolled away was replaced by the pinned switch bar in 0.2.43, see Sheet frame.)
   - **Inset grouped cards:** every card (`group-card`) has larger rounding, a hairline edge and a soft lift; Sheet | Arcane | Relations
     is a **segmented control** with icons and a sliding lifted pill; on a touch screen every button gives way slightly when pressed and
     springs back. Pop-ups rise into place with a short spring and have a grab handle on a phone.
@@ -1815,6 +1822,10 @@ Stones, Spell Combinations, Spell Fine Tuning.
   switching between Sheet and Arcane. The Arcane view uses the **whole width** of the screen (the rest of the
   sheet stays in a narrower column), and its footer holds the **Chat button** as its last button (Options, Done,
   Chat); elsewhere the chat button still floats at the bottom right.
+- **The footer on a phone (0.2.43):** the buttons come first, in one row that fits the screen (Options, star, Store, Done taking the
+  rest, and the Chat button as its icon with the unread count), and what the attack is made of (its name and the roll line "d20 +1,
+  1 AP") reads as **one line under them**; on a wider screen it stands at the left of the buttons as before. Why Done is greyed shows
+  under it, except "Attacks need a Battle map" (no longer shown: it told nothing new); the Action Builder does the same.
 - **Weapon roll:** default weapons and Unarmed roll d20 + the **Prime stat** (highest of the five stats) +
   the **Experience Modifier**, plus statuses, Advantage levels and Dice Roll Bonuses. Weapons of other tabs
   will use their own roll (Magic for spells, Manifest for Manifestations). The footer shows the total
@@ -2367,8 +2378,9 @@ players alike.
   with the damage type's icon), each status by its own icon with its stacks, item uses (a bag) and Blood Oxidization of a learned spell
   (a drop: its Circles plus the Imbalance's extra). Hovering shows the words. Under the name, **what it does** (0.2.28): a weapon's
   damage, type, Defence, AP, range and extras; an Enhancement's effect ("Damage +1"); a Stance's description. A small chevron folds out
-  the **full text** (a description, or a Stance's bands one per line).
-- **The bar at the bottom:** the targets (a fold-out picker, as in the Arcane footer), the **total cost** as icons, then two labelled
+  the **full text** (a description, or a Stance's bands one per line; an Effect a band puts on shows by its name from the library or the
+  character's own Effects, as in the Stances tab: before 0.2.43 it showed as "?").
+- **The bar at the bottom:** the targets (a fold-out picker, as in the Arcane footer), the **name of the main Action** chosen (0.2.43), the **total cost** as icons, then two labelled
   numbers a little larger (0.2.28): **Attack** (the roll, "d20 +5, 3 AP") and **Damage** (of a regular hit, with the attacker's flat
   damage Effects; in the colour of its damage type and with its icon), **Advantage** - / + and a **modifier**, a **star** that saves it as an **Attack Preset** (filled once saved) and **Attack**
   (or **Use** for an action Stance), which makes it at once with everything Done does (Help Dice, called shot, AP, targets and range

@@ -462,8 +462,11 @@ test('the section rail: a finger sliding on it moves the oval smoothly without j
   expect(seen.stops).toBeLessThanOrEqual(11);
   seen = seen.tops;
   const peak = seen.indexOf(Math.max(...seen));
+  // The second pass ends at the lowest place after the peak (the third pass then goes down again).
+  let end = peak;
+  while (end + 1 < seen.length && seen[end + 1] <= seen[end]) end++;
   const jumps = [];
-  for (let i = 1; i < Math.min(seen.length, 116); i++) {
+  for (let i = 1; i <= end; i++) {
     const d = seen[i] - seen[i - 1];
     if ((i <= peak && d < -1) || (i > peak && d > 1)) jumps.push([i, seen[i - 1], seen[i]]);
   }

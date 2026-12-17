@@ -21,6 +21,7 @@ import { castImbalance, extraOxidization } from '../../../../shared/fineTuning.j
 import { MAX_MANUAL_LEVELS } from '../../../../shared/roll-plan.js';
 import { presetFromDraft, presetKey, normalizePreset } from '../../../../shared/presets.js';
 import { useT } from '../../i18n.jsx';
+import { useEffectLibrary } from '../effects/useEffectLibrary.js';
 
 // The Action Builder (see the README): one screen to put together what a character does, as Actions (one: a weapon, a weapon spell, an
 // action Stance or a weapon Manifestation) and Enhancements (any: Enhancements, Enhancement spells and Manifestations, one attack Stance),
@@ -196,10 +197,13 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
   const [busy, setBusy] = useState(false);
 
   const usable = (st) => ctx.canUse(st);
+  // The name of an Effect a Stance band puts on: from the global library or the character's own (as in the Stances tab).
+  const library = useEffectLibrary();
+  const effectName = (id) => [...library, ...(sheet.effectDefs ?? [])].find((e) => e.id === id)?.name ?? t('(missing Effect)');
   // A Stance's bands, one line each: "15-19: Roll +3; Bleeding 1".
   const bandsText = (st, action) =>
     groupTable(st.table)
-      .map((g) => `${g.span === 1 ? t(BANDS[g.from].label) : `${t(BANDS[g.from].label)} - ${t(BANDS[g.from + g.span - 1].label)}`}: ${bandParts(st.table[g.from].effect, t, () => '?', action).join('; ') || '-'}`)
+      .map((g) => `${g.span === 1 ? t(BANDS[g.from].label) : `${t(BANDS[g.from].label)} - ${t(BANDS[g.from + g.span - 1].label)}`}: ${bandParts(st.table[g.from].effect, t, effectName, action).join('; ') || '-'}`)
       .join('\n');
   const actionStance = action?.startsWith('stance:') ? ctx.stances.find((x) => x.id === action.slice('stance:'.length)) : null;
 
@@ -238,6 +242,7 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
   else if (actionStance) {
     if (sheet.ap.current < (actionStance.cost?.ap ?? 0)) blocked = t('Not enough AP: this costs {cost} and you have {have}.', { cost: actionStance.cost.ap, have: sheet.ap.current });
   } else blocked = planned.blocked;
+  const note = actionStance || !action ? blocked : planned.note;
 
   // ---- Saving as a preset ----------------------------------------------------------------------------
   const preset = useMemo(() => {
@@ -277,6 +282,7 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
 
   const aimColor = (info && colors?.[info.key]) || '#f59e0b';
   const targets = info?.targets ?? [];
+  const actionName = !action ? null : actionStance ? actionStance.name : planned.plan.ok ? planned.plan.weapon.name : (weapons.find((w) => w.id === action)?.name ?? weaponSpells.find((x) => `spell:${x.id}` === action)?.name ?? weaponManifests.find((m) => `manifest:${m.id}` === action)?.name ?? null);
   const noEnh = !!actionStance;
 
   return createPortal(
@@ -391,6 +397,12 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
         )}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <div className="min-w-0 basis-full lg:basis-auto lg:flex-1">
+            {/* The main Action chosen (a weapon, Spell, Manifestation or action Stance), by name. */}
+            {actionName && (
+              <div className="grim-name truncate !text-base" data-testid="builder-chosen">
+                {actionName}
+              </div>
+            )}
             <div className="flex items-center gap-2 text-sm">
               <span className="opacity-70">{t('Total')}</span>
               {totalCost || totalOx ? <CostIcons cost={totalCost} ox={totalOx} items={sheet.items} testId="builder-total" /> : <span className="opacity-50">-</span>}
@@ -445,9 +457,9 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
             </button>
           </div>
         </div>
-        {blocked && (
+        {note && (
           <p className="mt-1 text-xs opacity-60" data-testid="builder-blocked">
-            {blocked}
+            {note}
           </p>
         )}
       </div>
