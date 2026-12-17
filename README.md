@@ -1836,7 +1836,8 @@ Stones, Spell Combinations, Spell Fine Tuning.
   has the same fields (edit button in General). A weapon item has an amber tint and a "Weapon" tag in the Inventory.
 - **Enhancement fields:** cost = AP, Damage taken (a type or True), statuses gained, Item (uses spent); effect =
   Damage (added to the weapon's damage **of the weapon's own type**), Range (added; a weapon with no range
-  stays unchecked), **Advantage** levels (needed for Precise Attack, so it is an effect too), statuses added
+  stays unchecked), **Advantage** levels (needed for Precise Attack, so it is an effect too; since 0.2.44 they are a source of their own on the
+  roll, named after the Enhancement or Stance, e.g. "Precise Attack +1", not part of the hand-set "Manual" levels), statuses added
   to targets, Dice Roll Bonuses, Unique Effects. Repeatable Enhancements have a counter (at most 10 per attack),
   Singular ones a Choose button. A character's own Enhancements are edited by the owner or the GM on the sheet;
   global ones only in the GM's general Arcane tab. Power Attack and Precise Attack are built in.

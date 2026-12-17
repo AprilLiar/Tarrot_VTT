@@ -335,7 +335,9 @@ describe('planning an attack from a weapon and Enhancements', () => {
 
   it('adds up damage, AP and Advantage of the chosen Enhancements', () => {
     const r = plan({ weapon: { kind: 'item', itemId: 'bow' }, enhancements: [{ id: 'default:power', count: 2 }, { id: 'default:precise', count: 1 }] });
-    expect(r).toMatchObject({ ok: true, ap: 5, base: 5, kind: 'piercing', range: 6, advantage: 1, defence: 'physical' });
+    expect(r).toMatchObject({ ok: true, ap: 5, base: 5, kind: 'piercing', range: 6, defence: 'physical' });
+    // Its Advantage is a named source on the roll (the chat card says "Precise Attack", not "Manual").
+    expect(r.levels).toEqual([{ label: 'Precise Attack', levels: 1 }]);
     expect(r.chosen.map((e) => e.count)).toEqual([2, 1]);
   });
 

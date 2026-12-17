@@ -655,7 +655,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Phone sheet: the Sheet \| Arcane bar stays pinned and forms a gilded frame with the section rail; the Arcane footer fits the screen; the Action Builder names the chosen Action and shows Stance Effects by name. | Лист на телефоне: панель «Лист \| Аркана» закреплена и вместе с полосой разделов образует золочёную рамку; нижняя панель Арканы помещается на экране; Конструктор действий называет выбранное действие и показывает Эффекты Стоек по имени. |
+| Advantage from an Enhancement or a Stance now shows under its own name on the roll, not as Manual. | Преимущество от Усиления или Стойки теперь показано на броске под своим именем, а не как «Вручную». |
 
 ## Characters and roster (GM)
 
@@ -2158,6 +2158,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Phone sheet: the Sheet \| Arcane bar stays pinned and forms a gilded frame with the section rail; the Arcane footer fits the screen; the Action Builder names the chosen Action and shows Stance Effects by name. | Лист на телефоне: панель «Лист \| Аркана» закреплена и вместе с полосой разделов образует золочёную рамку; нижняя панель Арканы помещается на экране; Конструктор действий называет выбранное действие и показывает Эффекты Стоек по имени. |
 | A test now waits for the status list to finish opening before measuring it; nothing in the app changed. | Тест теперь ждёт, пока список состояний откроется, прежде чем его измерять; в приложении ничего не изменилось. |
 | Animations setting (Off, Subtle, Theatrical): tokens walk their path, the turn order glows and slides, and Theatrical adds ink and sparkles. | Настройка анимаций (Выкл., Сдержанно, Театрально): фишки идут по пути, порядок ходов светится и сдвигается, а «Театрально» добавляет чернила и искры. |
 | Stored actions: prepare an attack, Improvised Action, Basic Action or Stance with a trigger, pay its AP now and release it later at whoever is targeted then. | Отложенные действия: подготовьте атаку, импровизированное действие, базовое действие или Стойку с условием, потратьте ОД сейчас и выпустите позже по тем, кто тогда выбран целью. |

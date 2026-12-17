@@ -255,7 +255,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
   let ap = w.cfg.ap;
   let base = w.cfg.base;
   let range = w.cfg.range;
-  let advantage = 0;
+  const advantage = 0; // (kept for old callers: every level now comes as a named source in `levels`)
   const statuses = [...w.cfg.statuses.map((s) => ({ ...s }))];
   const dice = w.cfg.dice.map((d) => ({ ...d, source: w.name }));
   const unique = w.cfg.unique.map((u) => ({ ...u, source: w.name }));
@@ -264,7 +264,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
   const restores = [...(w.cfg.restores ?? [])]; // Heal and Temp HP (shared/restore.js), given hit or not
   const costs = { damage: [], statuses: [], items: [] };
   const bonuses = [];
-  const levels = []; // Disadvantage paid as a cost: [{ label, levels }]
+  const levels = []; // Advantage and Disadvantage of the parts, by name (an Enhancement, a Stance, a cost): [{ label, levels }]
   // A cost on the attack itself (a roll penalty, Disadvantage, less damage or range, Effects on the user), `count` times.
   const onAttack = (name, cost, count) => {
     if (cost.roll) bonuses.push({ label: name, value: -cost.roll * count });
@@ -278,7 +278,8 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     ap += e.cost.ap * count;
     base += e.effect.damage * count;
     if (range != null) range += e.effect.range * count;
-    advantage += e.effect.advantage * count;
+    // Advantage an Enhancement gives is a named source on the roll ("Precise Attack +2"), not part of the levels chosen by hand.
+    if (e.effect.advantage) levels.push({ label: e.name, levels: e.effect.advantage * count });
     for (const s of e.effect.statuses) statuses.push({ ...s });
     for (let i = 0; i < count; i++) for (const d of e.effect.dice) dice.push({ ...d, source: e.name });
     for (const u of e.effect.unique) unique.push({ ...u, source: e.name });
@@ -301,7 +302,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     }
     base += x.effect.damage ?? 0;
     if (range != null) range += x.effect.range ?? 0;
-    advantage += x.effect.advantage ?? 0;
+    if (x.effect.advantage) levels.push({ label: x.name, levels: x.effect.advantage });
     if (x.effect.bonus) bonuses.push({ label: x.name, value: x.effect.bonus });
     for (const st of x.effect.statuses ?? []) statuses.push({ ...st });
     for (const d of x.effect.dice ?? []) dice.push({ ...d, source: x.name });
