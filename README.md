@@ -2412,7 +2412,9 @@ of the Arcane tab stay on the full sheet.
 - **Numbers around "/" (0.2.13):** on every bar (HP, Rest Points, Blood Oxidization, the card's HP) the "/" sits exactly in the middle, the
   current value right-aligned against it and the maximum left-aligned (`Ratio` in `client/src/components/sheet/fields.jsx`).
 - **Basic Actions panel (0.2.8, decided):** a violet **Basic Actions** tab on the card's right edge slides a panel out **beside the card**
-  on a computer and **over the card** on a phone (with Close); each action has its **Use**. On a token
+  on a computer and **over the card** on a phone (with Close). **Tiles (0.2.46, decided):** every Basic Action shows at once, with no
+  scrolling, as a small tile (icon, AP, name), three to a row, on a phone and a computer alike; tapping a tile picks it and shows its
+  text, **Store** and **Use** in a strip over the bottom of the panel (tapping it again or Close lets it go). On a token
 the first tap still opens the token menu; the second tap within 0.4 s opens the card instead.
 - **On a phone (0.2.10, decided):** the card fills the screen except for a thin margin (12 px) all round; a tap on that margin closes it.
   On a computer it stays a small window in the middle.

@@ -113,7 +113,7 @@ function CombatCard({ characterId, onClose }) {
       </div>
       </div>
       {s && actions && (
-        <div className="absolute inset-0 z-20 overflow-y-auto rounded-2xl bg-[#1f1a2e] p-3 text-sm sm:static sm:ml-2 sm:max-h-[92dvh] sm:w-72 sm:rounded-2xl" data-testid="card-actions-panel">
+        <div className="grim-dialog absolute inset-0 z-20 overflow-hidden rounded-2xl p-3 text-sm sm:relative sm:ml-2 sm:w-80 sm:self-start sm:rounded-2xl" data-testid="card-actions-panel">
           <div className="mb-2 flex items-center gap-2">
             <span className="flex-1 text-xs uppercase tracking-wide opacity-60">{t('Basic Actions')}</span>
             <button className={small} data-testid="card-actions-close" onClick={() => setActions(false)}>

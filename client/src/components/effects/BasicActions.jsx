@@ -139,7 +139,7 @@ function ActionDialog({ action, onClose }) {
 // The Basic Actions in the General tab: a button opens a small list (closed at first). With a character (`s`) each row has a button that
 // uses the action (spends the AP, rolls, puts the Effects and statuses on); tapping a name shows its text. Without one (the GM's
 // general tab) each row can be edited or deleted.
-// `panel`: shown in the combat card's side panel: the list always open, one column, without its own toggle.
+// `panel`: shown in the combat card's side panel: every action as a small tile (no scrolling, see ActionTiles), without its own toggle.
 // `open` (with no toggle of its own): opened and closed from outside (the action plaques of the Arcane General tab).
 export function BasicActions({ s = null, panel = false, open: shownFromOutside }) {
   const t = useT();
@@ -174,8 +174,9 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
           </span>
         </button>
       )}
-      {open && (
-        <div className={`grid gap-2 ${panel ? '' : 'mt-2 sm:grid-cols-2 lg:grid-cols-3'}`} data-testid="basic-actions">
+      {panel && s && <ActionTiles s={s} actions={actions} gives={gives} use={use} storer={storer} />}
+      {open && !panel && (
+        <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="basic-actions">
           {!s && <p className="col-span-full text-xs opacity-50">{t('The Basic Actions every character has (from DC20). Edit them, delete them or add your own.')}</p>}
           {actions.map((a) => {
             const isDefault = a.id.startsWith(DEFAULT_ACTION_PREFIX);
@@ -237,5 +238,63 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
       )}
       {storer.dialog}
     </section>
+  );
+}
+
+// The combat card's panel (0.2.46, decided): all the Basic Actions at once as small tiles, three to a row (icon, name, AP), so the
+// panel never scrolls. Tapping a tile picks it: its text, Store and Use show in a strip over the bottom of the panel; tapping it again
+// (or Close) lets it go.
+function ActionTiles({ s, actions, gives, use, storer }) {
+  const t = useT();
+  const [picked, setPicked] = useState(null);
+  const a = actions.find((x) => x.id === picked) ?? null;
+  const label = (x) => (x.id.startsWith(DEFAULT_ACTION_PREFIX) ? t(x.name) : x.name);
+  const short = s.sheet.ap.current;
+  return (
+    <>
+      <div className="grid grid-cols-3 gap-1.5" data-testid="basic-actions">
+        {actions.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            className={`group-card flex min-h-[3.6rem] flex-col items-center justify-center gap-0.5 px-1 py-1 text-center ${picked === x.id ? 'ring-2 ring-[var(--orn)]' : ''} ${short < x.ap ? 'opacity-50' : ''}`}
+            data-testid="basic-action"
+            data-name={x.name}
+            aria-pressed={picked === x.id}
+            onClick={() => setPicked(picked === x.id ? null : x.id)}
+          >
+            <span className="flex items-center gap-1">
+              <ActionIcon icon={x.icon} size={18} keepSpace={false} />
+              <span className="text-[10px] tabular-nums opacity-70">{t('{n} AP', { n: x.ap })}</span>
+            </span>
+            <span className="line-clamp-2 text-[11px] font-medium leading-tight">{label(x)}</span>
+          </button>
+        ))}
+      </div>
+      {a && (
+        <div className="grim-dialog absolute inset-x-2 bottom-2 z-10 rounded-xl border border-[var(--orn-soft)] p-2 text-xs shadow-2xl" data-testid="action-picked" data-name={a.name}>
+          <div className="mb-1 flex items-center gap-2">
+            <ActionIcon icon={a.icon} size={20} keepSpace={false} />
+            <span className="grim-name min-w-0 flex-1 truncate !text-sm">{label(a)}</span>
+            <span className="rounded bg-white/10 px-1.5">{t('{n} AP', { n: a.ap })}</span>
+          </div>
+          {a.description && <p className="max-h-32 overflow-y-auto whitespace-pre-wrap opacity-75" data-testid="action-text">{a.id.startsWith(DEFAULT_ACTION_PREFIX) ? t(a.description) : a.description}</p>}
+          {gives(a).length > 0 && <p className="mt-1 text-lime-300">{gives(a).join(', ')}</p>}
+          <div className="mt-2 flex justify-end gap-2">
+            <button className={`${btn} min-h-9 px-3`} onClick={() => setPicked(null)}>
+              {t('Close')}
+            </button>
+            {a.ap > 0 && (
+              <button className={`${btn} min-h-9 px-3`} data-testid="action-store" disabled={short < a.ap} onClick={async () => (await storer.store('basic', { actionId: a.id }, a.name)) && setPicked(null)}>
+                {t('Store')}
+              </button>
+            )}
+            <button className={`${btnPrimary} min-h-9 px-3`} data-testid="action-use" disabled={short < a.ap} onClick={async () => { await use(a); setPicked(null); }}>
+              {t('Use')}
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

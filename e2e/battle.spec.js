@@ -1427,7 +1427,14 @@ test('a double-click on a token or a combat row opens the combat card: the GM an
   const panel = gm.getByTestId('card-actions-panel');
   await expect(panel).toBeVisible();
   await expect(card.getByTestId('card-ap')).toHaveAttribute('data-current', '4');
-  await panel.getByTestId('basic-action').filter({ hasText: 'Full Dodge' }).getByTestId('action-use').click();
+  // Every Basic Action shows at once as a tile: the panel does not scroll.
+  await expect(panel.getByTestId('basic-action')).toHaveCount(27);
+  expect(await panel.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+  // A tap picks a tile: its text, Store and Use show over the bottom of the panel.
+  await panel.getByTestId('basic-action').filter({ hasText: 'Full Dodge' }).click();
+  await expect(panel.getByTestId('action-picked')).toHaveAttribute('data-name', 'Full Dodge');
+  await panel.getByTestId('action-use').click();
+  await expect(panel.getByTestId('action-picked')).toHaveCount(0);
   await expect(card.getByTestId('card-ap')).not.toHaveAttribute('data-current', '4');
   await gm.getByTestId('card-actions-close').click();
   await expect(panel).toHaveCount(0);
