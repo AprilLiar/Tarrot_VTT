@@ -418,8 +418,10 @@ the confirm card. Automation comes later. (decided) **Since then most of them ar
 - Still for the GM: Awareness auto-fails by sight or hearing (decided: left to the GM).
 
 Rule text below was summarised from the Foundry system's `status-config.mjs`
-(`pazindorb/dc20rpg`) and adjusted by the user; remaining wording not yet verified against the
-official rules. "X" is the stack count.
+(`pazindorb/dc20rpg`) and adjusted by the user. **Reviewed with the user in 0.2.45:** 17 texts now say what the app does
+(e.g. Frightened, Intimidated and Terrified also give Disadvantage on attacks against the source; Movement, not Speed). Decided in
+that review: Burning's "nearby" creature is one **within 1 Space**; Terrified may **Dodge at any time** (not only when cornered).
+"X" is the stack count.
 
 For status wording: **physical** means Strength and Dexterity, **mental** means Intelligence and
 Spirit. "Using an item" in rule text is wording only: items in the base rules cannot be rolled.
@@ -428,39 +430,39 @@ Spirit. "Using an item" in rule text is wording only: items in the base rules ca
 | Status | Stacks | Draft rule |
 |---|---|---|
 | Blood Oxidization | yes | The blood becomes acidic (from casting Learned Spells). 1: Disadvantage on Checks. 2: also Slowed and Disadvantage on Attacks. 3 or more: Disadvantage X-1 on both. Over the Oxidization Limit (Strength, at least 1): a deep coma. Over double the limit: death. |
-| Bleeding | yes | X true damage at turn start. Removed only by healing, or by using a helpful item for 1 AP (wording only; item use is not automated). |
-| Blinded | no | Cannot see; terrain is difficult unless guided. Auto-fail Awareness (sight). Attacks have Disadvantage; attackers have Advantage. |
-| Burning | yes | X fire damage at turn start. Ends when doused. A nearby creature can spend 1 AP to remove 1 stack. |
-| Charmed | no | Charmer has Advantage on Spirit checks against you. You cannot target the charmer with harmful attacks or effects. |
+| Bleeding | yes | X true damage at the start of your turn. Any healing ends it; so does a helpful item used for 1 AP (the GM removes it then). |
+| Blinded | no | Cannot see. Each Space of movement costs 1 more unless someone guides you. Auto-fail Awareness by sight. Your attacks have Disadvantage; attacks against you have Advantage. |
+| Burning | yes | X Fire damage at the start of your turn. Ends when doused; a creature within 1 Space can spend 1 AP to remove 1 stack. |
+| Charmed | no | The charmer has Advantage on Spirit checks against you. You cannot target the charmer with harmful attacks, Effects or Basic Actions. |
 | Dazed | yes | Disadvantage X on mental checks (Intelligence, Spirit). |
-| Deafened | no | Cannot hear. Auto-fail hearing-based Awareness. Flanking melee attackers have Advantage. |
-| Disoriented | yes | Disadvantage X on mental saves. |
-| Doomed | yes | Current and max HP reduced by X. Healing received reduced by X. |
-| Exhaustion | yes | Penalty X on all checks and saves. Speed and Save DC reduced by X. Death at 6 stacks. |
-| Exposed | yes | Attacks against you have Advantage X. (Natural 1 gives one stack that ends after the first Attack roll against you.) |
-| Frightened | no | Cannot willingly move closer to the source. Disadvantage on all checks against the source. |
-| Fully Concealed | no | Creatures treat you as Blinded to see you. Attackers have Disadvantage; you have Advantage. Auto-fail Awareness to see you. |
+| Deafened | no | Cannot hear. Auto-fail Awareness by hearing. Melee attackers who flank you have Advantage. |
+| Disoriented | yes | Disadvantage X on mental saves (Intelligence, Spirit). |
+| Doomed | yes | Current and max HP -X. Every healing you receive is X less. |
+| Exhaustion | yes | Penalty X on all checks and saves. Movement and the Save DCs you set -X. Death at 6 stacks. |
+| Exposed | yes | Attacks against you have Advantage X. (A natural 1 on your attack gives one stack that ends after the next Attack roll against you.) |
+| Frightened | no | Cannot willingly move closer to the source. Disadvantage on checks and attacks against the source. |
+| Fully Concealed | no | Others cannot see you, as if they were Blinded. Attacks against you have Disadvantage; your attacks have Advantage. Auto-fail Awareness to see you. |
 | Fully Stunned | no | Incapacitated. Attacks against you have Advantage. Auto-fail Physical Saves (except poison/disease). Cannot go below 0 AP. |
 | Grappled | no | Immobilized, Disadvantage on Dexterity Saves. Escape with a Body Movement roll against the grappler's Weight Manipulation, 1 AP. |
 | Half Cover | no | All Attacks and Spell Checks against you have -2. |
-| Hidden | no | Unseen and Unheard. Attackers have Disadvantage; you have Advantage on attacks. |
+| Hidden | no | Unseen and Unheard: attacks against you have Disadvantage, your attacks have Advantage, and you have Advantage on melee attacks while flanking. |
 | Hindered | yes | Disadvantage X on attacks. |
 | Immobilized | no | Cannot move. Disadvantage on Dexterity Saves. |
 | Impaired | yes | Disadvantage X on physical checks (Strength, Dexterity). |
-| Incapacitated | no | Cannot move or speak. Cannot spend AP or use Minor Actions. Movement 0. |
-| Intimidated | no | Disadvantage on all checks against the source. |
+| Incapacitated | no | Cannot move, speak, attack or take any Action (Improvised Actions, Basic Actions, Stances). Movement 0. |
+| Intimidated | no | Disadvantage on checks and attacks against the source. |
 | Invisible | no | Creatures cannot see you unless they perceive invisibility. You have Advantage on attacks; attackers have Disadvantage. |
 | Paralyzed | no | Incapacitated. Auto-fail Physical Saves. Attacks against you have Advantage. Melee attacks within 1 Space are critical hits. |
 | Partially Concealed | no | Creatures have Disadvantage on Awareness to see you. |
 | Petrified | no | Incapacitated, 10x heavier, unaware. Auto-fail Physical Saves. Vulnerable to bludgeoning, resistant to other damage. Other statuses suspended; immune to new ones. |
-| Prone | no | Disadvantage on attacks. Ranged attacks against you have Disadvantage; melee have Advantage. Movement costs +1 per space. Standing costs 2 movement. |
+| Prone | no | Disadvantage on attacks. Ranged attacks against you have Disadvantage; melee attacks have Advantage. Each Space of movement costs 1 more. Standing up costs 2 Movement (Stand up on its row). |
 | Restrained | no | Immobilized, Disadvantage on Dexterity Saves. Attacks by you have Disadvantage; attackers have Advantage. |
 | Slowed | yes | Each space of movement costs X additional spaces. |
 | Stunned | yes | Current and max AP reduced by X. At 4 or more: Incapacitated, attacks against you have Advantage, auto-fail Physical Saves. |
 | Surprised | no | Current and max AP reduced by 2. |
 | Taunted | no | Disadvantage on attacks against targets other than the source. |
-| Terrified | no | Must spend turns moving away from the source. Only actions: Move to flee, or Dodge if cornered. |
-| Tethered | no | Cannot move farther than a set number of spaces from the tether point or creature. |
+| Terrified | no | Only Move and Dodge; every move must end farther from the source. Disadvantage on checks and attacks against the source. |
+| Tethered | no | Cannot move farther than a set number of Spaces from the tether: a place or a token, chosen when it is put on. |
 | 3/4 Cover | no | All Attacks and Spell Checks against you have -5. |
 | Unconscious | no | Incapacitated and Prone. Unaware. Auto-fail Physical Saves. Attacks against you have Advantage; melee within 1 Space are critical hits. |
 | Unheard | no | Advantage on melee attacks against flanked enemies who cannot hear you. |

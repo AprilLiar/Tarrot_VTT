@@ -655,7 +655,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Advantage from an Enhancement or a Stance now shows under its own name on the roll, not as Manual. | Преимущество от Усиления или Стойки теперь показано на броске под своим именем, а не как «Вручную». |
+| Status texts reviewed: 17 of them now say exactly what the app does, in English and Russian. | Тексты статусов проверены: 17 из них теперь говорят ровно то, что делает приложение, на английском и русском. |
 
 ## Characters and roster (GM)
 
@@ -1301,43 +1301,43 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Brutal Hit | Жестокое попадание |
 | The blood becomes acidic (from casting Learned Spells). 1: Disadvantage on Checks. 2: also Slowed and Disadvantage on Attacks. 3 or more: Disadvantage X-1 on both. Over the Oxidization Limit (Strength, at least 1): a deep coma. Over double the limit: death. | Кровь становится кислотной (от заклинаний, выученных наизусть). 1: помеха на проверки. 2: ещё замедление и помеха на атаки. 3 и больше: помеха X-1 на то и другое. Сверх предела окисления (Сила, не меньше 1): глубокая кома. Сверх двойного предела: смерть. |
 | Bleeding | Кровотечение |
-| X true damage at turn start. Removed only by healing, or by using a helpful item for 1 AP (wording only; item use is not automated). | X чистого урона в начале хода. Снимается только лечением или полезным предметом за 1 ОД (только формулировка; использование предметов не автоматизировано). |
-| Cannot see; terrain is difficult unless guided. Auto-fail Awareness (sight). Attacks have Disadvantage; attackers have Advantage. | Не видит; местность труднопроходима без проводника. Проверки внимательности (зрение) автоматически проваливаются. Атаки с помехой; атакующие с преимуществом. |
+| X true damage at the start of your turn. Any healing ends it; so does a helpful item used for 1 AP (the GM removes it then). | X чистого урона в начале вашего хода. Любое лечение снимает его; так же и полезный предмет за 1 ОД (тогда его снимает Мастер). |
+| Cannot see. Each Space of movement costs 1 more unless someone guides you. Auto-fail Awareness by sight. Your attacks have Disadvantage; attacks against you have Advantage. | Не видит. Каждая клетка движения стоит на 1 больше, если никто не ведёт. Проверки внимательности по зрению автоматически проваливаются. Ваши атаки с помехой; атаки против вас с преимуществом. |
 | Burning | Горение |
-| X fire damage at turn start. Ends when doused. A nearby creature can spend 1 AP to remove 1 stack. | X урона огнём в начале хода. Прекращается, если потушить. Существо рядом может потратить 1 ОД, чтобы снять 1 накопление. |
-| Charmer has Advantage on Spirit checks against you. You cannot target the charmer with harmful attacks or effects. | Очаровавший имеет преимущество на проверки Духа против вас. Вы не можете выбирать очаровавшего целью вредных атак или эффектов. |
+| X Fire damage at the start of your turn. Ends when doused; a creature within 1 Space can spend 1 AP to remove 1 stack. | X урона огнём в начале вашего хода. Кончается, если потушить; существо в пределах 1 клетки может потратить 1 ОД, чтобы снять 1 стак. |
+| The charmer has Advantage on Spirit checks against you. You cannot target the charmer with harmful attacks, Effects or Basic Actions. | Очаровавший имеет преимущество на проверки Духа против вас. Вы не можете выбирать очаровавшего целью вредных атак, Эффектов или Базовых действий. |
 | Dazed | Ошеломлён |
 | Disadvantage X on mental checks (Intelligence, Spirit). | Помеха X на ментальные проверки (Интеллект, Дух). |
 | Deafened | Оглох |
-| Cannot hear. Auto-fail hearing-based Awareness. Flanking melee attackers have Advantage. | Не слышит. Проверки внимательности (слух) автоматически проваливаются. Атакующие в ближнем бою с фланга имеют преимущество. |
+| Cannot hear. Auto-fail Awareness by hearing. Melee attackers who flank you have Advantage. | Не слышит. Проверки внимательности по слуху автоматически проваливаются. Атакующие в ближнем бою, которые вас окружают, имеют преимущество. |
 | Disoriented | Дезориентирован |
-| Disadvantage X on mental saves. | Помеха X на ментальные спасброски. |
+| Disadvantage X on mental saves (Intelligence, Spirit). | Помеха X на ментальные спасброски (Интеллект, Дух). |
 | Doomed | Обречён |
-| Current and max HP reduced by X. Healing received reduced by X. | Текущие и максимальные ОЗ уменьшены на X. Получаемое лечение уменьшено на X. |
-| Penalty X on all checks and saves. Speed and Save DC reduced by X. Death at 6 stacks. | Штраф X ко всем проверкам и спасброскам. Скорость и СЛ спасбросков уменьшены на X. Смерть при 6 накоплениях. |
+| Current and max HP -X. Every healing you receive is X less. | Текущие и максимальные ОЗ -X. Любое лечение, которое вы получаете, на X меньше. |
+| Penalty X on all checks and saves. Movement and the Save DCs you set -X. Death at 6 stacks. | Штраф X на все проверки и спасброски. Движение и Сложность ваших спасбросков -X. Смерть при 6 стаках. |
 | Exposed | Раскрыт |
-| Attacks against you have Advantage X. (Natural 1 gives one stack that ends after the first Attack roll against you.) | Атаки против вас имеют преимущество X. (Натуральная 1 даёт одно накопление, которое исчезает после первого броска атаки против вас.) |
-| Cannot willingly move closer to the source. Disadvantage on all checks against the source. | Не может добровольно приближаться к источнику. Помеха на все проверки против источника. |
+| Attacks against you have Advantage X. (A natural 1 on your attack gives one stack that ends after the next Attack roll against you.) | Атаки против вас имеют преимущество X. (Естественная 1 на вашей атаке даёт один стак, который кончается после следующего броска атаки против вас.) |
+| Cannot willingly move closer to the source. Disadvantage on checks and attacks against the source. | Не может по своей воле приближаться к источнику. Помеха на проверки и атаки против источника. |
 | Fully Concealed | Полностью скрыт |
-| Creatures treat you as Blinded to see you. Attackers have Disadvantage; you have Advantage. Auto-fail Awareness to see you. | Существа видят вас так, будто ослеплены. Атакующие с помехой; вы с преимуществом. Проверки внимательности, чтобы увидеть вас, автоматически проваливаются. |
+| Others cannot see you, as if they were Blinded. Attacks against you have Disadvantage; your attacks have Advantage. Auto-fail Awareness to see you. | Другие не видят вас, как будто ослеплены. Атаки против вас с помехой; ваши атаки с преимуществом. Проверки внимательности, чтобы увидеть вас, автоматически проваливаются. |
 | Incapacitated. Attacks against you have Advantage. Auto-fail Physical Saves (except poison/disease). Cannot go below 0 AP. | Недееспособен. Атаки против вас с преимуществом. Физические спасброски автоматически проваливаются (кроме яда и болезней). ОД не опускаются ниже 0. |
 | Immobilized, Disadvantage on Dexterity Saves. Escape with a Body Movement roll against the grappler's Weight Manipulation, 1 AP. | Обездвижен, помеха на спасброски Ловкости. Вырваться можно проверкой движения тела против управления весом схватившего, 1 ОД. |
 | Half Cover | Половинное укрытие |
 | All Attacks and Spell Checks against you have -2. | Все атаки и проверки заклинаний против вас получают -2. |
-| Unseen and Unheard. Attackers have Disadvantage; you have Advantage on attacks. | Не виден и не слышен. Атакующие с помехой; ваши атаки с преимуществом. |
+| Unseen and Unheard: attacks against you have Disadvantage, your attacks have Advantage, and you have Advantage on melee attacks while flanking. | Не виден и не слышен: атаки против вас с помехой, ваши атаки с преимуществом, и преимущество на атаки в ближнем бою при окружении. |
 | Hindered | Затруднён |
 | Disadvantage X on attacks. | Помеха X на атаки. |
 | Cannot move. Disadvantage on Dexterity Saves. | Не может двигаться. Помеха на спасброски Ловкости. |
 | Impaired | Стеснён |
 | Disadvantage X on physical checks (Strength, Dexterity). | Помеха X на физические проверки (Сила, Ловкость). |
-| Cannot move or speak. Cannot spend AP or use Minor Actions. Movement 0. | Не может двигаться и говорить. Не может тратить ОД и использовать малые действия. Движение 0. |
-| Disadvantage on all checks against the source. | Помеха на все проверки против источника. |
+| Cannot move, speak, attack or take any Action (Improvised Actions, Basic Actions, Stances). Movement 0. | Не может двигаться, говорить, атаковать или совершать любые действия (Импровизированные действия, Базовые действия, Стойки). Движение 0. |
+| Disadvantage on checks and attacks against the source. | Помеха на проверки и атаки против источника. |
 | Invisible | Невидим |
 | Creatures cannot see you unless they perceive invisibility. You have Advantage on attacks; attackers have Disadvantage. | Существа не видят вас, если не воспринимают невидимость. Ваши атаки с преимуществом; атакующие с помехой. |
 | Incapacitated. Auto-fail Physical Saves. Attacks against you have Advantage. Melee attacks within 1 Space are critical hits. | Недееспособен. Физические спасброски автоматически проваливаются. Атаки против вас с преимуществом. Атаки в ближнем бою с расстояния 1 клетка — критические попадания. |
 | Creatures have Disadvantage on Awareness to see you. | У существ помеха на внимательность, чтобы вас увидеть. |
 | Incapacitated, 10x heavier, unaware. Auto-fail Physical Saves. Vulnerable to bludgeoning, resistant to other damage. Other statuses suspended; immune to new ones. | Недееспособен, в 10 раз тяжелее, без сознания. Физические спасброски автоматически проваливаются. Уязвим к дробящему урону, устойчив к прочему. Другие состояния приостановлены; новые не действуют. |
-| Disadvantage on attacks. Ranged attacks against you have Disadvantage; melee have Advantage. Movement costs +1 per space. Standing costs 2 movement. | Помеха на атаки. Дальние атаки против вас с помехой; ближние — с преимуществом. Движение стоит +1 за клетку. Подъём стоит 2 движения. |
+| Disadvantage on attacks. Ranged attacks against you have Disadvantage; melee attacks have Advantage. Each Space of movement costs 1 more. Standing up costs 2 Movement (Stand up on its row). | Помеха на атаки. Дальние атаки против вас с помехой; атаки в ближнем бою с преимуществом. Каждая клетка движения стоит на 1 больше. Встать стоит 2 Движения (кнопка «Встать» в строке). |
 | Immobilized, Disadvantage on Dexterity Saves. Attacks by you have Disadvantage; attackers have Advantage. | Обездвижен, помеха на спасброски Ловкости. Ваши атаки с помехой; атакующие с преимуществом. |
 | Slowed | Замедлен |
 | Each space of movement costs X additional spaces. | Каждая клетка движения стоит на X клеток больше. |
@@ -1345,9 +1345,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Surprised | Застигнут врасплох |
 | Current and max AP reduced by 2. | Текущие и максимальные ОД уменьшены на 2. |
 | Disadvantage on attacks against targets other than the source. | Помеха на атаки по целям, кроме источника. |
-| Must spend turns moving away from the source. Only actions: Move to flee, or Dodge if cornered. | Обязан тратить ходы на бегство от источника. Только действия: бежать или уклоняться, если загнан в угол. |
+| Only Move and Dodge; every move must end farther from the source. Disadvantage on checks and attacks against the source. | Только «Переместить» и «Уклонение»; каждое перемещение должно кончаться дальше от источника. Помеха на проверки и атаки против источника. |
 | Tethered | Привязан |
-| Cannot move farther than a set number of spaces from the tether point or creature. | Не может отойти дальше заданного числа клеток от точки или существа привязки. |
+| Cannot move farther than a set number of Spaces from the tether: a place or a token, chosen when it is put on. | Не может отойти дальше заданного числа клеток от привязки: места или фишки, выбранных при наложении. |
 | 3/4 Cover | Укрытие 3/4 |
 | All Attacks and Spell Checks against you have -5. | Все атаки и проверки заклинаний против вас получают -5. |
 | Incapacitated and Prone. Unaware. Auto-fail Physical Saves. Attacks against you have Advantage; melee within 1 Space are critical hits. | Недееспособен и сбит с ног. Ничего не осознаёт. Физические спасброски автоматически проваливаются. Атаки против вас с преимуществом; ближние с расстояния 1 клетка — критические попадания. |
@@ -2158,6 +2158,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Advantage from an Enhancement or a Stance now shows under its own name on the roll, not as Manual. | Преимущество от Усиления или Стойки теперь показано на броске под своим именем, а не как «Вручную». |
 | Phone sheet: the Sheet \| Arcane bar stays pinned and forms a gilded frame with the section rail; the Arcane footer fits the screen; the Action Builder names the chosen Action and shows Stance Effects by name. | Лист на телефоне: панель «Лист \| Аркана» закреплена и вместе с полосой разделов образует золочёную рамку; нижняя панель Арканы помещается на экране; Конструктор действий называет выбранное действие и показывает Эффекты Стоек по имени. |
 | A test now waits for the status list to finish opening before measuring it; nothing in the app changed. | Тест теперь ждёт, пока список состояний откроется, прежде чем его измерять; в приложении ничего не изменилось. |
 | Animations setting (Off, Subtle, Theatrical): tokens walk their path, the turn order glows and slides, and Theatrical adds ink and sparkles. | Настройка анимаций (Выкл., Сдержанно, Театрально): фишки идут по пути, порядок ходов светится и сдвигается, а «Театрально» добавляет чернила и искры. |
