@@ -27,6 +27,7 @@ import { BattleFx } from './BattleFx.jsx';
 import { DamageDolls } from './DamageDolls.jsx';
 import { PopOutButton } from './PopOut.jsx';
 import { mayOpenCard, openCombatCard } from '../sheet/CombatCard.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 // Battle mode: the battle picture with a square grid, tokens, and (for the GM and the
 // Display) drawing, pings, a ruler and spell templates. Players on a desktop only watch.
@@ -164,7 +165,7 @@ function GridPanel({ scene, battle, natural, onClose }) {
     <div className="flex items-center gap-2 text-sm">
       <span className="flex-1">{text}</span>
       <button type="button" aria-label={t('Less')} className="h-9 w-9 rounded-lg bg-white/10 active:bg-white/20" data-testid={`${testId}-down`} onClick={() => set(value - 1)}>
-        -
+        <Glyph name="minus" />
       </button>
       <input
         type="number"
@@ -176,12 +177,12 @@ function GridPanel({ scene, battle, natural, onClose }) {
         onChange={(e) => e.target.value !== '' && set(Math.round(Number(e.target.value)))}
       />
       <button type="button" aria-label={t('More')} className="h-9 w-9 rounded-lg bg-white/10 active:bg-white/20" data-testid={`${testId}-up`} onClick={() => set(value + 1)}>
-        +
+        <Glyph name="plus" />
       </button>
     </div>
   );
   return (
-    <div className="ui-chrome absolute bottom-16 left-2 z-30 w-80 rounded-xl bg-[#1a1626]/95 p-3 shadow-xl" data-no-pan data-testid="grid-panel">
+    <div className="ui-chrome absolute bottom-16 left-2 z-30 w-80 rounded-xl sm:left-[calc(var(--tools-w)+1rem)] bg-[#1a1626]/95 p-3 shadow-xl" data-no-pan data-testid="grid-panel">
       <div className="mb-2 flex items-center justify-between">
         <strong>{t('Grid')}</strong>
         <button className={`${btn} min-h-9 px-3`} onClick={onClose}>
@@ -1048,27 +1049,28 @@ export default function BattleView() {
       )}
 
       {/* Overlays live outside the zoomed world so they stay put. */}
-      <div className="ui-chrome pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-2" data-no-pan>
-        <div className="pointer-events-auto flex gap-1 rounded-full bg-black/50 p-1 backdrop-blur">
-          <button className="h-10 w-10 rounded-full active:bg-white/20" aria-label={t('Zoom out')} data-testid="zoom-out" onClick={() => zoomBy(0.8)}>
-            -
+      <div className="ui-chrome pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-2 max-sm:justify-start max-sm:pl-[6.75rem]" data-no-pan>
+        <div className="pointer-events-auto flex gap-1 max-sm:gap-0 rounded-full bg-black/50 p-1 backdrop-blur">
+          <button className="h-10 w-10 rounded-full active:bg-white/20 max-sm:w-8" aria-label={t('Zoom out')} data-testid="zoom-out" onClick={() => zoomBy(0.8)}>
+            <Glyph name="minus" />
           </button>
-          <button className="h-10 rounded-full px-3 text-xs active:bg-white/20" data-testid="zoom-reset" onClick={reset}>
+          <button className="h-10 rounded-full px-3 text-xs max-sm:px-1 active:bg-white/20" data-testid="zoom-reset" onClick={reset}>
             {Math.round(view.scale * 100)}%
           </button>
-          <button className="h-10 w-10 rounded-full active:bg-white/20" aria-label={t('Zoom in')} data-testid="zoom-in" onClick={() => zoomBy(1.25)}>
-            +
+          <button className="h-10 w-10 rounded-full active:bg-white/20 max-sm:w-8" aria-label={t('Zoom in')} data-testid="zoom-in" onClick={() => zoomBy(1.25)}>
+            <Glyph name="plus" />
           </button>
         </div>
       </div>
 
-      {ready && <CombatBar battle={battle} />}
+      {/* On a phone a tool's options take the place of the turn order while they are open. */}
+      {ready && !(phone && tools && ['draw', 'template', 'erase'].includes(tool)) && <CombatBar battle={battle} />}
 
       {tools && ready && (
         <>
           {/* The tool bar never changes; a tool's options open in their own panel beside it. */}
           <div
-            className="ui-chrome absolute left-2 top-1/2 z-20 flex max-h-[80%] w-24 -translate-y-1/2 flex-col gap-1 overflow-y-auto rounded-xl bg-black/55 p-1 backdrop-blur"
+            className="ui-chrome absolute left-2 top-1/2 z-20 flex max-h-[80%] w-[var(--tools-w)] -translate-y-1/2 flex-col gap-1 overflow-y-auto rounded-xl bg-black/55 p-1 backdrop-blur"
             data-no-pan
             data-testid="battle-tools"
           >
@@ -1077,7 +1079,7 @@ export default function BattleView() {
                 data-testid="tools-fold"
                 aria-expanded={toolsOpen}
                 aria-label={toolsOpen ? t('Fold the tools') : t('Map tools')}
-                className="flex min-h-10 flex-col items-center justify-center rounded-lg bg-white/15 px-2 text-sm leading-tight active:bg-white/25"
+                className="flex min-h-10 flex-col items-center justify-center rounded-lg bg-white/15 px-1 text-xs leading-tight active:bg-white/25"
                 onClick={() => setToolsOpen(!toolsOpen)}
               >
                 {toolsOpen ? (
@@ -1134,7 +1136,7 @@ export default function BattleView() {
 
           {(tool === 'draw' || tool === 'template' || tool === 'erase') && (
             <div
-              className="ui-chrome absolute left-28 top-1/2 z-20 flex max-h-[80%] w-44 -translate-y-1/2 flex-col gap-2 overflow-y-auto rounded-xl bg-black/55 p-2 text-xs backdrop-blur"
+              className="ui-chrome absolute left-[calc(var(--tools-w)+1rem)] top-1/2 z-20 flex max-h-[80%] w-44 -translate-y-1/2 flex-col gap-2 overflow-y-auto rounded-xl bg-black/55 p-2 text-xs backdrop-blur"
               data-no-pan
               data-testid="tool-options"
             >

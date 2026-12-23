@@ -9,6 +9,7 @@ import { EFFECT_ICONS } from '../scene/effectIconData.js';
 import { effectCatalog } from './useEffectLibrary.js';
 import { effectSummary, scopeText } from './effectText.js';
 import { useT } from '../../i18n.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 // The editor of an Effect (the monolith system of shared/effects.js): a name, how long it lasts, optional uses and a list of parts, each
 // a lever.
@@ -84,7 +85,7 @@ export function PartEditor({ part, setPart, onRemove }) {
       <div className="flex items-center gap-2">
         <div className="min-w-0 flex-1 text-sm font-medium">{t(PART_LABELS[part.type])}</div>
         <button type="button" className={`${btn} min-h-9 px-3`} aria-label={t('Remove part')} onClick={onRemove}>
-          x
+          <Glyph name="x" />
         </button>
       </div>
       {part.type === 'roll' && (

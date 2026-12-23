@@ -11,6 +11,7 @@ import { EXHAUSTION_DEATH } from '../../../../shared/status-rules.js';
 import { DurationPicker } from '../StatusSetup.jsx';
 import { DURATION_LABELS, statusSave } from '../../../../shared/statuses.js';
 import { useT } from '../../i18n.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 const card = 'group-card p-3';
 const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
@@ -344,22 +345,22 @@ export function Statuses({ s }) {
           return (
             <div key={st.key} className={card} data-testid="status">
               <div className="flex items-center gap-2">
-                <button className="min-h-9 flex-1 truncate text-left font-medium" onClick={() => setOpen(open === st.key ? null : st.key)}>
+                <button className="min-h-9 min-w-0 flex-1 text-left font-medium leading-tight hyphens-auto [overflow-wrap:anywhere]" onClick={() => setOpen(open === st.key ? null : st.key)}>
                   {t(st.name)}
                   {st.stackable ? ` (${stacks})` : ''}
                 </button>
                 {st.stackable && (
                   <>
                     <button className={`${btn} min-h-9 px-3`} aria-label={t('Decrease {name}', { name: { t: st.name } })} onClick={() => s.set(`statuses.${st.key}`, stacks - 1)}>
-                      -
+                      <Glyph name="minus" />
                     </button>
                     <button className={`${btn} min-h-9 px-3`} aria-label={t('Increase {name}', { name: { t: st.name } })} onClick={() => s.set(`statuses.${st.key}`, Math.min(99, stacks + 1))}>
-                      +
+                      <Glyph name="plus" />
                     </button>
                   </>
                 )}
                 <button className={`${btnDanger} min-h-9 px-3`} aria-label={t('Remove {name}', { name: { t: st.name } })} onClick={() => s.set(`statuses.${st.key}`, 0)}>
-                  x
+                  <Glyph name="x" />
                 </button>
               </div>
               {/* How each part of it lasts (a status can come in several groups). */}

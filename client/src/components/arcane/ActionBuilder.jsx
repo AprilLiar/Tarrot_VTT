@@ -22,6 +22,7 @@ import { MAX_MANUAL_LEVELS } from '../../../../shared/roll-plan.js';
 import { presetFromDraft, presetKey, normalizePreset } from '../../../../shared/presets.js';
 import { useT } from '../../i18n.jsx';
 import { useEffectLibrary } from '../effects/useEffectLibrary.js';
+import { Glyph } from '../Glyph.jsx';
 
 // The Action Builder (see the README): one screen to put together what a character does, as Actions (one: a weapon, a weapon spell, an
 // action Stance or a weapon Manifestation) and Enhancements (any: Enhancements, Enhancement spells and Manifestations, one attack Stance),
@@ -350,13 +351,13 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
                     {e.repeatable && n > 0 && !noEnh && (
                       <span className="flex shrink-0 items-center gap-1">
                         <button type="button" className={`${btn} min-h-8 !px-2.5 py-0`} aria-label={t('Fewer')} data-testid="builder-minus" onClick={() => setCount(e.id, n - 1)}>
-                          -
+                          <Glyph name="minus" />
                         </button>
                         <span className="w-5 text-center text-sm" data-testid="builder-count">
                           {n}
                         </span>
                         <button type="button" className={`${btn} min-h-8 !px-2.5 py-0`} aria-label={t('More')} data-testid="builder-plus" onClick={() => setCount(e.id, n + 1)}>
-                          +
+                          <Glyph name="plus" />
                         </button>
                       </span>
                     )}
@@ -428,11 +429,11 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
             <div className="flex items-center gap-1 text-xs">
               <span className="opacity-70">{t('Advantage')}</span>
               <button type="button" className={`${btn} min-h-9 !px-2.5 py-0`} aria-label={t('Fewer levels')} data-testid="builder-adv-minus" onClick={() => setAdvantage(Math.max(-MAX_MANUAL_LEVELS, advantage - 1))}>
-                -
+                <Glyph name="minus" />
               </button>
               <span className="w-6 text-center text-sm" data-testid="builder-advantage">{advantage}</span>
               <button type="button" className={`${btn} min-h-9 !px-2.5 py-0`} aria-label={t('More levels')} data-testid="builder-adv-plus" onClick={() => setAdvantage(Math.min(MAX_MANUAL_LEVELS, advantage + 1))}>
-                +
+                <Glyph name="plus" />
               </button>
               <span className="ml-2 opacity-70">{t('Modifier')}</span>
               <div className="w-16">

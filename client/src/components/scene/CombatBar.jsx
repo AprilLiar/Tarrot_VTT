@@ -7,6 +7,7 @@ import { call, useApp } from '../../AppContext.jsx';
 import { imageUrl } from '../../lib/image.js';
 import { btn, btnPrimary } from '../Dialog.jsx';
 import { useT } from '../../i18n.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 const RING = { pc: '#34d399', npc: '#f87171' };
 const small = 'min-h-8 rounded-lg border border-white/20 bg-black/40 px-2 text-xs active:bg-white/20';
@@ -75,7 +76,7 @@ export function CombatBar({ battle }) {
 
   return (
     <div
-      className="ui-chrome absolute right-2 top-16 z-20 flex max-h-[70%] w-56 flex-col gap-1 overflow-y-auto rounded-xl bg-black/60 p-2 text-sm backdrop-blur"
+      className="ui-chrome absolute right-2 top-16 z-20 flex max-h-[70%] w-64 max-sm:top-32 max-sm:max-h-[60%] flex-col gap-1 overflow-y-auto rounded-xl bg-black/60 p-2 text-sm backdrop-blur"
       data-no-pan
       data-testid="combat-bar"
       data-phase={combat.phase}
@@ -103,7 +104,7 @@ export function CombatBar({ battle }) {
               <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 bg-black/40" style={{ borderColor: RING[e.kind] ?? '#94a3b8' }}>
                 {e.imageId && (e.portrait ? <CroppedImage imageId={e.imageId} kind="portrait" crop={e.crop} /> : <img src={imageUrl(e.imageId)} alt="" className="h-full w-full object-cover" draggable={false} />)}
               </span>
-              <span className="min-w-0 flex-1 truncate">{e.name}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 leading-tight [overflow-wrap:anywhere]">{e.name}</span>
               {isGm && editing === e.tokenId ? (
                 <input
                   autoFocus
@@ -133,16 +134,16 @@ export function CombatBar({ battle }) {
               {isGm && (
                 <span className="flex flex-col">
                   <button className="h-4 text-[10px] leading-none opacity-70" aria-label={t('Move {name} up', { name: e.name })} onClick={() => move(i, -1)}>
-                    ^
+                    <Glyph name="up" />
                   </button>
                   <button className="h-4 text-[10px] leading-none opacity-70" aria-label={t('Move {name} down', { name: e.name })} onClick={() => move(i, 1)}>
-                    v
+                    <Glyph name="down" />
                   </button>
                 </span>
               )}
               {isGm && (
                 <button className="h-6 w-6 text-xs opacity-60" aria-label={t('Remove {name} from combat', { name: e.name })} data-testid="combat-remove" onClick={() => run('combat:remove', { tokenId: e.tokenId })}>
-                  x
+                  <Glyph name="x" />
                 </button>
               )}
             </li>

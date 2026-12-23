@@ -6,6 +6,7 @@ import { DURATION_LABELS } from '../../../shared/statuses.js';
 import * as D from '../../../shared/rules-data.js';
 import { useT } from '../i18n.jsx';
 import { PART_LABELS } from '../../../shared/body.js';
+import { Glyph } from './Glyph.jsx';
 
 // What a Save is against, as text: a status, or a wound on a body part (see the README, "The Save against a wound").
 const againstText = (x, t) => (x.kind === 'wound' ? t('A wound on the {part}', { part: t(PART_LABELS[x.wound.part]) }) : t(D.STATUSES.find((s) => s.key === x.apply.key).name));
@@ -130,13 +131,13 @@ function SaveDialog({ ask, gm, others, onPick, onClose, toast }) {
             {t('AP to spend for Advantage (1 AP = 1 level)')}
             <div className="flex items-center gap-3">
               <button className={`${btn} w-12`} aria-label={t('Less AP')} disabled={ap <= 0} onClick={() => setAp(ap - 1)}>
-                -
+                <Glyph name="minus" />
               </button>
               <span className="w-10 text-center text-2xl font-semibold" data-testid="save-ap">
                 {ap}
               </span>
               <button className={`${btn} w-12`} aria-label={t('More AP')} disabled={ap >= ask.apMax} onClick={() => setAp(ap + 1)}>
-                +
+                <Glyph name="plus" />
               </button>
               <span className="text-xs opacity-60">{t('You have {n} AP.', { n: ask.apMax })}</span>
             </div>

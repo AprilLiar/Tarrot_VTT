@@ -3,6 +3,7 @@ import { socket } from '../socket.js';
 import { call, useApp } from '../AppContext.jsx';
 import { useT } from '../i18n.jsx';
 import Dialog, { btn, btnDanger, btnPrimary, input } from './Dialog.jsx';
+import { Glyph } from './Glyph.jsx';
 
 // The Events board (see the README, "Events board"): lanes of sticky notes side by side. The GM makes the lanes (for Everyone or the GM
 // only); anyone writes notes in the lanes they see, and drags any note (by its whole body) within and between them. A tap on a note opens it:
@@ -92,10 +93,10 @@ export default function EventsPage() {
               {gm && (
                 <>
                   <button className="rounded px-1.5 text-sm opacity-70 disabled:opacity-20" aria-label={t('Move left')} disabled={i === 0} onClick={() => call('lane:shift', { id: lane.id, by: -1 })}>
-                    {'<'}
+                    <Glyph name="left" />
                   </button>
                   <button className="rounded px-1.5 text-sm opacity-70 disabled:opacity-20" aria-label={t('Move right')} disabled={i === boardData.lanes.length - 1} onClick={() => call('lane:shift', { id: lane.id, by: 1 })}>
-                    {'>'}
+                    <Glyph name="right" />
                   </button>
                   <button className="rounded px-1.5 text-xs opacity-70" data-testid="lane-edit" onClick={() => setLaneDialog(lane)}>
                     {t('Edit')}

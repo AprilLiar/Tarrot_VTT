@@ -5,6 +5,7 @@ import { call } from '../../AppContext.jsx';
 import { DURATION_LABELS } from '../../../../shared/effects.js';
 import { effectSummary } from './effectText.js';
 import { useT } from '../../i18n.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 const card = 'group-card p-3';
 const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
@@ -21,7 +22,7 @@ export function ActiveEffects({ s }) {
         {list.map((e) => (
           <div key={e.id} className={card} data-testid="active-effect" data-search-id={`effect:${e.id}`} data-name={e.name}>
             <div className="flex items-center gap-2">
-              <div className="min-w-0 flex-1 truncate font-medium">{e.wound ? t(e.name) : e.name}</div>
+              <div className="min-w-0 flex-1 font-medium leading-tight">{e.wound ? t(e.name) : e.name}</div>
               {e.wound && (
                 <span className="rounded-full bg-red-500/25 px-2 py-0.5 text-xs" data-testid="active-effect-wound">
                   {t('Wound')}
@@ -34,7 +35,7 @@ export function ActiveEffects({ s }) {
               {/* A wound's Effect goes when the wound is healed (see the Body section), never by hand. */}
               {!e.wound && (
                 <button className={`${btnDanger} min-h-9 px-3`} aria-label={t('Remove {name}', { name: e.name })} data-testid="active-effect-remove" onClick={() => call('effect:remove', { characterId: s.characterId, id: e.id })}>
-                  x
+                  <Glyph name="x" />
                 </button>
               )}
             </div>

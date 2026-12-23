@@ -137,8 +137,12 @@ export function render(message, tr = (x) => x) {
 
 // The translator for one language. `table` is the Map from parseTable.
 // Falls back to English when there is no translation, so a missing row never shows an empty label.
+// An English word with two meanings gets a note: 'Save [roll]' (a saving throw) next to 'Save' (a file). The note has its own Russian row
+// and is never shown.
+const NOTE = / \[[a-z ]+\]$/;
+
 export function makeTr(lang, table) {
-  if (lang === 'en' || !table) return (text) => text;
+  if (lang === 'en' || !table) return (text) => (typeof text === 'string' ? text.replace(NOTE, '') : text);
   return (text) => {
     const hit = table.get(text);
     if (hit !== undefined) return hit;

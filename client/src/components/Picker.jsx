@@ -2,6 +2,7 @@ import { useApp } from '../AppContext.jsx';
 import { useT } from '../i18n.jsx';
 import { Avatar } from './Avatar.jsx';
 import { PATCH } from '../lib/patchNotes.js';
+import { Glyph } from './Glyph.jsx';
 
 // Deterministic color per name so the initial badge is stable.
 function hue(name) {
@@ -53,7 +54,7 @@ export default function Picker({ onSettings }) {
         >
           <span>{notice}</span>
           <button className="min-h-8 px-2" aria-label={t('Dismiss')} onClick={dismissNotice}>
-            x
+            <Glyph name="x" />
           </button>
         </div>
       )}

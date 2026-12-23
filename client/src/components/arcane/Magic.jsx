@@ -69,9 +69,9 @@ export default function Magic({ s, draft, setDraft, work, setWork }) {
   const names = { stones: t('Stones'), editor: t('Editor'), drafts: t('Spell Drafts'), spells: t('Created Spells'), learned: t('Learned Spells') };
   return (
     <div className="flex flex-col gap-3" data-testid="magic">
-      <div className="grid grid-cols-5 gap-1" role="tablist" aria-label={t('Magic')}>
+      <div className="flex gap-1" role="tablist" aria-label={t('Magic')}>
         {SUBS.map((id) => (
-          <button key={id} role="tab" aria-selected={sub === id} data-testid={`magic-${id}`} className="grim-ribbon" onClick={() => setSub(id)}>
+          <button key={id} role="tab" aria-selected={sub === id} data-testid={`magic-${id}`} className="grim-ribbon min-w-min flex-[1_1_auto] sm:flex-1" onClick={() => setSub(id)}>
             {names[id]}
           </button>
         ))}
@@ -229,13 +229,15 @@ function Editor({ s, work, setWork }) {
             )}
           </span>
         )}
+        <div className="flex min-w-0 flex-1 items-end gap-3">
         <label className={`${label} min-w-0 flex-1`}>
           {t('Name')}
           <input className={input} data-testid="spell-name" value={work.name} maxLength={D.NAME_MAX} onChange={(e) => setWork({ ...work, name: e.target.value })} />
         </label>
-        <button className={`${btn} self-end`} data-testid="spell-new" disabled={busy} onClick={() => { end(); setWork(emptyWork()); setSel(null); }}>
+        <button className={btn} data-testid="spell-new" disabled={busy} onClick={() => { end(); setWork(emptyWork()); setSel(null); }}>
           {t('New spell')}
         </button>
+        </div>
       </div>
       <label className={label}>
         {t('Description')}

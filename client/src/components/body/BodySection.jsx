@@ -5,6 +5,7 @@ import { BodyFigure } from './BodyFigure.jsx';
 import { handGear, PARTS, PART_LABELS, armorOn, partContents, equippedItems, partDamage } from '../../../../shared/body.js';
 import { DamageBar, WoundList } from './Wounds.jsx';
 import { HealDialog } from './HealDialog.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 
@@ -65,7 +66,7 @@ function PartDetails({ sheet, part, onClose }) {
       <div className="flex items-center gap-2">
         <span className="flex-1 font-semibold">{t(PART_LABELS[part])}</span>
         <button className="rounded px-1.5 text-xs opacity-60 hover:opacity-100" onClick={onClose} aria-label={t('Close')}>
-          x
+          <Glyph name="x" />
         </button>
       </div>
       <div className="flex gap-2 text-xs" data-testid="part-armor" data-physical={c.armor.physical} data-mental={c.armor.mental}>

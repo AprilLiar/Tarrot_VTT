@@ -12,6 +12,7 @@ import { formatExpression } from '../../../shared/roll-plan.js';
 import Dialog, { btn, btnDanger, btnPrimary, input } from './Dialog.jsx';
 import { T } from '../../../shared/localization.js';
 import { imageUrl, prepareImage } from '../lib/image.js';
+import { Glyph } from './Glyph.jsx';
 
 const TRAY_SIDES = [4, 6, 8, 10, 12, 20];
 const TRAY_MAX = 20;
@@ -49,13 +50,13 @@ function DiceTray({ onError }) {
       </div>
       <div className="flex items-center gap-2">
         <button className={`${btn} min-h-10 px-3`} aria-label={t('Less')} onClick={() => setModifier((m) => Math.max(-99, m - 1))}>
-          -
+          <Glyph name="minus" />
         </button>
         <span className="w-10 text-center font-semibold" data-testid="tray-modifier">
           {modifier >= 0 ? `+${modifier}` : modifier}
         </span>
         <button className={`${btn} min-h-10 px-3`} aria-label={t('More')} data-testid="tray-plus" onClick={() => setModifier((m) => Math.min(99, m + 1))}>
-          +
+          <Glyph name="plus" />
         </button>
         <div className="flex-1" />
         <button className={`${btn} min-h-10 px-3`} disabled={!dice.length} data-testid="tray-clear" onClick={() => setDice([])}>

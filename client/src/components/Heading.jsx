@@ -1,3 +1,4 @@
+import { Glyph } from './Glyph.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../i18n.jsx';
@@ -80,7 +81,7 @@ export function InfoTip({ text }) {
         data-testid="info-tip"
         onClick={() => setPinned(!pinned)}
       >
-        i
+        <Glyph name="info" />
       </button>
       {open &&
         place &&

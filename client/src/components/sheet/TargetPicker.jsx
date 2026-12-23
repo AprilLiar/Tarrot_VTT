@@ -52,7 +52,7 @@ const useMode = () =>
 function ModeToggle({ value, onChange }) {
   const t = useT();
   const half = (id, label) => (
-    <span className={`flex-1 px-3 py-2 text-center text-sm font-medium ${value === id ? 'bg-violet-600 text-white' : 'bg-white text-slate-700'}`} data-half={id} data-selected={value === id ? 'true' : 'false'}>
+    <span className={`flex flex-1 items-center justify-center px-3 py-2 text-sm font-medium ${value === id ? 'bg-violet-600 text-white' : 'bg-white text-slate-700'}`} data-half={id} data-selected={value === id ? 'true' : 'false'}>
       {label}
     </span>
   );
@@ -89,18 +89,18 @@ export function TargetPicker({ characterId, info }) {
       {way === 'individual' ? (
         <>
           <div className="text-sm opacity-70">{t('Targets (tap again to deselect)')}</div>
-          <div className="mt-1 grid gap-1 sm:grid-cols-3" data-testid="target-list">
+          <div className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-1" data-testid="target-list">
             {others.length === 0 && <p className="col-span-full text-sm opacity-60">{t('Nobody else is on the map.')}</p>}
             {others.map((tk) => (
               <button
                 key={tk.id}
                 data-testid="target-option"
                 aria-pressed={targets.some((x) => x.id === tk.id)}
-                className={`${btn} flex justify-between ${targets.some((x) => x.id === tk.id) ? 'ring-2 ring-amber-400' : ''}`}
+                className={`${btn} flex items-center justify-between gap-2 ${targets.some((x) => x.id === tk.id) ? 'ring-2 ring-amber-400' : ''}`}
                 onClick={() => aim(tk.id)}
               >
-                <span className="truncate">{tk.name}</span>
-                <span className="text-xs opacity-60">{tk.kind === 'pc' ? t('PC') : t('NPC')}</span>
+                <span className="min-w-0 text-left [overflow-wrap:anywhere]">{tk.name}</span>
+                <span className="shrink-0 text-xs opacity-60">{tk.kind === 'pc' ? t('PC') : t('NPC')}</span>
               </button>
             ))}
           </div>
@@ -108,7 +108,7 @@ export function TargetPicker({ characterId, info }) {
       ) : (
         <>
           <div className="text-sm opacity-70">{t('Areas (pressing one selects everyone inside it now; press again to update)')}</div>
-          <div className="mt-1 grid gap-1 sm:grid-cols-3" data-testid="area-list">
+          <div className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-1" data-testid="area-list">
             {areas.length === 0 && <p className="col-span-full text-sm opacity-60">{t('There are no areas on the map. Draw one with the Area tool.')}</p>}
             {areas.map((m) => {
               const who = inside(m);

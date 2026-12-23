@@ -4,6 +4,7 @@ import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
 import { useT } from '../../i18n.jsx';
 import Dialog, { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 // Counters (see the README, "Counters"): named clocks of 2 to 20 pips with + and -. The GM makes and edits them and marks pips as Gates
 // (gold; a secret one only the GM sees, dashed); reaching a Gate that is not secret is told in the chat.
@@ -61,7 +62,7 @@ export function Counters({ s }) {
             </div>
             <div className="flex items-center gap-2">
               <button className={`${btn} min-h-9 px-3`} aria-label={t('Less')} data-testid="counter-minus" disabled={c.value <= 0} onClick={() => step(c.id, -1)}>
-                -
+                <Glyph name="minus" />
               </button>
               <div className="flex flex-1 flex-wrap gap-1">
                 {Array.from({ length: c.pips }, (_, i) => {
@@ -82,7 +83,7 @@ export function Counters({ s }) {
                 })}
               </div>
               <button className={`${btn} min-h-9 px-3`} aria-label={t('More')} data-testid="counter-plus" disabled={c.value >= c.pips} onClick={() => step(c.id, 1)}>
-                +
+                <Glyph name="plus" />
               </button>
             </div>
             {c.gates.length > 0 && (

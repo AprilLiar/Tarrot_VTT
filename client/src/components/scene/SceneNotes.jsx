@@ -3,6 +3,7 @@ import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 import { useT } from '../../i18n.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 const MAX_NOTES = 9;
 const round = 'flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold backdrop-blur';
@@ -91,7 +92,7 @@ export function SceneNotes({ sceneId }) {
       ))}
       {notes.length < MAX_NOTES && (
         <button className={`${round} border-2 border-dashed border-white/60 bg-black/30`} data-testid="scene-note-add" aria-label={t('New note')} onClick={() => setOpen('new')}>
-          +
+          <Glyph name="plus" />
         </button>
       )}
       {open === 'new' && <NoteDialog sceneId={sceneId} note={null} onClose={() => setOpen(null)} />}

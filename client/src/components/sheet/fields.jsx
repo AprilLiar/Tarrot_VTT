@@ -3,6 +3,7 @@ import Dialog, { btn, btnPrimary, input } from '../Dialog.jsx';
 import { planRoll, formatExpression, MAX_MANUAL_LEVELS } from '../../../../shared/roll-plan.js';
 import { useT } from '../../i18n.jsx';
 import { T } from '../../../../shared/localization.js';
+import { Glyph } from '../Glyph.jsx';
 
 // A number that is edited in place and saved when the field loses focus or
 // Enter is pressed. While focused it ignores incoming updates so typing is
@@ -161,13 +162,13 @@ export function RollOptionsDialog({ title, sheet, kind, rkey, onClose, onRoll })
           <span>{t('Extra Advantage levels (negative for Disadvantage)')}</span>
           <div className="flex items-center gap-2">
             <button type="button" aria-label={t('Fewer levels')} className={`${btn} min-w-12`} onClick={() => setManual(Math.max(-MAX_MANUAL_LEVELS, manual - 1))}>
-              -
+              <Glyph name="minus" />
             </button>
             <span className="w-8 text-center text-lg" data-testid="manual-levels">
               {manual}
             </span>
             <button type="button" aria-label={t('More levels')} className={`${btn} min-w-12`} onClick={() => setManual(Math.min(MAX_MANUAL_LEVELS, manual + 1))}>
-              +
+              <Glyph name="plus" />
             </button>
           </div>
         </div>

@@ -9,6 +9,7 @@ import { useT } from '../i18n.jsx';
 import { STATUSES } from '../../../shared/rules-data.js';
 import { StatusSetup } from './StatusSetup.jsx';
 import { PARTS, PART_LABELS } from '../../../shared/body.js';
+import { Glyph } from './Glyph.jsx';
 
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const field = 'flex flex-col gap-1 text-sm';
@@ -238,7 +239,7 @@ function AttackCard({ attack, onClose }) {
                     />
                   )}
                   <button className="h-8 w-8 rounded-full bg-white/10" aria-label={t('Remove {name}', { name: { t: info?.name } })} onClick={() => setStatuses((l) => l.filter((_, j) => j !== i))}>
-                    x
+                    <Glyph name="x" />
                   </button>
                 </div>
                 <StatusSetup apply={st} testId="attack-status" onChange={(next) => setStatuses((l) => l.map((x, j) => (j === i ? next : x)))} />

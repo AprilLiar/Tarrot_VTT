@@ -18,6 +18,7 @@ import { DamageDolls } from './DamageDolls.jsx';
 import { TokenMenu } from './TokenMenu.jsx';
 import { TarotStar } from '../TarotStar.jsx';
 import { useT } from '../../i18n.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 // The scene: a fullscreen picture with characters standing on it in the style of a
 // light novel. Each character has its own spot, given as fractions of the background
@@ -375,16 +376,16 @@ function SceneView() {
       )}
 
       {/* Overlays live outside the zoomed world so they stay put. */}
-      <div className="ui-chrome pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-2" data-no-pan>
-        <div className="pointer-events-auto flex gap-1 rounded-full bg-black/50 p-1 backdrop-blur">
-          <button className="h-10 w-10 rounded-full active:bg-white/20" aria-label={t('Zoom out')} data-testid="zoom-out" onClick={() => zoomBy(0.8)}>
-            -
+      <div className="ui-chrome pointer-events-none absolute inset-x-0 bottom-3 flex justify-center gap-2 max-sm:justify-start max-sm:pl-[6.75rem]" data-no-pan>
+        <div className="pointer-events-auto flex gap-1 max-sm:gap-0 rounded-full bg-black/50 p-1 backdrop-blur">
+          <button className="h-10 w-10 rounded-full active:bg-white/20 max-sm:w-8" aria-label={t('Zoom out')} data-testid="zoom-out" onClick={() => zoomBy(0.8)}>
+            <Glyph name="minus" />
           </button>
-          <button className="h-10 rounded-full px-3 text-xs active:bg-white/20" data-testid="zoom-reset" onClick={reset}>
+          <button className="h-10 rounded-full px-3 text-xs max-sm:px-1 active:bg-white/20" data-testid="zoom-reset" onClick={reset}>
             {Math.round(view.scale * 100)}%
           </button>
-          <button className="h-10 w-10 rounded-full active:bg-white/20" aria-label={t('Zoom in')} data-testid="zoom-in" onClick={() => zoomBy(1.25)}>
-            +
+          <button className="h-10 w-10 rounded-full active:bg-white/20 max-sm:w-8" aria-label={t('Zoom in')} data-testid="zoom-in" onClick={() => zoomBy(1.25)}>
+            <Glyph name="plus" />
           </button>
         </div>
       </div>

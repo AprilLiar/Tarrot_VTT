@@ -13,6 +13,7 @@ import { EffectRefs } from '../effects/EffectRefs.jsx';
 import { OwnEffectsContext } from '../effects/ownEffects.js';
 import { defaultWeapon } from '../../../../shared/arcane.js';
 import { useT } from '../../i18n.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 const card = 'group-card p-3';
 const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
@@ -215,7 +216,7 @@ function ItemDialog({ s, item, onClose }) {
                   className="min-h-8 min-w-8 rounded-full active:bg-white/20"
                   onClick={() => setStates(states.filter((x) => x !== st))}
                 >
-                  x
+                  <Glyph name="x" />
                 </button>
               </span>
             ))}

@@ -213,6 +213,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Save as a preset | Сохранить как пресет |
 | Store | Отложить |
 | Use | Использовать |
+| General | Общее |
 | Locking mode | Режим блокировки |
 | Locking mode: tap an open tab again to lock it, and tap a part to lock it. Players see a blur where something is locked; you see everything. | Режим блокировки: коснитесь открытой вкладки ещё раз, чтобы заблокировать её, и коснитесь части, чтобы заблокировать её. Игроки видят размытие на месте заблокированного; вы видите всё. |
 | Open a character's Arcane tab to work with its Magic. Here you can lock its parts for the players. | Откройте вкладку Аркана персонажа, чтобы работать с его Магией. Здесь можно заблокировать её части для игроков. |
@@ -456,7 +457,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Vibe | Описание |
 | Empty brings back the default text. | Пустое поле возвращает стандартный текст. |
 | Basics | Основное |
-| Known by | Кому известна |
+| Known by | Известна |
 | Cost | Цена |
 | Bands | Полосы |
 | Edit Stance | Изменить Стойку |
@@ -464,7 +465,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Stance editor | Редактор Стойки |
 | How it is used | Как используется |
 | With an attack | С атакой |
-| An action on its own | Самостоятельное действие |
+| An action on its own | Отдельное действие |
 | Used from the Stances tab: its Cost is paid, the Stance roll picks a band, and the band puts its statuses and Effects on the user or the targets. | Используется со вкладки Стоек: оплачивается Цена, бросок Стойки выбирает полосу, и полоса накладывает свои состояния и Эффекты на пользователя или на цели. |
 | Chosen for an attack: its Cost is paid with the attack, and the band the Stance roll reaches joins the attack. | Выбирается для атаки: Цена оплачивается вместе с атакой, а полоса, достигнутая броском Стойки, добавляется к атаке. |
 | Colour of the circle | Цвет круга |
@@ -681,7 +682,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Damage figure: a wound opened after the figure has left no longer brings it back. | Фигура урона: рана, открывшаяся после исчезновения фигуры, больше не возвращает её. |
+| Interface pass: signs on buttons are drawn and centred, and texts and buttons that overlapped or were cut (also in Russian) are fixed. | Проверка интерфейса: знаки на кнопках нарисованы и стоят по центру; исправлены тексты и кнопки, которые накладывались или обрезались (в том числе на русском). |
 
 ## Characters and roster (GM)
 
@@ -770,6 +771,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Size | Размер |
 | Prime | Главная |
 | Def {n} | Защ. {n} |
+| Save [roll] | Спас |
 | Statuses | Состояния |
 | No statuses. | Состояний нет. |
 | Decrease {name} | Уменьшить: {name} |
@@ -2200,6 +2202,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Damage figure: a wound opened after the figure has left no longer brings it back. | Фигура урона: рана, открывшаяся после исчезновения фигуры, больше не возвращает её. |
 | Damage figure: whoever loses HP shows their body beside their token or stage figure, with the hit on the part it landed on. Targets left on another scene no longer count. | Фигура урона: у того, кто теряет ОЗ, рядом с жетоном или фигурой на сцене появляется тело, и удар приходится на ту часть, в которую попал. Цели, оставшиеся на другой сцене, больше не учитываются. |
 | Stone Balancing: an orb of Ether beside the spell name; hold a stone to pour it in (locked for players until the GM opens it). | Балансировка камней: сфера эфира рядом с названием заклинания; удерживайте камень, чтобы влить эфир (закрыто для игроков, пока Мастер не откроет). |
 | Targets follow who acts: the GM using a PC's action or attack uses the GM's own map targets. | Цели следуют за тем, кто действует: Мастер, используя действие или атаку персонажа игрока, бьёт по своим собственным целям на карте. |

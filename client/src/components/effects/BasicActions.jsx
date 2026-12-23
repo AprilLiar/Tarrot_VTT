@@ -1,3 +1,4 @@
+import { Glyph } from '../Glyph.jsx';
 import { useEffect, useState } from 'react';
 import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
@@ -219,7 +220,7 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
         <button className={`${btn} flex w-full items-center justify-between sm:w-auto sm:min-w-56`} data-testid="basic-actions-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span>{t('Basic Actions')}</span>
           <span aria-hidden className="ml-3 opacity-60">
-            {open ? '-' : '+'}
+            <Glyph name={open ? 'minus' : 'plus'} />
           </span>
         </button>
       )}
@@ -252,11 +253,13 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
             const extra = gives(a);
             return (
               <div key={a.id} className="self-start group-card px-2 py-1" data-testid="basic-action" data-name={a.name}>
-                <div className="flex min-h-9 items-center gap-2">
+                <div className="flex min-h-9 flex-wrap items-center gap-x-2 gap-y-1">
                   <ActionIcon icon={a.icon} />
-                  <button className="min-w-0 flex-1 truncate text-left text-sm font-medium" aria-expanded={shown === a.id} data-testid="action-name-toggle" onClick={() => setShown(shown === a.id ? null : a.id)}>
+                  <button className="min-w-0 flex-[1_0_auto] max-w-[calc(100%-2.25rem)] text-left text-sm font-medium" aria-expanded={shown === a.id} data-testid="action-name-toggle" onClick={() => setShown(shown === a.id ? null : a.id)}>
                     {isDefault ? t(a.name) : a.name}
                   </button>
+                  {/* The cost and the buttons stay together: on one line with the name, or all under it when it is long. */}
+                  <span className="ml-auto flex items-center gap-2">
                   <span className="rounded bg-white/10 px-1.5 text-xs">{t('{n} AP', { n: a.ap })}</span>
                   {s && (
                     <>
@@ -280,6 +283,7 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
                       </button>
                     </>
                   )}
+                  </span>
                 </div>
                 {shown === a.id && (
                   <div className="pb-1 text-xs" data-testid="action-text">

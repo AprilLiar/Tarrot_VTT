@@ -44,9 +44,9 @@ export function WoundList({ wounds }) {
     <div className="flex flex-col gap-1" data-testid="part-wounds">
       {wounds.map((w) => (
         <button key={w.id} type="button" className="rounded-lg bg-white/5 px-2 py-1 text-left text-xs" data-testid="part-wound" data-name={w.name} onClick={() => setOpen(open === w.id ? null : w.id)}>
-          <div className="flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-1.5">
             <span className={`h-2 w-2 shrink-0 rounded-full ${woundColour(w.index)}`} />
-            <span className="min-w-0 flex-1 truncate font-medium">{t(w.name)}</span>
+            <span className="min-w-[60%] flex-1 font-medium">{t(w.name)}</span>
             <span className="shrink-0 opacity-60">{t('healed {n} of {need}', { n: w.healed, need: w.need })}</span>
           </div>
           {open === w.id && <p className="mt-1 whitespace-pre-wrap opacity-75">{t(w.text)}</p>}

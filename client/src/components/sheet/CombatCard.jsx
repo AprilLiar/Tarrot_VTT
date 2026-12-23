@@ -22,6 +22,7 @@ import { TargetPicker, useTargets } from './TargetPicker.jsx';
 import { BasicActions } from '../effects/BasicActions.jsx';
 import Dialog, { btn, useGrowOnly } from '../Dialog.jsx';
 import { effectSummary } from '../effects/effectText.js';
+import { Glyph } from '../Glyph.jsx';
 
 // The combat card (see the README, "Combat card"): a double-click on a character's battle token or its row in the combat order opens a
 // small window with everything about it that matters in a fight, editable as on the full sheet: AP, HP and Temp HP, Rest Points, Blood
@@ -56,7 +57,7 @@ export function CombatCardHost() {
   return <CombatCard key={id} characterId={id} onClose={closeCard} />;
 }
 
-const cell = 'rounded-lg bg-white/5 px-1.5 py-1';
+const cell = 'rounded-lg bg-white/5 px-1 py-1';
 // Small buttons: the card is meant to stay small.
 const small = 'flex h-7 items-center rounded-md bg-white/10 px-2 text-xs font-medium active:bg-white/20';
 const tiny = 'text-[10px] uppercase tracking-wide opacity-60';
@@ -101,7 +102,7 @@ function CombatCard({ characterId, onClose }) {
         ref={cardBox}
         role="dialog"
         aria-label={t('Combat card')}
-        className="grim-dialog h-full w-full overflow-y-auto rounded-2xl p-3 pr-7 text-sm sm:h-auto sm:max-h-[92dvh]"
+        className="grim-dialog h-full w-full overflow-y-auto rounded-2xl p-3 pr-10 text-sm sm:h-auto sm:max-h-[92dvh]"
         data-testid="combat-card"
         data-character={characterId}
       >
@@ -163,7 +164,7 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
       )}
       <header className="flex items-center gap-2">
         <Avatar name={character.name} imageId={character.portraitImageId} crop={character.portraitCrop} size="h-9 w-9 text-base" />
-        <h2 className="grim-title min-w-0 flex-1 truncate text-xl" data-testid="combat-card-name">
+        <h2 className="grim-title min-w-0 flex-1 truncate text-xl max-sm:text-lg" data-testid="combat-card-name">
           {character.name}
         </h2>
         <Link className={small} to={gm ? `/character/${character.id}` : '/'} onClick={onClose} data-testid="combat-card-sheet">
@@ -224,7 +225,7 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
           [t('Prime'), `${t(D.STAT_LABELS[prime.stat]).slice(0, 3)} ${prime.value}`, 'card-prime'],
         ].map(([label, value, id]) => (
           <div key={id} className={cell} data-testid={id}>
-            <div className={`${tiny} truncate`}>{label}</div>
+            <div className={`${tiny} truncate !tracking-normal max-sm:text-[9px] max-sm:[&:lang(ru)]:text-[8.5px]`}>{label}</div>
             <div className="font-semibold">{value}</div>
           </div>
         ))}
@@ -238,12 +239,16 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
           const save = D.SAVE_STATS.includes(stat);
           return (
             <div key={stat} className={cell}>
-              <div className={`${tiny} truncate`}>{t(D.STAT_LABELS[stat])}</div>
+              <div className={`${tiny} truncate !tracking-normal`} title={t(D.STAT_LABELS[stat])}>
+                {/* Five in a row on a phone: the first three letters, as in Prime. */}
+                <span className="sm:hidden">{t(D.STAT_LABELS[stat]).slice(0, 3)}</span>
+                <span className="max-sm:hidden">{t(D.STAT_LABELS[stat])}</span>
+              </div>
               <div className="text-base font-semibold">{sheet.stats[stat]}</div>
               {save && <div className="text-[10px] opacity-70">{t('Def {n}', { n: sheet.xDefence[stat] })}</div>}
               <div className="mt-0.5 flex flex-col gap-0.5">
                 <RollButton label={t('Roll')} title={t(D.STAT_LABELS[stat] + ' Attribute Roll')} className="h-6 px-0 py-0 text-[10px]" sheet={sheet} kind="attribute" rkey={stat} pure={stat === 'luck'} onRoll={(o) => roll('attribute', stat, o)} />
-                {save && <RollButton label={t('Save')} title={t(D.STAT_LABELS[stat] + ' Save')} className="h-6 px-0 py-0 text-[10px]" sheet={sheet} kind="save" rkey={stat} onRoll={(o) => roll('save', stat, o)} />}
+                {save && <RollButton label={t('Save [roll]')} title={t(D.STAT_LABELS[stat] + ' Save')} className="h-6 px-0 py-0 text-[10px]" sheet={sheet} kind="save" rkey={stat} onRoll={(o) => roll('save', stat, o)} />}
               </div>
             </div>
           );
@@ -252,8 +257,8 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
 
       <div className="grid grid-cols-3 gap-1 text-center" data-testid="card-masteries">
         {D.MASTERIES.map((m) => (
-          <div key={m} className={`${cell} flex items-center justify-between gap-1`}>
-            <span className="truncate text-xs">{t(D.MASTERY_LABELS[m])}</span>
+          <div key={m} className={`${cell} flex flex-wrap items-center justify-between gap-x-1`}>
+            <span className="text-xs max-sm:text-[11px]">{t(D.MASTERY_LABELS[m])}</span>
             <span className="font-semibold">{sheet.masteries[m]}</span>
             <RollButton label={t('Roll')} title={t(D.MASTERY_LABELS[m] + ' (Combat Mastery Roll)')} className="h-6 px-1.5 py-0 text-[10px]" sheet={sheet} kind="mastery" rkey={m} onRoll={(o) => roll('mastery', m, o)} />
           </div>
@@ -286,11 +291,11 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
                 </button>
                 {st.stackable && (
                   <button className="rounded px-1 opacity-70 hover:opacity-100" aria-label={t('Decrease {name}', { name: { t: st.name } })} onClick={() => set(`statuses.${st.key}`, n - 1)}>
-                    -
+                    <Glyph name="minus" />
                   </button>
                 )}
                 <button className="rounded px-1 text-red-300 opacity-70 hover:opacity-100" aria-label={t('Remove {name}', { name: { t: st.name } })} onClick={() => set(`statuses.${st.key}`, 0)}>
-                  x
+                  <Glyph name="x" />
                 </button>
               </span>
             );
@@ -308,9 +313,9 @@ function CardBody({ s, gm, onClose, onAddStatus }) {
                 key={e.id}
                 className="rounded-full bg-lime-900/40 px-2 py-0.5 text-left text-xs"
                 data-testid="card-effect"
-                onClick={() => setReading({ title: e.name, text: [e.description, effectSummary(e, t)].filter(Boolean).join('\n\n'), effect: e })}
+                onClick={() => setReading({ title: e.wound ? t(e.name) : e.name, text: [e.wound ? t(e.description) : e.description, effectSummary(e, t)].filter(Boolean).join('\n\n'), effect: e })}
               >
-                <span className="underline decoration-dotted underline-offset-2">{e.name}</span>{' '}
+                <span className="underline decoration-dotted underline-offset-2">{e.wound ? t(e.name) : e.name}</span>{' '}
                 <span className="opacity-60">({t(DURATION_LABELS[e.duration])}{e.duration === 'minute' ? `, ${t('{n} rounds left', { n: e.rounds })}` : ''})</span>
               </button>
             ))}

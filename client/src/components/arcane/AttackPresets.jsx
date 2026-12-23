@@ -173,7 +173,7 @@ export function AttackPresets({ s, onLoad, compact = false, builder = false, imp
                     <div className={`${compact ? 'line-clamp-1 text-xs' : 'line-clamp-2 text-sm'} break-words font-medium leading-tight`} data-testid="preset-name" title={preset.name}>
                       {preset.name}
                     </div>
-                    <div className={`truncate ${compact ? 'text-[10px]' : 'text-xs'} ${valid ? 'opacity-70' : 'text-red-300'}`} data-testid="preset-line">
+                    <div className={`${compact ? 'text-[10px]' : 'text-xs'} ${valid ? 'opacity-70' : 'text-red-300'}`} data-testid="preset-line">
                       {line}
                     </div>
                   </div>

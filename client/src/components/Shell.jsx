@@ -41,15 +41,15 @@ export default function Shell({ children }) {
 
   return (
     <div className="flex min-h-full flex-col">
-      <header data-app-header className="glass-bar sticky top-0 z-20 flex h-14 items-center gap-2 px-3 sm:gap-3 sm:px-4">
+      <header data-app-header className="glass-bar sticky top-0 z-20 flex h-14 items-center gap-1.5 px-2 sm:gap-3 sm:px-4">
         {isGm ? (
-          <span className="grim-crest flex h-9 w-9 items-center justify-center rounded-full text-sm">
+          <span className="grim-crest flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm">
             {t('GM')}
           </span>
         ) : (
           <Initial name={label} size="h-9 w-9 text-base" />
         )}
-        <span data-testid="whoami" className="grim-title min-w-0 flex-1 truncate text-lg">
+        <span data-testid="whoami" className={`grim-title min-w-0 flex-1 truncate text-lg ${isGm ? 'max-sm:text-[0px]' : ''}`}>
           {label}
         </span>
         <MusicBar />

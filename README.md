@@ -1086,6 +1086,8 @@ Decided:
   Russian text: the page is built with it and the server reads it at start, so a fix made on GitHub
   goes live with the next deploy (a fetch from GitHub at run time was considered and not chosen).
   A missing translation shows the English text.
+  An English word with two meanings gets a note in brackets, `Save [roll]` (a saving throw) next to `Save` (a file): its own row, and the note
+  is never shown.
 - **Keeping it complete:** whenever something visible is added, both languages are added in the same
   change (rule in `CLAUDE.md`). `npm run i18n` adds rows for new texts; `server/test/localization.test.js`
   fails when a text has no Russian row, a row is empty, or the `{placeholders}` differ, and checks that
@@ -2608,6 +2610,13 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
   Portrait: the top square of the picture; the token: the head-and-shoulders square of the visible character) and is kept per character;
   a new Portrait starts from the automatic cut again. The Portrait crop is used wherever the round Portrait is shown (roster, picker,
   combat order, Relationships cards).
+- **Interface rules (0.2.53, from the layout pass):**
+  - A sign on a button (+, -, x, arrows, the help "i") is **drawn** (`Glyph.jsx`), never typed: a typed one sits where its font puts it.
+  - Names wrap to a second line rather than being cut where they sit beside buttons (statuses, Effects, skills, targets, turn order).
+  - An Enhancement's Roman numeral stands before its name (in the corner it lay over the buttons).
+  - On a phone, the options of the Draw, Area and Erase tools take the place of the turn order while they are open; the zoom buttons
+    stand left of Chat; the combat card shows attributes by their first three letters.
+  - Layouts are checked in both languages: Russian words are longer. The map's tool bar is wider in Russian (`--tools-w` in index.css).
 - **Accent colour:** Settings has an **Accent colour** row (per device; the GM can Apply to everyone): eight presets and Other (any colour).
   The interface's violet shades are CSS variables; a chosen colour replaces them all, keeping each shade's lightness and taking the
   colour's hue (and its strength: a greyish colour gives greyish shades).

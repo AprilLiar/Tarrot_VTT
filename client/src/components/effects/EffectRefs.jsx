@@ -5,6 +5,7 @@ import { MAX_LIST } from '../../../../shared/arcane.js';
 import { useEffectLibrary } from './useEffectLibrary.js';
 import { useOwnEffects } from './ownEffects.js';
 import { useT } from '../../i18n.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 const select = 'min-h-11 w-full rounded-lg border border-white/20 bg-black/30 px-2 text-base';
 
@@ -46,7 +47,7 @@ export function EffectRefs({ value, onChange, title, selfOnly = false, cycle = n
                 <ToWhom value={r.to} onChange={(to) => onChange(value.map((x, j) => (j === i ? { ...x, to } : x)))} testPrefix="effect-ref-to" />
               )}
               <button type="button" className="h-8 w-8 rounded-full bg-white/10" aria-label={t('Remove')} onClick={() => onChange(value.filter((_, j) => j !== i))}>
-                x
+                <Glyph name="x" />
               </button>
             </div>
           );

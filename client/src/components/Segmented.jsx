@@ -17,11 +17,11 @@ export function Segmented({ options, value, onChange, label, className = '', tes
           role="tab"
           aria-selected={v === value}
           data-testid={`${testPrefix}-${v}`}
-          className={`relative z-[1] flex min-h-9 items-center justify-center gap-1.5 rounded-[0.6rem] px-2 text-sm font-medium transition-colors ${v === value ? 'text-white' : 'text-white/65'}`}
+          className={`relative z-[1] flex min-h-9 items-center justify-center gap-1.5 rounded-[0.6rem] px-1 text-sm sm:px-2 font-medium transition-colors ${v === value ? 'text-white' : 'text-white/65'}`}
           onClick={() => onChange(v)}
         >
           {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}
-          <span className="truncate">{text}</span>
+          <span className="min-w-0 text-center leading-tight [overflow-wrap:anywhere]">{text}</span>
         </button>
       ))}
     </div>

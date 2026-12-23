@@ -54,7 +54,7 @@ export function PortraitSection({ s }) {
   return (
     <section aria-label={t('Portrait')} data-testid="portrait">
       <div className={`relative flex items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-black/30 ${imageId ? 'h-48' : 'h-20'}`}>
-        {imageId ? <img src={imageUrl(imageId)} alt={t('Portrait')} className="max-h-full max-w-full object-contain" data-testid="portrait-image" /> : <p className="text-sm opacity-60">{t('No Portrait yet.')}</p>}
+        {imageId ? <img src={imageUrl(imageId)} alt={t('Portrait')} className="max-h-full max-w-full object-contain" data-testid="portrait-image" /> : <p className="mr-auto w-1/2 pl-4 text-sm opacity-60">{t('No Portrait yet.')}</p>}
         <input ref={fileRef} type="file" accept="image/*" hidden data-testid="portrait-file" onChange={onFile} />
         {/* Pop out this sheet into a window of its own (not in the pop-out window itself). */}
         {!isPopout() && <PopOutButton characterId={s.characterId} testId="sheet-pop-out" className="absolute right-2 top-2 flex min-h-8 items-center rounded-lg bg-black/70 px-2 active:bg-black/90" />}

@@ -1,3 +1,4 @@
+import { T } from '../../../../shared/localization.js';
 import { useEffect, useMemo, useState } from 'react';
 import { Sword, Zap, Feather, Hammer, ScrollText, ChevronDown } from 'lucide-react';
 import { DamageIcon, damageColor } from './DamageIcon.jsx';
@@ -33,6 +34,7 @@ import { WoundLibrary } from '../body/WoundLibrary.jsx';
 import { BasicActions } from '../effects/BasicActions.jsx';
 import { OwnEffectsContext } from '../effects/ownEffects.js';
 import { useT } from '../../i18n.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 // The Arcane tab: everything a character attacks with. This part has the General sub-tab (weapons and
 // Enhancements), Magic (stones, schemes, spells), Stances, Manifest (Tarot Cards and Manifestations) and the
@@ -78,7 +80,7 @@ function useFooterHeight() {
 // The tabs, engraved plaques (grimoire.css): General is grey and narrower (2 parts of 11); the other three share the rest, in the colours
 // of the Combat Masteries on the sheet.
 const TABS = [
-  { id: 'general', label: 'General', grow: 2, color: '#64748b' },
+  { id: 'general', label: T('General'), grow: 2, color: '#64748b' },
   { id: 'magic', label: 'Magic', grow: 3, color: '#1d4ed8' },
   { id: 'stances', label: 'Stances', grow: 3, color: '#b91c1c' },
   { id: 'manifest', label: 'Manifest', grow: 3, color: '#b45309' },
@@ -130,7 +132,7 @@ function Arcane({ s, draft, setDraft, locking, setLocking }) {
               aria-selected={tab === x.id}
               data-testid={`arcane-tab-${x.id}`}
               data-locked={has(`tab:${x.id}`) ? 'true' : 'false'}
-              style={{ flex: `${x.grow} 1 0`, minWidth: 0, '--c': x.color }}
+              style={{ flex: `${x.grow} 1 auto`, minWidth: 0, '--c': x.color }}
               className="grim-tab truncate"
               onClick={() => pick(x.id)}
             >
@@ -217,13 +219,13 @@ function General({ s, draft, setDraft }) {
     const n = draft.counts[e.id] ?? 0;
     return (
       <div key={e.id} className={`${card} ${n > 0 ? 'grim-chosen' : ''}`} data-testid="enhancement" data-name={e.name} data-count={n}>
-        {/* Numbered like the pages of a book. */}
-        <span className="grim-numeral" aria-hidden="true">{roman(i + 1)}</span>
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <div className="truncate">
+            <div>
+              {/* Numbered like the pages of a book, before the name (in the corner it lay over the buttons). */}
+              <span className="grim-numeral" aria-hidden="true">{roman(i + 1)}</span>
               <span className="grim-name">{e.origin === 'default' ? t(e.name) : e.name}</span>{' '}
-              <span className="rounded border border-[var(--orn-faint)] px-1.5 align-middle text-xs opacity-70">{e.origin === 'default' ? t('Default') : e.origin === 'global' ? t('Everyone') : t('This character')}</span>
+              <span className="inline-block whitespace-nowrap rounded border border-[var(--orn-faint)] px-1.5 align-middle text-xs opacity-70">{e.origin === 'default' ? t('Default') : e.origin === 'global' ? t('Everyone') : t('This character')}</span>
             </div>
             <div className="text-xs opacity-70">{enhancementSummary(e, sheet.items, t)}</div>
             {e.description && <div className="mt-1 whitespace-pre-wrap text-xs opacity-60">{e.origin === 'default' ? t(e.description) : e.description}</div>}
@@ -232,13 +234,13 @@ function General({ s, draft, setDraft }) {
             // A gilded seal with the count, a small round button on each side.
             <div className="flex items-center gap-1.5">
               <button className="grim-knob" aria-label={t('Fewer')} data-testid="enh-minus" onClick={() => setCount(e.id, n - 1)}>
-                -
+                <Glyph name="minus" />
               </button>
               <span className={`grim-seal ${n > 0 ? 'lit' : ''}`} data-testid="enh-count">
                 {n}
               </span>
               <button className="grim-knob" aria-label={t('More')} data-testid="enh-plus" onClick={() => setCount(e.id, Math.min(MAX_COUNT, n + 1))}>
-                +
+                <Glyph name="plus" />
               </button>
             </div>
           ) : (
@@ -331,7 +333,7 @@ function General({ s, draft, setDraft }) {
 
       <section aria-label={t('Enhancements')}>
         <SectionHeading as="h3" icon={Zap}>{t('Enhancements')}</SectionHeading>
-        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {[...mine, ...own].map(renderEnhancement)}
           <button className={`${btn} grim-btn col-span-full`} data-testid="add-enhancement" onClick={() => setDialog({ type: 'enhancement', enhancement: null })}>
             {t('New Enhancement')}
@@ -420,24 +422,24 @@ function AttackFooter({ s, draft, setDraft }) {
           <div className="order-last min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1" data-testid="arcane-summary">
             <div className="flex min-w-0 items-baseline gap-2 sm:block">
               <span className="grim-name min-w-0 truncate !text-base sm:block" data-testid="arcane-chosen">
-                {chosenNames.length ? chosenNames.join(' + ') : t('Nothing chosen')}
+                {chosenNames.length ? chosenNames.map((x, i) => (i === 0 && plan.weapon.unarmed ? t(x) : x)).join(' + ') : t('Nothing chosen')}
               </span>
               <span className="shrink-0 whitespace-nowrap text-xs opacity-70 sm:block" data-testid="arcane-modifier">
                 {rollLine(planned, t)}
               </span>
             </div>
           </div>
-          <button className={`${btn} grim-btn max-sm:!px-3`} data-testid="arcane-options" onClick={() => setOptions(true)}>
+          <button className={`${btn} grim-btn max-sm:!px-2 max-sm:[&:lang(ru)]:!text-[13px]`} data-testid="arcane-options" onClick={() => setOptions(true)}>
             {t('Options')}
           </button>
           {plan.ok && rp.ok && modifierOk && <PresetStar s={s} draft={draft} ctx={presetCtx} />}
           {/* Store it for later (server/stored.js): AP paid now, released later at whoever is targeted then. */}
           {plan.ok && modifierOk && (
-            <button className={`${btn} grim-btn max-sm:!px-3`} data-testid="arcane-store" onClick={async () => (await storer.store('attack', request, chosenNames.join(' + '))) && setDraft({ ...draft, counts: {}, stance: null })}>
+            <button className={`${btn} grim-btn max-sm:!px-2 max-sm:[&:lang(ru)]:!text-[13px]`} data-testid="arcane-store" onClick={async () => (await storer.store('attack', request, chosenNames.join(' + '))) && setDraft({ ...draft, counts: {}, stance: null })}>
               {t('Store')}
             </button>
           )}
-          <button className={`${btn} grim-btn-main min-w-20 flex-1 disabled:opacity-50 sm:min-w-24 sm:flex-none`} data-testid="arcane-done" disabled={!!blocked || busy || !rp.ok} onClick={done}>
+          <button className={`${btn} grim-btn-main min-w-0 flex-1 max-sm:!px-1 max-sm:[&:lang(ru)]:!text-[15px] disabled:opacity-50 sm:min-w-24 sm:flex-none`} data-testid="arcane-done" disabled={!!blocked || busy || !rp.ok} onClick={done}>
             {t('Done')}
           </button>
           <div ref={setChatSlot} className="contents" data-testid="footer-chat-slot" />
@@ -458,13 +460,13 @@ function AttackFooter({ s, draft, setDraft }) {
             <div className="flex items-center gap-2 text-sm">
               <span className="flex-1">{t('Extra Advantage levels')}</span>
               <button type="button" aria-label={t('Fewer levels')} className={`${btn} min-w-12`} onClick={() => setDraft({ ...draft, advantage: Math.max(-MAX_MANUAL_LEVELS, draft.advantage - 1) })}>
-                -
+                <Glyph name="minus" />
               </button>
               <span className="w-8 text-center text-lg" data-testid="options-advantage">
                 {draft.advantage}
               </span>
               <button type="button" aria-label={t('More levels')} className={`${btn} min-w-12`} onClick={() => setDraft({ ...draft, advantage: Math.min(MAX_MANUAL_LEVELS, draft.advantage + 1) })}>
-                +
+                <Glyph name="plus" />
               </button>
             </div>
             <label className="flex flex-col gap-1 text-sm">

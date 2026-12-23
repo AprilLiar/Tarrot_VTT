@@ -8,6 +8,7 @@ import { useT } from '../../i18n.jsx';
 import { StatusSetup } from '../StatusSetup.jsx';
 import { EffectRefs } from '../effects/EffectRefs.jsx';
 import { RestoreList, formToRestore, restoreToForm, restoreValid } from './RestoreFields.jsx';
+import { Glyph } from '../Glyph.jsx';
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export const select = 'min-h-11 w-full rounded-lg border border-white/20 bg-black/30 px-2 text-base';
@@ -59,7 +60,7 @@ export function StatusList({ value, onChange, title, plain = false }) {
                   />
                 )}
                 <button type="button" className="h-8 w-8 rounded-full bg-white/10" aria-label={t('Remove {name}', { name: { t: name(s.key) } })} onClick={() => onChange(value.filter((_, j) => j !== i))}>
-                  x
+                  <Glyph name="x" />
                 </button>
               </div>
               {!plain && <StatusSetup apply={s} testId="entry-status" onChange={(next) => onChange(value.map((x, j) => (j === i ? next : x)))} />}
@@ -99,7 +100,7 @@ export function DiceList({ value, onChange, title }) {
           <span key={i} className="flex items-center gap-1 rounded-full bg-white/10 py-1 pl-3 pr-1" data-testid="dice-chip">
             {d.sign < 0 ? '-' : '+'}d{d.sides}
             <button type="button" className="h-7 w-7 rounded-full bg-white/10" aria-label={t('Remove die')} onClick={() => onChange(value.filter((_, j) => j !== i))}>
-              x
+              <Glyph name="x" />
             </button>
           </span>
         ))}

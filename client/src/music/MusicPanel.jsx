@@ -7,6 +7,7 @@ import { btn, btnDanger, btnPrimary, input } from '../components/Dialog.jsx';
 import { ActionDialog, NameField } from '../components/folderUi.jsx';
 import { useMusicContext } from './MusicContext.jsx';
 import { useT } from '../i18n.jsx';
+import { Glyph } from '../components/Glyph.jsx';
 
 export function VolumeControl({ music }) {
   const t = useT();
@@ -241,7 +242,7 @@ function PlaylistCard({ playlist, music }) {
                 {t('Rename')}
               </button>
               <button className={`${btnDanger} min-h-9 px-2`} aria-label={t('Delete {name}', { name: tr.name })} onClick={() => setDialog({ kind: 'delete-track', track: tr })}>
-                x
+                <Glyph name="x" />
               </button>
             </div>
           ))}

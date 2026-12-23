@@ -334,17 +334,17 @@ function Stats({ s }) {
                   label={t('Roll')}
                   title={t(D.STAT_LABELS[stat] + ' Attribute Roll')}
                   testId={`roll-attr-${stat}`}
-                  className="min-h-9 w-1/2"
+                  className="min-h-9 w-1/2 !px-0"
                   sheet={sheet} kind="attribute" rkey={stat}
                   pure={stat === 'luck'}
                   onRoll={(o) => roll('attribute', stat, o)}
                 />
                 {hasSave ? (
                   <RollButton
-                    label={t('Save')}
+                    label={t('Save [roll]')}
                     title={t(D.STAT_LABELS[stat] + ' Save')}
                     testId={`roll-save-${stat}`}
-                    className="min-h-9 w-1/2"
+                    className="min-h-9 w-1/2 !px-0"
                   sheet={sheet} kind="save" rkey={stat}
                     onRoll={(o) => roll('save', stat, o)}
                   />
@@ -401,7 +401,7 @@ function Masteries({ s }) {
         label={t(D.MASTERY_LABELS[m])}
         title={t(D.MASTERY_LABELS[m] + ' (Combat Mastery Roll)')}
         testId={`roll-mastery-${m}`}
-        className="min-h-10 w-full rounded-lg text-xs font-semibold uppercase tracking-wide"
+        className="min-h-10 w-full rounded-lg !px-1 text-[11px] font-semibold uppercase max-sm:[&:lang(ru)]:text-[9px] sm:text-xs sm:tracking-wide"
         sheet={sheet}
         kind="mastery"
         rkey={m}
@@ -445,7 +445,7 @@ function Skills({ s }) {
           return (
             <div key={skill.key} className="flex min-h-12 items-center gap-2 px-3 py-0.5" style={skillTint(skill)} data-testid={`skill-${skill.key}`}>
               <div className="min-w-0 flex-1">
-                <div className="truncate">{t(skill.label)}</div>
+                <div className="leading-tight">{t(skill.label)}</div>
                 <div className="truncate text-xs opacity-60">
                   {t(st.label)} ({st.value}) {tier > 0 ? t('+ Mastery {tier}', { tier }) : ''}
                 </div>
@@ -464,7 +464,7 @@ function Skills({ s }) {
                 label={t('Roll')}
                 title={t(skill.label)}
                 testId={`roll-skill-${skill.key}`}
-                className="min-h-9 w-14"
+                className="min-h-9 w-14 !px-0"
                   sheet={sheet} kind="skill" rkey={skill.key}
                 onRoll={(o) => roll('skill', skill.key, o)}
               />

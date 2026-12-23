@@ -241,7 +241,8 @@
   background: linear-gradient(color-mix(in srgb, var(--tone) 80%, #000), color-mix(in srgb, var(--tone) 40%, #000));
 }
 .grim-plaque-chev { position: absolute; right: 0.4rem; top: 0.4rem; width: 0.9rem; height: 0.9rem; opacity: 0.6; transition: rotate 150ms; }
-@media (max-width: 640px) { .grim-plaque { font-size: 0.9rem; min-height: 4rem; } }
+.grim-plaque > span { max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
+@media (max-width: 640px) { .grim-plaque { font-size: 0.9rem; min-height: 4rem; } :lang(ru) .grim-plaque { font-size: 0.76rem; letter-spacing: 0; } }
 
 /* The Enhancement counter: a gilded seal with the count, a small round knob each side. */
 .grim-seal {
@@ -275,22 +276,19 @@
 }
 .grim-knob:hover { border-color: var(--orn); }
 
-/* A Roman numeral in the corner of a card, like a page number. */
+/* A Roman numeral before the name of a card, like a page number. */
 .grim-numeral {
-  position: absolute;
-  top: 0.35rem;
-  right: 0.7rem;
+  margin-right: 0.5rem;
   font-family: var(--caps);
   font-weight: 600;
-  font-size: 0.8rem;
-  letter-spacing: 0.12em;
-  color: var(--orn-soft);
-  pointer-events: none;
+  font-size: 0.9rem;
+  letter-spacing: 0.08em;
+  color: var(--orn);
+  opacity: 0.7;
 }
 
 /* Cormorant's figures are old-style (a 0 looks like an o): numbers use lining figures. */
 .grimoire { font-variant-numeric: lining-nums; }
-.grim-numeral { font-size: 0.9rem; color: var(--orn); opacity: 0.7; }
 
 /* ---- Stances: the zodiac wheel ---- */
 .zodiac-wheel {
@@ -350,7 +348,7 @@
 }
 .zodiac-sign:focus-visible { outline: none; }
 .zodiac-sign.locking .zodiac-medal { outline: 1px dashed #fbbf24; outline-offset: 3px; }
-.zodiac-label { font-family: var(--caps); font-weight: 700; font-size: 1rem; letter-spacing: 0.05em; color: var(--ink-gold); }
+.zodiac-label { font-family: var(--caps); font-weight: 700; font-size: 0.85rem; line-height: 1.1; letter-spacing: 0.02em; color: var(--ink-gold); text-shadow: 0 0 4px #120e18, 0 0 4px #120e18, 0 0 8px #120e18; }
 .zodiac-lock { position: absolute; top: -0.2rem; right: 1.1rem; color: #fcd34d; }
 @media (prefers-reduced-motion: reduce) { .zodiac-medal { transition: none; } }
 
@@ -359,7 +357,7 @@
 .grim-ribbon {
   position: relative;
   min-height: 2.6rem;
-  padding: 0.35rem 0.25rem 0.7rem;
+  padding: 0.35rem 0.25rem 0.8rem;
   font-family: var(--caps);
   font-weight: 700;
   font-size: 0.95rem;
@@ -375,11 +373,10 @@
 .grim-ribbon:hover { color: var(--ink-gold); }
 .grim-ribbon[aria-selected='true'] {
   color: #fff7dc;
-  padding-bottom: 1.05rem;
   background: linear-gradient(color-mix(in srgb, var(--tone) 85%, #000), color-mix(in srgb, var(--tone) 50%, #000));
   border-color: var(--orn-soft);
 }
-@media (max-width: 640px) { .grim-ribbon { font-size: 0.78rem; letter-spacing: 0; } }
+@media (max-width: 640px) { .grim-ribbon { font-size: 0.78rem; letter-spacing: 0; } :lang(ru) .grim-ribbon { font-size: 0.7rem; padding-inline: 0.1rem; } }
 
 /* Spell Stones as gems: the kind's colour inside a gold ring. */
 .grim-stone {

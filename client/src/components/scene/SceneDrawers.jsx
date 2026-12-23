@@ -13,6 +13,7 @@ import { setPlacing, usePlacing } from '../../lib/placing.js';
 import { useT } from '../../i18n.jsx';
 import { T } from '../../../../shared/localization.js';
 import { BATTLE_FITS, DEFAULT_FIT, FIT_LABELS, SCENE_FITS } from '../../../../shared/fits.js';
+import { Glyph } from '../Glyph.jsx';
 
 // GM-only side panels over the scene: Scenes (right) and Cast (left).
 
@@ -561,7 +562,7 @@ function SummonDialog({ owner, name, onClose }) {
                       if (!r.ok) toast(r.error);
                     }}
                   >
-                    x
+                    <Glyph name="x" />
                   </button>
                 )}
               </div>

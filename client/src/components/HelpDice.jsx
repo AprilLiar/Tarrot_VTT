@@ -4,6 +4,7 @@ import Dialog, { btn, btnPrimary } from './Dialog.jsx';
 import { DiceIcon } from './DiceIcon.jsx';
 import { HELP_SIDES, MAX_HELP } from '../../../shared/help.js';
 import { useT } from '../i18n.jsx';
+import { Glyph } from './Glyph.jsx';
 
 // Help Dice (see the README): a character holds up to 5 (d4 to d12) and may spend any of them before a roll.
 
@@ -129,7 +130,7 @@ export function HelpTrack({ dice, onAdd, onRemove }) {
         {dice.length === 0 && <span className="text-xs opacity-40">{t('None')}</span>}
         {dice.length < MAX_HELP && (
           <button type="button" data-testid="help-add" aria-label={t('Add a Help Die')} className="flex h-10 w-10 items-center justify-center rounded-lg bg-white/10 text-lg active:bg-white/20" onClick={() => setPicking(!picking)}>
-            +
+            <Glyph name="plus" />
           </button>
         )}
       </div>
