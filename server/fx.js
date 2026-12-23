@@ -31,7 +31,8 @@ export function fxSnapshot(sheet) {
 // The damage figure (0.2.51, see the README): the body parts an HP loss landed on, from comparing two snapshots.
 // `how`: what the change knows about it: `hits` [{ part, kind, severity, amount }] (an attack, Burning, Bleeding, a backlash) and/or a
 // `kind` for the rest (a cost). A loss nobody described is a plain one ('none', regular). An opened wound joins the hit on its part, or
-// stands alone (a Save failed later), then with whatever HP its lower maximum took.
+// comes alone with no amount (its Save came after the hit): the screens then crack the part only while the figure still shows. The HP a
+// lower maximum took is on no part, so the token's own number shows it.
 // `states`: how the body was before: { [part]: { armored, hurt: 0..1 } }. -> the doll, or null when no part was hit
 export function dollFx(characterId, before, after, how = {}) {
   if (!before?.body || !after.body) return null;
@@ -51,8 +52,7 @@ export function dollFx(characterId, before, after, how = {}) {
   for (const w of (after.body.wounds ?? []).filter((x) => !known.has(x.id))) {
     const hit = hits.find((h) => h.part === w.part && !h.wound);
     if (hit) hit.wound = true;
-    else hits.push({ part: w.part, kind: 'none', severity: 'regular', amount: left, wound: true });
-    if (!hit) left = 0;
+    else hits.push({ part: w.part, kind: 'none', severity: 'regular', amount: 0, wound: true });
   }
   if (!hits.length) return null;
   const states = Object.fromEntries(

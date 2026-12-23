@@ -2576,8 +2576,8 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
     hurt ones. The hit then lands on **the part it landed on**, each damage type with its own effect (a plain red one when there is no
     type), and the **number bursts out of that part**; the token flashes but has no second number.
     - The effect grows with the **severity** (Regular, Heavy, Brutal, Critical). A loss that is not an attack looks like a Regular hit (a
-      spell's backlash like a Heavy one, as it counts as one). An **opened wound cracks the part**; when the Save is failed after the
-      figure has left, the figure comes back with only the crack (and the HP a lower maximum took, if any).
+      spell's backlash like a Heavy one, as it counts as one). An **opened wound cracks the part**; a Save failed after the figure
+      has left does not bring it back (0.2.52, decided).
     - It starts when the attack's strike lands. Each character has their own figure; another hit while it shows lands on the same one,
       which then stays longer.
     - **Everyone sees everything**, also an NPC's armored and hurt parts, but no numbers other than the damage. Hidden characters show it

@@ -949,12 +949,12 @@ export function createDoll(fig, { states = {}, calm = false, from = -1, seed = 1
   const last = () => hits.reduce((n, h) => Math.max(n, h.at, (h.crackAt ?? 0) - CRACK_AT), 0);
   const length = () => last() + AFTER;
 
-  // A hit that comes at `now` (0 before the figure shows). A wound whose own hit is already on the figure cracks that part.
+  // A hit that comes at `now` (0 before the figure shows). A wound that comes alone (no amount) only cracks the
+  // part its hit is already on.
   function add({ kind = 'none', part, severity = 'regular', amount = 0, wound = false }, now = 0) {
-    const own = wound && kind === 'none' ? hits.findLast((h) => h.part === part && h.crackAt == null) : null;
-    if (own && (!amount || now < own.at)) {
-      own.amount += amount;
-      own.crackAt = Math.max(own.at + CRACK_AT, now);
+    if (amount <= 0) {
+      const own = wound && hits.findLast((h) => h.part === part && h.crackAt == null);
+      if (own) own.crackAt = Math.max(own.at + CRACK_AT, now);
       return;
     }
     const at = Math.max(HIT_AT, now + 0.1, hits.length ? hits.at(-1).at + APART : 0);
@@ -971,7 +971,7 @@ export function createDoll(fig, { states = {}, calm = false, from = -1, seed = 1
     const pop = back(seg(t, 0.06, 0.26));
     const go = out(seg(t, 0.06, 0.6));
     const size = 165 * (0.8 + h.E * 0.24) * pop;
-    if (size <= 2 || h.amount <= 0) return;
+    if (size <= 2) return;
     ctx.save();
     ctx.translate(h.P.x + h.P.dir * (h.part === 'chest' ? 345 : h.part === 'head' ? 250 : 170) * go, h.P.y - (h.part === 'chest' ? 250 : 190) * go - 30 * seg(t, 0.6, 2.4) + h.step * 190);
     ctx.rotate(h.lean);

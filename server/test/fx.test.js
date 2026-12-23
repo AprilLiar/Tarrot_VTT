@@ -60,14 +60,14 @@ describe('the damage figure (dollFx)', () => {
     expect(doll(a, b, { hits }).hits.map((h) => [h.kind, h.amount])).toEqual([['true', 2], ['fire', 3]]);
   });
 
-  it('an opened wound cracks the part: alone when its damage came earlier, with the HP its lower maximum took', () => {
+  it('an opened wound comes alone when its damage came earlier; the HP its lower maximum took stays with the token', () => {
     const a = made((s) => hit(s, 'chest', 4));
     const b = structuredClone(a);
     delete b.body.damage.chest;
     openWound(b, { slot: 'x', name: 'W', text: '', parts: [], starts: [], hand: null }, { id: 'w1', part: 'chest', kind: 'fire', index: 8, damage: 4 });
     expect(doll(a, b).hits).toEqual([{ part: 'chest', kind: 'none', severity: 'regular', amount: 0, wound: true }]);
     b.hp.current -= 2;
-    expect(doll(a, b).hits[0].amount).toBe(2);
+    expect(doll(a, b).hits[0].amount).toBe(0);
   });
 
   it('the token is told how much the figure shows', () => {

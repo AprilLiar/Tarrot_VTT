@@ -100,6 +100,7 @@ export function DamageDolls({ anchorOf, characterOfToken }) {
       let d = dolls.get(f.characterId);
       const now = performance.now();
       if (!d || (now - d.start) / 1000 >= d.doll.length() - 0.45) {
+        if (!f.hits.some((h) => h.amount > 0)) return; // a wound opened after the figure left does not bring it back (decided)
         const view = { w: hostRef.current.clientWidth, h: hostRef.current.clientHeight };
         const box = rectOf(a.el);
         const place = placeDoll(box, dollHeight(a.squares ? { square: box.h / a.squares } : { figure: box.h }, view.h), view, { others: [...dolls.values()].map((o) => o.place) });
