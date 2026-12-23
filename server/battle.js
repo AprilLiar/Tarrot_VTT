@@ -608,7 +608,13 @@ export async function targetKey(db, characterId) {
 // moment, see `battle:target_area`). Hidden tokens are included.
 // `asGm`: the GM is the one acting (0.2.49, decided: targets follow who USES the action): the GM's own list, also on a PC's sheet.
 export async function effectiveTargets(db, shared, characterId, { asGm = false } = {}) {
-  return [...(shared.targets.get(asGm ? 'gm' : await targetKey(db, characterId)) ?? [])];
+  const picked = [...(shared.targets.get(asGm ? 'gm' : await targetKey(db, characterId)) ?? [])];
+  if (!picked.length) return picked;
+  // Only those on the map that is up: targets left on another scene's map are not seen by anyone, so they do not count.
+  const sceneId = await scenes.getActiveSceneId(db);
+  if (sceneId == null) return [];
+  const here = new Set((await listTokens(db, sceneId, { forGm: true })).map((t) => t.id));
+  return picked.filter((id) => here.has(id));
 }
 
 // The battle part of the stage. Hidden tokens are left out for everyone but the GM.

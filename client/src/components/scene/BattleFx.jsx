@@ -10,13 +10,14 @@ import { useSetting } from '../../lib/settings.js';
 //    circle turning round it; a Manifestation: a golden halo behind it), then ONE streak flies to each target, braided from the colours of
 //    the sources used (white for a plain attack), and one burst of the same colours lands on impact (at 0.85 s).
 //  - Whatever happens to a target of that attack (its outcome, HP, statuses, Saves) waits for the impact, so it reads as one story.
-//  - HP: a red number (and a blue one for the Temp HP part) and a flash; healing a green number. Statuses: the icon pops with + or -, side
+//  - HP: a flash, and the damage figure beside the token shows the number (DamageDolls.jsx); with Animations Off a red number here. The
+//    Temp HP part is a blue number on the token; healing a green number. Statuses: the icon pops with + or -, side
 //    by side. Miss: "MISS" sweeps past; Critical: "CRITICAL" and a gold burst. Saves: a blue shield (passed) or red cracks (failed).
 //    A turn: a gold ring round the token and its name over the map.
 const COLORS = { stance: '#ef4444', spell: '#a78bfa', manifestation: '#fbbf24' };
 const PLAIN = '#f8fafc';
 // The impact lands later with the Theatrical Motion setting (its longer charge is in index.css).
-const IMPACT_MS = { off: 850, subtle: 850, theatrical: 1300 };
+export const IMPACT_MS = { off: 850, subtle: 850, theatrical: 1300 };
 const LIFE = { attack: 1500, theatricalAttack: 2100, outcome: 1300, hp: 1400, status: 1300, save: 1100, turn: 1600 };
 
 export function BattleFx({ tokens, boxOf, width, height }) {
@@ -47,6 +48,7 @@ export function BattleFx({ tokens, boxOf, width, height }) {
     };
     const onFx = (f) => {
       const now = Date.now();
+      if (f.kind === 'doll') return; // DamageDolls.jsx
       if (f.kind === 'attack') {
         for (const id of f.to) impacts.current.set(id, now + IMPACT_MS[motionRef.current]);
         add(f);
@@ -126,14 +128,18 @@ export function BattleFx({ tokens, boxOf, width, height }) {
         if (!c) return null;
         const size = Math.max(12, c.r * 0.75);
         const at = { position: 'absolute', left: c.x, top: c.b.top, fontSize: size };
-        if (item.kind === 'hp')
+        if (item.kind === 'hp') {
+          // What the damage figure shows is not said twice.
+          const loss = item.loss - (motion === 'off' ? 0 : (item.placed ?? 0));
+          if (loss <= 0 && !item.tempLoss && !item.heal) return null;
           return (
-            <div key={item.id} className="fx-float flex gap-1 whitespace-nowrap font-extrabold drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)]" style={at} data-testid="fx-hp" data-loss={item.loss} data-temp={item.tempLoss} data-heal={item.heal}>
-              {item.loss > 0 && <span className="text-red-500">-{item.loss}</span>}
+            <div key={item.id} className="fx-float flex gap-1 whitespace-nowrap font-extrabold drop-shadow-[0_2px_2px_rgba(0,0,0,0.9)]" style={at} data-testid="fx-hp" data-loss={loss} data-temp={item.tempLoss} data-heal={item.heal}>
+              {loss > 0 && <span className="text-red-500">-{loss}</span>}
               {item.tempLoss > 0 && <span className="text-sky-400">-{item.tempLoss}</span>}
               {item.heal > 0 && <span className="text-green-400">+{item.heal}</span>}
             </div>
           );
+        }
         if (item.kind === 'status') {
           const icon = c.r * 0.9;
           const i = popIndex(item);

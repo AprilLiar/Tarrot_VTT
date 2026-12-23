@@ -5,6 +5,7 @@ import { createServer } from '../app.js';
 import { stepCost, planMove, cleanMark } from '../battle.js';
 import { gridSize } from '../scenes.js';
 import * as battleLib from '../battle.js';
+import * as scenesLib from '../scenes.js';
 
 describe('movement maths', () => {
   it('straight steps cost 1 and diagonals alternate 1 and 2', () => {
@@ -785,6 +786,13 @@ describe('named areas and area targeting', () => {
     await place(imp, 9, 4);
     await p.call('battle:target_area', { characterId: aria.id, markId: mark.id });
     expect((await battleLib.effectiveTargets(db, server.shared, aria.id)).sort()).toEqual([orc.token, elf.token].sort());
+    // On another scene they do not count (nobody sees them there); back on this one they do.
+    const was = await scenesLib.getActiveSceneId(db);
+    const other = await g.call('scene:create', { name: 'Elsewhere' });
+    await g.call('scene:activate', { id: other.id });
+    expect(await battleLib.effectiveTargets(db, server.shared, aria.id)).toEqual([]);
+    await g.call('scene:activate', { id: was });
+    expect(await battleLib.effectiveTargets(db, server.shared, aria.id)).toHaveLength(2);
     // Clear targets clears everything; a null pick only forgets what areas added.
     await p.call('battle:target', { characterId: aria.id, tokenId: null });
     expect(await battleLib.effectiveTargets(db, server.shared, aria.id)).toEqual([]);

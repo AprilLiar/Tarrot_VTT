@@ -117,10 +117,12 @@ export { applyResistance };
 
 // Start of a character's turn: Bleeding (true damage) and Burning (fire, through the resistance
 // table) hurt, and Stunned X and Surprised lower the AP they start with.
-// -> { sheet, lines }  (`lines` are chat messages { key, params }, with the numbers and where they came from)
+// -> { sheet, lines, hits }  (`lines` are chat messages { key, params }, with the numbers and where they came from; `hits` the body
+// parts it hurt, for the damage figure, see fx.js)
 export function startOfTurn(sheet, name) {
   const next = structuredClone(sheet);
   const lines = [];
+  const hits = [];
   // Effects that last "until the start of the next turn" end now.
   const started = tickStart(next.effects ?? []);
   next.effects = started.effects;
@@ -132,7 +134,10 @@ export function startOfTurn(sheet, name) {
     const out = takeDamage(hpOf(next), amount);
     next.hp.current = out.current;
     next.hp.temp = out.temp;
-    recordDamage(next, partOf(key), Math.max(0, before - next.hp.current));
+    const lost = Math.max(0, before - next.hp.current);
+    const part = partOf(key);
+    recordDamage(next, part, lost);
+    hits.push({ part, kind: key === 'burning' ? 'fire' : 'true', amount: lost });
     lines.push({
       key: '{name} takes {amount} damage from {source} ({detail}). HP {from} to {to}.',
       params: { name, amount: { v: amount, c: 'damage' }, source, detail, from: { v: before, c: 'hp' }, to: { v: next.hp.current, c: 'hp' } },
@@ -179,7 +184,7 @@ export function startOfTurn(sheet, name) {
       params: { name, ap: { v: next.ap.current, c: 'ap' }, max, reasons: joinMsgs(reasons) },
     });
   }
-  return { sheet: normalizeSheet(next), lines };
+  return { sheet: normalizeSheet(next), lines, hits };
 }
 
 // End of a character's turn: AP refilled, Surprised wears off, and an action Stance's numbers kept for the next attack are gone unused.

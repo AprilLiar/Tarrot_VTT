@@ -1,4 +1,4 @@
-// Small shapes for the canvas animations (the Ether orb).
+// Small shapes for the canvas animations (the Ether orb, the damage figure).
 export const TAU = Math.PI * 2;
 export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 

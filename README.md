@@ -1352,7 +1352,8 @@ Decided:
   list of their own**, used by every NPC attack the GM makes (an NPC's sheet shows and changes the GM's list). **Targets follow who
   acts (0.2.49, decided; replaces "the GM changing a PC's targets from its sheet changes that PC's list"):** it is the list of whoever
   presses the button, so the GM using a **PC's** action, attack or Stance (from its sheet, combat card or Arcane tab) uses the **GM's**
-  own triangles, and the target picker the GM sees on a PC's sheet edits the GM's list.
+  own triangles, and the target picker the GM sees on a PC's sheet edits the GM's list. Only targets on the map of the active scene count
+  (fixed in 0.2.51: ones left on another scene's map were still used).
 - **Dropping a token (fixed in 0.2.14):** a dragged token stays where it was dropped while the move goes to the server (it used to jump back
   to its old square for a moment and only then glide to the new one); a refused move takes it back.
 - **Targeting from the map (decided, 0.2.13):** on a computer, for the GM and players (not the Display), any token, one's own included:
@@ -2351,8 +2352,10 @@ Added in 0.2.0 (all with the usual ack):
   `card:played` `{ title, body }` to the GM and every viewer. `scene:copy` `{ id }` (GM).
 - `battle:update` accepts `excluded`. `battle:rewind` (GM) undoes the last step; `stage.battle.rewind` (GM only) lists the steps' labels.
 - `battle:fx` (to the GM and viewers): `{ kind: 'attack', from, to: [tokenIds], sources: ['stance' | 'spell' | 'manifestation'] }`,
-  `{ kind: 'outcome', tokenId, outcome: 'hit' | 'miss' | 'crit' }`, `{ kind: 'hp', characterId, loss, tempLoss, heal }`, `{ kind: 'status',
-  characterId, key, delta }`, `{ kind: 'save', characterId, passed }`, `{ kind: 'turn', tokenId, name }`. Tokens carry `down`,
+  `{ kind: 'outcome', tokenId, outcome: 'hit' | 'miss' | 'crit' }`, `{ kind: 'hp', characterId, loss, tempLoss, heal, placed? }`, `{ kind: 'status',
+  characterId, key, delta }`, `{ kind: 'save', characterId, passed }`, `{ kind: 'turn', tokenId, name }`, `{ kind: 'doll',
+  characterId, hits: [{ part, kind, severity, amount, wound }], states: { [part]: { armored, hurt } } }` (the damage figure; `placed` on
+  `hp` is how much of the loss it shows; sent to the GM only while the character is hidden or not in the scene). Tokens carry `down`,
   `portraitCrop` and `tokenCrop`.
 - `crop:set` `{ characterId, which: 'portrait' | 'token', crop | null }` (GM or the PC's player).
 - `dice:roll` `{ dice: [sides], modifier }` posts a chat message `{ type: 'dice', dice: [{ sides, value }], modifier, total }`;
@@ -2564,9 +2567,26 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
     place so they never cover each other (a **Stance**: a red dashed sigil on the ground under the token; a **Spell**: a violet rune ring
     turning round it; a **Manifestation**: a golden halo behind it), then one streak per target flies out, braided from the colours of the
     sources (white for a plain attack), and a burst of the same colours lands at 0.85 s.
-  - Everything that happens to a target of that attack waits for the impact: **damage** (a red number, the Temp HP part blue, and a red
-    flash), **healing** (a green number), **statuses** gained or lost (the icon pops up with + or -, side by side), **Miss** ("MISS" sweeps
+  - Everything that happens to a target of that attack waits for the impact: **damage** (a red flash and the damage figure below; the
+    Temp HP part a blue number), **healing** (a green number), **statuses** gained or lost (the icon pops up with + or -, side by side), **Miss** ("MISS" sweeps
     past) and **Critical** ("CRITICAL" and a gold burst).
+  - **Damage figure (0.2.51, decided):** a character who **loses HP** (an attack, Burning, Bleeding, a cost, a backlash, HP typed by hand)
+    shows their body for **about 3 seconds beside their token** (Battle mode) or **beside their figure on the stage** (Scene mode), on the
+    side with room; about 3.5 squares tall. It shows the body as it was before the hit: a **gold outline** on armored parts, **red** on
+    hurt ones. The hit then lands on **the part it landed on**, each damage type with its own effect (a plain red one when there is no
+    type), and the **number bursts out of that part**; the token flashes but has no second number.
+    - The effect grows with the **severity** (Regular, Heavy, Brutal, Critical). A loss that is not an attack looks like a Regular hit (a
+      spell's backlash like a Heavy one, as it counts as one). An **opened wound cracks the part**; when the Save is failed after the
+      figure has left, the figure comes back with only the crack (and the HP a lower maximum took, if any).
+    - It starts when the attack's strike lands. Each character has their own figure; another hit while it shows lands on the same one,
+      which then stays longer.
+    - **Everyone sees everything**, also an NPC's armored and hurt parts, but no numbers other than the damage. Hidden characters show it
+      to the GM only. HP lost with a lowered maximum is on no body part, and a loss fully taken by Temp HP is none: no figure, only the
+      token's number.
+    - **Animations:** Off shows no figure and keeps the red number on the token; Subtle is calmer (no shaking, smaller effects);
+      Theatrical is full. Phones of players have no scene view, so it does not show there.
+    - `server/fx.js` `dollFx` works the hits out from comparing two sheets; `lib/damageDoll.js` draws them on a canvas (loaded after the
+      page is quiet), `DamageDolls.jsx` places them (`lib/dollPlace.js`).
   - **Saves:** a blue shield ring (passed) or red cracks (failed). **Turn start:** a gold ring round the token and its name across the top.
   - **Movement:** a moved token slides to its square (0.3 s). **Down:** a character at 0 HP or less (with a maximum above 0) is greyed,
     sinks a little and carries a red cross.

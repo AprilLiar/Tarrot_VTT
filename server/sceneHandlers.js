@@ -42,6 +42,8 @@ export function registerSceneHandlers(ctx) {
       scenes.getMode(db),
       battle.buildBattle(db, { forGm, targets, combat: shared.combat ?? null }),
     ]);
+    // Who is on the players' screens now, hidden ones left out (for the damage figure, server/handlers.js emitSheet).
+    if (!forGm) shared.visibleChars = new Set([...(stage.summons ?? []), ...(battleState?.tokens ?? [])].filter((x) => x.ownerKind === 'character').map((x) => x.ownerId));
     // The GM's Rewind button names what each step would undo (newest first).
     return { ...stage, mode, battle: battleState && { ...battleState, rewind: forGm ? rewind.labels(shared) : [] } };
   }
@@ -562,13 +564,14 @@ export function registerSceneHandlers(ctx) {
     if (!token.hidden) fx?.send({ kind: 'turn', tokenId: token.id, name: token.name });
     if (entry.ownerKind !== 'character') return;
     let lines = [];
+    let hits = [];
     const journal = createJournal();
     const sheet = await journal.update(db, entry.ownerId, (s) => {
       const out = combat.startOfTurn(s, token.name);
-      lines = out.lines;
+      ({ lines, hits } = out);
       return out.sheet;
     });
-    emitSheet(entry.ownerId, sheet);
+    emitSheet(entry.ownerId, sheet, { hits });
     // Bleeding, Burning and AP changes of the turn: one card, with Revert.
     if (!token.hidden) effects.post({ kind: 'turn', blocks: [{ name: token.name, rows: lines }], journal });
   }

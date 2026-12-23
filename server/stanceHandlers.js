@@ -125,7 +125,7 @@ export function registerStanceHandlers(ctx) {
         }
         return sheets.normalizeSheet(next);
       });
-      emitSheet(c.id, paid);
+      emitSheet(c.id, paid, { kind: cost.damage?.kind });
 
       // The band and the Cost's Effects come from the same library.
       const cat = library.catalog(await library.listGlobal(db), sheet);

@@ -33,6 +33,7 @@ test('Help Dice: granted by an Improvised Action, asked before a roll, spent onc
   await gm.getByTestId('character-row').filter({ hasText: name }).click();
   await gm.getByTestId('view-arcane').click();
   // Targets follow who acts (0.2.49): the GM's own list is used here, so the GM clears what earlier tests left targeted.
+  await expect(gm.getByTestId('spontaneous-open')).toBeVisible(); // the page is fetched when it is opened
   const aim = gm.getByTestId('footer-targets-toggle');
   if (await aim.count()) {
     await aim.click();

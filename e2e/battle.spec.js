@@ -517,6 +517,13 @@ test('attacks: the player rolls, the GM confirms a card, and the target and the 
   const gm = await open(gmCtx, 'pick-gm');
   await createCharacter(gm, pc, 'PC');
   await createCharacter(gm, npc, 'NPC');
+  // The Orc has HP to lose.
+  await gm.getByTestId('character-row').filter({ hasText: npc }).click();
+  for (const id of ['hp-max', 'hp-current']) {
+    await gm.getByTestId(id).fill('30');
+    await gm.getByTestId(id).press('Enter');
+    await expect(gm.getByTestId(id)).toHaveValue('30');
+  }
   await battleScene(gm, `Duel-${uid()}`);
   await placeToken(gm, pc);
   await placeToken(gm, npc);
@@ -565,6 +572,8 @@ test('attacks: the player rolls, the GM confirms a card, and the target and the 
   await expect(gm.getByTestId('fx-attack')).toHaveCount(1);
   await expect(gm.getByTestId('fx-streak').first()).toBeAttached();
   await expect(gm.getByTestId('fx-burst').first()).toBeAttached();
+  // Then the damage figure beside the target: the struck part, the damage type and how hard it hit.
+  await expect(gm.getByTestId('damage-doll')).toHaveAttribute('data-hits', /^\w+:fire:(brutal:6|critical:8)/);
 
   // The attacker spent 2 AP.
   await p.getByTestId('view-sheet').click();

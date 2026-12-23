@@ -14,6 +14,7 @@ import { CastDrawer, ScenesDrawer } from './SceneDrawers.jsx';
 import { SceneNotes } from './SceneNotes.jsx';
 import { GmTools } from './GmTools.jsx';
 import BattleView from './BattleView.jsx';
+import { DamageDolls } from './DamageDolls.jsx';
 import { TokenMenu } from './TokenMenu.jsx';
 import { TarotStar } from '../TarotStar.jsx';
 import { useT } from '../../i18n.jsx';
@@ -356,6 +357,16 @@ function SceneView() {
           </div>
         )}
       </div>
+
+      {stage.scene && (
+        <DamageDolls
+          anchorOf={(characterId) => {
+            const sum = summons.find((x) => x.ownerKind === 'character' && x.ownerId === characterId);
+            const el = sum && ref.current?.querySelector(`[data-summon-id="${sum.id}"] [data-testid="figure-hit"]`);
+            return el ? { el } : null;
+          }}
+        />
+      )}
 
       {!stage.scene && (
         <div className="absolute inset-0 flex items-center justify-center p-6 text-center" data-testid="no-scene">

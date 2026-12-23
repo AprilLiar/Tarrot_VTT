@@ -30,7 +30,8 @@ describe('turn start and end on a sheet', () => {
     const s = base();
     s.statuses = { bleeding: 2, burning: 4 };
     s.resistances = { fire: { flat: 1, half: false, double: false, immunity: false, consumption: false } };
-    const { sheet, lines } = C.startOfTurn(s, 'Aria');
+    const { sheet, lines, hits } = C.startOfTurn(s, 'Aria');
+    expect(hits.map((h) => [h.kind, h.amount])).toEqual([['true', 2], ['fire', 3]]); // for the damage figure
     expect(sheet.hp.current).toBe(5); // 10 - 2 - 3
     expect(lines).toHaveLength(2);
     expect(english(lines[0])).toMatch(/2 damage from Bleeding 2/);

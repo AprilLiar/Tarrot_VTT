@@ -38,7 +38,7 @@ import * as lockStore from './locks.js';
 import { lockedError } from './locks.js';
 import { tokenStatuses, tokenEffects, tokenForCharacter } from './battle.js';
 import { storeImage, deleteImageIfUnused, storeChatImage } from './images.js';
-import { createFx, sheetFx } from './fx.js';
+import { createFx, dollFx, fxSnapshot, sheetFx } from './fx.js';
 import { hasSelectedCard } from '../shared/manifest.js';
 import { normalizeRows, normalizeScheme } from '../shared/spells.js';
 import { keepEther, withoutEther } from '../shared/ether.js';
@@ -97,7 +97,7 @@ export function registerHandlers(io, socket, db, shared) {
   // A sheet not sent since the server started is remembered as it was just before its first change, so that change is animated too.
   sheets.watchSheetChanges((id, prev) => {
     const seenSheets = (shared.fxSheets ??= new Map());
-    if (!seenSheets.has(id)) seenSheets.set(id, { hp: { ...prev.hp }, statuses: { ...prev.statuses } });
+    if (!seenSheets.has(id)) seenSheets.set(id, fxSnapshot(prev));
     const ox = (shared.oxStates ??= new Map());
     if (!ox.has(id)) ox.set(id, oxState(prev));
     const ex = (shared.exhaustDead ??= new Map());
@@ -132,11 +132,17 @@ export function registerHandlers(io, socket, db, shared) {
     const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Exhaustion') }, ...chatLine({ key: T('{name} dies of Exhaustion ({n} stacks).'), params: { name: c.name, n: sheet.statuses.exhaustion } }) });
     shared.chat.send(message);
   }
-  const emitSheet = async (characterId, sheet) => {
+  // `how`: what a loss of HP was (its body parts, damage types and severity; see dollFx in fx.js).
+  const emitSheet = async (characterId, sheet, how) => {
     // Board animations: what changed on the sheet since it was last sent (HP lost or healed, statuses gained or lost).
     const seenSheets = (shared.fxSheets ??= new Map());
-    for (const f of sheetFx(characterId, seenSheets.get(characterId), sheet)) fx.send(f);
-    seenSheets.set(characterId, { hp: { ...sheet.hp }, statuses: { ...sheet.statuses } });
+    const before = seenSheets.get(characterId);
+    const now = fxSnapshot(sheet);
+    seenSheets.set(characterId, now);
+    const doll = dollFx(characterId, before, now, how);
+    for (const f of sheetFx(characterId, before, now, doll?.hits.reduce((n, h) => n + h.amount, 0))) fx.send(f);
+    // The figure tells how hurt the body is, so it only goes to the players' screens when the character is there to be seen.
+    if (doll) (shared.visibleChars?.has(characterId) ? fx.send : fx.sendGm)(doll);
     await oxChanged(characterId, sheet);
     await exhaustionChanged(characterId, sheet);
     io.to(GM_ROOM).emit('sheet:updated', { characterId, sheet });

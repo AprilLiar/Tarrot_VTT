@@ -139,7 +139,7 @@ export async function grantBenefits(db, journal, characterId, name, benefits, em
   return rows;
 }
 
-// Applies a confirmed attack. `emitSheet(characterId, sheet)` tells the sheets' viewers; `journal` notes every change so the
+// Applies a confirmed attack. `emitSheet(characterId, sheet, how)` tells the sheets' viewers (`how`: see dollFx in fx.js); `journal` notes every change so the
 // card can be reverted. -> { blocks, rolls }: what happened to each character as blocks of rows (the card shows them
 // in the chat), and the durability rolls to post as roll cards.
 export async function applyAttack(db, pending, clean, { emitSheet, journal, saves, outcome = null }) {
@@ -160,6 +160,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     let hp = null;
     let result;
     let wound = null;
+    let lost = 0;
     const granted = [];
     const isChar = token.ownerKind === 'character';
     const total = clean.total + (t.shift ?? 0);
@@ -184,7 +185,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
           next.hp.temp = out.temp;
           healEndsBleeding(next, next.hp.current - before); // a Consumption heal ends Bleeding
           // The HP it took lands on the hit part as plain damage; a Heavy Hit or better then asks for a Save against a wound (below).
-          const lost = Math.max(0, before - next.hp.current);
+          lost = Math.max(0, before - next.hp.current);
           if (lost > 0) recordDamage(next, t.part, lost);
           if (lost > 0 && t.part && canWound(result)) wound = { damage: lost };
           hp = { before, after: next.hp.current, absorbed: out.absorbed };
@@ -202,7 +203,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
         }
         return sheets.normalizeSheet(next);
       });
-      emitSheet(token.ownerId, sheet);
+      emitSheet(token.ownerId, sheet, { kind: clean.kind, hits: [{ part: t.part, kind: clean.kind, severity: result.critical ? 'critical' : result.severity === 'hit' ? 'regular' : result.severity, amount: lost }] });
     } else {
       result = work(null);
     }
@@ -342,7 +343,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       }
       return sheets.normalizeSheet(next);
     });
-    emitSheet(pending.characterId, sheet);
+    emitSheet(pending.characterId, sheet, { kind: costs.damage.at(-1)?.kind });
     if (clean.ap > 0) own.rows.unshift({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: num(clean.ap, 'ap') } });
     if (clean.exposed) own.rows.push({ key: '{label} 1 (natural 1).', params: { label: { t: 'Gains Exposed', c: 'status' } } });
   }
@@ -416,7 +417,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       hp = { before, after: next.hp.current };
       return sheets.normalizeSheet(next);
     });
-    emitSheet(pending.characterId, sheet);
+    emitSheet(pending.characterId, sheet, { hits: [{ part, kind: l.kind, severity: 'heavy', amount: lost }] });
     own.rows.push({ key: '{spell} lashes back: {n} {kind} damage to the {part}.', params: { spell: kw(l.spell, 'spell'), n: num(l.damage, 'damage'), kind: kw(capitalise(l.kind), 'damage'), part: { t: PART_LABELS[part] } } });
     if (res.steps.length) own.rows.push({ key: 'After resistances: {steps}.', params: { steps: { ...joinMsgs(res.steps), c: 'resist' } } });
     own.rows.push({ key: '{label} {from} to {to}.', params: { label: { t: 'HP', c: 'hp' }, from: num(hp.before, 'hp'), to: num(hp.after, 'hp') } });

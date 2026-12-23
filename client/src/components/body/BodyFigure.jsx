@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { useT } from '../../i18n.jsx';
 import { PARTS, PART_LABELS } from '../../../../shared/body.js';
+import { PIC, REGIONS } from '../../lib/bodyShape.js';
 import puppet from '../../assets/body-puppet.webp';
 
 // The body figure (see the README, "Body, equipment and armor"): the user's puppet picture (a standing man in a bold flat style), with
@@ -10,18 +11,6 @@ import puppet from '../../assets/body-puppet.webp';
 // `states`: { [part]: { armored?: bool, tint?: number, dim?: bool, gear?: { held: bool, names: [string] } } }. `gear` on a hand draws a
 // small badge by its palm: a blade when it holds something, a ring when something is only worn there (gloves, a ring).
 
-// Where the picture sits, in the coordinates of the original 1024 x 1536 drawing (it was cropped to the figure).
-const PIC = { x: 160, y: 30, w: 706, h: 1476 };
-// The regions, traced on the original drawing; the left side is the right side mirrored about x = 515.
-const REGIONS = {
-  head: [[405, 20], [625, 20], [625, 250], [585, 262], [515, 335], [445, 262], [405, 250]],
-  chest: [[405, 250], [445, 262], [515, 335], [585, 262], [625, 250], [662, 290], [648, 505], [612, 600], [678, 748], [540, 805], [490, 805], [352, 748], [418, 600], [382, 505], [368, 290]],
-  right_hand: [[140, 250], [405, 250], [368, 290], [382, 505], [340, 600], [335, 748], [320, 990], [140, 990]],
-  right_leg: [[200, 990], [320, 990], [335, 748], [352, 748], [490, 805], [515, 805], [515, 1536], [200, 1536]],
-};
-const mirror = (pts) => pts.map(([x, y]) => [1030 - x, y]);
-REGIONS.left_hand = mirror(REGIONS.right_hand);
-REGIONS.left_leg = mirror(REGIONS.right_leg);
 const pointsOf = (pts) => pts.map(([x, y]) => `${x},${y}`).join(' ');
 // Where a part's label sits (and where a line to the part ends): about the middle of the part as drawn.
 const ANCHORS = { head: [515, 150], chest: [515, 520], right_hand: [250, 700], left_hand: [780, 700], right_leg: [390, 1180], left_leg: [640, 1180] };

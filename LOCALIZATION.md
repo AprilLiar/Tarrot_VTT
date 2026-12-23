@@ -681,7 +681,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Stone Balancing: an orb of Ether beside the spell name; hold a stone to pour it in (locked for players until the GM opens it). | Балансировка камней: сфера эфира рядом с названием заклинания; удерживайте камень, чтобы влить эфир (закрыто для игроков, пока Мастер не откроет). |
+| Damage figure: whoever loses HP shows their body beside their token or stage figure, with the hit on the part it landed on. Targets left on another scene no longer count. | Фигура урона: у того, кто теряет ОЗ, рядом с жетоном или фигурой на сцене появляется тело, и удар приходится на ту часть, в которую попал. Цели, оставшиеся на другой сцене, больше не учитываются. |
 
 ## Characters and roster (GM)
 
@@ -2200,6 +2200,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Stone Balancing: an orb of Ether beside the spell name; hold a stone to pour it in (locked for players until the GM opens it). | Балансировка камней: сфера эфира рядом с названием заклинания; удерживайте камень, чтобы влить эфир (закрыто для игроков, пока Мастер не откроет). |
 | Targets follow who acts: the GM using a PC's action or attack uses the GM's own map targets. | Цели следуют за тем, кто действует: Мастер, используя действие или атаку персонажа игрока, бьёт по своим собственным целям на карте. |
 | Faster first load: the picker comes first and each page is fetched when it is opened; Russian loads only for Russian. | Быстрая первая загрузка: сначала приходит выбор персонажа, а каждая страница загружается, когда её открывают; русский язык загружается только для русского. |
 | Contested Basic Actions: the target defends (its player picks the roll), the winner is shown and the result lands on its own; DC actions are judged too. | Состязательные базовые действия: цель защищается (её игрок выбирает бросок), победитель показан, а результат накладывается сам; действия со Сл тоже оцениваются. |

@@ -24,6 +24,7 @@ import { TarotStar } from '../TarotStar.jsx';
 import { areaName } from '../../lib/areaName.js';
 import { membersOf } from '../../../../shared/templates.js';
 import { BattleFx } from './BattleFx.jsx';
+import { DamageDolls } from './DamageDolls.jsx';
 import { PopOutButton } from './PopOut.jsx';
 import { mayOpenCard, openCombatCard } from '../sheet/CombatCard.jsx';
 
@@ -999,6 +1000,17 @@ export default function BattleView() {
           </div>
         )}
       </div>
+
+      {ready && (
+        <DamageDolls
+          anchorOf={(characterId) => {
+            const tk = battle.tokens.find((x) => x.ownerKind === 'character' && x.ownerId === characterId);
+            const el = tk && tokenEls.current.get(tk.id);
+            return el ? { el, squares: tk.size } : null;
+          }}
+          characterOfToken={(id) => battle.tokens.find((x) => x.id === id && x.ownerKind === 'character')?.ownerId}
+        />
+      )}
 
       {placing && isGm && ready && (
         <div className="pointer-events-auto absolute left-1/2 top-24 z-30 flex -translate-x-1/2 items-center gap-3 rounded-full bg-black/75 py-1 pl-4 pr-1 text-sm backdrop-blur" data-testid="place-banner" data-no-pan>
