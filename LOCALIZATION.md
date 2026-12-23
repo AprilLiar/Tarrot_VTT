@@ -687,7 +687,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Progress tab for player characters (points that raise Stats, Skills and Masteries, and custom bars) and Races for NPCs (Elf, Iarch). | Вкладка «Прогресс» для персонажей игроков (очки, которые повышают характеристики, навыки и мастерства, и свои шкалы) и расы для НПС (эльф, иарх). |
+| Names of tokens standing side by side no longer cover each other; hold the mouse over a token to read its whole name. | Имена стоящих рядом фишек больше не закрывают друг друга; наведите мышь на фишку, чтобы прочитать имя целиком. |
 
 ## Characters and roster (GM)
 
@@ -2255,6 +2255,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Progress tab for player characters (points that raise Stats, Skills and Masteries, and custom bars) and Races for NPCs (Elf, Iarch). | Вкладка «Прогресс» для персонажей игроков (очки, которые повышают характеристики, навыки и мастерства, и свои шкалы) и расы для НПС (эльф, иарх). |
 | Interface pass: signs on buttons are drawn and centred, and texts and buttons that overlapped or were cut (also in Russian) are fixed. | Проверка интерфейса: знаки на кнопках нарисованы и стоят по центру; исправлены тексты и кнопки, которые накладывались или обрезались (в том числе на русском). |
 | Damage figure: a wound opened after the figure has left no longer brings it back. | Фигура урона: рана, открывшаяся после исчезновения фигуры, больше не возвращает её. |
 | Damage figure: whoever loses HP shows their body beside their token or stage figure, with the hit on the part it landed on. Targets left on another scene no longer count. | Фигура урона: у того, кто теряет ОЗ, рядом с жетоном или фигурой на сцене появляется тело, и удар приходится на ту часть, в которую попал. Цели, оставшиеся на другой сцене, больше не учитываются. |

@@ -488,3 +488,10 @@ body {
 :root { --tools-w: 6rem; }
 :root:lang(ru) { --tools-w: 8.75rem; }
 @media (max-width: 640px) { :root { --tools-w: 6.5rem; } :root:lang(ru) { --tools-w: 7.5rem; } }
+
+/* A name written small because of the token beside it (lib/tokenNames.js) is whole, and on top, while the mouse is over its token. */
+@media (hover: hover) {
+  .battle-token:hover { z-index: 15 !important; }
+  .battle-token:hover .token-name { max-width: none !important; background: rgba(0, 0, 0, 0.9); }
+  .battle-token:hover .token-name-text { display: block; white-space: nowrap; }
+}

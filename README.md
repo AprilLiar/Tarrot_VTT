@@ -1385,6 +1385,9 @@ Decided:
   presses the button, so the GM using a **PC's** action, attack or Stance (from its sheet, combat card or Arcane tab) uses the **GM's**
   own triangles, and the target picker the GM sees on a PC's sheet edits the GM's list. Only targets on the map of the active scene count
   (fixed in 0.2.51: ones left on another scene's map were still used).
+- **Token names (0.2.55, decided):** where the name under a token would run into the name of a token beside it, it is written smaller and on up
+  to two lines, and cut with "..." only if it still does not fit. The two share the space between them, and a short name leaves more to its
+  long neighbour. With a mouse over the token its whole name shows, on top (`lib/tokenNames.js`).
 - **Dropping a token (fixed in 0.2.14):** a dragged token stays where it was dropped while the move goes to the server (it used to jump back
   to its old square for a moment and only then glide to the new one); a refused move takes it back.
 - **Targeting from the map (decided, 0.2.13):** on a computer, for the GM and players (not the Display), any token, one's own included:

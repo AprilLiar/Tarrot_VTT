@@ -25,6 +25,7 @@ import { areaName } from '../../lib/areaName.js';
 import { membersOf } from '../../../../shared/templates.js';
 import { BattleFx } from './BattleFx.jsx';
 import { DamageDolls } from './DamageDolls.jsx';
+import { NAME_FONT, TIGHT_FONT, nameLimits } from '../../lib/tokenNames.js';
 import { PopOutButton } from './PopOut.jsx';
 import { mayOpenCard, openCombatCard } from '../sheet/CombatCard.jsx';
 import { Glyph } from '../Glyph.jsx';
@@ -682,6 +683,9 @@ export default function BattleView() {
     };
   };
 
+  // Names that would run into the name beside them are written small, on up to two lines; a mouse over the token shows the whole name.
+  const nameMax = battle ? nameLimits(battle.tokens, isGm) : new Map();
+
   // The same box in pixels of the map (for the animations, drawn in pixels).
   const tokenPx = (tk) => ({
     left: (battle.grid.ox + tk.col * battle.grid.cell) * fw,
@@ -935,7 +939,7 @@ export default function BattleView() {
                 data-height={tk.height}
                 data-targeted={tk.targetedBy.length > 0 ? 'true' : 'false'}
                 data-no-pan
-                className={`absolute select-none ${tk.hidden ? 'opacity-50' : ''} ${canDragToken(tk) && tool === 'select' ? 'cursor-grab' : ''}`}
+                className={`battle-token absolute select-none ${tk.hidden ? 'opacity-50' : ''} ${canDragToken(tk) && tool === 'select' ? 'cursor-grab' : ''}`}
                 data-down={tk.down ? 'true' : 'false'}
                 style={{
                   ...tokenBox(tk),
@@ -988,11 +992,14 @@ export default function BattleView() {
                 <TokenStatuses statuses={tk.statuses} effects={tk.effects} size={(iconPct / 100) / tk.size} />
                 <div
                   data-testid="token-name"
-                  className="pointer-events-none absolute left-1/2 top-full mt-px -translate-x-1/2 whitespace-nowrap rounded bg-black/70 px-1 text-white"
+                  data-tight={nameMax.has(tk.id) ? 'true' : 'false'}
+                  className="token-name pointer-events-none absolute left-1/2 top-full mt-px flex w-max -translate-x-1/2 items-center whitespace-nowrap rounded bg-black/70 px-1 text-white"
                   // Below the target markers when there are some.
-                  style={{ fontSize: `calc(var(--map-w) * ${unit * 0.32})`, marginTop: tk.targetedBy.length ? markGap(tk.size * unit * ppu) : undefined }}
+                  style={{ fontSize: `calc(var(--map-w) * ${unit * (nameMax.has(tk.id) ? TIGHT_FONT : NAME_FONT)})`, maxWidth: nameMax.has(tk.id) ? `calc(var(--map-w) * ${unit * nameMax.get(tk.id)})` : undefined, marginTop: tk.targetedBy.length ? markGap(tk.size * unit * ppu) : undefined }}
                 >
-                  <ScriptName name={tk.name} script={tk.script} />
+                  <span className={nameMax.has(tk.id) ? 'token-name-text line-clamp-2 min-w-0 whitespace-normal text-center leading-[1.1] [overflow-wrap:anywhere]' : ''}>
+                    <ScriptName name={tk.name} script={tk.script} />
+                  </span>
                   {tk.tarot && tk.ownerKind === 'character' && <TarotStar characterId={tk.ownerId} />}
                 </div>
               </div>
