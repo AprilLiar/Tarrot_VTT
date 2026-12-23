@@ -58,6 +58,8 @@ Repository layout:
 | `shared/rules-data.js` | Rules data used by server and client: stats, skills, damage types, statuses. |
 | `shared/locks.js`, `server/locks.js`, `server/lockHandlers.js` | The locks of the Arcane tab: keys, what each covers, emptying a sheet for players, the table and the socket events. |
 | `shared/manifest.js`, `server/manifestHandlers.js` | Tarot Cards and Manifestations of a character, and the events that change them. |
+| `shared/races.js` | Races of NPCs: Elf and Iarch. |
+| `shared/progress.js`, `server/progress.js`, `server/progressHandlers.js` | Progress of player characters: the bars, granting points, custom bars, socket events. |
 | `shared/stances.js`, `server/stances.js`, `server/stanceHandlers.js` | Stances: bands and tables, the tree in the database, visibility per viewer, socket events. |
 | `shared/spells.js`, `server/spellHandlers.js` | Spell Stones, scheme rules (`validateScheme`, `layoutScheme`), drafts and finished spells, crafting, spell events. |
 | `shared/effects.js`, `server/effectRuntime.js`, `server/effectHandlers.js` | Effects: parts and levers, scopes, durations and ticking, what they do to rolls, Defence, stats, damage and resistances; the global library, putting an Effect on, spending uses; socket events. |
@@ -286,6 +288,33 @@ Oxidization** (`Ox / limit`, red when over the limit, with a line saying what it
 for its button: Rest Points opens the **rest menu** (Short or Long, how many RP to spend, what it heals); Blood Oxidization's is **Let
 blood** (shown only from 1 Ox; its tooltip says what it does and for how much); HP has none yet.
 
+### Races (0.2.54, decided)
+Only **NPCs** have a race, picked by the GM on the NPC's sheet beside its name; players never see it. **Human** (the default), **Dwarf** and
+**Other** do nothing for now. (`shared/races.js`; sheet fields `race`, `iarchSign`.)
+- **Elf:** beside Let blood it has a second, teal button: **1 Rest Point removes 1 Blood Oxidization**, without AP, also in combat. The usual
+  way (3 HP, 1 AP in combat) stays.
+- **Iarch:** the GM picks its one **Zodiac**. It can use the base Stance and **every variation** of it, also ones made later, and **no other
+  Zodiac's Stances** (Learned marks do not count for it). It makes **no Stance roll**: the last band (30 or more) always applies, and the
+  chat and the attack card say "always band 30 or more". It still pays the Stance's Cost, and the attack roll is made as usual.
+
+### Progress (0.2.54, decided)
+Points a **player character** collects toward raising a number of its sheet, on the sheet's **Progress** tab (Sheet | Arcane | Relations |
+Progress; PCs only). (`shared/progress.js`, `server/progress.js`, `server/progressHandlers.js`, `Progress.jsx`; table `progress`.)
+- **Bars:** the 5 Stats, 10 Skills, 3 Combat Masteries and the Experience Modifier (19), each with its points, its **size** (10 until the GM
+  changes it) and its **growth** (0 until changed), set per character by the GM.
+- **Full bar:** the number goes up by 1, the size grows by the growth, and points left over carry on (a big grant can raise it more than
+  once). At the number's maximum the bar takes no points and what was left over is dropped.
+- **Custom bars:** the GM adds them to one character (name, size, optional description; at most 50). A full one stays **Filled** until the GM
+  resets or deletes it, and takes no more points.
+- **The player** sees only bars with **at least 1 point** ("Awareness 3", the bar, "4 / 10"), so a bar that fills exactly disappears; with none,
+  "No progress yet". Only the GM changes anything.
+- **Granting:** **Grant points** in the GM Tools (Scene and Battle modes) picks one PC; the same window opens from the PC's Progress tab. Points
+  go to as many values as wanted at once (all or nothing).
+- **Notices:** the player and the GM get a notice for the points and one for each raised number or filled bar; other players do not, and
+  nobody gets it later.
+- **Mistakes:** the GM types the points, size or growth of a bar by hand (this never raises a number); a number already raised is lowered on the
+  sheet. A GM Rewind does not take a raised number back.
+
 ### Blood Oxidization (decided)
 Blood Oxidization is a stackable status and also a meter on the sheet: its stacks are the character's **Oxidization (Ox)**. Casting a
 **Learned Spell** adds Ox equal to the spell's Circles. The **Oxidization Limit** is the **Strength score** (at least 1).
@@ -297,7 +326,7 @@ Blood Oxidization is a stackable status and also a meter on the sheet: its stack
 - **Over the limit:** a deep **coma**: Unconscious, put on and taken off by itself; the chat says "<name> falls into a deep coma" and,
   when Ox drops back, "<name> wakes from the coma". **Over double the limit:** the character **dies, dissolving in acid** (a chat line;
   the sheet shows Dead). The GM decides what happens next.
-- **Letting blood:** the square button beside the meter removes **1 Ox for 3 HP** per press; it is refused when it would take HP to 0
+- **Letting blood:** the square button beside the meter removes **1 Ox for 3 HP** per press (an Elf may pay 1 Rest Point instead, see Races); it is refused when it would take HP to 0
   or below, and **in combat it costs 1 AP** (while the character is in a running combat). A chat line says it.
 
 ### Help Dice
@@ -2353,6 +2382,11 @@ Added in 0.2.0 (all with the usual ack):
   `{ id, kind, title, body }`, `scene_note:delete` `{ id }` (`scene_notes:updated` to the GM), `scene_note:play` `{ id }` sends
   `card:played` `{ title, body }` to the GM and every viewer. `scene:copy` `{ id }` (GM).
 - `battle:update` accepts `excluded`. `battle:rewind` (GM) undoes the last step; `stage.battle.rewind` (GM only) lists the steps' labels.
+- `progress:get` `{ characterId }` (the GM: every bar; the player: those with points); GM only: `progress:grant` `{ characterId, gains: [{ key,
+  points }] }`, `progress:edit` `{ characterId, key, points?, size?, step? }`, `progress:custom_save` `{ characterId, id?, name, description,
+  size, points? }`, `progress:custom_delete` `{ characterId, id }`. Sent to the GM and that character's devices: `progress:updated`
+  `{ characterId, bars, custom }`, `progress:notice` `{ characterId, character, given, raised, filled }`. A bar's `key` is its place on the
+  sheet (`stats.luck`, `experience`), a custom bar's is its id. `ox:bleed` takes `rest: true` (an Elf's Rest Point).
 - `battle:fx` (to the GM and viewers): `{ kind: 'attack', from, to: [tokenIds], sources: ['stance' | 'spell' | 'manifestation'] }`,
   `{ kind: 'outcome', tokenId, outcome: 'hit' | 'miss' | 'crit' }`, `{ kind: 'hp', characterId, loss, tempLoss, heal, placed? }`, `{ kind: 'status',
   characterId, key, delta }`, `{ kind: 'save', characterId, passed }`, `{ kind: 'turn', tokenId, name }`, `{ kind: 'doll',
@@ -2562,7 +2596,7 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
   what the next step undoes ("Undo: Attack by Ada"). The steps are kept in server memory and cleared when combat ends or the scene changes;
   a rewind is not animated.
 - **GM Tools button:** a round "GM" button at the bottom left of the Scene page (Scene and Battle modes, GM only) opens a small panel of
-  the GM's tools (Rewind in Battle mode).
+  the GM's tools (Rewind in Battle mode, and Grant points in both, see Progress).
 - **Board animations** (`server/fx.js` sends `battle:fx` to the GM and every viewer; `BattleFx.jsx` draws them over the map, the same speed
   for everyone):
   - **Attacks** are one combined animation whatever they use: the attacker charges for 0.6 s with one layer per source, each in its own

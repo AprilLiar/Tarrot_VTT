@@ -9,6 +9,8 @@ import { cleanCrop } from '../shared/crop.js';
 import { randomUUID, randomInt } from 'node:crypto';
 import * as roster from './roster.js';
 import * as counters from './counters.js';
+import { deleteProgress } from './progress.js';
+import { registerProgressHandlers } from './progressHandlers.js';
 import { search } from './search.js';
 import * as sheets from './sheet.js';
 import { buildRoll } from './rolls.js';
@@ -283,6 +285,7 @@ export function registerHandlers(io, socket, db, shared) {
     await deleteImageIfUnused(db, gone.portraitImageId);
     await deleteImageIfUnused(db, gone.tokenImageId);
     await counters.deleteCharacterCounters(db, gone.id);
+    await deleteProgress(db, gone.id);
     await deleteBoardOf(db, gone.id);
     await stage.broadcast();
     // Anyone playing the deleted character is sent back to the picker.
@@ -665,26 +668,30 @@ export function registerHandlers(io, socket, db, shared) {
 
   // ---- Blood Oxidization: letting blood (shared/oxidization.js) ----------------------
   // 1 Ox off for 3 HP, never down to 0 HP; in combat (the character is in the order) it costs 1 AP.
-  on('ox:bleed', { needsIdentity: true }, async ({ characterId }) => {
+  on('ox:bleed', { needsIdentity: true }, async ({ characterId, rest = false }) => {
+    const byRest = rest === true; // an Elf pays with a Rest Point (shared/races.js)
     const c = await requireControl(characterId);
     const inCombat = !!shared.combat?.order.some((e) => e.ownerKind === 'character' && e.ownerId === c.id);
     const sheet = await sheets.updateSheet(db, c.id, (s) => {
-      const problem = bleedProblem(s, { inCombat });
+      const problem = bleedProblem(s, { inCombat, rest: byRest });
+      if (problem === 'not_elf') throw new AppError('forbidden', 'Only an Elf can pay with Rest Points.');
+      if (problem === 'no_rest') throw new AppError('no_rest', 'No Rest Points left.');
       if (problem === 'no_ox') throw new AppError('no_ox', 'There is no Blood Oxidization to let out.');
       if (problem === 'low_hp') throw new AppError('low_hp', 'Letting blood would take HP to 0 or below.');
       if (problem === 'no_ap') throw new AppError('no_ap', 'Letting blood in combat costs {n} AP.', { n: BLEED_AP });
       const next = structuredClone(s);
-      next.hp.current -= BLEED_HP;
+      if (byRest) next.rest.current -= 1;
+      else next.hp.current -= BLEED_HP;
       next.statuses[OX_STATUS] -= 1;
       if (!next.statuses[OX_STATUS]) delete next.statuses[OX_STATUS];
-      if (inCombat) next.ap.current -= BLEED_AP;
+      if (inCombat && !byRest) next.ap.current -= BLEED_AP;
       return sheets.normalizeSheet(next);
     });
     await emitSheet(c.id, sheet);
     const message = chat.add({
       type: 'text',
       author: { role: 'gm', name: T('Blood Oxidization') },
-      ...chatLine({ key: T('{name} lets blood: {hp} HP for 1 Blood Oxidization ({ox} left).'), params: { name: c.name, hp: BLEED_HP, ox: oxOf(sheet) } }),
+      ...chatLine({ key: byRest ? T('{name} lets blood: 1 Rest Point for 1 Blood Oxidization ({ox} left).') : T('{name} lets blood: {hp} HP for 1 Blood Oxidization ({ox} left).'), params: { name: c.name, hp: BLEED_HP, ox: oxOf(sheet) } }),
     });
     shared.chat.send(message);
     return { sheet };
@@ -923,6 +930,7 @@ export function registerHandlers(io, socket, db, shared) {
 
   registerStanceHandlers({ io, db, on, isGm, identity, requireControl, emitSheet, effects, saves, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
   registerEffectHandlers({ io, db, on, requireControl, emitSheet, effects });
+  registerProgressHandlers({ io, db, on, isGm, requireControl, emitSheet, shared, rooms: { GM_ROOM, charRoom } });
   registerBasicHandlers({ io, db, on, isGm, requireControl, emitSheet, effects, saves, contests, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
   registerStoredHandlers({ db, on, requireControl, emitSheet, shared });
 

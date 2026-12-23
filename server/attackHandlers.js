@@ -19,6 +19,7 @@ import { giveRestores } from './restore.js';
 import { DAMAGE_KINDS } from '../shared/damage.js';
 import { MAX_MANUAL_LEVELS } from '../shared/roll-plan.js';
 import { resolveBand, BANDS, blankEffect } from '../shared/stances.js';
+import { canUseStance, fixedStanceTotal } from '../shared/races.js';
 import { sharedAgainst, combatMods } from '../shared/effects.js';
 import { meleeMatters } from '../shared/status-effects.js';
 import { activeStatuses, flanks, incapacitatedBy } from '../shared/status-rules.js';
@@ -248,7 +249,7 @@ export function registerAttackHandlers(ctx) {
     if (offer?.disengage) sourceLevels.push({ label: T('Disengage'), levels: -1 });
 
     if (stance && stancesLocked(locks, stance.sign)) throw lockedError();
-    if (stance && !stance.learned.includes(c.id)) throw new AppError('forbidden', 'That Stance is not learned by this character.');
+    if (stance && !canUseStance(stance, c.id, sheet)) throw new AppError('forbidden', 'That Stance is not learned by this character.');
     if (stance && stance.kind === 'action') throw new AppError('bad_value', 'That Stance is an action on its own, not part of an attack.');
 
     // Where the attacker stands, and how far each target is (the range is only a suggestion).
@@ -274,12 +275,16 @@ export function registerAttackHandlers(ctx) {
       let stanceEntry = null;
       let stanceRoll = null;
       if (stance) {
-        stanceRoll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
-        stanceRoll.title = T('Stance roll');
-        const hit = resolveBand(stance.table, stanceRoll.total);
+        // An Iarch reaches the last band without rolling (shared/races.js).
+        const fixed = fixedStanceTotal(sheet);
+        if (fixed == null) {
+          stanceRoll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
+          stanceRoll.title = T('Stance roll');
+        }
+        const hit = resolveBand(stance.table, fixed ?? stanceRoll.total);
         made = planAttack(sheet, catalog, choice, [{ name: stance.name, effect: hit.effect, cost: stance.cost }, ...carry]);
         if (!made.ok) throw new AppError('bad_value', made.error, made.params);
-        stanceEntry = { name: stance.name, band: BANDS[hit.band].label, total: stanceRoll.total };
+        stanceEntry = { name: stance.name, band: BANDS[hit.band].label, total: stanceRoll?.total ?? null };
       }
       // Basic weapons roll the Prime stat; a spell rolls the Magic Mastery. A called shot has -2; wounds on the hand holding the
       // weapon weigh on it.
@@ -362,12 +367,15 @@ export function registerAttackHandlers(ctx) {
     for (const n of against.notes) say({ key: '{effect} on {name} is not added to the roll: the targets differ. Use Edit on the card if it should count.', params: { effect: { t: n.label, c: 'effect' }, name: n.name } });
     let stanceCard = null;
     let stanceLine = null;
-    const stanceLineOf = (st) => ({ key: '{name} uses the {stance} Stance: rolled {total}, band {band}.', params: { name: c.name, stance: stance.name, total: st.total, band: { t: st.band } } });
+    const stanceLineOf = (st) =>
+      st.total == null
+        ? { key: '{name} uses the {stance} Stance: always band {band}, no roll.', params: { name: c.name, stance: stance.name, band: { t: st.band } } }
+        : { key: '{name} uses the {stance} Stance: rolled {total}, band {band}.', params: { name: c.name, stance: stance.name, total: st.total, band: { t: st.band } } };
     if (stanceRoll) {
       stanceCard = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll: stanceRoll, secret: ['stances'] });
       shared.chat.send(stanceCard);
-      stanceLine = say(stanceLineOf(stanceEntry), ['stances']);
     }
+    if (stanceEntry) stanceLine = say(stanceLineOf(stanceEntry), ['stances']);
     const message = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, ...tag(secretOf(entry)) });
     shared.chat.send(message);
     io.to(GM_ROOM).emit('attack:pending', entry);

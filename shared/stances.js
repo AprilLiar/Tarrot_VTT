@@ -8,6 +8,9 @@ import * as D from './rules-data.js';
 //  - 'attack': a special Enhancement: it needs its own roll, and the result picks a band of its table, whose effect joins the attack;
 //  - 'action': used on its own (no attack): its Cost is paid, the Stance roll picks a band, and the band's statuses and Effects go on the
 //    user and/or the targets (`stance:act`).
+// The signs in zodiac order.
+export const ZODIAC = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
+
 export const STANCE_KINDS = ['attack', 'action'];
 
 // The bands of a Stance roll, from the lowest result up.

@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.53',
-  note: T('Interface pass: signs on buttons are drawn and centred, and texts and buttons that overlapped or were cut (also in Russian) are fixed.'),
+  version: '0.2.54',
+  note: T('Progress tab for player characters (points that raise Stats, Skills and Masteries, and custom bars) and Races for NPCs (Elf, Iarch).'),
 };

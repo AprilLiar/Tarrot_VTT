@@ -13,6 +13,7 @@ import { ACTION_SCHEMA } from './basicActions.js';
 import { LOCK_SCHEMA } from './locks.js';
 import { SCENE_NOTE_SCHEMA } from './sceneNotes.js';
 import { COUNTER_SCHEMA } from './counters.js';
+import { PROGRESS_SCHEMA } from './progress.js';
 import { EVENTS_SCHEMA } from './eventsBoard.js';
 import { RELATIONSHIP_SCHEMA } from './relationships.js';
 
@@ -46,6 +47,7 @@ const SCHEMA = [
   ...LOCK_SCHEMA,
   ...SCENE_NOTE_SCHEMA,
   ...COUNTER_SCHEMA,
+  ...PROGRESS_SCHEMA,
   ...EVENTS_SCHEMA,
   ...RELATIONSHIP_SCHEMA,
 ];

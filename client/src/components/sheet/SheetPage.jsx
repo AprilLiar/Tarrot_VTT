@@ -1,6 +1,6 @@
 import { isPopout } from '../scene/PopOut.jsx';
 import { Segmented } from '../Segmented.jsx';
-import { ChevronLeft, Dices, ListChecks, Network, ScrollText, Sparkles, WandSparkles } from 'lucide-react';
+import { ChevronLeft, Dices, ListChecks, Network, ScrollText, Sparkles, TrendingUp, WandSparkles } from 'lucide-react';
 import { SectionHeading } from '../Heading.jsx';
 import { SheetSkeleton } from '../Skeleton.jsx';
 import { useEffect, useState } from 'react';
@@ -26,6 +26,8 @@ import { useT } from '../../i18n.jsx';
 import { Counters } from './Counters.jsx';
 import { useSheet } from './useSheet.js';
 import { Relations } from './Relations.jsx';
+import { Progress } from './Progress.jsx';
+import { RacePicker } from './RacePicker.jsx';
 import { OxBar } from './OxBar.jsx';
 import { BodySection } from '../body/BodySection.jsx';
 import { RestBar } from './RestBar.jsx';
@@ -58,7 +60,7 @@ function FxHint({ now, base }) {
 export default function SheetPage({ characterId }) {
   const t = useT();
   const { identity } = useApp();
-  const [view, setView] = useState('sheet'); // 'sheet' | 'arcane' | 'relations' (PCs only)
+  const [view, setView] = useState('sheet'); // 'sheet' | 'arcane' | 'relations' | 'progress' (the last two PCs only)
   // A search result opened here picks its view.
   const focus = useFocusRequest();
   useEffect(() => {
@@ -98,21 +100,21 @@ export default function SheetPage({ characterId }) {
 
   const viewSwitch = (
     <Segmented
-      className={`w-full lg:ml-auto lg:w-auto ${character.type === 'pc' ? 'lg:min-w-[22rem]' : 'lg:min-w-[16rem]'}`}
+      className={`w-full lg:ml-auto lg:w-auto ${character.type === 'pc' ? 'lg:min-w-[29rem]' : 'lg:min-w-[16rem]'}`}
       label={t('View')}
       value={view}
       onChange={setView}
       options={[
         ['sheet', t('Sheet'), ScrollText],
         ['arcane', t('Arcane'), WandSparkles],
-        ...(character.type === 'pc' ? [['relations', t('Relations'), Network]] : []),
+        ...(character.type === 'pc' ? [['relations', t('Relations'), Network], ['progress', t('Progress'), TrendingUp]] : []),
       ]}
     />
   );
 
   return (
     <main className="mx-auto flex w-full max-w-[2000px] flex-col gap-3 p-3 pb-24" data-testid="sheet">
-      {/* The header: the way back, the large name and the Sheet | Arcane | Relations switch. */}
+      {/* The header: the way back, the large name and the Sheet | Arcane | Relations | Progress switch. */}
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pt-1">
         {identity.role === 'gm' && !isPopout() && (
           <Link to="/" className="-ml-1 flex min-h-10 items-center gap-0.5 rounded-lg pr-2 text-[17px] text-violet-300 active:opacity-60 lg:ml-0 lg:bg-white/10 lg:pl-2 lg:pr-3 lg:text-sm lg:text-inherit" data-testid="back-to-roster">
@@ -126,6 +128,7 @@ export default function SheetPage({ characterId }) {
           </h1>
           <span className="shrink-0 rounded-md bg-slate-700/80 px-2 py-0.5 text-xs">{character.type === 'pc' ? t('PC') : t('NPC')}</span>
         </div>
+        {character.type === 'npc' && <RacePicker s={s} />}
         {wide && viewSwitch}
       </div>
       {/* On a phone or tablet the switch is a bar of its own that stays pinned under the top bar while the page scrolls; on the Sheet
@@ -138,6 +141,8 @@ export default function SheetPage({ characterId }) {
 
       {view === 'relations' && character.type === 'pc' ? (
         <Relations pcId={s.characterId} />
+      ) : view === 'progress' && character.type === 'pc' ? (
+        <Progress s={s} />
       ) : view === 'arcane' ? (
         <div style={{ paddingBottom: 'calc(var(--footer-h, 6rem) + 1.5rem)' }}>
           <ArcanePage s={s} draft={draft} setDraft={setDraft} />

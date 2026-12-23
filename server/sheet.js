@@ -10,6 +10,7 @@ import { normalizeHelp, HELP_SIDES, MAX_HELP } from '../shared/help.js';
 import { oxStatuses } from '../shared/oxidization.js';
 import { normalizeEquip, normalizeEquipped, normalizeArmor, normalizeEquipEffects, planEquip, cleanEquipment, normalizeBody, woundEffect, recordUnplaced, settleHealing, PARTS } from '../shared/body.js';
 import { restMax } from '../shared/rest.js';
+import { RACES } from '../shared/races.js';
 import { reconcileGroups, DURATIONS, MINUTE_ROUNDS, statusInfo } from '../shared/statuses.js';
 import { normalizeInstances, normalizeDefinition, statMods, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
 import { SIGNS, MAX_STONE_COUNT, MAX_SPELLS, normalizeDraft, normalizeSpell } from '../shared/spells.js';
@@ -173,6 +174,9 @@ export function normalizeSheet(raw) {
       mental: clampInt(r.defence?.mental, 0, 99, 0),
     },
     experience: clampInt(r.experience, D.EXPERIENCE_MIN, D.EXPERIENCE_MAX, D.EXPERIENCE_MIN),
+    // An NPC's race, and the Zodiac of an Iarch (shared/races.js).
+    race: RACES.includes(r.race) ? r.race : 'human',
+    iarchSign: SIGNS.includes(r.iarchSign) ? r.iarchSign : null,
     // Squares this character can move for 1 AP, and the size of its token (N x N squares).
     movement: clampInt(r.movement, 0, D.MOVEMENT_MAX, D.MOVEMENT_DEFAULT),
     size: clampInt(r.size, 1, D.SIZE_MAX, 1),
@@ -302,6 +306,16 @@ export function applySet(sheet, path, value, character) {
         next.ap.minion = value;
         next.ap.current = Math.min(next.ap.current, apMax(next));
       } else throw bad('Unknown field.', 'bad_path');
+      break;
+    case 'race':
+      if (character?.type !== 'npc') throw bad('Only NPCs have a race.', 'npc_only');
+      if (!RACES.includes(value)) throw bad('Unknown race.');
+      next.race = value;
+      break;
+    case 'iarchSign':
+      if (character?.type !== 'npc') throw bad('Only NPCs have a race.', 'npc_only');
+      if (value !== null && !SIGNS.includes(value)) throw bad('Unknown sign.');
+      next.iarchSign = value;
       break;
     case 'hp':
       if (b === 'current') next.hp.current = intIn(value, -99, 9999, T('HP'));

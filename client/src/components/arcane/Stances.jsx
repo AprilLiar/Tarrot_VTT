@@ -13,7 +13,8 @@ import { useEffectLibrary } from '../effects/useEffectLibrary.js';
 import { useOwnEffects } from '../effects/ownEffects.js';
 import { useStances } from './useStances.js';
 import { Blurred, LockIcon, useLocks } from './Locks.jsx';
-import { BANDS, SIGN_VIBES, blankEffect, groupTable } from '../../../../shared/stances.js';
+import { ZODIAC, BANDS, SIGN_VIBES, blankEffect, groupTable } from '../../../../shared/stances.js';
+import { canUseStance, isIarch } from '../../../../shared/races.js';
 import { STONES, stoneInfo } from '../../../../shared/spells.js';
 import * as D from '../../../../shared/rules-data.js';
 import { useT } from '../../i18n.jsx';
@@ -30,8 +31,6 @@ const label = 'flex flex-col gap-1 text-sm';
 const RING = 84; // distance between rings of the tree
 const NODE = 27; // radius of a circle in the tree
 const signOf = (sign) => STONES.find((x) => x.sign === sign);
-// The signs in the order of the zodiac.
-const ZODIAC = ['aries', 'taurus', 'gemini', 'cancer', 'leo', 'virgo', 'libra', 'scorpio', 'sagittarius', 'capricorn', 'aquarius', 'pisces'];
 
 // The circle of a Stance: the sign in its colour.
 function Glyph({ sign, color, size = 56 }) {
@@ -207,7 +206,7 @@ function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
   const current = byId.get(picked) ?? byId.get(`base:${sign}`);
   const characterId = s?.characterId;
   // For a character: the Stance can be used once learned (a GM looks at the full list of who learned it).
-  const learned = (st) => (s ? (gm ? st.learned.includes(characterId) : st.usable) : true);
+  const learned = (st) => (s ? (gm ? canUseStance(st, characterId, s.sheet) : st.usable) : true);
   const vibe = vibes[sign] ?? t(SIGN_VIBES[sign]);
   const chosen = current && draft?.stance === current.id;
 
@@ -264,7 +263,7 @@ function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
                   {current.name}
                 </div>
                 <div className="text-xs opacity-70" data-testid="stance-state">
-                  {s ? (learned(current) ? t('Learned') : t('Known, not learned')) : current.known ? t('Known by characters') : t('Hidden from players')}
+                  {s ? (learned(current) ? (isIarch(s.sheet) ? t('Iarch: always the last band, no roll') : t('Learned')) : isIarch(s.sheet) ? t('Not the Zodiac of this Iarch') : t('Known, not learned')) : current.known ? t('Known by characters') : t('Hidden from players')}
                 </div>
               </div>
             </div>

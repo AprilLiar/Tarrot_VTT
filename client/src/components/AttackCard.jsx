@@ -166,7 +166,9 @@ function AttackCard({ attack, onClose }) {
         )}
         {attack.stance && (
           <div className="text-sm opacity-80" data-testid="attack-stance">
-            {t('Stance {name}: rolled {total}, band {band}', { name: attack.stance.name, total: attack.stance.total, band: t(attack.stance.band) })}
+            {attack.stance.total == null
+              ? t('Stance {name}: always band {band}', { name: attack.stance.name, band: t(attack.stance.band) })
+              : t('Stance {name}: rolled {total}, band {band}', { name: attack.stance.name, total: attack.stance.total, band: t(attack.stance.band) })}
           </div>
         )}
         {(attack.effectGrants ?? []).length > 0 && (

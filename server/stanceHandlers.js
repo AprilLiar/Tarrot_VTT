@@ -6,6 +6,7 @@ import * as library from './effectRuntime.js';
 import * as roster from './roster.js';
 import * as D from '../shared/rules-data.js';
 import { visibleStances, resolveBand, BANDS, attackPart } from '../shared/stances.js';
+import { canUseStance, fixedStanceTotal } from '../shared/races.js';
 import { listLocks, lockedError } from './locks.js';
 import { stancesLocked } from '../shared/locks.js';
 import { buildRoll } from './rolls.js';
@@ -64,8 +65,8 @@ export function registerStanceHandlers(ctx) {
     if (!stance) throw new AppError('not_found', 'That Stance no longer exists.');
     if (stance.kind !== 'action') throw new AppError('bad_value', 'That Stance goes with an attack.');
     if (!isGm() && stancesLocked(await listLocks(db), stance.sign)) throw lockedError();
-    if (!stance.learned.includes(c.id)) throw new AppError('forbidden', 'That Stance is not learned by this character.');
     const sheet = await sheets.getSheet(db, c.id);
+    if (!canUseStance(stance, c.id, sheet)) throw new AppError('forbidden', 'That Stance is not learned by this character.');
     requireCanAct(c.name, sheet);
     const cost = stance.cost;
     // The release of a stored action Stance (server/stored.js): its AP was paid when it was stored (its other costs are paid now).
@@ -135,15 +136,22 @@ export function registerStanceHandlers(ctx) {
         if (def) own.rows.push(...(await library.giveEffect(db, journal, c.id, def, stance.name, emitSheet)).rows);
       }
 
-      // The Stance roll picks the band.
-      const roll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
-      roll.title = T('Stance roll');
-      if (fromStore) roll.reactionKind = 'stored';
-      else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
-      const posts = [{ roll, post: () => shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, secret: ['stances'] }) }];
-      const hit = resolveBand(stance.table, roll.total);
+      // The Stance roll picks the band; an Iarch reaches the last one without rolling (shared/races.js).
+      const fixed = fixedStanceTotal(sheet);
+      const posts = [];
+      let total = fixed;
+      if (fixed == null) {
+        const roll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
+        roll.title = T('Stance roll');
+        if (fromStore) roll.reactionKind = 'stored';
+        else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
+        posts.push({ roll, post: () => shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, secret: ['stances'] }) });
+        total = roll.total;
+      }
+      const hit = resolveBand(stance.table, total);
       const band = hit.effect;
-      own.rows.push({ key: 'Stance roll {total}: {band}.', params: { total: { v: roll.total, c: 'num' }, band: { t: BANDS[hit.band].label, c: 'num' } } });
+      const bandName = { t: BANDS[hit.band].label, c: 'num' };
+      own.rows.push(fixed == null ? { key: 'Stance roll {total}: {band}.', params: { total: { v: total, c: 'num' }, band: bandName } } : { key: 'No Stance roll: always {band}.', params: { band: bandName } });
 
       // The band: Effects (each on the user or the targets), statuses on the targets and on the user, Unique Effects told.
       for (const r of band.effects) {
@@ -199,7 +207,7 @@ export function registerStanceHandlers(ctx) {
       const name = (await roster.getCharacter(db, c.id)).name;
       return {
         band: hit.band,
-        total: roll.total,
+        total: fixed == null ? total : null,
         rolls: posts,
         card: { kind: 'action', title: { key: '{name} uses {action}.', params: { name, action: { v: stance.name, c: 'effect' } } }, blocks, secret: ['stances'], secretTitle: { key: '{name} uses a Stance.', params: { name } } },
       };

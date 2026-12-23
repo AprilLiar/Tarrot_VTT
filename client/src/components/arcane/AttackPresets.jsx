@@ -1,3 +1,4 @@
+import { canUseStance } from '../../../../shared/races.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Hammer, Wand2 } from 'lucide-react';
 import { call, useApp } from '../../AppContext.jsx';
@@ -31,7 +32,7 @@ export function usePresetContext(s) {
   const gm = identity.role === 'gm';
   const catalog = useMemo(() => enhancementCatalog(globals, sheet), [globals, sheet]);
   return useMemo(
-    () => ({ sheet, catalog, stances, canUse: (st) => (gm ? st.learned.includes(characterId) : st.usable) }),
+    () => ({ sheet, catalog, stances, canUse: (st) => (gm ? canUseStance(st, characterId, sheet) : st.usable) }),
     [sheet, catalog, stances, gm, characterId],
   );
 }

@@ -171,6 +171,16 @@ export function AppProvider({ children }) {
 
     // A secret Gate of a counter was reached: only the GM is told.
     const onSecretGate = (g) => toast(tRef.current(T('{character} reached the secret Gate {gate} on {counter}.'), g));
+    // Points were granted (Progress): the player of that character and the GM are told, once for the points and once for what they filled.
+    const onProgress = (p) => {
+      const tr = tRef.current;
+      const who = identityRef.current?.role === 'gm' ? `${p.character}: ` : '';
+      const nameOf = (n) => (typeof n === 'string' ? n : tr(n.t));
+      toast(`${who}${tr(T('Progress: {list}'), { list: p.given.map((g) => `${nameOf(g.name)} +${g.points}`).join(', ') })}`);
+      for (const r of p.raised) toast(`${who}${tr(T('{name} is now {n}!'), { name: nameOf(r.name), n: r.value })}`);
+      for (const n of p.filled) toast(`${who}${tr(T('{name} is filled!'), { name: n })}`);
+    };
+    socket.on('progress:notice', onProgress);
     socket.on('counter:secret_gate', onSecretGate);
     socket.on('connect', claim);
     socket.on('disconnect', onDisconnect);
@@ -187,6 +197,7 @@ export function AppProvider({ children }) {
     socket.on('trade:resolved', onResolved);
     if (socket.connected) claim();
     return () => {
+      socket.off('progress:notice', onProgress);
       socket.off('counter:secret_gate', onSecretGate);
       socket.off('connect', claim);
       socket.off('disconnect', onDisconnect);

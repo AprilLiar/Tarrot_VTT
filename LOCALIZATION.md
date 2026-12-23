@@ -17,6 +17,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Loading... | Загрузка... |
 | Connecting... | Подключение... |
 | {character} reached the secret Gate {gate} on {counter}. | {character} достигает тайных Врат «{gate}» на счётчике «{counter}». |
+| Progress: {list} | Прогресс: {list} |
+| {name} is now {n}! | {name}: теперь {n}! |
+| {name} is filled! | {name}: шкала заполнена! |
 | on the user | на пользователя |
 | on the targets | на цели |
 | Advantage levels | Уровни преимущества |
@@ -438,7 +441,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Edit vibe | Изменить описание знака |
 | You have not seen this Stance yet. | Вы ещё не видели эту Стойку. |
 | Stance tree | Дерево Стоек |
+| Iarch: always the last band, no roll | Иарх: всегда последняя полоса, без броска |
 | Learned | Изучена |
+| Not the Zodiac of this Iarch | Не зодиак этого Иарха |
 | Known, not learned | Известна, не изучена |
 | Known by characters | Известна персонажам |
 | Hidden from players | Скрыта от игроков |
@@ -682,7 +687,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Interface pass: signs on buttons are drawn and centred, and texts and buttons that overlapped or were cut (also in Russian) are fixed. | Проверка интерфейса: знаки на кнопках нарисованы и стоят по центру; исправлены тексты и кнопки, которые накладывались или обрезались (в том числе на русском). |
+| Progress tab for player characters (points that raise Stats, Skills and Masteries, and custom bars) and Races for NPCs (Elf, Iarch). | Вкладка «Прогресс» для персонажей игроков (очки, которые повышают характеристики, навыки и мастерства, и свои шкалы) и расы для НПС (эльф, иарх). |
 
 ## Characters and roster (GM)
 
@@ -728,6 +733,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Send | Отправить |
 | Area | Область |
 | Waiting for Opportunity Attacks: {names} | Ожидание атак по возможности: {names} |
+| Grant points | Выдать очки |
 | Spaces | Клеток |
 | Upload failed. | Не удалось загрузить. |
 | Picture | Картинка |
@@ -794,8 +800,36 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Disadvantage on Checks. | Помеха на проверки. |
 | No Blood Oxidization. | Окисления крови нет. |
 | Blood Oxidization | Окисление крови |
+| Let blood with a Rest Point | Пустить кровь за очко отдыха |
+| Elf: spend 1 Rest Point to remove 1 Blood Oxidization, without AP. | Эльф: потратьте 1 очко отдыха, чтобы снять 1 окисление крови, без ОД. |
 | Let blood | Пустить кровь |
 | Let blood: lose {hp} HP to remove 1 Blood Oxidization (1 AP in combat). Not allowed when it would take HP to 0 or below. | Пустить кровь: потерять {hp} ОЗ, чтобы снять 1 окисление крови (1 ОД в бою). Нельзя, если ОЗ упадут до 0 или ниже. |
+| Stats | Характеристики |
+| Skills | Навыки |
+| Combat Masteries | Боевые мастерства |
+| A full bar raises its number by 1 and starts again with the points left over; Growth is added to its size each time. The player sees only bars with at least 1 point. | Полная шкала повышает своё число на 1 и начинается заново с оставшимися очками; к её размеру каждый раз прибавляется Рост. Игрок видит только шкалы, где есть хотя бы 1 очко. |
+| No progress yet. | Прогресса пока нет. |
+| Maximum | Максимум |
+| Points | Очки |
+| Bar size | Размер |
+| Growth | Рост |
+| Custom bars | Свои шкалы |
+| Filled | Заполнена |
+| Add a custom bar | Добавить свою шкалу |
+| Delete {name}? | Удалить: {name}? |
+| Edit custom bar | Изменить свою шкалу |
+| New custom bar | Новая своя шкала |
+| Points needed | Нужно очков |
+| Points now | Очков сейчас |
+| Fewer points: {name} | Меньше очков: {name} |
+| Points: {name} | Очки: {name} |
+| More points: {name} | Больше очков: {name} |
+| Player character | Персонаж игрока |
+| There are no player characters yet. | Персонажей игроков пока нет. |
+| Points in all: {n} | Всего очков: {n} |
+| Race | Раса |
+| Zodiac | Зодиак |
+| Choose a Zodiac | Выберите зодиак |
 | Relationships | Отношения |
 | Add a card | Добавить карточку |
 | Connect | Связать |
@@ -815,9 +849,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Heals {n} HP; 1 Rest Point comes back at the end of the Long Rest. | Лечит {n} ОЗ; в конце долгого отдыха возвращается 1 очко отдыха. |
 | Heals {n} HP. | Лечит {n} ОЗ. |
 | Vitals | Показатели |
-| Combat Masteries | Боевые мастерства |
-| Stats | Характеристики |
-| Skills | Навыки |
 | Features | Особенности |
 | Inventory | Инвентарь |
 | Defences | Защита |
@@ -886,6 +917,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | With Effects: {n} | С эффектами: {n} |
 | View | Вид |
 | Relations | Связи |
+| Progress | Прогресс |
 | Back to roster | Назад к списку |
 | Action Points | Очки действий |
 | Minion | Приспешник |
@@ -980,6 +1012,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Also gives every target: {list} | Также даёт каждой цели: {list} |
 | a d{sides} Help Die | кубик помощи d{sides} |
 | {n} Temp HP | {n} врем. ОЗ |
+| Stance {name}: always band {band} | Стойка {name}: всегда полоса {band} |
 | Stance {name}: rolled {total}, band {band} | Стойка «{name}»: выпало {total}, диапазон {band} |
 | Effects: {list} | Эффекты: {list} |
 | Advantage (+) or Disadvantage (-) | Преимущество (+) или помеха (-) |
@@ -1214,7 +1247,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Delete playlist | Удалить плейлист |
 | Delete {name} and its {n} tracks? If it is playing, the music stops. | Удалить плейлист {name} и его треки ({n})? Если он играет, музыка остановится. |
 | Delete track | Удалить трек |
-| Delete {name}? | Удалить: {name}? |
 | "{name}" cannot be played (YouTube does not allow it). Skipped. | Трек «{name}» нельзя воспроизвести (YouTube не разрешает). Пропущен. |
 | The YouTube player could not be loaded on this screen, so nothing can be heard here. Check the connection. | Плеер YouTube не удалось загрузить на этом экране, поэтому здесь ничего не слышно. Проверьте соединение. |
 | New playlist | Новый плейлист |
@@ -1561,6 +1593,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Choose the roll to make. | Выберите бросок. |
 | That card cannot be edited. | Эту карточку нельзя изменить. |
 | {effect} on {name} is not added to the roll: the targets differ. Use Edit on the card if it should count. | Эффект «{effect}» у цели {name} не учтён в броске: у целей он разный. Если он должен учитываться, используйте «Изменить» на карточке. |
+| {name} uses the {stance} Stance: always band {band}, no roll. | {name} использует Стойку {stance}: всегда полоса {band}, без броска. |
 | {name} uses the {stance} Stance: rolled {total}, band {band}. | {name} использует Стойку «{stance}»: выпало {total}, диапазон {band}. |
 | {name} uses an Improvised Action ({ap} AP). | {name} использует импровизированное действие ({ap} ОД). |
 | Attack by {name} | Атака: {name} |
@@ -1678,6 +1711,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {name} dissolves in acid: Blood Oxidization is over double the limit. | {name} растворяется в кислоте: окисление крови сверх двойного предела. |
 | {name} wakes from the coma. | {name} выходит из комы. |
 | {name} dies of Exhaustion ({n} stacks). | {name} умирает от Истощения ({n} ур.). |
+| {name} lets blood: 1 Rest Point for 1 Blood Oxidization ({ox} left). | {name} пускает кровь: 1 очко отдыха за 1 окисление крови (осталось {ox}). |
 | {name} lets blood: {hp} HP for 1 Blood Oxidization ({ox} left). | {name} пускает кровь: {hp} ОЗ за 1 окисление крови (осталось {ox}). |
 | Healing | Лечение |
 | {name}: the wound {wound} is healed. | {name}: рана {wound} вылечена. |
@@ -1709,6 +1743,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | This status has no Save, so it cannot be Repeated. | У этого статуса нет спасброска, поэтому он не может быть повторяющимся. |
 | A Repeated status needs a DC for its Save. | Повторяющемуся статусу нужна Сл для спасброска. |
 | That Save is no longer waiting. | Этот спасбросок больше не ожидается. |
+| Only an Elf can pay with Rest Points. | Только эльф может платить очками отдыха. |
+| No Rest Points left. | Очков отдыха не осталось. |
 | There is no Blood Oxidization to let out. | Нет окисления крови, которое можно выпустить. |
 | Letting blood would take HP to 0 or below. | Кровопускание опустит ОЗ до 0 или ниже. |
 | Letting blood in combat costs {n} AP. | Кровопускание в бою стоит {n} ОД. |
@@ -1731,6 +1767,15 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | A name is required. | Нужно указать имя. |
 | Too many cards. | Слишком много карт. |
 | Too many Manifestations. | Слишком много Проявлений. |
+| Nothing to grant. | Нечего выдавать. |
+| {name} is at its maximum. | {name}: уже максимум. |
+| That bar no longer exists. | Этой шкалы больше нет. |
+| {name} is already full. | {name}: шкала уже заполнена. |
+| Unknown bar. | Неизвестная шкала. |
+| The points must stay below the size of the bar. Grant points to fill it. | Очков должно быть меньше размера шкалы. Чтобы заполнить её, выдайте очки. |
+| The points cannot be more than the size of the bar. | Очков не может быть больше размера шкалы. |
+| Too many bars. | Слишком много шкал. |
+| Only player characters have Progress. | Прогресс есть только у персонажей игроков. |
 | That reaction is no longer waiting. | Эта реакция больше не ожидается. |
 | That character was not asked. | Этого персонажа не спрашивали. |
 | Only a PC has a Relationships board. | Доска отношений есть только у персонажа игрока. |
@@ -1835,6 +1880,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Unknown field. | Неизвестное поле. |
 | Only NPCs can be Minions. | Приспешниками могут быть только НПС. |
 | Minion must be true or false. | Значение «приспешник» должно быть «да» или «нет». |
+| Only NPCs have a race. | Раса есть только у НПС. |
+| Unknown race. | Неизвестная раса. |
+| Unknown sign. | Неизвестный знак. |
 | Invalid weapon. | Неверное оружие. |
 | Invalid resistance. | Неверное сопротивление. |
 | Text can be at most {max} characters. | Текст может содержать не более {max} символов. |
@@ -1885,9 +1933,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That Stance no longer exists. | Этой Стойки больше нет. |
 | That Stance goes with an attack. | Эта Стойка используется с атакой. |
 | Stance roll {total}: {band}. | Бросок Стойки {total}: {band}. |
+| No Stance roll: always {band}. | Без броска Стойки: всегда {band}. |
 | Kept for the next attack this turn: {list}. | Сохранено для следующей атаки в этот ход: {list}. |
 | {name} uses a Stance. | {name} использует Стойку. |
-| Unknown sign. | Неизвестный знак. |
 | Too many Stances. | Слишком много Стоек. |
 | A base Stance cannot be deleted. | Базовую Стойку нельзя удалить. |
 | {name} is {status} and cannot act. | {name}: {status}, не может действовать. |
@@ -2014,6 +2062,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Best Fit | Целиком |
 | Fill | Заполнить |
 | Stretch | Растянуть |
+| Human [race] | Человек |
+| Elf | Эльф |
+| Dwarf | Дварф |
+| Other [race] | Другая |
+| Iarch | Иарх |
 | Custom | Свой |
 | Unknown stat. | Неизвестная характеристика. |
 | That stat has no Save. | У этой характеристики нет спасброска. |
@@ -2202,6 +2255,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Interface pass: signs on buttons are drawn and centred, and texts and buttons that overlapped or were cut (also in Russian) are fixed. | Проверка интерфейса: знаки на кнопках нарисованы и стоят по центру; исправлены тексты и кнопки, которые накладывались или обрезались (в том числе на русском). |
 | Damage figure: a wound opened after the figure has left no longer brings it back. | Фигура урона: рана, открывшаяся после исчезновения фигуры, больше не возвращает её. |
 | Damage figure: whoever loses HP shows their body beside their token or stage figure, with the hit on the part it landed on. Targets left on another scene no longer count. | Фигура урона: у того, кто теряет ОЗ, рядом с жетоном или фигурой на сцене появляется тело, и удар приходится на ту часть, в которую попал. Цели, оставшиеся на другой сцене, больше не учитываются. |
 | Stone Balancing: an orb of Ether beside the spell name; hold a stone to pour it in (locked for players until the GM opens it). | Балансировка камней: сфера эфира рядом с названием заклинания; удерживайте камень, чтобы влить эфир (закрыто для игроков, пока Мастер не откроет). |
