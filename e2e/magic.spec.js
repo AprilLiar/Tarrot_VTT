@@ -283,3 +283,77 @@ test('the GM types the Fine Tuning of a granted spell: a Spell Stone in every Ci
   await expect(spell.getByTestId('rune-row-view')).toHaveCount(2);
   await gmCtx.close();
 });
+
+test('Stone Balancing: the GM pours Ether into the stones from the orb; locked, the player has no orb', async ({ browser }) => {
+  const name = `Ether-${uid()}`;
+  const gmCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const gm = await gmCtx.newPage();
+  await gm.goto('/');
+  await gm.getByTestId('pick-gm').click();
+  await createPc(gm, name);
+  await gm.getByTestId('character-row').filter({ hasText: name }).click();
+  const openMagic = async (page) => {
+    await page.getByTestId('view-arcane').click();
+    await page.getByTestId('arcane-tab-magic').click();
+  };
+  await openMagic(gm);
+  for (const sign of ['virgo', 'aries']) await gm.getByTestId(`palette-${sign}`).click();
+  await gm.getByTestId('spell-name').fill('Balanced');
+  const orb = gm.getByTestId('ether-orb');
+  await expect(orb).toHaveAttribute('data-left', '100');
+  await expect(gm.getByTestId('ether-lock')).toBeVisible(); // locked for the players, not for the GM
+  await expect(gm.getByTestId('stone-share')).toHaveCount(0);
+
+  // Ether Dispersion: the stones glow, holding one pours 20% a second, and nothing else changes meanwhile.
+  await orb.click();
+  await expect(gm.getByTestId('ether-halo')).toHaveCount(2);
+  const virgo = stone(gm, 'virgo');
+  const hold = async (target, ms) => {
+    await target.scrollIntoViewIfNeeded();
+    const b = await target.locator('[data-ring]').boundingBox();
+    await gm.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await gm.mouse.down();
+    await gm.waitForTimeout(ms);
+    await gm.mouse.up();
+  };
+  await hold(virgo, 1500);
+  await expect(virgo).not.toHaveAttribute('data-ether', '0');
+  const poured = Number(await virgo.getAttribute('data-ether'));
+  expect(poured).toBeGreaterThanOrEqual(25);
+  expect(poured).toBeLessThanOrEqual(45);
+  await expect(orb).toHaveAttribute('data-left', String(100 - poured));
+  await expect(gm.getByTestId('scheme-stone')).toHaveCount(2);
+
+  // The arrows change it by 1%; the rest goes into Aries, and then the orb is empty: nothing more goes in.
+  await gm.getByTestId('ether-up').first().click();
+  await expect(virgo).toHaveAttribute('data-ether', String(poured + 1));
+  await gm.getByTestId('ether-down').first().click();
+  await expect(virgo).toHaveAttribute('data-ether', String(poured));
+  await hold(stone(gm, 'aries'), 4600);
+  await expect(orb).toHaveAttribute('data-left', '0');
+  await expect(gm.getByTestId('ether-left')).toHaveText('0% in the orb');
+  await gm.getByTestId('ether-up').first().click();
+  await expect(virgo).toHaveAttribute('data-ether', String(poured));
+
+  // Out of it the shares stay and the arrows go; the saved draft has them.
+  await gm.getByTestId('ether-done').click();
+  await expect(gm.getByTestId('ether-up')).toHaveCount(0);
+  await expect(gm.getByTestId('ether-status')).toContainText('All Ether is placed.');
+  await expect(gm.getByTestId('stone-share').first()).toHaveText(`${poured}%`);
+  await gm.getByTestId('spell-save').click();
+  await gm.getByTestId('magic-drafts').click();
+  await expect(gm.getByTestId('draft').getByTestId('stone-liquid')).toHaveCount(2);
+
+  const ctx = await phone(browser);
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: name }).click();
+  await openMagic(p);
+  await expect(p.getByTestId('spell-name')).toBeVisible();
+  await expect(p.getByTestId('ether-orb')).toHaveCount(0);
+  await p.getByTestId('magic-drafts').click();
+  await expect(p.getByTestId('draft')).toHaveCount(1);
+  await expect(p.getByTestId('stone-liquid')).toHaveCount(0);
+  await ctx.close();
+  await gmCtx.close();
+});

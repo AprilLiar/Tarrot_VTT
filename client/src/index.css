@@ -264,6 +264,14 @@ html[data-hide-ui='true'] .ui-chrome {
   100% { opacity: 0; transform: translate(var(--dx), var(--dy)) scale(1) rotate(90deg); }
 }
 .fx-spark { animation: fx-spark 1.1s ease-out forwards; opacity: 0; transform-box: fill-box; transform-origin: center; }
+/* Ether Dispersion (arcane/SchemeView.jsx): the stones glow, and holding one neither scrolls the page nor selects its glyph. */
+.ether-pour { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ether-pour [role='button'] { touch-action: none; }
+.ether-pour [role='button']:focus { outline: none; }
+.ether-pour [role='button']:focus-visible [data-ring] { stroke: #fff; stroke-width: 5; }
+.ether-halo { animation: ether-halo 1.8s ease-in-out infinite; }
+@keyframes ether-halo { 50% { opacity: 0.35; } }
+[data-motion='off'] .ether-halo { animation: none; }
 /* Target markers breathe softly as they move. */
 @keyframes target-breathe {
   0%, 100% { opacity: 1; }

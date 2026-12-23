@@ -112,7 +112,7 @@ export function CostIcons({ cost, ox = 0, items = [], testId = 'cost-icons' }) {
 }
 
 // A learned spell adds Blood Oxidization each cast: its Circles plus the Imbalance's extra.
-const spellOx = (sp) => (sp?.learned ? sp.circles + extraOxidization(castImbalance(sp.runes)) : 0);
+const spellOx = (sp) => (sp?.learned ? sp.circles + extraOxidization(castImbalance(sp)) : 0);
 
 // A card: the name and what it does on the left, the cost on the right; `more` (the full text) folds out from the small chevron.
 function Card({ group, name, sub, detail, more, cost, ox, items, selected, disabled, onPick, testId, children }) {

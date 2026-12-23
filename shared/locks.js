@@ -1,9 +1,10 @@
 import { SIGNS } from './spells.js';
+import { etherRows, hasEther, withoutEther } from './ether.js';
 
 // What the GM can lock in the Arcane tab (see the README). A lock is one setting for everyone and applies to
 // player characters only: the GM (and every NPC, which the GM controls) sees everything.
 export const TAB_LOCKS = ['tab:magic', 'tab:stances', 'tab:manifest'];
-export const PART_LOCKS = ['tarot', 'manifestations', 'stones', 'combinations', 'fine_tuning', ...SIGNS.map((s) => `stances:${s}`)];
+export const PART_LOCKS = ['tarot', 'manifestations', 'stones', 'combinations', 'ether', 'fine_tuning', ...SIGNS.map((s) => `stances:${s}`)];
 // Hides that leave the sheets alone: `hide:<kind>` blurs what a Spell, Stance or Manifestation did on the chat cards (only the roll,
 // what it rolled against and hit or miss stay), `fine_tuning_values` hides the values under the runes and the Imbalance.
 export const SECRET_KINDS = ['spells', 'stances', 'manifestations'];
@@ -17,6 +18,8 @@ const has = (locks, key) => locks.includes(key);
 export const magicLocked = (locks) => has(locks, 'tab:magic');
 export const stonesLocked = (locks) => magicLocked(locks) || has(locks, 'stones');
 export const combinationsLocked = (locks) => magicLocked(locks) || has(locks, 'combinations');
+// Stone Balancing: the orb, the liquid in the stones and the need for 100% before crafting.
+export const etherLocked = (locks) => combinationsLocked(locks) || has(locks, 'ether');
 export const fineTuningLocked = (locks) => combinationsLocked(locks) || has(locks, 'fine_tuning');
 export const stancesLocked = (locks, sign) => has(locks, 'tab:stances') || (sign != null && has(locks, `stances:${sign}`));
 export const tarotLocked = (locks) => has(locks, 'tab:manifest') || has(locks, 'tarot');
@@ -34,9 +37,14 @@ export function redactSheet(sheet, locks, holderId = null) {
   }
   if (stonesLocked(locks)) out.stones = Object.fromEntries(Object.keys(sheet.stones).map((k) => [k, 0]));
   if (combinationsLocked(locks)) out.spellDrafts = [];
+  if (etherLocked(locks)) {
+    // The Ether in the stones goes; what it adds to the balance still counts, so it is told apart (`etherKept`, a spell's `ether`).
+    out.spellDrafts = out.spellDrafts.map((d) => (hasEther(d.scheme) ? { ...d, scheme: withoutEther(d.scheme), etherKept: etherRows(d.scheme) } : d));
+    out.spells = out.spells.map((sp) => (hasEther(sp.scheme) ? { ...sp, scheme: withoutEther(sp.scheme) } : sp));
+  }
   if (fineTuningLocked(locks)) {
     const noRows = (circles) => Array.from({ length: circles ?? 1 }, () => []);
-    if (!combinationsLocked(locks)) out.spellDrafts = sheet.spellDrafts.map((d) => ({ ...d, runes: noRows(d.scheme?.circles) }));
+    if (!combinationsLocked(locks)) out.spellDrafts = out.spellDrafts.map((d) => ({ ...d, runes: noRows(d.scheme?.circles) }));
     out.spells = out.spells.map((sp) => ({ ...sp, runes: noRows(sp.circles) }));
   }
   if (magicLocked(locks)) out.spells = [];

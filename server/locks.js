@@ -22,4 +22,13 @@ export async function toggleLock(db, key) {
   return listLocks(db);
 }
 
+// Stone Balancing starts locked (the user's decision): set once, at the first start with it, so the GM's own choice stays afterwards.
+const ETHER_KEY = 'ether_locked_v1';
+export async function lockEtherOnce(db) {
+  if ((await db.execute({ sql: 'SELECT value FROM meta WHERE key = ?', args: [ETHER_KEY] })).rows.length) return false;
+  await db.execute("INSERT OR IGNORE INTO arcane_locks (key) VALUES ('ether')");
+  await db.execute({ sql: 'INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)', args: [ETHER_KEY, '1'] });
+  return true;
+}
+
 export const lockedError = () => new AppError('locked', 'That part of the Arcane tab is locked.');

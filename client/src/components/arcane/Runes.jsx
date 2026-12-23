@@ -75,8 +75,8 @@ export function useRuneName() {
 // A chain of runes, left to right on one line, with the chain read as a sentence in small letters right under it (`sentence={false}` leaves
 // it out). It scrolls sideways only when it is wider than the screen. With `onPick` the runes are buttons (the editor selects one to remove it).
 // `balance` (circleBalance of the row) shows under every rune the number it adds: a plain rune its value, a Logic or Modifier rune what it
-// produced. The rune the row breaks at is ringed in red.
-export function RuneChain({ runes, size = 40, selected = null, onPick = null, testId = 'rune-chain', sentence = true, balance = null }) {
+// produced (`ether`: the Circle's Ether by sign, which raises its stones' runes). The rune the row breaks at is ringed in red.
+export function RuneChain({ runes, size = 40, selected = null, onPick = null, testId = 'rune-chain', sentence = true, balance = null, ether = null }) {
   const name = useRuneName();
   const hidden = useValuesHidden();
   if (!runes.length) return null;
@@ -85,7 +85,7 @@ export function RuneChain({ runes, size = 40, selected = null, onPick = null, te
       <div className="flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto pt-1" data-testid={testId} data-count={runes.length}>
         {runes.map((id, i) => {
           const kind = runeKind(id);
-          const v = !balance ? null : kind === 'plain' ? runeValue(id) : balance.ann[i];
+          const v = !balance ? null : kind === 'plain' ? runeValue(id, ether) : balance.ann[i];
           const value = balance && !hidden && (
             <span className={`block text-center text-[10px] font-semibold tabular-nums leading-none ${v == null ? 'opacity-0' : 'opacity-60'}`} data-testid="rune-value">
               {v == null ? '.' : signed(v)}
@@ -143,7 +143,7 @@ export function RuneRows({ rows, size = 40, testId = 'rune-chain' }) {
 }
 
 // The categories of runes: open one to see its runes, tap a rune to add it to the end of the chain.
-function RunePicker({ onAdd, full }) {
+function RunePicker({ onAdd, full, ether }) {
   const t = useT();
   const name = useRuneName();
   const hidden = useValuesHidden();
@@ -164,7 +164,7 @@ function RunePicker({ onAdd, full }) {
             <button key={r.id} type="button" data-testid={`rune-pick-${r.id}`} disabled={full} title={name(r.id)} className="flex min-h-12 items-center gap-2 rounded-lg bg-white/5 px-2 text-left text-sm active:bg-white/15 disabled:opacity-40" onClick={() => onAdd(r.id)}>
               <RuneGlyph id={r.id} size={34} />
               <span className="min-w-0 flex-1 leading-tight">{name(r.id)}</span>
-              {runeKind(r.id) === 'plain' && !hidden && <span className="text-xs font-semibold tabular-nums opacity-60">{signed(runeValue(r.id))}</span>}
+              {runeKind(r.id) === 'plain' && !hidden && <span className="text-xs font-semibold tabular-nums opacity-60">{signed(runeValue(r.id, ether))}</span>}
             </button>
           ))}
         </div>
@@ -175,7 +175,7 @@ function RunePicker({ onAdd, full }) {
 
 // Spell Fine Tuning in the editor: a chain of runes typed one after another (at most 99). Backspace removes the last
 // one, a tapped rune can be removed, Clear empties the chain.
-export function RuneEditor({ runes, onChange }) {
+export function RuneEditor({ runes, onChange, ether = null }) {
   const t = useT();
   const [selected, setSelected] = useState(null);
   const [clearing, setClearing] = useState(false);
@@ -187,9 +187,9 @@ export function RuneEditor({ runes, onChange }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="min-h-[3.5rem] rounded-xl bg-black/30 px-2" data-testid="rune-field">
-        {runes.length === 0 ? <p className="py-4 text-sm opacity-50">{t('No runes yet. Open a category and tap a rune to add it.')}</p> : <RuneChain runes={runes} size={narrow ? 32 : 44} selected={selected} onPick={(i) => setSelected(selected === i ? null : i)} testId="runes" balance={circleBalance(runes)} />}
+        {runes.length === 0 ? <p className="py-4 text-sm opacity-50">{t('No runes yet. Open a category and tap a rune to add it.')}</p> : <RuneChain runes={runes} size={narrow ? 32 : 44} selected={selected} onPick={(i) => setSelected(selected === i ? null : i)} testId="runes" balance={circleBalance(runes, ether)} ether={ether} />}
       </div>
-      <BalanceMeter row={runes} />
+      <BalanceMeter row={runes} ether={ether} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={btn} data-testid="rune-backspace" disabled={!runes.length} onClick={() => { onChange(runes.slice(0, -1)); setSelected(null); }}>
           {t('Backspace')}
@@ -204,7 +204,7 @@ export function RuneEditor({ runes, onChange }) {
           {runes.length} / {MAX_CHAIN}
         </span>
       </div>
-      <RunePicker onAdd={add} full={full} />
+      <RunePicker onAdd={add} full={full} ether={ether} />
       {clearing && (
         <FormDialog title={t('Clear the runes')} submitLabel={t('Clear')} danger onClose={() => setClearing(false)} run={() => { onChange([]); setSelected(null); return { ok: true }; }}>
           <p className="text-sm">{t('Remove every rune from the chain?')}</p>
@@ -215,9 +215,9 @@ export function RuneEditor({ runes, onChange }) {
 }
 
 // One Circle's balance: its value and Imbalance, or why it cannot be crafted.
-export function BalanceMeter({ row, compact = false }) {
+export function BalanceMeter({ row, compact = false, ether = null }) {
   const t = useT();
-  const b = circleBalance(row);
+  const b = circleBalance(row, ether);
   const hidden = useValuesHidden();
   if (!b.ok) {
     return (
@@ -238,9 +238,9 @@ export function BalanceMeter({ row, compact = false }) {
 }
 
 // The whole spell: its Imbalance (all Circles) and what it costs; or that it cannot be crafted yet.
-export function SpellBalance({ rows, testId = 'spell-balance' }) {
+export function SpellBalance({ rows, ether = [], testId = 'spell-balance' }) {
   const t = useT();
-  const b = spellBalance(rows);
+  const b = spellBalance(rows, ether);
   const hidden = useValuesHidden();
   if (!b.ok) {
     const i = b.circles.findIndex((c) => !c.ok);

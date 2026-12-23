@@ -357,8 +357,8 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       for (const id of pending.spells) {
         const sp = next.spells.find((x) => x.id === id);
         if (!sp || !usable(sp)) continue;
-        const imbalance = castImbalance(sp.runes);
-        if (backlashDamage(imbalance)) lashes.push({ spell: sp.name, damage: backlashDamage(imbalance), kind: spellBalance(sp.runes).kind });
+        const imbalance = castImbalance(sp);
+        if (backlashDamage(imbalance)) lashes.push({ spell: sp.name, damage: backlashDamage(imbalance), kind: spellBalance(sp.runes, sp.ether).kind });
         if (sp.learned) {
           const add = sp.circles + extraOxidization(imbalance);
           next.statuses = { ...next.statuses, [TATTOO_STATUS]: (next.statuses?.[TATTOO_STATUS] ?? 0) + add };

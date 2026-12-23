@@ -2,6 +2,9 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
+import { lockEtherOnce, listLocks } from '../locks.js';
+import { etherLeft, etherMissing, etherRows } from '../../shared/ether.js';
+import { circleBalance, castImbalance } from '../../shared/fineTuning.js';
 import { validateScheme, stonesNeeded, usesFor, layoutScheme, normalizeScheme, normalizeRows, MAX_CIRCLES, STONES, KINDS, KIND_LABELS } from '../../shared/spells.js';
 import { runeSentence } from '../../shared/runes.js';
 
@@ -167,6 +170,7 @@ beforeEach(async () => {
     ['DELETE FROM battle_tokens', 'DELETE FROM battle_marks', 'DELETE FROM stage_summons', 'DELETE FROM pictures', 'DELETE FROM scenes', 'DELETE FROM temp_npcs', 'DELETE FROM images', 'DELETE FROM characters', 'DELETE FROM arcane_enhancements', "UPDATE scene_state SET active_scene_id = NULL, mode = 'scene'"],
     'write',
   );
+  await db.execute("INSERT OR IGNORE INTO arcane_locks (key) VALUES ('ether')"); // Stone Balancing starts locked
   server.shared.targets.clear();
   server.shared.attacks.clear();
   server.shared.combat = null;
@@ -581,5 +585,88 @@ describe('spell items, signatures and Learned Spells', () => {
     await grant(g, id, { name: 'Big', learned: true, coverage: 70 });
     const last = (await grant(g, id, { name: 'Small', authorId: id, authorName: 'Mira' })).sheet.spells.find((x) => x.name === 'Small');
     expect(await p.call('spell:learn', { characterId: id, id: last.id })).toMatchObject({ ok: false, code: 'coverage' });
+  });
+});
+
+describe('Stone Balancing (Ether)', () => {
+  const poured = (shares) => {
+    const g = good();
+    return { ...g, stones: g.stones.map((x) => ({ ...x, ether: shares[x.id] })) };
+  };
+  const FULL = { b1: 30, b2: 10, m: 40, r: 20 };
+  const stock = async (g, id) => {
+    for (const sign of ['virgo', 'libra', 'taurus', 'aries']) await g.call('sheet:set', { characterId: id, path: `stones.${sign}`, value: 9 });
+  };
+
+  it('a Circle never holds more than 100%, only whole percents, and each Circle has a pool of its own', () => {
+    const over = normalizeScheme(poured({ b1: 80, b2: 50, l: 10, m: 1.5, r: -3 }));
+    expect(over.stones.map((x) => x.ether)).toEqual([80, 20, undefined, undefined, undefined]);
+    expect(etherLeft(over, 1)).toBe(0);
+    const two = normalizeScheme({ circles: 2, stones: [{ ...st('a', 'virgo'), ether: 100 }, { ...st('b', 'leo'), circle: 2, ether: 70 }], arrows: [] });
+    expect([etherLeft(two, 1), etherLeft(two, 2)]).toEqual([0, 30]);
+    expect(etherMissing(two)).toEqual({ circle: 2, left: 30 });
+    expect(etherMissing(two, 1)).toBe(null);
+  });
+
+  it('every full 20% moves the rune of a stone 1 away from zero; twins add up, Libra stays 0', () => {
+    expect(etherRows(normalizeScheme(poured(FULL)))).toEqual([{ virgo: 40, taurus: 40, aries: 20 }]);
+    const value = (rune, ether) => circleBalance([rune], ether).value;
+    expect(value('stone_aries', { aries: 40 })).toBe(4);
+    expect(value('stone_aries', { aries: 39 })).toBe(3);
+    expect(value('stone_taurus', { taurus: 40 })).toBe(-4);
+    expect(value('stone_libra', { libra: 100 })).toBe(0);
+    expect(value('stone_aries', { taurus: 100 })).toBe(2);
+    expect(circleBalance(['stone_aries', 'fire'], { aries: 20 }).value).toBe(5); // only the stone's rune grows
+  });
+
+  it('starts locked once, and the GM\'s own choice stays afterwards', async () => {
+    const own = createDb({ url: 'file::memory:' });
+    await initSchema(own);
+    expect(await lockEtherOnce(own)).toBe(true);
+    expect(await listLocks(own)).toEqual(['ether']);
+    await own.execute('DELETE FROM arcane_locks');
+    expect(await lockEtherOnce(own)).toBe(false);
+    expect(await listLocks(own)).toEqual([]);
+    own.close();
+  });
+
+  it('unlocked, a spell is crafted only at 100%, and keeps following its draft while that is balanced', async () => {
+    const { g, p, id } = await setup();
+    await stock(g, id);
+    await g.call('lock:toggle', { key: 'ether' });
+    const draft = (await addDraft(p, id, poured({ ...FULL, r: 10 }))).sheet.spellDrafts[0];
+    expect(draft.scheme.stones.find((x) => x.id === 'm').ether).toBe(40);
+    expect(await p.call('spell:craft', { characterId: id, draftId: draft.id })).toMatchObject({ ok: false, code: 'unbalanced' });
+    const change = (shares) => p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'update', id: draft.id, draft: { ...draft, scheme: poured(shares) } });
+    await change(FULL);
+    expect((await p.call('spell:craft', { characterId: id, draftId: draft.id })).ok).toBe(true);
+    const spell = async () => (await sheetOf(g, id)).spells[0];
+    expect(await spell()).toMatchObject({ ether: [{ virgo: 40, taurus: 40, aries: 20 }] });
+    expect(castImbalance(await spell())).toBe(3); // Aries 2 + 1
+    await change({ m: 40, r: 60 });
+    expect(castImbalance(await spell())).toBe(5);
+    expect((await spell()).scheme.stones.find((x) => x.id === 'r').ether).toBe(60);
+    await change({ m: 40 }); // not balanced: the spell stays
+    expect(castImbalance(await spell())).toBe(5);
+    // Nobody types a spell's Ether in.
+    await g.call('spell:update', { characterId: id, id: (await spell()).id, patch: { ether: [{ aries: 100 }] } });
+    expect(castImbalance(await spell())).toBe(5);
+  });
+
+  it('locked, a player neither sees nor needs nor changes it, and what was poured still counts', async () => {
+    const { g, p, id } = await setup();
+    await stock(g, id);
+    const draft = (await addDraft(p, id, poured(FULL))).sheet.spellDrafts[0];
+    expect(etherLeft(draft.scheme, 1)).toBe(100); // a player pours nothing in
+    const change = (s, scheme) => s.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'update', id: draft.id, draft: { ...draft, scheme } });
+    await change(g, poured(FULL)); // the GM is not held back
+    const seen = (await p.call('sheet:get', { characterId: id })).sheet.spellDrafts[0];
+    expect(seen.scheme.stones.some((x) => x.ether)).toBe(false);
+    expect(seen.etherKept).toEqual([{ virgo: 40, taurus: 40, aries: 20 }]);
+    await change(p, poured({ r: 100 }));
+    expect(etherRows((await sheetOf(g, id)).spellDrafts[0].scheme)).toEqual([{ virgo: 40, taurus: 40, aries: 20 }]);
+    await change(g, good());
+    expect((await p.call('spell:craft', { characterId: id, draftId: draft.id })).ok).toBe(true);
+    expect((await sheetOf(g, id)).spells[0].ether).toEqual([{}]);
   });
 });

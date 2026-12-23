@@ -156,7 +156,7 @@ function Arcane({ s, draft, setDraft, locking, setLocking }) {
           {s ? (
             <Magic s={s} draft={draft} setDraft={setDraft} work={work} setWork={setWork} />
           ) : (
-            <LockParts note={t('Open a character\'s Arcane tab to work with its Magic. Here you can lock its parts for the players.')} parts={[['stones', t('Spell Stones')], ['combinations', t('Spell Combinations')], ['fine_tuning', t('Spell Fine Tuning')]]} hides={[['hide:spells', t('Spell details on chat cards')], ['fine_tuning_values', t('Fine Tuning values and Imbalance')]]} />
+            <LockParts note={t('Open a character\'s Arcane tab to work with its Magic. Here you can lock its parts for the players.')} parts={[['stones', t('Spell Stones')], ['combinations', t('Spell Combinations')], ['ether', t('Stone Balancing')], ['fine_tuning', t('Spell Fine Tuning')]]} hides={[['hide:spells', t('Spell details on chat cards')], ['fine_tuning_values', t('Fine Tuning values and Imbalance')]]} />
           )}
         </Lockable>
       )}

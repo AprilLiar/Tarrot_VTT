@@ -39,7 +39,8 @@ export const TATTOO_STATUS = 'blood_oxidization';
 
 const text = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 
-// { circles, stones: [{ id, sign, note, circle }], arrows: [{ from, to }] }. A spell has 1 to MAX_CIRCLES Circles (see the README, "Spell
+// { circles, stones: [{ id, sign, note, circle, ether? }], arrows: [{ from, to }] }. `ether`: the whole percents of its Circle's Ether in
+// the stone (left out at 0; a Circle never holds more than 100, see shared/ether.js). A spell has 1 to MAX_CIRCLES Circles (see the README, "Spell
 // Circles"): every stone belongs to one of them (Circle 1 for everything made before Circles existed), and the Release of a Circle is the
 // special Base of the next one. A stone's place in the table follows from its Circle, its type (Bases in one row, Modifiers and Links one
 // to a row, then the Release) and the order they were added.
@@ -49,6 +50,7 @@ export function normalizeScheme(raw) {
   const ids = new Set();
   const stones = [];
   const perCircle = new Array(circles + 1).fill(0);
+  const pool = new Array(circles + 1).fill(100);
   for (const s of Array.isArray(r.stones) ? r.stones : []) {
     const circle = Number.isInteger(s?.circle) ? Math.min(circles, Math.max(1, s.circle)) : 1;
     if (perCircle[circle] >= MAX_STONES_IN_SCHEME) continue;
@@ -56,7 +58,9 @@ export function normalizeScheme(raw) {
     if (!id || ids.has(id) || !SIGNS.includes(s.sign)) continue;
     ids.add(id);
     perCircle[circle]++;
-    stones.push({ id, sign: s.sign, note: text(s.note, MAX_NOTE), circle });
+    const ether = Number.isInteger(s.ether) ? Math.min(pool[circle], Math.max(0, s.ether)) : 0;
+    pool[circle] -= ether;
+    stones.push({ id, sign: s.sign, note: text(s.note, MAX_NOTE), circle, ...(ether > 0 ? { ether } : {}) });
   }
   const seen = new Set();
   const arrows = [];
@@ -207,6 +211,17 @@ export function normalizeEffect(raw, id) {
     : { kind: 'weapon', weapon: normalizeWeapon(r.weapon) };
 }
 
+function normalizeEtherRows(raw, circles) {
+  return Array.from({ length: circles }, (_, i) => {
+    const row = {};
+    for (const sign of SIGNS) {
+      const n = raw?.[i]?.[sign];
+      if (Number.isInteger(n) && n > 0) row[sign] = Math.min(100, n);
+    }
+    return row;
+  });
+}
+
 export function normalizeSpell(raw, id) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const circles = Number.isInteger(r.circles) ? Math.min(MAX_CIRCLES, Math.max(1, r.circles)) : 1;
@@ -230,6 +245,8 @@ export function normalizeSpell(raw, id) {
     // before the copy was kept (its draft's tree is shown while the draft is still there) or granted by the GM.
     scheme: r.scheme && typeof r.scheme === 'object' ? normalizeScheme(r.scheme) : null,
     runes: normalizeRows(r.runes, circles),
+    // The Ether of each Circle by sign (shared/ether.js), followed from the draft like the runes; empty for a spell crafted without any.
+    ether: normalizeEtherRows(r.ether, circles),
     stabilization: Math.min(999, Math.max(0, Number.isInteger(r.stabilization) ? r.stabilization : STABILIZATION_START)),
     destroyed,
     learned,

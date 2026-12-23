@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { normalizeNextAttack } from '../shared/stances.js';
-import { spellBalance } from '../shared/fineTuning.js';
+import { followDraft } from '../shared/ether.js';
 import * as D from '../shared/rules-data.js';
 import { T } from '../shared/localization.js';
 import { AppError } from './errors.js';
@@ -12,7 +12,7 @@ import { normalizeEquip, normalizeEquipped, normalizeArmor, normalizeEquipEffect
 import { restMax } from '../shared/rest.js';
 import { reconcileGroups, DURATIONS, MINUTE_ROUNDS, statusInfo } from '../shared/statuses.js';
 import { normalizeInstances, normalizeDefinition, statMods, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
-import { SIGNS, MAX_STONE_COUNT, MAX_SPELLS, normalizeDraft, normalizeSpell, normalizeRows } from '../shared/spells.js';
+import { SIGNS, MAX_STONE_COUNT, MAX_SPELLS, normalizeDraft, normalizeSpell } from '../shared/spells.js';
 import { MAX_PRESETS, MAX_PRESET_NAME, normalizePreset, normalizePresets, presetKey } from '../shared/presets.js';
 
 // The character sheet lives as one JSON document per character
@@ -586,7 +586,8 @@ export function applyList(sheet, list, action, p = {}) {
       arr[i] = { ...normalizeDraft(p.draft, p.id), id: p.id };
       // A crafted spell always shows the rows of the draft it came from, for the Circles the spell has, as long as they still read and
       // name a Spell Stone (see shared/fineTuning.js): a draft edited into a broken row leaves its spells as they were.
-      for (const sp of next.spells) if (sp.draftId === p.id && spellBalance(normalizeRows(arr[i].runes, sp.circles)).ok) sp.runes = normalizeRows(arr[i].runes, sp.circles);
+      // Its Ether follows the same way, as long as the draft's Circles are balanced (shared/ether.js).
+      for (const sp of next.spells) if (sp.draftId === p.id) followDraft(sp, arr[i]);
     } else if (action === 'remove') {
       arr.splice(find(arr, p.id), 1);
     } else throw bad('Unknown action.', 'bad_action');

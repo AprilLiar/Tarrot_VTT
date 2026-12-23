@@ -11,9 +11,11 @@ import { EffectEditor, enhancementToForm, enhancementValid, formToEnhancement, f
 import { weaponSummary, enhancementSummary } from './summaries.js';
 import { KINDS, KIND_COLORS, MAX_CIRCLES, MAX_NOTE, MAX_STONE_COUNT, MAX_STONES_IN_SCHEME, STONES, circleOf, normalizeRows, normalizeScheme, stoneInfo, stonesNeeded, validateScheme, totalCoverage } from '../../../../shared/spells.js';
 import * as D from '../../../../shared/rules-data.js';
-import { Lockable } from './Locks.jsx';
+import { LockIcon, Lockable, useLocks } from './Locks.jsx';
 import { BalanceMeter, RuneChain, RuneEditor, RuneRows, SpellBalance } from './Runes.jsx';
 import { BACKLASH_FROM, castImbalance, extraOxidization, spellBalance } from '../../../../shared/fineTuning.js';
+import { draftEther, etherLeft, etherMissing } from '../../../../shared/ether.js';
+import { EtherLeft, EtherOrb, EtherStream, useEtherPour } from './Ether.jsx';
 import { SpellZoom } from './SpellZoom.jsx';
 import { useStoneTip } from './StoneTip.jsx';
 import { useT } from '../../i18n.jsx';
@@ -29,7 +31,7 @@ const newId = () => crypto.randomUUID().slice(0, 8);
 export const emptyWork = () => ({ id: null, name: '', description: '', scheme: { circles: 1, stones: [], arrows: [] }, runes: [[]], circle: 1 });
 
 // A saved draft as the Editor's work, with `circle` the Circle to work on.
-export const workOf = (d, circle = 1) => ({ id: d.id, name: d.name, description: d.description, scheme: d.scheme, runes: d.runes, circle });
+export const workOf = (d, circle = 1) => ({ id: d.id, name: d.name, description: d.description, scheme: d.scheme, runes: d.runes, etherKept: d.etherKept, circle });
 
 // The draft with one more, empty Circle (not saved until the Editor saves it).
 export const withNewCircle = (d) => {
@@ -135,6 +137,27 @@ function Editor({ s, work, setWork }) {
   const check = useMemo(() => validateScheme(scheme), [scheme]);
   const setScheme = (next) => setWork({ ...work, scheme: normalizeScheme(next) });
   const have = s.sheet.stones;
+  // Stone Balancing: the orb by the name opens Ether Dispersion, where holding a stone pours Ether into it and nothing else can be changed.
+  const { has, gm } = useLocks();
+  const etherLock = has('ether');
+  const ethered = !etherLock || gm;
+  const [dispersing, setDispersing] = useState(false);
+  const pour = dispersing && ethered;
+  const { live, begin, step, end, left } = useEtherPour(scheme, setScheme);
+  const free = etherLeft(scheme, active);
+  const ether = draftEther(work);
+  const onPour = (id) => {
+    // Another Circle's stone: its Circle becomes the one worked on (the orb shows it).
+    const circle = circleOf(scheme.stones.find((x) => x.id === id));
+    if (circle !== active) setWork({ ...work, circle });
+    begin(id);
+  };
+  const toggleDispersing = () => {
+    end();
+    setSel(null);
+    setShown(null);
+    setDispersing(!pour);
+  };
 
   const addStone = (sign) => {
     if (scheme.stones.filter((x) => circleOf(x) === active).length >= MAX_STONES_IN_SCHEME) return toast(t('A Circle can have at most {n} stones.', { n: MAX_STONES_IN_SCHEME }));
@@ -195,12 +218,22 @@ function Editor({ s, work, setWork }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] lg:items-start">
       <div className="flex flex-col gap-3 lg:col-start-2 lg:row-start-1">
-      <div className="flex gap-2">
-        <label className={`${label} flex-1`}>
+      <div className="flex items-center gap-3">
+        {ethered && (
+          <span className="relative shrink-0">
+            <EtherOrb level={() => left(active)} committed={free} open={pour} live={live} onClick={toggleDispersing} />
+            {etherLock && (
+              <span className="absolute right-0 top-0 rounded bg-black/70 p-1 text-amber-300" title={t('Locked for the players')} data-testid="ether-lock">
+                <LockIcon />
+              </span>
+            )}
+          </span>
+        )}
+        <label className={`${label} min-w-0 flex-1`}>
           {t('Name')}
           <input className={input} data-testid="spell-name" value={work.name} maxLength={D.NAME_MAX} onChange={(e) => setWork({ ...work, name: e.target.value })} />
         </label>
-        <button className={`${btn} self-end`} data-testid="spell-new" disabled={busy} onClick={() => { setWork(emptyWork()); setSel(null); }}>
+        <button className={`${btn} self-end`} data-testid="spell-new" disabled={busy} onClick={() => { end(); setWork(emptyWork()); setSel(null); }}>
           {t('New spell')}
         </button>
       </div>
@@ -217,11 +250,11 @@ function Editor({ s, work, setWork }) {
             {t('Circle {n}', { n: i + 1 })}
           </button>
         ))}
-        <button className={`${btn} grim-btn min-h-10 px-3`} data-testid="circle-add" disabled={circles >= MAX_CIRCLES} onClick={addCircle}>
+        <button className={`${btn} grim-btn min-h-10 px-3`} data-testid="circle-add" disabled={pour || circles >= MAX_CIRCLES} onClick={addCircle}>
           {t('Add Circle')}
         </button>
         {circles > 1 && (
-          <button className={`${btnDanger} min-h-10 px-3`} data-testid="circle-remove" onClick={() => setRemovingCircle(true)}>
+          <button className={`${btnDanger} min-h-10 px-3`} data-testid="circle-remove" disabled={pour} onClick={() => setRemovingCircle(true)}>
             {t('Remove last Circle')}
           </button>
         )}
@@ -235,12 +268,12 @@ function Editor({ s, work, setWork }) {
           onDrop={(e) => {
             e.preventDefault();
             const sign = e.dataTransfer.getData('text/plain');
-            if (stoneInfo(sign)) addStone(sign);
+            if (!pour && stoneInfo(sign)) addStone(sign);
           }}
         >
-          <SchemeView scheme={scheme} selected={sel} noteOpen={shown} activeCircle={active} onStone={onStone} onStoneTwice={(id) => setNoteFor(id)} />
+          <SchemeView scheme={scheme} selected={sel} noteOpen={shown} activeCircle={active} wide={ethered} pour={pour} live={live} onPour={onPour} onStep={step} onStone={onStone} onStoneTwice={(id) => setNoteFor(id)} />
         </div>
-        <div className="flex w-16 shrink-0 flex-col items-center gap-1" data-testid="stone-palette" aria-label={t('Spell Stones')}>
+        <div className={`flex w-16 shrink-0 flex-col items-center gap-1 ${pour ? 'pointer-events-none opacity-30' : ''}`} inert={pour} data-testid="stone-palette" aria-label={t('Spell Stones')}>
           {palette.map((x) => (
             <div key={x.sign} className="flex flex-col items-center">
               <StoneChip sign={x.sign} size={44} data-testid={`palette-${x.sign}`} aria-label={t('Add {name}', { name: { t: x.name } })} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', x.sign)} onClick={() => addStone(x.sign)} />
@@ -249,7 +282,20 @@ function Editor({ s, work, setWork }) {
           ))}
         </div>
       </div>
-      <p className="text-xs opacity-50">{t('Tap a stone on the right to add it. Tap a stone in the table, then another one, to draw an arrow between them (again to remove it). Tap a stone twice to write a note.')}</p>
+      {/* While pouring, what is left stays in sight (the orb can be off the screen on a phone), above the footer. */}
+      {pour && (
+        <div className="sticky z-10 flex items-center gap-3 rounded-lg border border-[var(--orn-soft)] bg-[#1c1428]/95 px-3 py-2 text-sm" style={{ bottom: 'calc(var(--footer-h, 0px) + 0.5rem)' }} data-testid="ether-bar">
+          <span className="min-w-0 flex-1">
+            <span className="font-semibold text-[#e6ccff]">{circles > 1 && `${t('Circle {n}', { n: active })}: `}<EtherLeft left={left} circle={active} committed={free} /></span>
+            <span className="block text-xs opacity-70">{t('Hold a stone to pour Ether into it. The arrows change it by 1%.')}</span>
+          </span>
+          <button className={`${btn} grim-btn-main`} data-testid="ether-done" onClick={toggleDispersing}>
+            {t('Done')}
+          </button>
+        </div>
+      )}
+      {ethered && <EtherStream live={live} left={left} />}
+      <p className={`text-xs opacity-50 ${pour ? 'hidden' : ''}`}>{t('Tap a stone on the right to add it. Tap a stone in the table, then another one, to draw an arrow between them (again to remove it). Tap a stone twice to write a note.')}</p>
 
       {selStone && (
         <div className={`${card} flex flex-wrap items-center gap-2`} data-testid="scheme-actions">
@@ -282,6 +328,17 @@ function Editor({ s, work, setWork }) {
             </ul>
           </>
         )}
+        {/* (While pouring, the bar says what is left, as it changes.) */}
+        {ethered && !pour && (
+          <div className="mt-1 text-sm" data-testid="ether-status">
+            {etherMissing(scheme) ? (
+              Array.from({ length: circles }, (_, i) => etherLeft(scheme, i + 1)).map((n, i) => n > 0 && <p key={i} className="text-amber-200">{circles > 1 ? t('Circle {n}: {left}% of its Ether is still in the orb.', { n: i + 1, left: n }) : t('{left}% of the Ether is still in the orb.', { left: n })}</p>)
+            ) : (
+              <p className="text-green-400">{t('All Ether is placed.')}</p>
+            )}
+            {etherLock && <p className="text-xs opacity-60">{t('Stone Balancing is locked for the players: a spell can be crafted without it.')}</p>}
+          </div>
+        )}
       </div>
 
       <Lockable id="fine_tuning">
@@ -294,16 +351,16 @@ function Editor({ s, work, setWork }) {
                 <span className="w-16 shrink-0 text-xs opacity-60">{t('Circle {n}', { n: i + 1 })}</span>
                 <span className="flex min-w-0 flex-1 flex-col">
                   {row.length ? <RuneChain runes={row} size={28} testId="rune-row-chain" sentence={false} /> : <span className="text-xs opacity-40">{t('No runes yet.')}</span>}
-                  <BalanceMeter row={row} compact />
+                  <BalanceMeter row={row} ether={ether[i]} compact />
                 </span>
               </button>
             ))}
           </div>
         )}
         {circles > 1 && <p className="mb-1 text-xs">{t('Typing the runes of Circle {n}', { n: active })}</p>}
-        <RuneEditor key={active} runes={rows[active - 1]} onChange={(next) => setWork({ ...work, runes: rows.map((r, i) => (i === active - 1 ? next : r)) })} />
+        <RuneEditor key={active} ether={ether[active - 1]} runes={rows[active - 1]} onChange={(next) => setWork({ ...work, runes: rows.map((r, i) => (i === active - 1 ? next : r)) })} />
         <div className="mt-3 border-t border-white/10 pt-2">
-          <SpellBalance rows={rows} />
+          <SpellBalance rows={rows} ether={ether} />
         </div>
       </section>
       </Lockable>
@@ -417,7 +474,7 @@ function Drafts({ s, setWork, goEditor, goSpells }) {
               </button>
             </div>
             <RuneRows rows={normalizeRows(d.runes, d.scheme.circles)} size={28} testId="draft-runes" />
-            <SpellBalance rows={normalizeRows(d.runes, d.scheme.circles)} testId="draft-balance" />
+            <SpellBalance rows={normalizeRows(d.runes, d.scheme.circles)} ether={draftEther(d)} testId="draft-balance" />
             <div className="mt-2 flex flex-wrap gap-2">
               <button className={`${btn} grim-btn`} data-testid="draft-edit" onClick={() => { setWork(workOf(d)); goEditor(); }}>
                 {t('Edit')}
@@ -455,12 +512,15 @@ function CraftDialog({ s, draft, onClose, onCraft }) {
   const need = stonesNeeded(draft.scheme);
   const legal = validateScheme(draft.scheme).ok;
   const tuned = spellBalance(normalizeRows(draft.runes, draft.scheme.circles)).ok;
+  const { has } = useLocks();
+  const missing = has('ether') ? null : etherMissing(draft.scheme); // Ether still in an orb
   const enough = Object.entries(need).every(([sign, n]) => s.sheet.stones[sign] >= n);
   const notes = draft.scheme.stones.filter((x) => x.note.trim());
   return (
-    <FormDialog title={t('Craft {name}', { name: draft.name })} submitLabel={t('Craft')} onClose={onClose} canSubmit={legal && enough && tuned} run={onCraft}>
+    <FormDialog title={t('Craft {name}', { name: draft.name })} submitLabel={t('Craft')} onClose={onClose} canSubmit={legal && enough && tuned && !missing} run={onCraft}>
       {!legal && <p className="text-sm text-red-400">{t('This scheme is illegal, so it cannot be crafted.')}</p>}
-      <SpellBalance rows={normalizeRows(draft.runes, draft.scheme.circles)} testId="craft-balance" />
+      {missing && <p className="text-sm font-medium text-red-400" data-testid="craft-ether">{t('Circle {n} cannot be crafted: {left}% of its Ether is still in the orb.', { n: missing.circle, left: missing.left })}</p>}
+      <SpellBalance rows={normalizeRows(draft.runes, draft.scheme.circles)} ether={draftEther(draft)} testId="craft-balance" />
       <ul className="flex flex-col gap-1 text-sm" data-testid="craft-needs">
         {Object.entries(need).map(([sign, n]) => (
           <li key={sign} className={s.sheet.stones[sign] >= n ? '' : 'text-red-400'} data-testid="craft-need" data-sign={sign}>
@@ -533,12 +593,12 @@ function Spells({ s, draft, setDraft, learnedTab }) {
                 </div>
                 <div className="text-xs opacity-70">
                   {sp.learned
-                    ? t('At will; Blood Oxidization +{n} per cast', { n: sp.circles + extraOxidization(castImbalance(sp.runes)) })
+                    ? t('At will; Blood Oxidization +{n} per cast', { n: sp.circles + extraOxidization(castImbalance(sp)) })
                     : `${sp.destroyed ? t('Destroyed') : t('Uses {cur}/{max}', { cur: sp.uses.current, max: sp.uses.max })} | ${t('Stabilization {n}', { n: sp.stabilization })}`}
-                  {castImbalance(sp.runes) > 0 && (
-                    <span data-testid="spell-imbalance" className={castImbalance(sp.runes) >= BACKLASH_FROM ? 'text-red-300' : ''}>
+                  {castImbalance(sp) > 0 && (
+                    <span data-testid="spell-imbalance" className={castImbalance(sp) >= BACKLASH_FROM ? 'text-red-300' : ''}>
                       {' | '}
-                      {t('Imbalance {n}', { n: castImbalance(sp.runes) })}
+                      {t('Imbalance {n}', { n: castImbalance(sp) })}
                     </span>
                   )}
                 </div>

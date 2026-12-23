@@ -31,8 +31,15 @@ export const backlashDamage = (imbalance) => (imbalance >= BACKLASH_FROM ? Math.
 export const extraOxidization = (imbalance) => Math.floor(imbalance / 4); // a Learned Spell's extra Blood Oxidization per cast
 
 export const runeKind = (id) => (LOGIC_RUNES.includes(id) ? 'logic' : MODIFIER_RUNES.includes(id) ? 'modifier' : 'plain');
-export const runeValue = (id) => RUNE_VALUES[id] ?? 0;
 const isStone = (id) => typeof id === 'string' && id.startsWith('stone_');
+// The value of a rune. `ether`: the Ether of its Circle by sign ({ aries: 40 }): a stone's rune grows 1 away from zero for every full 20%
+// (Aries +2 to +4, Taurus -2 to -4); Libra, the scales, stays 0.
+export const ETHER_PER_POINT = 20;
+export function runeValue(id, ether = null) {
+  const v = RUNE_VALUES[id] ?? 0;
+  if (!ether || !isStone(id)) return v;
+  return v + Math.sign(v) * Math.floor((ether[id.slice('stone_'.length)] ?? 0) / ETHER_PER_POINT);
+}
 const nameOf = (id) => runeInfo(id)?.name ?? id;
 
 // Why a row cannot be read. `at` is the index of the rune at fault.
@@ -58,7 +65,7 @@ class Unreadable extends Error {
   }
 }
 
-function evalPart(row, from, to, ann) {
+function evalPart(row, from, to, ann, ether) {
   let p = from;
   let last = null;
   const peek = () => (p < to ? row[p] : null);
@@ -176,7 +183,7 @@ function evalPart(row, from, to, ann) {
     }
     if (id != null && runeKind(id) === 'plain') {
       let n = 0;
-      while (peek() != null && runeKind(peek()) === 'plain') n += runeValue(row[p++]);
+      while (peek() != null && runeKind(peek()) === 'plain') n += runeValue(row[p++], ether);
       last = n;
       return n;
     }
@@ -194,8 +201,8 @@ function evalPart(row, from, to, ann) {
 }
 
 // One Circle's row -> { ok: true, value, imbalance, ann } or { ok: false, error: { key, params }, at, ann }. `ann[i]` is the number the
-// Logic or Modifier rune at i gave (shown under it in the editor).
-export function circleBalance(row) {
+// Logic or Modifier rune at i gave (shown under it in the editor). `ether`: the Circle's Ether by sign, or null.
+export function circleBalance(row, ether = null) {
   const ann = {};
   const unread = (code, at, rune) => ({ ok: false, code, error: { key: FT_ERRORS[code], params: rune ? { rune: { t: nameOf(rune) } } : {} }, at, ann });
   if (!row.length) return unread('empty', null, null);
@@ -213,7 +220,7 @@ export function circleBalance(row) {
   }
   parts.push([start, row.length]);
   try {
-    const values = parts.map(([a, b]) => evalPart(row, a, b, ann));
+    const values = parts.map(([a, b]) => evalPart(row, a, b, ann, ether));
     const imbalance = values.reduce((n, v) => n + Math.abs(v), 0);
     if (!row.some(isStone)) return unread('noStone', null, null);
     return { ok: true, value: values.length === 1 ? values[0] : imbalance, imbalance, ann, parts: values.length };
@@ -225,8 +232,8 @@ export function circleBalance(row) {
 
 // A spell's rows -> { ok, imbalance, circles: [circleBalance], kind } (kind = the backlash damage type). `ok` is false when any row
 // cannot be crafted.
-export function spellBalance(rows) {
-  const circles = rows.map(circleBalance);
+export function spellBalance(rows, ether = []) {
+  const circles = rows.map((row, i) => circleBalance(row, ether?.[i] ?? null));
   const counts = {};
   let best = null;
   for (const id of rows.flat()) {
@@ -243,6 +250,6 @@ export function spellBalance(rows) {
   };
 }
 
-// The Imbalance a spell carries when it is used. Rows that do not read (a spell granted by the GM has none) count 0: only a crafted
+// The Imbalance a spell ({ runes, ether }) carries when it is used. Rows that do not read (a spell granted by the GM has none) count 0: only a crafted
 // spell, whose rows were checked when it was crafted, has an Imbalance.
-export const castImbalance = (rows) => spellBalance(rows ?? []).circles.reduce((n, c) => n + (c.ok ? c.imbalance : 0), 0);
+export const castImbalance = (spell) => spellBalance(spell?.runes ?? [], spell?.ether).circles.reduce((n, c) => n + (c.ok ? c.imbalance : 0), 0);

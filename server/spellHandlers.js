@@ -4,7 +4,8 @@ import * as sheets from './sheet.js';
 import { buildRoll } from './rolls.js';
 import { AppError } from './errors.js';
 import { listLocks, lockedError } from './locks.js';
-import { magicLocked, stonesLocked, combinationsLocked } from '../shared/locks.js';
+import { magicLocked, stonesLocked, combinationsLocked, etherLocked } from '../shared/locks.js';
+import { etherMissing, etherRows } from '../shared/ether.js';
 import { createJournal } from './journal.js';
 import { T } from '../shared/localization.js';
 import { normalizeRows, validateScheme, stonesNeeded, usesFor, stoneInfo, normalizeSpell, normalizeEffect, MAX_SPELLS, STABILIZATION_START, learnProblem, coverageFor, totalCoverage, COVERAGE_MAX } from '../shared/spells.js';
@@ -49,8 +50,8 @@ export function registerSpellHandlers(ctx) {
 
   on('spell:craft', { needsIdentity: true }, async (p) => {
     const c = await requireControl(p.characterId);
+    const locks = await listLocks(db);
     if (!isGm()) {
-      const locks = await listLocks(db);
       if (magicLocked(locks) || stonesLocked(locks) || combinationsLocked(locks)) throw lockedError();
     }
     const before = await sheets.getSheet(db, c.id);
@@ -59,6 +60,9 @@ export function registerSpellHandlers(ctx) {
     if (!validateScheme(draft.scheme).ok) throw new AppError('illegal', 'This scheme is illegal, so it cannot be crafted.');
     const balance = spellBalance(normalizeRows(draft.runes, draft.scheme.circles));
     checkRows(normalizeRows(draft.runes, draft.scheme.circles), balance);
+    // Every Circle must hold all of its Ether, unless Stone Balancing is locked: then nobody needs it.
+    const missing = etherLocked(locks) ? null : etherMissing(draft.scheme);
+    if (missing) throw new AppError('unbalanced', 'Circle {n} cannot be crafted: {left}% of its Ether is still in the orb.', { n: missing.circle, left: missing.left });
     if (before.spells.length >= MAX_SPELLS) throw new AppError('limit', 'Too many spells.');
 
     let spell;
@@ -73,7 +77,7 @@ export function registerSpellHandlers(ctx) {
       }
       const uses = usesFor(draft.scheme);
       const id = randomUUID();
-      spell = { ...normalizeSpell({ name: draft.name, description: draft.description, uses: { current: uses, max: uses }, stabilization: STABILIZATION_START, circles: draft.scheme.circles, draftId: draft.id, scheme: draft.scheme, runes: draft.runes, authorId: c.id, authorName: c.name }, id), id };
+      spell = { ...normalizeSpell({ name: draft.name, description: draft.description, uses: { current: uses, max: uses }, stabilization: STABILIZATION_START, circles: draft.scheme.circles, draftId: draft.id, scheme: draft.scheme, runes: draft.runes, ether: etherRows(draft.scheme), authorId: c.id, authorName: c.name }, id), id };
       next.spells.push(spell);
       return sheets.normalizeSheet(next);
     });
@@ -105,7 +109,7 @@ export function registerSpellHandlers(ctx) {
     const gmOnly = ['uses', 'stabilization', 'authorHidden', 'runes'];
     if (!gm && gmOnly.some((k) => patch[k] !== undefined)) throw new AppError('forbidden', 'Only the GM can change that.');
     // The signature, learning and the tattoo are never typed in.
-    for (const k of ['learned', 'tattoo', 'coverage', 'authorId', 'authorName', 'circles', 'draftId', 'scheme']) delete patch[k];
+    for (const k of ['learned', 'tattoo', 'coverage', 'authorId', 'authorName', 'circles', 'draftId', 'scheme', 'ether']) delete patch[k];
     const sheet = await sheets.updateSheet(db, c.id, (s) => {
       const next = structuredClone(s);
       const sp = find(next, p.id);

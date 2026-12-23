@@ -6,8 +6,8 @@ import { LOCK_KEYS, redactSheet, stancesLocked, tarotLocked, fineTuningLocked } 
 import { normalizeSheet } from '../sheet.js';
 
 describe('lock rules', () => {
-  it('knows every lockable thing: 3 tabs, 5 parts, one Stance lock per sign and 4 hides', () => {
-    expect(LOCK_KEYS).toHaveLength(3 + 5 + 12 + 4);
+  it('knows every lockable thing: 3 tabs, 6 parts, one Stance lock per sign and 4 hides', () => {
+    expect(LOCK_KEYS).toHaveLength(3 + 6 + 12 + 4);
     expect(LOCK_KEYS).toContain('stances:aries');
   });
 

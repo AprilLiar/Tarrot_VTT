@@ -218,6 +218,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Open a character's Arcane tab to work with its Magic. Here you can lock its parts for the players. | Откройте вкладку Аркана персонажа, чтобы работать с его Магией. Здесь можно заблокировать её части для игроков. |
 | Spell Stones | Камни заклинаний |
 | Spell Combinations | Комбинации заклинаний |
+| Stone Balancing | Балансировка камней |
 | Spell Fine Tuning | Тонкая настройка заклинания |
 | Spell details on chat cards | Подробности заклинаний в карточках чата |
 | Fine Tuning values and Imbalance | Значения Тонкой настройки и Дисбаланс |
@@ -255,6 +256,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Load into the footer | Загрузить в нижнюю панель |
 | Edit Preset | Изменить пресет |
 | Delete Preset | Удалить пресет |
+| Ether Dispersion: {n}% in the orb | Рассеивание эфира: в сфере {n}% |
+| Ether Dispersion | Рассеивание эфира |
+| {n}% in the orb | {n}% в сфере |
 | You have not learned what this means for now | Вы пока не постигли, что это значит |
 | Hidden | Скрыт |
 | Shown | Виден |
@@ -271,6 +275,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | A Circle can have at most {n} stones. | В одном Круге может быть не больше {n} камней. |
 | Saved to Spell Drafts. | Сохранено в черновики заклинаний. |
 | Saved to Spell Drafts, marked Illegal. | Сохранено в черновики с пометкой «Недопустимо». |
+| Locked for the players | Закрыто для игроков |
 | New spell | Новое заклинание |
 | Description | Описание |
 | Circles | Круги |
@@ -279,11 +284,16 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Remove last Circle | Убрать последний Круг |
 | Stones you add go to Circle {n}. The Release of a Circle is the special Base of the Circle below it (it has a faded glow). | Камни, которые вы добавляете, попадают в Круг {n}. Форма Круга — особый Сбор для Круга под ним (она слегка светится). |
 | Add {name} | Добавить: {name} |
+| Hold a stone to pour Ether into it. The arrows change it by 1%. | Удерживайте камень, чтобы влить в него эфир. Стрелки меняют его на 1%. |
 | Tap a stone on the right to add it. Tap a stone in the table, then another one, to draw an arrow between them (again to remove it). Tap a stone twice to write a note. | Коснитесь камня справа, чтобы добавить его. Коснитесь камня в таблице, затем другого — между ними появится стрелка (ещё раз — уберёт её). Дважды коснитесь камня, чтобы написать заметку. |
 | {name} selected | Выбран: {name} |
 | Remove stone | Убрать камень |
 | Legal scheme | Схема допустима |
 | Illegal | Недопустимо |
+| Circle {n}: {left}% of its Ether is still in the orb. | Круг {n}: в сфере ещё {left}% эфира. |
+| {left}% of the Ether is still in the orb. | В сфере ещё {left}% эфира. |
+| All Ether is placed. | Весь эфир распределён. |
+| Stone Balancing is locked for the players: a spell can be crafted without it. | Балансировка камней закрыта для игроков: заклинание можно создать и без неё. |
 | One row of runes for each Circle. Tap a row to type its runes, one after another, left to right. | Один ряд рун на каждый Круг. Нажмите на ряд, чтобы набрать его руны одну за другой, слева направо. |
 | Type the runes of the spell one after another, left to right. | Набирайте руны заклинания одну за другой, слева направо. |
 | No runes yet. | Рун пока нет. |
@@ -305,6 +315,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Delete draft | Удалить черновик |
 | Craft {name} | Создать: {name} |
 | This scheme is illegal, so it cannot be crafted. | Эта схема недопустима, поэтому заклинание создать нельзя. |
+| Circle {n} cannot be crafted: {left}% of its Ether is still in the orb. | Круг {n} нельзя создать: в сфере ещё {left}% его эфира. |
 | {name}: needs {need}, you have {have} | {name}: нужно {need}, у вас {have} |
 | Notes | Заметки |
 | Crafting spends these stones of all {n} Circles at once and makes a Magic roll for each Circle, in order, in the chat (only for the GM to see how skilled you are). | Создание тратит эти камни всех {n} Кругов сразу и делает бросок Магии для каждого Круга по порядку в чате (только чтобы ГМ видел, насколько вы искусны). |
@@ -399,6 +410,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Modifiers and Links | Модификаторы и связи |
 | Release | Форма |
 | Spell scheme | Схема заклинания |
+| Pour Ether into {name}: {n}% | Влить эфир в камень {name}: {n}% |
+| More Ether in {name} | Больше эфира в камне {name} |
+| Less Ether in {name} | Меньше эфира в камне {name} |
 | Cancelled. | Отменено. |
 | Give | Передать |
 | Goes to the {n} selected targets. | Достаётся всем выбранным целям: {n}. |
@@ -667,7 +681,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Targets follow who acts: the GM using a PC's action or attack uses the GM's own map targets. | Цели следуют за тем, кто действует: Мастер, используя действие или атаку персонажа игрока, бьёт по своим собственным целям на карте. |
+| Stone Balancing: an orb of Ether beside the spell name; hold a stone to pour it in (locked for players until the GM opens it). | Балансировка камней: сфера эфира рядом с названием заклинания; удерживайте камень, чтобы влить эфир (закрыто для игроков, пока Мастер не откроет). |
 
 ## Characters and roster (GM)
 
@@ -2186,6 +2200,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Targets follow who acts: the GM using a PC's action or attack uses the GM's own map targets. | Цели следуют за тем, кто действует: Мастер, используя действие или атаку персонажа игрока, бьёт по своим собственным целям на карте. |
 | Faster first load: the picker comes first and each page is fetched when it is opened; Russian loads only for Russian. | Быстрая первая загрузка: сначала приходит выбор персонажа, а каждая страница загружается, когда её открывают; русский язык загружается только для русского. |
 | Contested Basic Actions: the target defends (its player picks the roll), the winner is shown and the result lands on its own; DC actions are judged too. | Состязательные базовые действия: цель защищается (её игрок выбирает бросок), победитель показан, а результат накладывается сам; действия со Сл тоже оцениваются. |
 | The combat card shows every Basic Action at once as small tiles: no scrolling; tap one for its text, Store and Use. | Карточка боя показывает все базовые действия сразу маленькими плитками: без прокрутки; нажмите на одну, чтобы увидеть её текст, «Отложить» и «Использовать». |

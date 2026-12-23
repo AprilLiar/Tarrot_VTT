@@ -1747,6 +1747,25 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
   - **Old spells cleared (the user's decision):** every Spell Draft and Created Spell made before 0.2.19 was deleted once, at the first
     start after the update (`clearPreBalanceSpells`, remembered in `meta` as `fine_tuning_v1_cleared`). Learned Spells, Spell Stones and
     everything else stay.
+- **Stone Balancing (Ether) (0.2.50, decided with the user; `shared/ether.js`, `client/src/components/arcane/Ether.jsx`).** Besides placing
+  stones and Fine Tuning, the maker spreads **Ether** over the stones. What it means is mostly for the table; the app only counts it in Fine Tuning.
+  - **The pool:** **100% per Circle**. A **glass orb** beside the spell's name (moving purple liquid in a gold ring, the number in it) holds
+    what is not yet in a stone, for the Circle being worked on. A stone that is removed gives its Ether back.
+  - **Ether Dispersion:** a tap on the orb opens and closes it. Every stone glows in the colour of its type. **Holding** a stone pours
+    **20% a second** into it (motes fly from the orb to the stone); a stone with Ether has an **up and a down arrow** beside it, 1% a press,
+    repeating while held. With the orb empty nothing more goes in: lower another stone first. Holding a stone of another Circle works
+    on that Circle. Meanwhile stones, arrows and Circles cannot be changed; a bar above the footer keeps what is left in sight.
+  - **The stones** are glass: they fill from below with purple liquid to their share, with the **%** beside them (none without Ether). This
+    shows in every scheme picture (the Editor, the large view, a crafted spell's tree); the small snapshots only fill. The liquid
+    moves in the large ones and stands still with animations Off.
+  - **Crafting needs exactly 100%** in every Circle. A draft with less is saved, and the Craft dialog says which Circle and how much.
+  - **Fine Tuning:** in its Circle's row the rune of a stone moves **1 away from zero for every full 20%**: at 40% Aries goes from +2 to +4 and
+    Taurus from -2 to -4. **Libra stays 0**. The Ether of identical stones in a Circle is **added together** first.
+  - **Crafted spells follow their draft's Ether** like its runes (as long as every Circle the spell has is at 100%); a spell crafted without
+    any stays as it was until its draft is balanced. A spell granted by the GM has no scheme, so no Ether.
+  - **Its own lock, "Stone Balancing"** (`ether`), **on when the update first starts** (once, `ether_locked_v1` in `meta`). While locked, players see
+    no orb and no Ether, cannot change it, and **nobody needs it to craft**; Ether already poured stays and still counts (their numbers include
+    it). The GM uses it all the same, with a small lock on the orb.
 - **Compendium drawer:** all saved spells (drafts) with name, description and a visual snapshot of the
   scheme; filters: any number of stones of chosen Zodiacs used, and a search over names and
   descriptions. From it a spell can be **edited** (loaded into the editor) or **crafted**. The snapshot of the scheme on
@@ -2003,7 +2022,7 @@ Stones, Spell Combinations, Spell Fine Tuning.
 - **Locking mode:** in the GM's general Arcane tab (no character) a lock button at the top right turns locking mode
   on. Then a tap on the **tab that is already open** locks or unlocks it (General cannot be locked), and a tap on a
   **part** toggles its lock: in the Stances list a tap on a sign (instead of opening it), and in the general Magic and
-  Manifest tabs the tiles Spell Stones, Spell Combinations, Spell Fine Tuning, Tarot Cards and Manifestations.
+  Manifest tabs the tiles Spell Stones, Spell Combinations, Stone Balancing, Spell Fine Tuning, Tarot Cards and Manifestations.
 - **What each covers:** a locked tab covers everything in it. Spell Stones = the Stones sub-tab; Spell Combinations =
   the Editor and Spell Drafts (crafting too); Spell Fine Tuning = the rune chain (a locked one keeps the chain where it was and shows none); Tarot
   Cards and Manifestations = their sub-sections; Stances have one lock per Zodiac. Created Spells stay visible unless the whole Magic tab is locked.
@@ -2070,8 +2089,8 @@ Implemented:
   `items` (`id, name, description, uses {current, max}, states[], state, weapon`; `weapon` is `null` or
   `{ base, kind, defence, ap, range, statuses, dice, unique }`), `unarmed` (a weapon: 0 Bludgeoning),
   `enhancements` (the character's own, see Arcane tab), `attackPresets` (`id, name, weapon { kind: 'unarmed' | 'item' | 'spell' | 'manifestation', name }, enhancements [{ name, origin, count }], stance { name, sign } | null, advantage, modifier`: names only, see Attack Presets), `helpDice` (list of sides, up to 5), `stones` (count per sign), `spellDrafts`
-  (`id, name, description, scheme { circles (1 to 9), stones: [{ id, sign, note, circle }], arrows: [{ from, to }] }, runes` (one row per Circle: `[[Circle 1's rune ids], [Circle 2's], ...]`, each at most 99 ids, see `shared/runes.js`; Spell Stone runes are `stone_<sign>`; a flat chain stored before Circles is the row of Circle 1)), `spells`
-  (`id, name, description, draftId, circles, runes` (a row per Circle the spell has)`, icon, effect { kind: 'weapon' | 'enhancement', ... }, uses {current, max}, stabilization,
+  (`id, name, description, scheme { circles (1 to 9), stones: [{ id, sign, note, circle }], arrows: [{ from, to }] }, runes` (a stone may have `ether`, its whole percents; one row per Circle: `[[Circle 1's rune ids], [Circle 2's], ...]`, each at most 99 ids, see `shared/runes.js`; Spell Stone runes are `stone_<sign>`; a flat chain stored before Circles is the row of Circle 1)), `spells`
+  (`id, name, description, draftId, circles, runes` (a row per Circle the spell has)`, ether` (the Ether of each Circle by sign, `[{ aries: 40 }]`)`, icon, effect { kind: 'weapon' | 'enhancement', ... }, uses {current, max}, stabilization,
   tattoo, destroyed`), `tarot` (`{ cards: [{ id, name, description, hidden }], active }`, `active` = the selected card's id or null), `manifestations` (`id, name,
   description, effect` like a spell's), `resistances`
   (per damage type), `statuses` (key to stacks), `effects` (running Effects: `id, defId, name, description, icon, duration, rounds?, uses { current, max } | null, parts, source`) and

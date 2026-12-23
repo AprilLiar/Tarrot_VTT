@@ -40,8 +40,9 @@ import { tokenStatuses, tokenEffects, tokenForCharacter } from './battle.js';
 import { storeImage, deleteImageIfUnused, storeChatImage } from './images.js';
 import { createFx, sheetFx } from './fx.js';
 import { hasSelectedCard } from '../shared/manifest.js';
-import { normalizeRows } from '../shared/spells.js';
-import { redactSheet, stonesLocked, combinationsLocked, fineTuningLocked } from '../shared/locks.js';
+import { normalizeRows, normalizeScheme } from '../shared/spells.js';
+import { keepEther, withoutEther } from '../shared/ether.js';
+import { redactSheet, stonesLocked, combinationsLocked, fineTuningLocked, etherLocked } from '../shared/locks.js';
 import { createEffects } from './effects.js';
 import { createSaves, putStatus } from './saves.js';
 import { createContests } from './contests.js';
@@ -323,6 +324,9 @@ export function registerHandlers(io, socket, db, shared) {
     if (list === 'spellDrafts' && combinationsLocked(locked)) throw lockedError();
     const keepRunes = list === 'spellDrafts' && fineTuningLocked(locked);
     if (keepRunes && action === 'add' && rest.draft) delete rest.draft.runes;
+    // With Stone Balancing locked a player pours no Ether; what a draft already holds stays where it was.
+    const keepsEther = list === 'spellDrafts' && etherLocked(locked);
+    if (keepsEther && action === 'add' && rest.draft?.scheme) rest.draft.scheme = withoutEther(normalizeScheme(rest.draft.scheme));
     // Equipping (or changing an equipped item's Effects) puts on its Effects while equipped.
     const equipping = list === 'items' && (action === 'equip' || (action === 'update' && rest.equipEffects !== undefined));
     const globals = equipping ? await fxRuntime.listGlobal(db) : null;
@@ -336,6 +340,11 @@ export function registerHandlers(io, socket, db, shared) {
           after.runes = normalizeRows(before.runes, after.scheme.circles);
           for (const sp of next.spells) if (sp.draftId === after.id && spellBalance(normalizeRows(before.runes, sp.circles)).ok) sp.runes = normalizeRows(before.runes, sp.circles);
         }
+      }
+      if (keepsEther && action === 'update') {
+        const before = s.spellDrafts.find((d) => d.id === rest.id);
+        const after = next.spellDrafts.find((d) => d.id === rest.id);
+        if (before && after) after.scheme = normalizeScheme(keepEther(before.scheme, after.scheme));
       }
       return next;
     });
