@@ -4,6 +4,7 @@ import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
 import { useT } from '../../i18n.jsx';
 import Dialog, { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
+import { NumInput, isSet } from './fields.jsx';
 import { Glyph } from '../Glyph.jsx';
 
 // Counters (see the README, "Counters"): named clocks of 2 to 20 pips with + and -. The GM makes and edits them and marks pips as Gates
@@ -129,7 +130,8 @@ function CounterDialog({ characterId, counter, onClose }) {
     onClose();
   }
 
-  const free = Array.from({ length: pips }, (_, i) => i + 1).find((p) => !gates.some((g) => g.pip === p));
+  const places = isSet(pips) ? pips : PIPS_MAX; // the pips a Gate can stand on; all while the number is being typed
+  const free = Array.from({ length: places }, (_, i) => i + 1).find((p) => !gates.some((g) => g.pip === p));
   const setGate = (i, patch) => setGates((list) => list.map((g, j) => (j === i ? { ...g, ...patch } : g)));
 
   return (
@@ -141,16 +143,7 @@ function CounterDialog({ characterId, counter, onClose }) {
         </label>
         <label className="flex flex-col gap-1 text-sm">
           {t('Pips')}
-          <input
-            className={input}
-            type="number"
-            inputMode="numeric"
-            min={PIPS_MIN}
-            max={PIPS_MAX}
-            value={pips}
-            data-testid="counter-pips"
-            onChange={(e) => setPips(Math.min(PIPS_MAX, Math.max(PIPS_MIN, Number(e.target.value) || PIPS_MIN)))}
-          />
+          <NumInput min={PIPS_MIN} max={PIPS_MAX} value={pips} data-testid="counter-pips" onChange={setPips} />
         </label>
         <div className="flex flex-col gap-2">
           <div className="flex items-center">
@@ -165,7 +158,7 @@ function CounterDialog({ characterId, counter, onClose }) {
                 <label className="flex w-20 flex-col gap-1 text-xs">
                   {t('Pip')}
                   <select className={input} value={g.pip} data-testid="gate-pip" onChange={(e) => setGate(i, { pip: Number(e.target.value) })}>
-                    {Array.from({ length: pips }, (_, k) => k + 1)
+                    {Array.from({ length: places }, (_, k) => k + 1)
                       .filter((p) => p === g.pip || !gates.some((x) => x.pip === p))
                       .map((p) => (
                         <option key={p} value={p}>
@@ -215,7 +208,7 @@ function CounterDialog({ characterId, counter, onClose }) {
           <button className={btn} onClick={onClose}>
             {t('Cancel')}
           </button>
-          <button className={btnPrimary} disabled={!name.trim() || gates.some((g) => !g.name.trim())} data-testid="counter-save" onClick={save}>
+          <button className={btnPrimary} disabled={!name.trim() || !isSet(pips) || gates.some((g) => !g.name.trim())} data-testid="counter-save" onClick={save}>
             {t('Save')}
           </button>
         </div>

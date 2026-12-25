@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { btn, input } from '../Dialog.jsx';
-import { IntInput, isWholeNumber } from '../sheet/fields.jsx';
+import { IntInput, NumInput, isWholeNumber } from '../sheet/fields.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import * as D from '../../../../shared/rules-data.js';
 import { DICE_SIDES, MAX_LIST, MAX_AP_COST } from '../../../../shared/arcane.js';
 import { useT } from '../../i18n.jsx';
-import { StatusSetup } from '../StatusSetup.jsx';
+import { StatusSetup, statusesValid } from '../StatusSetup.jsx';
 import { EffectRefs } from '../effects/EffectRefs.jsx';
 import { RestoreList, formToRestore, restoreToForm, restoreValid } from './RestoreFields.jsx';
 import { Glyph } from '../Glyph.jsx';
@@ -49,14 +49,13 @@ export function StatusList({ value, onChange, title, plain = false }) {
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1 truncate font-medium">{t(name(s.key))}</span>
                 {info?.stackable && (
-                  <input
-                    type="number"
-                    min="1"
-                    max="10"
+                  <NumInput
+                    min={1}
+                    max={10}
                     aria-label={t('{name} stacks', { name: { t: name(s.key) } })}
                     className="w-12 rounded bg-black/40 px-1 text-center"
                     value={s.stacks}
-                    onChange={(e) => onChange(value.map((x, j) => (j === i ? { ...x, stacks: Math.max(1, Math.min(10, Number(e.target.value) || 1)) } : x)))}
+                    onChange={(stacks) => onChange(value.map((x, j) => (j === i ? { ...x, stacks } : x)))}
                   />
                 )}
                 <button type="button" className="h-8 w-8 rounded-full bg-white/10" aria-label={t('Remove {name}', { name: { t: name(s.key) } })} onClick={() => onChange(value.filter((_, j) => j !== i))}>
@@ -155,7 +154,7 @@ export function UniqueList({ value, onChange, title }) {
 // ---- Weapon --------------------------------------------------------------------------------------------
 
 export const weaponToForm = (w) => ({ base: String(w.base), kind: w.kind, defence: w.defence, ap: String(w.ap), range: w.range == null ? '' : String(w.range), statuses: w.statuses, dice: w.dice, unique: w.unique, effects: w.effects ?? [], restores: (w.restores ?? []).map(restoreToForm) });
-export const weaponValid = (f) => isNum(f.base, 0, 999) && isNum(f.ap, 0, MAX_AP_COST) && (f.range.trim() === '' || isNum(f.range, 0, 999)) && (f.restores ?? []).every(restoreValid);
+export const weaponValid = (f) => isNum(f.base, 0, 999) && isNum(f.ap, 0, MAX_AP_COST) && (f.range.trim() === '' || isNum(f.range, 0, 999)) && (f.restores ?? []).every(restoreValid) && statusesValid(f.statuses);
 export const formToWeapon = (f) => ({
   base: Number(f.base),
   kind: f.kind,
@@ -243,7 +242,7 @@ export const formToCost = (f, { attack = true } = {}) => ({
 });
 
 export const costValid = (f) =>
-  isNum(f.ap, 0, MAX_AP_COST) && isNum(f.dmgAmount, 1, 999) && isNum(f.itemUses, 1, D.ITEM_USES_MAX) && isNum(f.rollCost, 0, 99) && isNum(f.disCost, 0, 10) && isNum(f.lessDamage, 0, 99) && isNum(f.lessRange, 0, 99);
+  isNum(f.ap, 0, MAX_AP_COST) && isNum(f.dmgAmount, 1, 999) && isNum(f.itemUses, 1, D.ITEM_USES_MAX) && isNum(f.rollCost, 0, 99) && isNum(f.disCost, 0, 10) && isNum(f.lessDamage, 0, 99) && isNum(f.lessRange, 0, 99) && statusesValid(f.costStatuses);
 
 export const enhancementToForm = (e, items) => ({
   name: e?.name ?? '',
@@ -283,7 +282,8 @@ export const enhancementValid = (f) =>
   costValid(f) &&
   isNum(f.damage, -99, 99) &&
   isNum(f.range, -99, 99) &&
-  isNum(f.advantage, -10, 10);
+  isNum(f.advantage, -10, 10) &&
+  statusesValid(f.statuses);
 
 // The Cost fields (AP, damage taken, statuses gained, item uses, Effects on the user, and on the attack itself: a roll penalty,
 // Disadvantage, less damage and range). `items` are the items of the character it belongs to; a global Enhancement or a Stance has

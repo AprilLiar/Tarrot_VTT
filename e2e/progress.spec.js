@@ -29,11 +29,22 @@ test('Progress: the GM grants points from the Scene page; the player sees only b
   // The GM sets a size and adds a custom bar on the character's own tab.
   await gm.getByTestId('character-row').filter({ hasText: name }).click();
   await gm.getByTestId('view-progress').click();
-  await expect(gm.getByTestId('progress-bar')).toHaveCount(19);
+  await expect(gm.getByTestId('progress-bar')).toHaveCount(23);
   const bar = gm.locator('[data-key="skills.awareness"]');
   await bar.getByTestId('progress-size').fill('3');
   await bar.getByTestId('progress-size').press('Enter');
   await expect(bar).toHaveAttribute('data-size', '3');
+  // Points typed by hand, more than the bar holds: the number goes up and the rest is kept, also when the box then shows what it showed before.
+  const defence = gm.locator('[data-key="xDefence.strength"]');
+  for (const [typed, value] of [['14', '1'], ['14', '2']]) {
+    await defence.getByTestId('progress-points').fill(typed);
+    await defence.getByTestId('progress-points').press('Enter');
+    await expect(defence.getByTestId('progress-value')).toHaveText(value);
+    await expect(defence.getByTestId('progress-points')).toHaveValue('4');
+  }
+  await defence.getByTestId('progress-points').fill('0');
+  await defence.getByTestId('progress-points').press('Enter');
+  await expect(defence).toHaveAttribute('data-points', '0');
   await gm.getByTestId('progress-custom-add').click();
   await gm.getByTestId('custom-name').fill('Oath of the Moon');
   await gm.getByTestId('custom-size').fill('2');

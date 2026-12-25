@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { call } from '../../AppContext.jsx';
 import { btn, input } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
-import { IntInput } from '../sheet/fields.jsx';
+import { IntInput, NumInput } from '../sheet/fields.jsx';
 import { DamageKindSelect, isNum } from './editors.jsx';
 import { RestoreFields, blankRestore, formToRestore, restoreValid } from './RestoreFields.jsx';
 import { DiceIcon } from '../DiceIcon.jsx';
@@ -10,7 +10,7 @@ import { useHelpPrompt } from '../HelpDice.jsx';
 import { useMeleePrompt } from './MeleePrompt.jsx';
 import { useTargets } from '../sheet/TargetPicker.jsx';
 import { HELP_SIDES } from '../../../../shared/help.js';
-import { StatusSetup } from '../StatusSetup.jsx';
+import { StatusSetup, statusesValid } from '../StatusSetup.jsx';
 import { effectCatalog, useEffectLibrary } from '../effects/useEffectLibrary.js';
 import { statusSave } from '../../../../shared/statuses.js';
 import * as D from '../../../../shared/rules-data.js';
@@ -58,7 +58,7 @@ export default function Spontaneous({ s, onClose }) {
   const status = D.STATUSES.find((x) => x.key === statusKey);
   const rolled = on.damage || on.status;
   const any = Object.values(on).some(Boolean);
-  const valid = any && (!on.effect || library.length > 0) && (!on.damage || isNum(damage, 0, 999)) && (!on.heal || restoreValid(heal)) && (!on.temp || restoreValid(temp)) && s.sheet.ap.current >= ap;
+  const valid = any && (!on.effect || library.length > 0) && (!on.damage || isNum(damage, 0, 999)) && (!on.heal || restoreValid(heal)) && (!on.temp || restoreValid(temp)) && (!on.status || statusesValid([{ stacks: status?.stackable ? stacks : 1, dc: statusSave(statusKey) ? dc : 'auto' }])) && s.sheet.ap.current >= ap;
   const flag = (k) => (e) => setOn({ ...on, [k]: e.target.checked });
 
   async function run() {
@@ -144,7 +144,7 @@ export default function Spontaneous({ s, onClose }) {
                 ))}
               </select>
               {status?.stackable && (
-                <input type="number" className={input} min="1" max="10" aria-label={t('Stacks')} data-testid="spont-stacks" value={stacks} onChange={(e) => setStacks(Math.max(1, Math.min(10, Number(e.target.value) || 1)))} />
+                <NumInput min={1} max={10} aria-label={t('Stacks')} data-testid="spont-stacks" value={stacks} onChange={setStacks} />
               )}
             </div>
           )}

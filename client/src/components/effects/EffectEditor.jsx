@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { btn, input } from '../Dialog.jsx';
 import { IntInput } from '../sheet/fields.jsx';
+import { statusesValid } from '../StatusSetup.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { DiceList, StatusList, isNum, label, select, box } from '../arcane/editors.jsx';
 import * as D from '../../../../shared/rules-data.js';
@@ -44,7 +45,7 @@ export const formToPart = (f) => {
   if (f.type === 'resist') p.flat = f.mode === 'flat' ? Number(f.flat) : 0;
   return p;
 };
-export const partValid = (f) => (numFields[f.type] ?? []).every(([k, lo, hi]) => isNum(f[k], lo, hi)) && (f.type !== 'resist' || f.mode !== 'flat' || isNum(f.flat, -99, 99));
+export const partValid = (f) => (numFields[f.type] ?? []).every(([k, lo, hi]) => isNum(f[k], lo, hi)) && (f.type !== 'resist' || f.mode !== 'flat' || isNum(f.flat, -99, 99)) && statusesValid(f.statuses);
 
 export const effectToForm = (e) => ({
   name: e?.name ?? '',

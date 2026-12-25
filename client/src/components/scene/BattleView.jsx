@@ -10,6 +10,7 @@ import { useZoomPan } from '../../lib/useZoomPan.js';
 import { useElementSize } from '../../lib/useElementSize.js';
 import { cellToUnits, dropCell, pointAt, rulerDistance, rulerEnd, snapHalf, templateShape, toUnits } from '../../lib/battleMath.js';
 import Dialog, { btn, btnDanger, btnPrimary } from '../Dialog.jsx';
+import { NumInput } from '../sheet/fields.jsx';
 import { BattleMapDialog } from './SceneDrawers.jsx';
 import { TokenMenu } from './TokenMenu.jsx';
 import { HeightControl } from './HeightControl.jsx';
@@ -25,7 +26,7 @@ import { areaName } from '../../lib/areaName.js';
 import { membersOf } from '../../../../shared/templates.js';
 import { BattleFx } from './BattleFx.jsx';
 import { DamageDolls } from './DamageDolls.jsx';
-import { NAME_FONT, TIGHT_FONT, nameLimits } from '../../lib/tokenNames.js';
+import { NAME_FONT, TIGHT_PAD, nameLimits } from '../../lib/tokenNames.js';
 import { PopOutButton } from './PopOut.jsx';
 import { mayOpenCard, openCombatCard } from '../sheet/CombatCard.jsx';
 import { Glyph } from '../Glyph.jsx';
@@ -168,14 +169,14 @@ function GridPanel({ scene, battle, natural, onClose }) {
       <button type="button" aria-label={t('Less')} className="h-9 w-9 rounded-lg bg-white/10 active:bg-white/20" data-testid={`${testId}-down`} onClick={() => set(value - 1)}>
         <Glyph name="minus" />
       </button>
-      <input
-        type="number"
+      <NumInput
+        live
         className="h-9 w-20 rounded-lg border border-white/20 bg-black/30 px-2 text-center"
         aria-label={text}
         data-testid={testId}
         min={min}
         value={value}
-        onChange={(e) => e.target.value !== '' && set(Math.round(Number(e.target.value)))}
+        onChange={set}
       />
       <button type="button" aria-label={t('More')} className="h-9 w-9 rounded-lg bg-white/10 active:bg-white/20" data-testid={`${testId}-up`} onClick={() => set(value + 1)}>
         <Glyph name="plus" />
@@ -993,9 +994,15 @@ export default function BattleView() {
                 <div
                   data-testid="token-name"
                   data-tight={nameMax.has(tk.id) ? 'true' : 'false'}
-                  className="token-name pointer-events-none absolute left-1/2 top-full mt-px flex w-max -translate-x-1/2 items-center whitespace-nowrap rounded bg-black/70 px-1 text-white"
+                  className="token-name pointer-events-none absolute left-1/2 top-full mt-px flex w-max -translate-x-1/2 items-center whitespace-nowrap rounded bg-black/70 text-white"
                   // Below the target markers when there are some.
-                  style={{ fontSize: `calc(var(--map-w) * ${unit * (nameMax.has(tk.id) ? TIGHT_FONT : NAME_FONT)})`, maxWidth: nameMax.has(tk.id) ? `calc(var(--map-w) * ${unit * nameMax.get(tk.id)})` : undefined, marginTop: tk.targetedBy.length ? markGap(tk.size * unit * ppu) : undefined }}
+                  style={{
+                    '--name-font': `calc(var(--map-w) * ${unit * NAME_FONT})`,
+                    fontSize: nameMax.has(tk.id) ? `calc(var(--map-w) * ${unit * nameMax.get(tk.id).font})` : 'var(--name-font)',
+                    maxWidth: nameMax.has(tk.id) ? `calc(var(--map-w) * ${unit * nameMax.get(tk.id).width})` : undefined,
+                    padding: nameMax.has(tk.id) ? `0 ${TIGHT_PAD}em` : '0 0.25rem',
+                    marginTop: tk.targetedBy.length ? markGap(tk.size * unit * ppu) : undefined,
+                  }}
                 >
                   <span className={nameMax.has(tk.id) ? 'token-name-text line-clamp-2 min-w-0 whitespace-normal text-center leading-[1.1] [overflow-wrap:anywhere]' : ''}>
                     <ScriptName name={tk.name} script={tk.script} />
@@ -1208,15 +1215,15 @@ export default function BattleView() {
                   </select>
                   <div className="flex items-center gap-1">
                     <span>{t('Squares')}</span>
-                    <input
-                      type="number"
-                      min="1"
-                      max="60"
+                    <NumInput
+                      live
+                      min={1}
+                      max={60}
                       aria-label={t('Template size')}
                       data-testid="template-size"
                       className="min-h-9 w-12 rounded bg-black/40 px-1 text-center"
                       value={tsize}
-                      onChange={(e) => setTsize(Math.max(1, Math.min(60, Number(e.target.value) || 1)))}
+                      onChange={setTsize}
                     />
                     {/* Arrows to the right of the field, big enough to press on a touch screen. */}
                     <div className="flex flex-col gap-0.5">

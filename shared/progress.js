@@ -1,7 +1,7 @@
 import * as D from './rules-data.js';
 
-// Progress (see the README, "Progress"): points a player character collects toward raising a number of its sheet. Every Stat, Skill, Combat
-// Mastery and the Experience Modifier has a bar of its own; the GM can add custom bars, which only tell when they are full.
+// Progress (see the README, "Progress"): points a player character collects toward raising a number of its sheet. Every Stat, Stat Defence,
+// Skill, Combat Mastery and the Experience Modifier has a bar of its own; the GM can add custom bars, which only tell when they are full.
 // A character's progress: { bars: { [key]: { points, size, step } }, custom: [{ id, name, description, points, size }] }; a bar the GM
 // never touched is not stored.
 export const DEFAULT_SIZE = 10;
@@ -13,6 +13,7 @@ const EXPERIENCE = 'experience';
 // The bars, in the order of the sheet. `key` is where the number is on the sheet.
 export const BARS = [
   ...D.STATS.map((k) => ({ key: `stats.${k}`, group: 'stats', label: D.STAT_LABELS[k], max: D.STAT_MAX })),
+  ...D.SAVE_STATS.map((k) => ({ key: `xDefence.${k}`, group: 'defences', label: `${D.STAT_LABELS[k]} Defence`, max: D.X_DEFENCE_MAX })),
   ...D.SKILLS.map((k) => ({ key: `skills.${k.key}`, group: 'skills', label: k.label, max: D.SKILL_TIER_MAX })),
   ...D.MASTERIES.map((k) => ({ key: `masteries.${k}`, group: 'masteries', label: D.MASTERY_LABELS[k], max: D.MASTERY_MAX })),
   { key: EXPERIENCE, group: 'masteries', label: 'Experience Modifier', max: D.EXPERIENCE_MAX },

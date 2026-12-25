@@ -10,10 +10,10 @@ export function ScriptName({ name, script = 'regular' }) {
   if (!script || script === 'regular') return <span>{name}</span>;
   const gm = identity?.role === 'gm';
   return (
-    <span data-testid="script-name" data-script={script} className="inline-flex items-end gap-[0.3em]">
+    <span data-testid="script-name" data-script={script} className="inline-flex flex-wrap items-end justify-center gap-x-[0.3em]">
       <Written name={name} script={script} />
       {gm && (
-        <span data-testid="script-real-name" className="opacity-80">
+        <span data-testid="script-real-name" className="script-real opacity-80">
           ({name})
         </span>
       )}
@@ -23,9 +23,9 @@ export function ScriptName({ name, script = 'regular' }) {
 
 function Written({ name, script }) {
   const t = useT();
-  if (script !== 'human') return <span className="font-mono">{placeholderText(script, name)}</span>;
+  if (script !== 'human') return <span className="script-written font-mono">{placeholderText(script, name)}</span>;
   return (
-    <span className="inline-flex items-end gap-[0.18em] py-[0.1em] align-[-0.45em]" role="img" aria-label={t(SCRIPT_LABELS.human)} data-testid="script-glyphs">
+    <span className="script-written inline-flex flex-wrap items-end justify-center gap-x-[0.18em] py-[0.1em] align-[-0.45em]" role="img" aria-label={t(SCRIPT_LABELS.human)} data-testid="script-glyphs">
       {[...name].map((ch, i) => {
         const g = humanGlyph(ch);
         if (!g) return <span key={i} className="inline-block w-[0.4em]" />;

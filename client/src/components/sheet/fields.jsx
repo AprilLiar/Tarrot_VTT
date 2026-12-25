@@ -76,6 +76,43 @@ export function IntInput({ value, onChange, label, className = '', testId }) {
 
 export const isWholeNumber = (v) => /^-?\d+$/.test(v.trim());
 
+// A number box whose text can be emptied and typed anew. The parent gets every valid whole number from `min` to `max`, and '' while what is
+// typed is not one: then the box is ringed red and the parent must not save (`isSet`). `live` is for a number used at once, with nothing to
+// save: the parent keeps the last valid one, and the box shows it again when it is left.
+export function NumInput({ value, onChange, min = -Infinity, max = Infinity, live = false, className = input, ...rest }) {
+  const [draft, setDraft] = useState(null);
+  const [focused, setFocused] = useState(false);
+  const read = (v) => (isWholeNumber(v) && Number(v) >= min && Number(v) <= max ? Number(v) : null);
+  const shown = draft !== null && (focused || value === '') ? draft : String(value);
+  return (
+    <input
+      type="number"
+      inputMode={min < 0 ? undefined : 'numeric'}
+      min={Number.isFinite(min) ? min : undefined}
+      max={Number.isFinite(max) ? max : undefined}
+      {...rest}
+      aria-invalid={read(shown) === null}
+      className={`${className} ${read(shown) === null ? 'ring-2 ring-red-500' : ''}`}
+      value={shown}
+      onFocus={(e) => {
+        setFocused(true);
+        e.target.select();
+      }}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const n = read(e.target.value);
+        if (n !== null) onChange(n);
+        else if (!live) onChange('');
+      }}
+      onBlur={() => {
+        setFocused(false);
+        if (value !== '') setDraft(null);
+      }}
+    />
+  );
+}
+export const isSet = (v) => v !== '';
+
 // True on touch screens (phones and tablets).
 function useCoarsePointer() {
   const query = '(pointer: coarse)';

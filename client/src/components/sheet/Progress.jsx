@@ -15,6 +15,7 @@ import { BARS, DEFAULT_SIZE, GRANT_MAX, SIZE_MAX, barInfo, sheetValue } from '..
 const card = 'group-card p-3';
 const GROUPS = [
   ['stats', T('Stats')],
+  ['defences', T('Stat Defences')],
   ['skills', T('Skills')],
   ['masteries', T('Combat Masteries')],
 ];
@@ -56,6 +57,7 @@ export function Progress({ s }) {
   const gm = identity?.role === 'gm';
   const data = useProgress(s.characterId);
   const [dialog, setDialog] = useState(null); // 'grant' | { custom } | { remove }
+  const [saves, setSaves] = useState({}); // how often each number was saved: a new field then shows what the points became
 
   async function send(event, p) {
     const r = await call(event, { characterId: s.characterId, ...p });
@@ -93,7 +95,11 @@ export function Progress({ s }) {
                 const info = barInfo(b.key);
                 const value = sheetValue(s.sheet, b.key);
                 const name = t(info.label);
-                const edit = (field, n) => send('progress:edit', { key: b.key, [field]: n });
+                const edit = async (field, n) => {
+                  await send('progress:edit', { key: b.key, [field]: n });
+                  const k = `${b.key}.${field}`;
+                  setSaves((x) => ({ ...x, [k]: (x[k] ?? 0) + 1 }));
+                };
                 return (
                   <div key={b.key} className={card} data-testid="progress-bar" data-key={b.key} data-points={b.points} data-size={b.size}>
                     <div className="mb-1 flex items-baseline gap-2">
@@ -113,7 +119,7 @@ export function Progress({ s }) {
                         ].map(([field, label, min]) => (
                           <div key={field} className="rounded-lg bg-white/5 py-1">
                             <div className="text-[11px] opacity-60">{label}</div>
-                            <NumField label={`${label}: ${name}`} testId={`progress-${field}`} value={b[field]} min={min} max={SIZE_MAX} onCommit={(n) => edit(field, n)} />
+                            <NumField key={saves[`${b.key}.${field}`] ?? 0} label={`${label}: ${name}`} testId={`progress-${field}`} value={b[field]} min={min} max={SIZE_MAX} onCommit={(n) => edit(field, n)} />
                           </div>
                         ))}
                       </div>
@@ -190,7 +196,7 @@ function CustomDialog({ bar, save, onClose }) {
   const [size, setSize] = useState(String(bar?.size ?? DEFAULT_SIZE));
   const [points, setPoints] = useState(String(bar?.points ?? 0));
   const whole = (v) => /^\d+$/.test(v.trim());
-  const ok = name.trim() && whole(size) && Number(size) >= 1 && whole(points) && Number(points) <= Number(size);
+  const ok = name.trim() && whole(size) && Number(size) >= 1 && Number(size) <= SIZE_MAX && whole(points) && Number(points) <= SIZE_MAX;
   return (
     <Dialog title={bar ? t('Edit custom bar') : t('New custom bar')} onClose={onClose}>
       <form

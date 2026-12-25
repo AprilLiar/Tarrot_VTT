@@ -147,8 +147,8 @@ describe('races of NPCs', () => {
 });
 
 describe('Progress', () => {
-  it('has 19 bars; a full one raises the number, keeps the rest and grows by its step; it stops at the maximum', () => {
-    expect(BARS).toHaveLength(19);
+  it('has 23 bars; a full one raises the number, keeps the rest and grows by its step; it stops at the maximum', () => {
+    expect(BARS).toHaveLength(23);
     const bar = { points: 4, size: 5, step: 0 };
     expect(fillBar(bar, 1, 7, 3)).toEqual({ bar: { points: 2, size: 5, step: 0 }, raised: 1 });
     expect(fillBar({ points: 0, size: 10, step: 5 }, 0, 10, 27)).toEqual({ bar: { points: 2, size: 20, step: 5 }, raised: 2 }); // 10, then 15
@@ -159,7 +159,7 @@ describe('Progress', () => {
     const p = normalizeProgress({ bars: { 'stats.luck': { points: 3, size: 10, step: 5 }, 'stats.spirit': { points: 0, size: 20 } }, custom: [{ id: 'a', name: 'Oath', size: 4, points: 0 }, { id: 'b', name: 'Bond', size: 4, points: 4 }] });
     expect(progressView(p, { gm: false })).toMatchObject({ bars: [{ key: 'stats.luck', points: 3, size: 10 }], custom: [{ id: 'b' }] });
     expect(progressView(p, { gm: false }).bars[0].step).toBeUndefined();
-    expect(progressView(p, { gm: true }).bars).toHaveLength(19);
+    expect(progressView(p, { gm: true }).bars).toHaveLength(23);
   });
 
   it('a grant fills several bars at once, raises the sheet and tells the player and the GM; the player cannot grant', async () => {
@@ -191,9 +191,35 @@ describe('Progress', () => {
     expect((await g.call('progress:get', { characterId: id })).bars.find((b) => b.key === 'stats.luck').points).toBe(2);
     await g.call('sheet:set', { characterId: id, path: 'stats.luck', value: 7 });
     expect(await g.call('progress:grant', { characterId: id, gains: [{ key: 'stats.luck', points: 1 }] })).toMatchObject({ ok: false, code: 'at_max' });
-    expect(await g.call('progress:edit', { characterId: id, key: 'skills.awareness', points: 5 })).toMatchObject({ ok: false });
+    expect(await g.call('progress:edit', { characterId: id, key: 'stats.luck', points: 5 })).toMatchObject({ ok: false, code: 'at_max' });
+    expect(await g.call('progress:edit', { characterId: id, key: 'skills.awareness', size: 2 })).toMatchObject({ ok: false });
     expect((await g.call('progress:custom_delete', { characterId: id, id: custom.id })).ok).toBe(true);
     expect(leaked).toBe(false);
+  });
+
+  it('points typed by hand replace those there; too many raise the number and scale into the next level; Stat Defences have bars', async () => {
+    const { g, a, p } = await setup();
+    const id = a.id;
+    const bar = async (key) => (await g.call('progress:get', { characterId: id })).bars.find((b) => b.key === key);
+    let notices = 0;
+    p.on('progress:notice', () => (notices += 1));
+    await g.call('progress:edit', { characterId: id, key: 'xDefence.strength', step: 5 });
+    await g.call('progress:edit', { characterId: id, key: 'xDefence.strength', points: 8 });
+    expect(await bar('xDefence.strength')).toMatchObject({ points: 8, size: 10 });
+    expect(notices).toBe(0);
+    // 27 on a bar of 10 that grows by 5: 10, then 15, and 2 left on a bar of 20 (the 8 that were there are replaced).
+    const told = new Promise((resolve) => p.once('progress:notice', resolve));
+    expect((await g.call('progress:edit', { characterId: id, key: 'xDefence.strength', points: 27 })).ok).toBe(true);
+    expect(await told).toMatchObject({ given: [], raised: [{ name: { t: 'Strength Defence' }, value: 2 }] });
+    expect(await bar('xDefence.strength')).toMatchObject({ points: 2, size: 20 });
+    expect((await sheetOf(p, id)).xDefence.strength).toBe(2);
+    // A custom bar has no next level: it is filled.
+    await g.call('progress:custom_save', { characterId: id, name: 'Oath', size: 3 });
+    const custom = (await g.call('progress:get', { characterId: id })).custom[0];
+    const filled = new Promise((resolve) => p.once('progress:notice', resolve));
+    expect((await g.call('progress:custom_save', { characterId: id, id: custom.id, points: 50 })).ok).toBe(true);
+    expect(await filled).toMatchObject({ filled: ['Oath'] });
+    expect((await g.call('progress:get', { characterId: id })).custom[0].points).toBe(3);
   });
 
   it('a Rewind does not take a raised number back', async () => {

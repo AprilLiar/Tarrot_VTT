@@ -188,7 +188,22 @@ test('statuses apply to a roll automatically, and the status list is readable', 
   await p.page.getByPlaceholder('Search').fill('Dazed');
   await options.first().click();
   // The status is set up first: how many stacks, how long it lasts (and, for Repeated, the DC of its Save).
-  await p.page.getByTestId('status-add-stacks').fill('1');
+  // The box can be emptied to type another number; meanwhile, and with a number that is not allowed, it cannot be saved.
+  const stacks = p.page.getByTestId('status-add-stacks');
+  const addIt = p.page.getByRole('dialog').getByRole('button', { name: 'Add status', exact: true });
+  await stacks.click();
+  await stacks.press('Backspace');
+  await expect(stacks).toHaveValue('');
+  await expect(addIt).toBeDisabled();
+  await stacks.pressSequentially('4');
+  await expect(stacks).toHaveValue('4');
+  await expect(addIt).toBeEnabled();
+  await stacks.fill('150');
+  await stacks.blur();
+  await expect(stacks).toHaveValue('150');
+  await expect(addIt).toBeDisabled();
+  await stacks.fill('1');
+  await expect(addIt).toBeEnabled();
   await p.page.getByTestId('status-add-duration-repeated').click();
   await expect(p.page.getByTestId('status-add-dc')).toBeVisible();
   await p.page.getByTestId('status-add-duration-minute').click();

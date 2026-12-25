@@ -14,6 +14,8 @@ export const STAT_LABELS = {
 export const SAVE_STATS = ['strength', 'dexterity', 'intelligence', 'spirit'];
 export const STAT_MIN = -2;
 export const STAT_MAX = 7;
+// The "X Defence" of a stat (Strength Defence...), added to its Saves: -20 to 20.
+export const X_DEFENCE_MAX = 20;
 
 // Group saves take the better of two stats.
 export const GROUP_SAVES = {

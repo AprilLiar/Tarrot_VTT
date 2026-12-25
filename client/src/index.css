@@ -489,9 +489,16 @@ body {
 :root:lang(ru) { --tools-w: 8.75rem; }
 @media (max-width: 640px) { :root { --tools-w: 6.5rem; } :root:lang(ru) { --tools-w: 7.5rem; } }
 
+/* A name in a script beside another token: two rows of glyphs, or one for the GM, who reads the real name (two rows) under it. */
+.token-name-text .script-written { max-height: 3.4em; overflow: hidden; }
+.token-name-text .script-written:not(:last-child) { max-height: 1.8em; }
+.token-name-text .script-real { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
 /* A name written small because of the token beside it (lib/tokenNames.js) is whole, and on top, while the mouse is over its token. */
 @media (hover: hover) {
   .battle-token:hover { z-index: 15 !important; }
-  .battle-token:hover .token-name { max-width: none !important; background: rgba(0, 0, 0, 0.9); }
+  .battle-token:hover .token-name { font-size: var(--name-font) !important; max-width: none !important; background: rgba(0, 0, 0, 0.9); }
   .battle-token:hover .token-name-text { display: block; white-space: nowrap; }
+  .battle-token:hover .token-name-text .script-written { max-height: none; }
+  .battle-token:hover .token-name-text .script-real { display: inline; }
 }

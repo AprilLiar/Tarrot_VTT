@@ -2,12 +2,12 @@ import { useEffect, useMemo, useState } from 'react';
 import { socket } from '../socket.js';
 import { call, useApp } from '../AppContext.jsx';
 import Dialog, { btn, btnPrimary, btnDanger } from './Dialog.jsx';
-import { IntInput, isWholeNumber } from './sheet/fields.jsx';
+import { IntInput, NumInput, isWholeNumber } from './sheet/fields.jsx';
 import { computeTarget, hitLabel, DAMAGE_KINDS, DEFAULT_CRIT } from '../../../shared/damage.js';
 import { takeDamage } from '../../../shared/hp.js';
 import { useT } from '../i18n.jsx';
 import { STATUSES } from '../../../shared/rules-data.js';
-import { StatusSetup } from './StatusSetup.jsx';
+import { StatusSetup, statusesValid } from './StatusSetup.jsx';
 import { PARTS, PART_LABELS } from '../../../shared/body.js';
 import { Glyph } from './Glyph.jsx';
 
@@ -104,7 +104,7 @@ function AttackCard({ attack, onClose }) {
   }, [attack.roll.total, attack.roll.natural, attack.roll.dice.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const num = (v) => (isWholeNumber(v) ? Number(v) : null);
-  const valid = num(total) != null && num(base) != null && num(ap) != null && info.length > 0;
+  const valid = num(total) != null && num(base) != null && num(ap) != null && info.length > 0 && statusesValid(statuses);
 
   const results = useMemo(
     () =>
@@ -230,14 +230,13 @@ function AttackCard({ attack, onClose }) {
                 <div className="flex items-center gap-2 text-sm">
                   <span className="min-w-0 flex-1 truncate font-medium">{t(info?.name)}</span>
                   {info?.stackable && (
-                    <input
-                      type="number"
-                      min="1"
-                      max="10"
+                    <NumInput
+                      min={1}
+                      max={10}
                       aria-label={t('{name} stacks', { name: { t: info.name } })}
                       className="w-12 rounded bg-black/40 px-1 text-center"
                       value={st.stacks}
-                      onChange={(e) => setStatuses((l) => l.map((x, j) => (j === i ? { ...x, stacks: Math.max(1, Math.min(10, Number(e.target.value) || 1)) } : x)))}
+                      onChange={(stacks) => setStatuses((l) => l.map((x, j) => (j === i ? { ...x, stacks } : x)))}
                     />
                   )}
                   <button className="h-8 w-8 rounded-full bg-white/10" aria-label={t('Remove {name}', { name: { t: info?.name } })} onClick={() => setStatuses((l) => l.filter((_, j) => j !== i))}>

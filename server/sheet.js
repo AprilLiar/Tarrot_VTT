@@ -214,7 +214,7 @@ export function normalizeSheet(raw) {
   for (const s of D.STATS) sheet.stats[s] = clampInt(r.stats?.[s], D.STAT_MIN, D.STAT_MAX, 0);
   // Rest Points (shared/rest.js): up to the Strength score, at least 1; full at first.
   sheet.rest = { current: clampInt(r.rest?.current, 0, restMax(sheet), restMax(sheet)) };
-  for (const s of D.SAVE_STATS) sheet.xDefence[s] = clampInt(r.xDefence?.[s], -20, 20, 0);
+  for (const s of D.SAVE_STATS) sheet.xDefence[s] = clampInt(r.xDefence?.[s], -D.X_DEFENCE_MAX, D.X_DEFENCE_MAX, 0);
   for (const m of D.MASTERIES) {
     sheet.masteries[m] = clampInt(r.masteries?.[m], D.MASTERY_MIN, D.MASTERY_MAX, D.MASTERY_MIN);
   }
@@ -354,7 +354,7 @@ export function applySet(sheet, path, value, character) {
       break;
     case 'xDefence':
       unknownKey(D.SAVE_STATS);
-      next.xDefence[b] = intIn(value, -20, 20, T('Defence'));
+      next.xDefence[b] = intIn(value, -D.X_DEFENCE_MAX, D.X_DEFENCE_MAX, T('Defence'));
       break;
     case 'masteries':
       unknownKey(D.MASTERIES);

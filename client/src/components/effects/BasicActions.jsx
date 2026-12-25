@@ -5,6 +5,7 @@ import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { IntInput } from '../sheet/fields.jsx';
+import { statusesValid } from '../StatusSetup.jsx';
 import { StatusList, isNum, label, select } from '../arcane/editors.jsx';
 import { EffectRefs } from './EffectRefs.jsx';
 import { useEffectLibrary } from './useEffectLibrary.js';
@@ -65,7 +66,7 @@ function ActionDialog({ action, onClose }) {
   const [dc, setDc] = useState(String(action?.dc ?? 10));
   const keys = rollKeys[kind]?.() ?? [];
   const rollKey = keys.some(([k]) => k === key) ? key : keys[0]?.[0];
-  const valid = name.trim() && isNum(ap, 0, MAX_AP_COST) && (judge !== 'contest' || against.length > 0) && (judge !== 'dc' || isNum(dc, 1, 99));
+  const valid = name.trim() && isNum(ap, 0, MAX_AP_COST) && (judge !== 'contest' || against.length > 0) && (judge !== 'dc' || isNum(dc, 1, 99)) && statusesValid(selfStatuses) && statusesValid(targetStatuses);
   const defenceChoices = [{ kind: 'save', key: 'physical', label: 'Physical Save' }, { kind: 'save', key: 'mental', label: 'Mental Save' }, ...D.SKILLS.map((s) => ({ kind: 'skill', key: s.key, label: s.label }))];
   const has = (c) => against.some((x) => x.kind === c.kind && x.key === c.key);
   const run = () =>

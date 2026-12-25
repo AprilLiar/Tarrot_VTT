@@ -297,7 +297,8 @@ Only **NPCs** have a race, picked by the GM on the NPC's sheet beside its name; 
 ### Progress (0.2.54, decided)
 Points a **player character** collects toward raising a number of its sheet, on the sheet's **Progress** tab (Sheet | Arcane | Relations |
 Progress; PCs only). (`shared/progress.js`, `server/progress.js`, `server/progressHandlers.js`, `Progress.jsx`; table `progress`.)
-- **Bars:** the 5 Stats, 10 Skills, 3 Combat Masteries and the Experience Modifier (19), each with its points, its **size** (10 until the GM
+- **Bars:** the 5 Stats, the 4 Stat Defences (Strength Defence and so on; since 0.2.58, up to 20), 10 Skills, 3 Combat Masteries and the
+  Experience Modifier (23), each with its points, its **size** (10 until the GM
   changes it) and its **growth** (0 until changed), set per character by the GM.
 - **Full bar:** the number goes up by 1, the size grows by the growth, and points left over carry on (a big grant can raise it more than
   once). At the number's maximum the bar takes no points and what was left over is dropped.
@@ -309,7 +310,11 @@ Progress; PCs only). (`shared/progress.js`, `server/progress.js`, `server/progre
   go to as many values as wanted at once (all or nothing).
 - **Notices:** the player and the GM get a notice for the points and one for each raised number or filled bar; other players do not, and
   nobody gets it later.
-- **Mistakes:** the GM types the points, size or growth of a bar by hand (this never raises a number); a number already raised is lowered on the
+- **By hand (0.2.58, decided):** the GM types the points of any bar. The typed number replaces the points there; as much as fills the bar or more
+  **raises the number**, as often as it allows, and the rest is kept on the next bar (27 typed on a bar of 10 that grows by 5: +2, and 2 / 20).
+  A custom bar is simply filled. A raised number or a filled bar gives the usual notice; other typed points give none. A **size** alone
+  never raises a number (it must stay above the points).
+- **Mistakes:** the GM types the right points; a number already raised is lowered on the
   sheet. A GM Rewind does not take a raised number back.
 
 ### Blood Oxidization (decided)
@@ -1382,9 +1387,11 @@ Decided:
   presses the button, so the GM using a **PC's** action, attack or Stance (from its sheet, combat card or Arcane tab) uses the **GM's**
   own triangles, and the target picker the GM sees on a PC's sheet edits the GM's list. Only targets on the map of the active scene count
   (fixed in 0.2.51: ones left on another scene's map were still used).
-- **Token names (0.2.55, decided):** where the name under a token would run into the name of a token beside it, it is written smaller and on up
-  to two lines, and cut with "..." only if it still does not fit. The two share the space between them, and a short name leaves more to its
-  long neighbour. With a mouse over the token its whole name shows, on top (`lib/tokenNames.js`).
+- **Token names (0.2.55, decided):** where the name under a token would run into the name of a token beside it, it goes on up to
+  two lines, **in the largest letters with which it still fits whole** (0.22 down to 0.15 of a square; 0.2.58), and is cut with "..." only
+  if it does not fit in the smallest. The two share the space between them, and a short name leaves more to its
+  long neighbour. A name in a race script takes two rows of glyphs, on the
+  GM's screen one row above the real name. With a mouse over the token its whole name shows, in full size, on top (`lib/tokenNames.js`).
 - **Dropping a token (fixed in 0.2.14):** a dragged token stays where it was dropped while the move goes to the server (it used to jump back
   to its old square for a moment and only then glide to the new one); a refused move takes it back.
 - **Targeting from the map (decided, 0.2.13):** on a computer, for the GM and players (not the Display), any token, one's own included:
@@ -2638,6 +2645,9 @@ Custom-VTT review".
   - An Enhancement's Roman numeral stands before its name (in the corner it lay over the buttons).
   - On a phone, the options of the Draw, Area and Erase tools take the place of the turn order while they are open; the zoom buttons
     stand left of Chat; the combat card shows attributes by their first three letters.
+  - **Number boxes (0.2.58, decided):** every one can be emptied and typed anew. While what is in it is not a valid number the box has a red
+    ring and Save stays disabled; a box that saves by itself puts its last number back when it is left (`NumInput`, `NumField` in
+    `sheet/fields.jsx`).
   - Layouts are checked in both languages: Russian words are longer. The map's tool bar is wider in Russian (`--tools-w` in index.css).
 - **Accent colour:** Settings has an **Accent colour** row (per device; the GM can Apply to everyone): eight presets and Other (any colour).
   The interface's violet shades are CSS variables; a chosen colour replaces them all, keeping each shade's lightness and taking the
@@ -2692,7 +2702,7 @@ What was built, in order. All of it is live; unit tests are in `server/test/`, e
 | 0.2.4 to 0.2.9 | Body, equipment, armor, called shots, wounds and healing. |
 | 0.2.10 to 0.2.36 | Phone and layout passes, Fine Tuning balance, action Stances, the Action Builder, Help Dice afterwards, the Grimoire look. |
 | 0.2.37 to 0.2.49 | Automated statuses, reactions, stored actions, animations, contests, a faster first load. |
-| 0.2.50 to 0.2.57 | Stone Balancing, the damage figure, the interface pass, Races and Progress, token names, damage type icons. |
+| 0.2.50 to 0.2.58 | Stone Balancing, the damage figure, the interface pass, Races and Progress, token names, damage type icons. |
 
 Not built, by decision: sound effects, a phone app, backups or export of characters. At 0 HP nothing happens on its own (the GM decides),
 and the GM has no "play as" choice (they open any sheet instead).

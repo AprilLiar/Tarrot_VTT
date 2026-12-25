@@ -687,7 +687,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Every damage type has a new icon, also in the Resistances list of the sheet. | У каждого типа урона новая иконка, в том числе в списке сопротивлений на листе. |
+| Stat Defences have Progress bars, points can be typed past a full bar, number boxes can be emptied, and crowded token names show more. | У защит характеристик есть шкалы прогресса, очки можно вписать больше размера шкалы, поля с числами можно очистить, а имена стоящих рядом фишек видны полнее. |
 
 ## Characters and roster (GM)
 
@@ -805,6 +805,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Let blood | Пустить кровь |
 | Let blood: lose {hp} HP to remove 1 Blood Oxidization (1 AP in combat). Not allowed when it would take HP to 0 or below. | Пустить кровь: потерять {hp} ОЗ, чтобы снять 1 окисление крови (1 ОД в бою). Нельзя, если ОЗ упадут до 0 или ниже. |
 | Stats | Характеристики |
+| Stat Defences | Защиты характеристик |
 | Skills | Навыки |
 | Combat Masteries | Боевые мастерства |
 | A full bar raises its number by 1 and starts again with the points left over; Growth is added to its size each time. The player sees only bars with at least 1 point. | Полная шкала повышает своё число на 1 и начинается заново с оставшимися очками; к её размеру каждый раз прибавляется Рост. Игрок видит только шкалы, где есть хотя бы 1 очко. |
@@ -1772,8 +1773,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That bar no longer exists. | Этой шкалы больше нет. |
 | {name} is already full. | {name}: шкала уже заполнена. |
 | Unknown bar. | Неизвестная шкала. |
-| The points must stay below the size of the bar. Grant points to fill it. | Очков должно быть меньше размера шкалы. Чтобы заполнить её, выдайте очки. |
-| The points cannot be more than the size of the bar. | Очков не может быть больше размера шкалы. |
+| The size of the bar must stay above its points. | Размер шкалы должен быть больше набранных очков. |
 | Too many bars. | Слишком много шкал. |
 | Only player characters have Progress. | Прогресс есть только у персонажей игроков. |
 | That reaction is no longer waiting. | Эта реакция больше не ожидается. |

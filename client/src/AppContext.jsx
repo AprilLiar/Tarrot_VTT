@@ -176,7 +176,7 @@ export function AppProvider({ children }) {
       const tr = tRef.current;
       const who = identityRef.current?.role === 'gm' ? `${p.character}: ` : '';
       const nameOf = (n) => (typeof n === 'string' ? n : tr(n.t));
-      toast(`${who}${tr(T('Progress: {list}'), { list: p.given.map((g) => `${nameOf(g.name)} +${g.points}`).join(', ') })}`);
+      if (p.given.length) toast(`${who}${tr(T('Progress: {list}'), { list: p.given.map((g) => `${nameOf(g.name)} +${g.points}`).join(', ') })}`);
       for (const r of p.raised) toast(`${who}${tr(T('{name} is now {n}!'), { name: nameOf(r.name), n: r.value })}`);
       for (const n of p.filled) toast(`${who}${tr(T('{name} is filled!'), { name: n })}`);
     };

@@ -5,6 +5,7 @@ import { call } from '../../AppContext.jsx';
 import { socket } from '../../socket.js';
 import { btn, input } from '../Dialog.jsx';
 import { IntInput } from '../sheet/fields.jsx';
+import { statusesValid } from '../StatusSetup.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { StatusList, isNum, label, select } from '../arcane/editors.jsx';
 import { PartEditor, blankPart, partToForm, formToPart, partValid } from '../effects/EffectEditor.jsx';
@@ -102,7 +103,7 @@ function WoundDialog({ slot, wound, onClose }) {
   }));
   const [adding, setAdding] = useState('roll');
   const up = (patch) => setF({ ...f, ...patch });
-  const valid = f.name.trim().length > 0 && f.parts.every(partValid) && (!hand || (isNum(f.handBonus, -20, 20) && isNum(f.handAdv, -5, 5)));
+  const valid = f.name.trim().length > 0 && f.parts.every(partValid) && statusesValid(f.starts) && (!hand || (isNum(f.handBonus, -20, 20) && isNum(f.handAdv, -5, 5)));
   const save = () =>
     call('wound:save', {
       slot,

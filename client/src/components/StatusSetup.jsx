@@ -1,8 +1,12 @@
 import { useT } from '../i18n.jsx';
+import { NumInput, isSet } from './sheet/fields.jsx';
 import { DURATIONS, DURATION_LABELS, DC_MAX, DC_MIN, statusSave } from '../../../shared/statuses.js';
 
 // How a status is set up wherever one is put on somebody: how long it lasts and, when it has a Save, the DC of that Save.
 //   apply: { key, stacks, duration, dc }   dc is 'auto' (8 + the source's Experience Modifier + Prime) or a number
+// Whether the numbers of statuses set up here are all filled in (a stacks or DC box can be empty while it is typed).
+export const statusesValid = (list) => (list ?? []).every((x) => isSet(x.stacks) && isSet(x.dc));
+
 const seg = (on) => `min-h-9 flex-1 rounded-md px-2 text-xs ${on ? 'bg-violet-700 text-white' : 'bg-white/10 active:bg-white/20'}`;
 
 export function DurationPicker({ value, onChange, save, testId = 'status-duration' }) {
@@ -32,15 +36,14 @@ export function DcPicker({ value, onChange, testId = 'status-dc' }) {
         </button>
       </div>
       {manual && (
-        <input
-          type="number"
+        <NumInput
           min={DC_MIN}
           max={DC_MAX}
           aria-label={t('DC')}
           data-testid={`${testId}-value`}
           className="w-16 rounded-md bg-black/40 px-1 py-1.5 text-center text-sm"
           value={value}
-          onChange={(e) => onChange(Math.max(DC_MIN, Math.min(DC_MAX, Number(e.target.value) || DC_MIN)))}
+          onChange={onChange}
         />
       )}
     </div>

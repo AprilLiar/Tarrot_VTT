@@ -5,6 +5,7 @@ import { call, useApp } from '../../AppContext.jsx';
 import { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { IntInput } from '../sheet/fields.jsx';
+import { statusesValid } from '../StatusSetup.jsx';
 import { CostFields, DiceList, StatusList, UniqueList, costToForm, costValid, formToCost, isNum } from './editors.jsx';
 import { bandParts, costParts } from './summaries.js';
 import { EffectRefs, ToWhom } from '../effects/EffectRefs.jsx';
@@ -414,7 +415,7 @@ const rowToForm = (r) => ({
   inline: r.effect?.inline ?? [],
   restores: (r.effect?.restores ?? []).map(restoreToForm),
 });
-const rowValid = (r) => r.same || (isNum(r.bonus, -99, 99) && isNum(r.advantage, -10, 10) && isNum(r.range, -99, 99) && isNum(r.damage, -99, 99) && (r.restores ?? []).every(restoreValid));
+const rowValid = (r) => r.same || (isNum(r.bonus, -99, 99) && isNum(r.advantage, -10, 10) && isNum(r.range, -99, 99) && isNum(r.damage, -99, 99) && (r.restores ?? []).every(restoreValid) && statusesValid(r.statuses) && statusesValid(r.selfStatuses));
 const formToRow = (r) =>
   r.same
     ? { same: true }

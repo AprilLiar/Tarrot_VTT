@@ -3,7 +3,7 @@ import { ShieldHalf, Activity } from 'lucide-react';
 import { SectionHeading } from '../Heading.jsx';
 import { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 import { FormDialog } from './SheetLists.jsx';
-import { IntInput, isWholeNumber } from './fields.jsx';
+import { IntInput, NumInput, isSet, isWholeNumber } from './fields.jsx';
 import * as D from '../../../../shared/rules-data.js';
 import { call, useApp } from '../../AppContext.jsx';
 import { SOURCED_STATUSES } from '../../../../shared/status-effects.js';
@@ -156,7 +156,7 @@ export function AddStatusDialog({ s, onClose }) {
   const [dc, setDc] = useState(10);
   const [by, setBy] = useState(''); // who put it on (Taunted, Frightened, Intimidated, Charmed, Terrified): a character id, or '' for nobody
   const [tetherTo, setTetherTo] = useState('here'); // Tethered: 'here' or a token id
-  const [tetherDistance, setTetherDistance] = useState('3');
+  const [tetherDistance, setTetherDistance] = useState(3);
   const { stage } = useApp();
   // Those who can be the source: the characters with a token in the scene (once each), not this one.
   const sources = [];
@@ -177,15 +177,16 @@ export function AddStatusDialog({ s, onClose }) {
         title={t(info.name)}
         submitLabel={t('Add status')}
         onClose={onClose}
+        canSubmit={(!info.stackable || isSet(stacks)) && (duration !== 'repeated' || isSet(dc)) && (choice !== 'tethered' || isSet(tetherDistance))}
         run={() =>
           call('status:add', {
             characterId: s.characterId,
             key: choice,
             stacks: info.stackable ? stacks : 1,
             duration,
-            dc,
+            dc: isSet(dc) ? dc : 10,
             by: sourced && by !== '' ? Number(by) : null,
-            tether: choice === 'tethered' ? { ...(tetherTo === 'here' ? { here: true } : { tokenId: Number(tetherTo) }), distance: Number(tetherDistance) || 0 } : null,
+            tether: choice === 'tethered' ? { ...(tetherTo === 'here' ? { here: true } : { tokenId: Number(tetherTo) }), distance: tetherDistance } : null,
           })
         }
       >
@@ -206,7 +207,7 @@ export function AddStatusDialog({ s, onClose }) {
             </label>
             <label className="flex flex-col gap-1 text-sm">
               {t('Spaces')}
-              <input type="number" min="0" max="999" className={input} aria-label={t('Spaces')} data-testid="status-add-tether-distance" value={tetherDistance} onChange={(e) => setTetherDistance(e.target.value)} />
+              <NumInput min={0} max={999} aria-label={t('Spaces')} data-testid="status-add-tether-distance" value={tetherDistance} onChange={setTetherDistance} />
             </label>
           </div>
         )}
@@ -227,7 +228,7 @@ export function AddStatusDialog({ s, onClose }) {
         {info.stackable && (
           <label className="flex flex-col gap-1 text-sm">
             {t('Stacks')}
-            <input type="number" min="1" max="99" className={input} aria-label={t('Stacks')} data-testid="status-add-stacks" value={stacks} onChange={(e) => setStacks(Math.max(1, Math.min(99, Number(e.target.value) || 1)))} />
+            <NumInput min={1} max={99} aria-label={t('Stacks')} data-testid="status-add-stacks" value={stacks} onChange={setStacks} />
           </label>
         )}
         <div className="flex flex-col gap-1 text-sm">
@@ -237,7 +238,7 @@ export function AddStatusDialog({ s, onClose }) {
         {duration === 'repeated' && (
           <label className="flex flex-col gap-1 text-sm">
             {t('DC of the Repeated Save')}
-            <input type="number" min="1" max="99" className={input} aria-label={t('DC')} data-testid="status-add-dc" value={dc} onChange={(e) => setDc(Math.max(1, Math.min(99, Number(e.target.value) || 1)))} />
+            <NumInput min={1} max={99} aria-label={t('DC')} data-testid="status-add-dc" value={dc} onChange={setDc} />
           </label>
         )}
         <p className="text-xs opacity-60">{t('A status added by hand needs no Save.')}</p>
