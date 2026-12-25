@@ -4,8 +4,9 @@ Virtual tabletop and rules engine for **Tarrot**, a custom TTRPG inspired by D&D
 Zodiac and Tarrot-card magic system. The VTT is the definitive place to run the system and houses
 all mechanics.
 
-This README is the **living design document**. It is updated in every PR (enforced by CI).
-Statuses: `decided`, `open`, `implemented`.
+This README is the **living design document**. It is updated in the same commit as every change.
+Everything described here is built unless it says otherwise; "(decided)" marks a rule the user chose. A version in brackets (0.2.51) says when
+something arrived or last changed.
 
 ## Contents
 
@@ -15,10 +16,10 @@ Statuses: `decided`, `open`, `implemented`.
 4. [Roles and access model](#roles-and-access-model)
 5. [Experience variants](#experience-variants)
 6. [Game rules](#game-rules)
-7. [Feature design](#feature-design) (including [Settings and languages](#settings-and-languages-implemented))
+7. [Feature design](#feature-design) (including [Settings and languages](#settings-and-languages))
 8. [Data model](#data-model)
 9. [Real-time events](#real-time-events)
-10. [Phases](#phases)
+10. [History](#history)
 11. [Open questions](#open-questions)
 
 ## Stack and workflow
@@ -110,8 +111,6 @@ Health check: `GET /api/health` returns `{ ok, db }`.
 
 ## Roles and access model
 
-All decided.
-
 - No login. On opening the site a person picks **GM**, the **Display Screen**, or any created **PC**.
   NPCs are never selectable by players.
 - The choice is remembered on that device (browser storage) and a menu item switches identity.
@@ -120,7 +119,6 @@ All decided.
   or the player who picked them; NPCs by the GM only. Enforced server-side.
 - Several devices may control the same PC at once; last write wins.
 
-Implemented in Phase 2:
 - The picker shows a Game Master card and one card per PC (name with a colored initial, or the PC's **Portrait** when it has one,
   see Portraits below). NPCs are never listed. (decided)
 - Identity is stored in `localStorage` key `tarrot.identity` (`{ role: 'gm' }` or
@@ -128,11 +126,9 @@ Implemented in Phase 2:
   identity that no longer exists returns the device to the picker with a notice. (decided)
 - A socket's identity lives on the server (`socket.data.identity`). Every permission check uses it,
   never a value in a payload. A socket that switches from GM to player loses GM rights and leaves
-  the `gm` room. (implemented)
+  the `gm` room.
 - When the GM deletes a character, every socket playing it is sent `identity:revoked` and returns
   to the picker with a notice. (decided)
-
-Implemented in Phase 4a:
 - **Display Screen** is a third identity (`{ role: 'display' }`), meant for the desktop that faces
   the table. It shows only the active scene: no top bar, no chat, no sheets, no roster. It can zoom
   and pan its own view and drag characters anywhere for everyone, but cannot summon,
@@ -145,7 +141,7 @@ Decided. The same identity behaves differently by device.
 
 | Variant | Gets |
 |---|---|
-| Display Screen | Desktop only. The active scene (and later Battle) with hidden things left out. Zoom, pan, drag figures. No menus. Plays the music and has a volume control. |
+| Display Screen | Desktop only. The active scene (Scene or Battle mode) with hidden things left out. Zoom, pan, drag figures. No menus. Plays the music and has a volume control. |
 | Mobile Player | No music. Controls only: sheet, D-pad "TV remote", targeting, ability use. Never renders Scenes. Can put their own PC on the stage or take it off from the sheet. |
 | Desktop Player | The sheet and a Scene tab (view only, own zoom and pan). Hidden things stay hidden. No music. |
 | Mobile GM | No music. Sees the scene too, can move figures, hide, reveal and summon, and can open any character's sheet to play as an NPC. |
@@ -156,8 +152,8 @@ Decided. The same identity behaves differently by device.
   half-transparent circles at its side: **Token Settings** and **Hide/Reveal**. Hide makes the token
   fully disappear for players and the Display, including its name plaque; the GM still sees it,
   half-transparent. Reveal undoes it. On a touch screen a tap on a character opens the circles.
-  (decided, implemented for the Scene)
-- Mobile is designed first (character sheet especially), then ported to desktop.
+  (decided)
+- The character sheet was designed for the phone first; a computer has its own three-column layout (see Character sheet).
 
 ## Game rules
 
@@ -179,27 +175,28 @@ number. (decided)
 - **Skill Roll:** d20 + scaling stat + Mastery tier + custom modifiers.
 - **Attack and combat rolls:** also add the Experience Modifier (see below). Attribute, Save and
   Skill rolls do not.
-- Natural 1: automatic Critical Failure; the roller gains **Exposed** (advantage on the first
-  Attack roll made against them, then it disappears).
+- Natural 1: automatic Critical Failure. On an **attack roll, and only there** (decided, for good), the roller also gains **Exposed**
+  (Advantage on the first Attack roll made against them, then it disappears).
 - Natural 20 (threshold can be changed by effects): Critical Hit, +2 damage by default.
 
 ### Distance
 1 Space = 1 square on the battle map. Rule text saying "Space" (for example within 1 Space) uses
-this unit, and **everything in the system is measured in Spaces** (decided after the second playtest); where
+this unit, and **everything in the system is measured in Spaces** (decided); where
 something is not, ask. (decided)
 
 ### Items
 Using an item reduces its uses. Items in the base rules cannot be rolled. (decided) Items can also be equipped on the body and be
 armor; see "Body, equipment and armor".
 
-**Uses are optional (decided, implemented in 0.2.8):** the item editor has a **"Has uses"** switch. With it off the item has no uses
+**Uses are optional (0.2.8, decided):** the item editor has a **"Has uses"** switch. With it off the item has no uses
 counter, no **Use** button and no on-Use Effects (that section is hidden and cleared); it is simply carried, worn or held, and its Effects
 while equipped still work. **A new item starts with it off**; items saved before 0.2.8 keep their uses (an item with no `uses` key reads
 as 1 / 1; `uses: null` is an item without uses). Turning it on gives full uses (Max uses, 1 by default). An Enhancement's item cost can
 only point at an item with uses ("Arrows has no uses." otherwise), and the cost picker lists only those.
 
 ### Magic
-The Zodiac and Tarrot card magic system is a placeholder for now; details come later. (decided)
+Zodiac magic (Spell Stones, Spells, Stances) and Tarot Cards live in the [Arcane tab](#arcane-tab). Tarot Cards are text only, with no
+mechanics. (decided)
 
 ### Stats
 - Five stats: **Strength, Dexterity, Intelligence, Spirit, Luck**. Range -2 to 7. The stat value
@@ -258,7 +255,7 @@ card can edit any value before it is applied.
 Every PC has 4 AP. NPCs have 4 AP, with an optional "Minion" checkbox that makes max AP 2. AP is
 required to take any action in combat. (decided)
 
-**AP is shown as cubes** (decided after the first playtest): 4 cubes (2 for a Minion), each drawn as a wire-frame
+**AP is shown as cubes** (decided): 4 cubes (2 for a Minion), each drawn as a wire-frame
 cube with all its corners; an **empty** cube is an AP the character does not have and a cube **filled with the UI
 colour** is one it has, filled from left to right. On the sheet, small arrow buttons beside the cubes lower and raise
 the amount; the Battle remote shows the cubes without arrows. **Tapping a cube fills the AP up to it, including it**
@@ -414,10 +411,8 @@ Decay, Psychic.
 
 ### Statuses
 All statuses from the DC20 Foundry system are used, remapped to Tarrot stats: Might is Strength,
-Agility is Dexterity, Charisma is Spirit. (decided) At first a status is a name, a stack count where
-it stacks, and rule text shown on the sheet; the GM applies the mechanical effects by hand through
-the confirm card. Automation comes later. (decided) **Since then most of them are automated** (rolls, attacks, and
-"Statuses beyond the roll" below); **all statuses are to be automated (decided, 0.2.37)**.
+Agility is Dexterity, Charisma is Spirit. (decided) They are **automated** (decided, 0.2.37): on rolls (see Character sheet), on attacks
+(see Targeting and attacks) and in everything else ("Statuses beyond the roll" below).
 
 **Statuses beyond the roll (0.2.37, decided; `shared/status-rules.js`, `server/statusGate.js`):**
 - **Cannot act:** Incapacitated, Paralyzed, Unconscious, Petrified, Fully Stunned and Stunned 4 or more refuse every attack,
@@ -450,7 +445,7 @@ the confirm card. Automation comes later. (decided) **Since then most of them ar
   its side (PCs, or NPCs and temporary NPCs; one that cannot act does not count), both within 1 Space of the target, stand on opposite
   sides of it (at least 135 degrees apart, seen from the target). Then a Deafened target gives the attacker Advantage ("Flanked and
   Deafened"), and an Unheard or Hidden attacker has Advantage ("Unheard while flanking"). With several targets it must hold for all.
-- Still for the GM: Awareness auto-fails by sight or hearing (decided: left to the GM).
+- Left to the GM (decided): Awareness auto-fails by sight or hearing.
 
 Rule text below was summarised from the Foundry system's `status-config.mjs`
 (`pazindorb/dc20rpg`) and adjusted by the user. **Reviewed with the user in 0.2.45:** 17 texts now say what the app does
@@ -652,29 +647,28 @@ Full Disengage Effects are global Effects of their own (`default:*`).
 
 ## Feature design
 
-### Character sheet (implemented in Phase 3, mobile first)
+### Character sheet
 Fields are hard-coded in the repo as a schema. Characters are stored permanently in Turso. PCs and
 NPCs share one sheet. (decided)
 
-Layout, top to bottom:
-1. **AP** on top (Minion checkbox for NPCs), then HP.
+What it holds:
+1. **AP** (Minion checkbox for NPCs) and HP.
 2. **Stats:** each a big number. Under each, two small rectangular buttons, each half the stat
    box width: left rolls the Attribute Roll, right rolls the Save Roll. Luck has no Save button.
    Physical Save and Mental Save shown as the two special saves.
-3. **Combat Masteries:** Magic, Stances, Manifest as smaller boxes in a triangle under the
-   stats, each with its colored glow.
+3. **Combat Masteries:** Magic, Stances and Manifest, three in a row, each with its colored glow.
 4. **Skills** with Mastery tier.
 5. **Features:** free-form list, each with name and description.
-6. **Inventory:** each item has name, description, uses (max 1 to 100) and a State chosen from a
+6. **Inventory:** each item has name, description, optional uses (max 1 to 100) and a State chosen from a
    drop-down whose options are defined per item. Names need not be unique; same-named items are
    distinct. Items can be copied (full copy, same name). Trading between PCs needs the receiving
    player to accept a confirmation dialog: decline does nothing, accept moves the item. The GM can
    move items between any PCs and NPCs without confirmation.
-7. **Resistances and Statuses** near the bottom.
+7. **Resistances, Statuses and Effects.**
 
 Experience Modifier, Physical/Mental Defence, X Defences and max HP are editable fields.
 
-**Layout (decided after the second playtest):** the interface fills the whole width of the screen, and the same
+**Layout (decided):** the interface fills the whole width of the screen, and the same
 goes for every page: unused space is filled, not left empty.
 - **Sheet on a PC (1024 px and wider):** **three equal columns** (0.2.25, decided, to make them about as long as each other). Left:
   the Portrait, the vitals (AP cubes, HP, Rest Points, Blood Oxidization, Help Dice, Physical and Mental Defence, Movement, Size,
@@ -693,7 +687,6 @@ goes for every page: unused space is filled, not left empty.
 - **Card grids:** Stances (in the order of the zodiac), Spell Drafts, Created Spells, Tarot Cards, Manifestations,
   Weapons and Enhancements are grids: 3 cards per row on a PC, 2 on a tablet, 1 on a phone (decided). The mini picture
   of a spell scheme on a draft is larger. The spell editor and a Stance's tree with its table sit side by side on a PC.
-  The Characters page lists folders in columns on a wide screen.
 
 Decided for the sheet:
 - **Item uses:** a Use button subtracts 1; the number can also be typed. At 0 the item stays,
@@ -703,7 +696,7 @@ Decided for the sheet:
   Enforced server-side.
 - **Roll results:** go to the global chat log (next section), not a private popup.
 
-Implemented behaviour (Phase 3):
+Behaviour:
 - **Editing:** number fields save when they lose focus or on Enter; invalid or out-of-range input
   reverts. Edits from any device appear live on the others (last write wins per field; each
   character's writes are serialised on the server, so two devices editing at once never overwrite
@@ -730,23 +723,24 @@ Implemented behaviour (Phase 3):
   stat is Intelligence or Spirit / Strength or Dexterity), Disoriented X and Weakened X
   (Disadvantage X on mental / physical saves), Grappled, Immobilized, Restrained (Disadvantage on
   Dexterity saves), Exhaustion X (-X on every check and save). The roll dialog shows them and the
-  roller can add more levels on top. **Combat Mastery rolls (decided after the second playtest):**
+  roller can add more levels on top. **Combat Mastery rolls (decided):**
   Impaired X and Hindered X (Disadvantage X) change a **Stance roll**, Dazed X (Disadvantage X) a
-  **Manifest roll**, and Exhaustion X (-X) both of them; **nothing changes a Magic roll** (so not
-  the spell's attack, its durability check or the crafting roll either). Weapon attack rolls are not touched. Not automated yet: auto-fail effects, effects "against the
-  source", and everything about attacks (Phase 6). (decided)
+  **Manifest roll**, and Exhaustion X (-X) both of them; **no status changes a Magic roll** (so not
+  the spell's attack, its durability check or the crafting roll either) except Blood Oxidization. For attack rolls see "Statuses on
+  attacks". (decided)
 - **Combat Mastery rolls:** each Combat Mastery nameplate is a button, all three in the standard UI
   colour (the coloured glow stays behind the box). A Mastery roll is
   d20 + the Mastery + the Experience Modifier, shown as `1d20 + 4(Mastery: Magic) + 3(Experience
-  Modifier)`. Statuses do not change it yet. (confirmed)
+  Modifier)`. (confirmed)
 - **Group saves:** Physical Save is the better of (Strength + Strength Defence) and (Dexterity +
   Dexterity Defence); Mental Save likewise for Intelligence and Spirit. (decided)
 - **Awareness** scales from the highest of all five stats, Luck included. (confirmed in playtest)
 - **Minion** can only be set on NPCs; it lowers max AP to 2 and clamps current AP.
 - **Resistances:** each damage type has a flat X, Half, Double, Immunity and Consumption. Empty rows
-  are dropped. The type icons are placeholder colored discs until real icons exist.
-- **Statuses:** all 38 are addable; stackable ones have a +/- counter, and rule text shows "X"
-  replaced by the stack count. Nothing is automated yet. The text lives in
+  are dropped. A type is marked by a coloured disc with its first letter (the damage type
+  icons take its place once chosen, see Open questions).
+- **Statuses:** all 39 are addable; stackable ones have a +/- counter, and rule text shows "X"
+  replaced by the stack count. The text lives in
   `shared/rules-data.js` and a test fails if it drifts from the table above.
 - **Item State options** are added after the item is created (Edit). The chosen State shows on the
   item's row in a tag in the standard UI colour (never colour-coded per state) before the uses: fixed size, room for 7 characters on each of 2 lines,
@@ -760,7 +754,7 @@ Implemented behaviour (Phase 3):
   nothing. Pending offers are held in server memory and are lost on restart. The GM's Send moves
   an item between any two characters at once, with no confirmation.
 
-### Body, equipment and armor (implemented: equipment and armor in 0.2.4, called shots, part damage and wounds in 0.2.6, healing in 0.2.7)
+### Body, equipment and armor (0.2.4 to 0.2.7)
 A character's body has six parts: **Head, Chest, Left Hand, Right Hand, Left Leg, Right Leg** (`shared/body.js`). It is drawn on the
 sheet as a **body figure**: since 0.2.12 it is **the user's own puppet picture** (a bald man in a grey tunic with a belt, dark trousers
 with knee patches and brown boots, drawn in a bold flat style), used as it is (`client/src/assets/body-puppet.webp`; its white background
@@ -774,7 +768,7 @@ was made transparent and it was cropped and halved to 353 x 738). Before that (0
 The character's left is on the viewer's right. There is **one figure for every character** (the male and female variants and the GM's
 switch of 0.2.4 were dropped in 0.2.5). Temp NPCs have no body.
 
-**Body section (implemented):** in the sheet's right column, above the Inventory.
+**Body section:** in the sheet's right column, above the Inventory.
 - Hovering a part lights it up. Tapping it shows its details: Physical and Mental armor, its **damage bar** (one segment per open wound,
   coloured by how bad it is, and one grey segment of plain damage), its **wounds** (tap one for what it does, with how much of it is
   healed), what is worn there, what is held (Hands) and No-slot items.
@@ -783,7 +777,7 @@ switch of 0.2.4 were dropped in 0.2.5). Temp NPCs have no body.
 - A wound's penalties also show among the running Effects with a "Wound" tag; they cannot be removed by hand ("A wound ends when its
   damage is healed.").
 
-**Equipping (implemented):**
+**Equipping:**
 - An item may say where it **equips to** (the item editor's "Equips to"):
   - **Worn** on a fixed set of parts (a full suit takes Chest, both Hands and both Legs).
   - **Held** in one hand or both hands.
@@ -800,7 +794,7 @@ switch of 0.2.4 were dropped in 0.2.5). Temp NPCs have no body.
   - Unarmed is always available.
   - An attack with an unheld weapon is refused ("Hold Bow to attack with it.").
 
-**Armor (implemented):**
+**Armor:**
 - The item editor has an **Armor** switch with two scores, **Physical and Mental**, each from -2 up.
 - Armor counts only **while equipped**, on the parts it is equipped to. On a part, **every equipped armor covering it adds its score**,
   No-slot items included.
@@ -808,7 +802,7 @@ switch of 0.2.4 were dropped in 0.2.5). Temp NPCs have no body.
   wearing a hood of Mental 3, against Mental Defence 15, must beat 18. The roll card shows that number; the GM card shows "armor +3" by
   the Defence and a chat row "Armor on the Head: +3 (in the Defence)".
 
-**Effects while equipped (implemented):** any equippable item can list Effects (from the global library or the character's own), each
+**Effects while equipped:** any equippable item can list Effects (from the global library or the character's own), each
 with a **trigger**:
 - **Constant:** on while the item is equipped. It shows among the running Effects; only its ongoing parts count (its "Starts with"
   statuses and Temp HP are not handed out, so re-equipping gives nothing).
@@ -817,10 +811,10 @@ with a **trigger**:
 
 Mechanically, equipping puts on an instance of each Effect, tagged with its item and trigger. It goes when the item comes off or stops
 listing it, and an instance whose uses run out comes back only when the item is put on again. The two on-attack triggers change only
-that attack (implemented in 0.2.6): against-bearer Advantage and bonus, Defence, resistances, damage taken, and their "Starts with"
+that attack: against-bearer Advantage and bonus, Defence, resistances, damage taken, and their "Starts with"
 statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
 
-**Called shots and hit location (implemented in 0.2.6):**
+**Called shots and hit location (0.2.6):**
 - **One target with a body:** after the setup and the Help Dice prompt, the attacker gets a popup with the target's figure ("Where do you
   strike X?"). Players see which parts are armored but no numbers; the GM also sees each part's P/M armor. The attacker taps a part and
   **Strike** (a **called shot, -2 to hit**), picks **Generic attack (no bonus)**, or Cancel (no attack). (Until 0.2.31 a called shot was +0 and a
@@ -838,7 +832,7 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
 - **Hand wounds** weigh on attacks with the item held in that hand (their bonus is a roll term, their Disadvantage a roll level, both
   labelled with the wound's name). Unarmed and spells are not tied to a hand.
 
-**Damage, wounds and healing (part damage and wounds implemented in 0.2.6, healing in 0.2.7):**
+**Damage, wounds and healing (0.2.6, 0.2.7):**
 - Only HP damage is recorded (what Temp HP absorbs leaves no mark). Every HP loss lands on a part:
   - an attack: its part;
   - Bleeding and Burning: the part of the attack that gave the status;
@@ -847,7 +841,7 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
     not record on a part itself, that is not HP pushed into the held HP, and that is not just the maximum falling, lands on a random part.
   - A status group remembers the part of the **latest hit** that added to it (`statusGroups[].part`); Bleeding and Burning hurt that
     part, or a random one when no hit gave them (decided).
-- **The Save against a wound (decided, implemented in 0.2.9):** a Heavy Hit or better (a Critical too) that takes HP first records that
+- **The Save against a wound (0.2.9, decided):** a Heavy Hit or better (a Critical too) that takes HP first records that
   damage as plain damage on the part; then the target makes a **Save against the wound**, so a light Heavy Hit rarely causes heavy
   trauma:
   - **Mental Save** against **Psychic, Soul, Sound and Decay** damage; **Physical Save** against every other type (True included).
@@ -872,7 +866,7 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
   (decided), and carry the wound's part.
 - A wound that disables a hand (Shattered Arm) makes it let go of what it holds; the hand holds nothing until the wound closes. Broken
   Fingers stops the hand helping to hold a two-handed item (`body.disabledHands`, `body.noTwoHands`, worked out from the open wounds).
-- **Healing (implemented in 0.2.7):** HP rises at once, and the healed points wait in `body.heal` ("N healing to place") and open a
+- **Healing (0.2.7):** HP rises at once, and the healed points wait in `body.heal` ("N healing to place") and open a
   **healing popup** with the figure: for a PC on the player's devices, for an NPC on the GM's screen (the server's `body:heal_pending`).
   The sheet's Body section shows the green badge "N healing to place", which reopens it; the owner or the GM can place points, and
   "Later" closes it. The points never exceed what is recorded on the body (plain damage plus what each wound still needs).
@@ -898,7 +892,7 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
   - A wound closes when all it needs is healed; the chat says "X: the wound Y is healed." A hurt part is tinted red; an unhurt one is dimmed
     in the popup.
   - The combat card shows the same Body section, smaller, with the figure tinted by damage.
-- The **Wounds library** (implemented) is on the GM's Arcane page under the Effects for everyone: **80 fixed slots** (decided), a list
+- The **Wounds library** is on the GM's Arcane page under the Effects for everyone: **80 fixed slots** (decided), a list
   picker (Head, Chest, Hand, Leg 1-5; each damage type 6-10) and 5 cards per list. The GM edits a slot's name, text, penalties (the Effect
   parts), statuses it starts with, the hand levers (Hand slots) and "needs twice its damage healed"; an edited slot is marked and has
   **Reset to default**. No adding or removing. The tables below are the defaults (`shared/wounds.js`); an opened wound keeps a copy of
@@ -962,7 +956,7 @@ The rules:
 4. **Revert** of the card that opened the wound reverses steps 1 and 3 exactly; the journal records H.
 5. The sheet shows "+5 held by wounds" in the HP bar (and the combat card next to its HP), so the held part is visible.
 6. A rest can spend Rest Points up to the maximum and on into the held HP (`healRoom`). Healing that clamps at the maximum by itself
-   (Consumption, Burning on a Fire-consuming character) is not carried into the held HP (implemented: 0.2.7).
+   (Consumption, Burning on a Fire-consuming character) is not carried into the held HP.
 
 Two worked examples:
 - **A wound that lowers the maximum:** HP 20/20. A hit for 1 opens "max HP -5": 14/15. Healed for 3: HP 15 (the cap) and 2 held. The
@@ -972,8 +966,8 @@ Two worked examples:
 
 This rule applies only to wound reductions. Max HP changes from Effects keep today's behaviour.
 
-Wound penalties use existing Effect levers: roll parts with scopes, Movement, max AP and max HP, Defence, resistance (a negative flat
-value is a vulnerability) and "Starts with". Three new levers are needed:
+Wound penalties use the Effect levers (roll parts with scopes, Movement, max AP and max HP, Defence, resistance (a negative flat
+value is a vulnerability) and "Starts with") and three of their own:
 - a **hand-scoped attack penalty**, for attacks with an item held in the wound's hand;
 - **disabling a hand**;
 - a **heal factor** (Decay's "needs twice its damage healed").
@@ -999,7 +993,7 @@ value is a vulnerability) and "Starts with". Three new levers are needed:
 - **Buttons on a PC:** the Improvised Action button is compact (full width only on a phone); the target pickers lay the
   characters or areas out **three per row** on a PC.
 
-### UX pass (decided and implemented in 0.2.15)
+### UX pass (0.2.15, decided)
 An audit against common interface practice (touch targets, feedback states, content not covered, short pages); the user chose which
 findings to fix and how.
 - **Chat button:** the round floating Chat button slides away while the page is scrolled **down** and comes back on any scroll **up**,
@@ -1034,8 +1028,7 @@ findings to fix and how.
     scrolls moves the rail, and measuring it again pointed the finger at another icon); only the finger that started the drag moves
     the oval (a resting thumb or palm is ignored); the page's own scrolling never moves the oval during a drag or just after it; the
     page jumps at most once per frame.
-  - On release the **oval snaps** (with a little spring) to the nearest icon; the **page does not snap**, it stays where the finger left it.
-  The sheet keeps a strip free on the right for it. Also in a narrow pop-out window.
+  - The sheet keeps a strip free on the right for it. Also in a narrow pop-out window.
 - **Map tool bar on a phone:** narrower than 640 px, the tool bar folds into one button showing "Tools" and the tool in use; tapping it
   unfolds the column (its first button becomes Close), and picking a tool folds it again. Wider screens are unchanged.
 - **Hover and keyboard focus:** every button and link brightens under a mouse (only on devices that can hover), and keyboard focus (Tab)
@@ -1058,7 +1051,7 @@ findings to fix and how.
   visit** (nothing is remembered). On top: New character, New folder, **Search characters** (with a magnifier) and an **All / PCs /
   NPCs** segmented switch; searching or filtering shows one flat grid of the matches, each card with its folder's name.
 
-### Applies Once (decided and implemented in 0.2.23)
+### Applies Once (0.2.23, decided)
 Any Effect (the Custom Effect editor, and Effects made in a Stance band) can be marked **Applies Once**: besides its duration it ends after
 the first attack that involves it. On its own maker, or put on by hand, it ends after the **next attack against its bearer** (a defensive
 reaction: "+2 Physical Defence against the next attack"); put on another character by someone (an attack, a Basic Action, a Stance), it
@@ -1066,7 +1059,7 @@ ends after **that someone's next attack on the bearer** (others' attacks leave i
 Uses), with a line "{Effect} ends (applied once).". Effect summaries say "Applies Once". The instance keeps `once: { by }` (`by` = who put
 it on, or null).
 
-### Phone polish (decided and implemented in 0.2.16)
+### Phone polish (0.2.16, decided)
 - **Icons (Lucide, ISC licence, `lucide-react`):** section headings on the sheet and in the Arcane tab carry an icon in the accent
   colour (Stats: dice, Skills: checklist, Combat Masteries: sparkles, Battle: swords, Features: award, Body: figure, Inventory:
   backpack, Resistances: half shield, Statuses: pulse, Effects: wand, Counters: hash, Pictures, Token, Scene, Weapons: sword,
@@ -1088,12 +1081,13 @@ it on, or null).
   area (the Deadzone works as usual); once drawn it is only on this screen and **dragging anywhere moves it** (the characters inside
   light up). **Done** sends it to everyone and brings the controls back; Cancel drops it. On a computer areas work as before.
 
-### Settings and languages (implemented)
+### Settings and languages
 Decided:
 - **Settings** are local to the device (browser storage, like the remembered identity) and reached with
   a **Settings** button on the picker (the login screen), before anyone is chosen. On the Display the
   way there is Switch, then Settings. The GM also has a **Settings** button in the top bar (a dialog with the same
-  settings). They hold three settings: the **language**, the **Deadzone** of the Area tool and the **Status icon size** in Battle (below).
+  settings). They hold the **language**, the **Deadzone** of the Area tool, the **Status icon size** in Battle and **Animations** (below), and
+  the **Accent colour** and **Your colour** (see Built from the Custom-VTT review and User colours).
 - **Apply to everyone (decided):** next to every setting the GM (and only the GM, never on the picker) has an **Apply to
   everyone** button: a **one-time push** of the GM's current value to every connected device (the server relays it,
   `settings:force`; it is validated). Each device stores it like a value it had chosen itself and can change it again
@@ -1120,11 +1114,11 @@ Decided:
 - **Keeping it complete:** whenever something visible is added, both languages are added in the same
   change (rule in `CLAUDE.md`). `npm run i18n` adds rows for new texts; `server/test/localization.test.js`
   fails when a text has no Russian row, a row is empty, or the `{placeholders}` differ, and checks that
-  every roll title and formula term is covered. Russian terms are my first draft (for example Сила,
+  every roll title and formula term is covered. Russian terms used (for example Сила,
   Ловкость, Интеллект, Дух, Удача; ОД for AP, ОЗ for HP, "Преимущество" and "Помеха" for Advantage and
   Disadvantage); fix them in the table.
 
-### Chat log (implemented in Phase 3)
+### Chat log
 - A global log every identified person can read and write to. Every roll from any sheet is posted.
 - Held in server memory only: it clears itself whenever the server instance restarts. Only the GM
   can clear it by hand (with a confirmation). Capped at 300 messages; text messages at 500
@@ -1137,8 +1131,7 @@ Decided:
   prominent, the others follow greyed out and semi-transparent. A natural 20 is tinted green and
   a natural 1 red, in the kept die and in the others, and the card and total are tinted the same
   way when the kept die is a 20 or a 1. A natural 20 shows "Critical" and a natural 1 shows "Critical
-  Failure" on every d20 roll (the Exposed status is not applied automatically). (decided)
-- Damage will get its own breakdown of the same shape when attacks arrive in Phase 6. (decided)
+  Failure" on every d20 roll; only an attack's natural 1 also gives Exposed. (decided)
 - Roll cards keep the English names in the data; each reader sees them translated (see Settings and languages).
 - **Popups:** while the chat is closed, every new message (text or roll, one line) rises from the
   bottom right corner above the Chat button, stays for two seconds and fades out by itself.
@@ -1165,9 +1158,9 @@ Decided:
   again, which posts a fresh card. Durability rolls of spells are rolled again on the new apply. There is no extra
   Combat line about a revert or an edit; the tag is the record. Cards live in server memory with the chat.
 
-### Scene mode (implemented in Phase 4a)
+### Scene mode
 Light-novel style: a fullscreen background with character art standing along the bottom. Decided:
-- **Placement (changed after the Phase 4-5 playtest):** every figure is free. Nobody has to arrange
+- **Placement:** every figure is free. Nobody has to arrange
   a lineup: a newly summoned figure stands in the visible part of the picture (PCs from the left,
   NPCs and temp NPCs from the right, one slot after another) until someone drags it. The GM, the
   Display, and a player (their own PC only, on a desktop) drag a figure anywhere, including partly or
@@ -1186,7 +1179,7 @@ Light-novel style: a fullscreen background with character art standing along the
 - **Who is on the stage:** real characters (PC and NPC) and lightweight **temp NPCs**. A temp NPC
   is just a name and pictures, kept in its own folder tree, for narrative extras.
 - **Pictures:** each character or temp NPC has one collection of pictures (up to 20), used as Scene
-  art and later as Battle tokens. A picture is chosen at summon and can be swapped in Token Settings.
+  art; the Battle token is cut from them (see Token pictures). A picture is chosen at summon and can be swapped in Token Settings.
   Deleting a picture that is on stage swaps to another, or removes the character from the stage if
   none is left.
 - **Portrait (decided):** every character, PC or NPC, can have **one Portrait**, kept apart from its Pictures. It is the **first thing on the character sheet**: at the top of
@@ -1221,7 +1214,7 @@ Light-novel style: a fullscreen background with character art standing along the
   The state **stays on the figure** (stored with it, so it survives a reload or restart and is shown on every screen) until it is changed: opening Summon again, leaving
   the switch off and tapping a picture (the shown one too) **reveals** it. The server never sends the real name to anyone but the GM (the Display and players get "???"; the GM's
   Cast list, Token Settings and menus keep the real name). Only the GM can make or lift a silhouette. The picture itself is still sent to the screens (it is only drawn black).
-- **Race scripts for names (decided, implemented in 0.2.11):** under the Silhouette switch the Summon dialog has **"Name written in"**: **Regular** (the
+- **Race scripts for names (0.2.11, decided):** under the Silhouette switch the Summon dialog has **"Name written in"**: **Regular** (the
   name as typed, the default), **Human**, **Elven** and **Dwarven**. Like the switch it is **Regular every time the dialog opens** (choosing a picture with
   Regular shows the name again); the choice stays on the figure (`stage_summons.script`) and only the GM sets it. With a script chosen, the figure's name
   plaque **and the character's battle token label** (while its figure on this scene's stage has that script) show the name in that script on every
@@ -1234,7 +1227,7 @@ Light-novel style: a fullscreen background with character art standing along the
     clear angles away from the line ends; strokes that do not cross stay well apart, and every stroke crosses another. The 33 letters were
     generated once by those rules and frozen in `shared/scripts.js` (`HUMAN_GLYPHS`, a 10 x 16 grid); made-up glyphs use the same rules,
     seeded by the character. Drawn as inline SVG at 1.6 times the text height, in the text's colour.
-  - **Elven and Dwarven are placeholders:** odd ASCII symbols (one per letter) until their scripts are designed.
+  - **Elven and Dwarven** use odd ASCII symbols, one per letter (decided: they stay so for now).
   - The real name still travels to the screens (the client draws the script from it); only the drawing hides it.
 - **Cast list while open (decided):** it does not dim or cover the stage beside it, so figures can still be dragged while it is open (the Scenes list still dims the
   stage). On a phone the Cast list is **about 60% of the width**, leaving part of the stage visible.
@@ -1260,9 +1253,8 @@ Light-novel style: a fullscreen background with character art standing along the
 - **Zoom and pan** are local to each screen (wheel, drag, pinch, buttons); the zoomed view is never
   shared. Overlays stay fixed.
 - **Motion:** characters slide in from their side when they appear.
-- Battle mode reuses this page in Phase 5; the Display will follow the active mode.
 
-### Battle mode (implemented in Phases 5a and 5b)
+### Battle mode
 Decided:
 - The GM (desktop) toggles **Scene / Battle** in the scene chrome; the mode is shared, so the Display
   and desktop players follow it. Each scene has a Scene picture and a separate **Battle map** picture
@@ -1317,7 +1309,7 @@ Decided:
   exactly as on the sheet; the menu stays open for more taps. Temp NPCs have no conditions; the Display and players do not see the strip.
   **Set Height** is the number of Spaces the character is in the air (0 to 99), changed with **Up**,
   **Down** and **Reset** buttons (no typing; every press is saved at once; Up and Down are steps the server adds, so a quick run of taps loses none); it shows as "+X sp." above
-  the token for everyone and changes nothing else yet. The same buttons sit on the character
+  the token for everyone and counts in the distance of an attack (see Range check). The same buttons sit on the character
   sheet next to Movement and Size while the character has a token on the active Battle map.
   **Who:** the GM and the **Display Screen** get every circle (in Scene mode: Token Settings,
   Hide/Reveal and Remove); a desktop player gets only **Set Height** and only for their own
@@ -1365,7 +1357,7 @@ Decided:
     noticeable cyan glow; it disappears when the area is created (or cancelled).
   - **Erase:** click any drawing or area to remove it whole.
   - Drawings and areas are shared and stay until removed. Clean is available to the GM and the
-    Display alike (a decision of mine: they share the same tools). **Player tools (decided):** desktop players watching the map have
+    Display alike. **Player tools (decided):** desktop players watching the map have
     the same tool bar on the left (Move for their own token, Draw, Ping, Ruler, Area, Erase, Clean), but not the grid buttons (Grid on/off,
     Set grid); the bar also holds the **pop-out** button (see Pop-out).
 - **Ruler:** with the grid on it counts squares with diagonals alternating 1 and 2 (its ends are squares); with the grid off its ends are the
@@ -1404,7 +1396,7 @@ Decided:
   keep the old violet.
 - Turn order, initiative, rounds and turn-start effects: see the Combat tracker below.
 
-#### Combat tracker (implemented in Phase 5b)
+#### Combat tracker
 Decided:
 - **Who fights:** Start combat (GM) enrols every character token on the map (PCs, NPCs, temp NPCs;
   props never). Hidden tokens are enrolled too, but they are left out of what players and the
@@ -1424,14 +1416,14 @@ Decided:
   true damage; Burning X does X fire damage through the character's fire resistance (flat first,
   then Half/Double; Immunity 0; Consumption heals half); Stunned X and Surprised (2) lower the AP
   the turn starts with (Stunned X + Surprised 2 below the maximum, never under 0). HP never goes
-  below 0 and nothing happens at 0: the GM decides what it means (no death handling yet).
+  below 0; at 0 the token shows as Down (see Board animations) and the GM decides what it means.
 - **Turn end:** unspent Movement is lost, AP is refilled to the maximum, and Surprised is removed.
 - The combat lives in server memory and belongs to the active scene: it ends when another scene is
   activated, when everyone leaves the map, or when the GM presses End combat (or Cancel combat before
   it began).
 - Temp NPCs have no sheet, so they take no turn-start effects.
 
-### Targeting and attacks (attacks implemented in Phase 6a)
+### Targeting and attacks
 Decided:
 - **Attack data:** an attack is drafted in the Arcane tab (see there): a Weapon plus Enhancements.
   Their damage, damage type, statuses and AP cost prefill the confirm card, which the GM can still edit.
@@ -1466,7 +1458,7 @@ Decided:
   character is in an area when the **centre of its token** is inside it, with a small bias towards including more:
   the centre may be up to **0.25 of a square outside the edge** (`shared/templates.js`). Hidden tokens are never listed
   for players but the server includes them. Props are not characters. The rings on the map show the selected targets. A temp NPC has no sheet, so
-  its Defence is a fixed **10** (my default, open to change).
+  its Defence is a fixed **10** (decided).
 - **The roll card in the chat** shows a roll made against something as two large numbers: the
   **Attack Value** and the **Target Value** (the Defence being rolled against; with several
   targets, one Target Value per target, named).
@@ -1475,7 +1467,7 @@ Decided:
   the target's resistance for that damage type (flat, then Half/Double; Immunity 0; Consumption heals
   half). HP never goes below 0 or above max.
 - **Apply:** subtracts the damage from each target's HP, adds the chosen statuses to targets that were
-  hit, spends the attacker's AP (my default: at Apply, not at the roll, so a discarded card costs
+  hit, spends the attacker's AP (at Apply, not at the roll, so a discarded card costs
   nothing), gives the attacker Exposed 1 on a natural 1, and posts **one effect card** in the chat (see Effect
   cards in the Chat log section; blocks about hidden tokens are not posted). A temp NPC has no sheet: its block
   says so and the GM applies it by hand. A miss changes nothing but the AP.
@@ -1508,7 +1500,6 @@ Decided:
     (`charmed`). This counts on Improvised Actions too. **A status added by hand (0.2.33, decided):** Taunted, Frightened,
     Intimidated and Charmed ask **"Put on by"**: the characters with a token in the scene, or Nobody (`status:add` takes `by`, a
     character id or null). Nobody means no source, so none of this applies; the other statuses do not ask.
-  - Still the GM's to judge: flanking (Deafened, Unheard), and the parts of statuses that are not about attacks.
 - **Reactions (0.2.39, decided; `server/reactions.js`, `client/src/components/ReactionPrompt.jsx`):**
   - **Any action outside one's own turn** in combat (an attack, an Improvised Action, a Basic Action or a Stance) works as before and
     is **marked "Reaction"** on its roll in the chat (`roll.reactionKind`).
@@ -1529,15 +1520,14 @@ Decided:
   (the AP stays spent). Unused, it **ends at the start of the character's next turn** (a line on the turn card). The released roll is
   marked "Stored action" in the chat. `sheet.stored = { kind, request, name, trigger, ap } | null`; events `stored:set { characterId,
   kind, request, name, trigger }`, `stored:cancel`, and each action's own event with `fromStore: true`.
-- **Not yet:** automatic Exposed from a natural 1 on other rolls.
 
-### Mobile remote (implemented in Phase 5a)
+### Mobile remote
 Phones do not render the Scene. On the character sheet a **Battle remote** shows when the character
 has a token on the active Battle map: an eight-way D-pad (one square per tap, counted against
 Movement as described under Battle mode), the Movement bank and AP, the Free Movement checkbox and
 the target list. A step that needs AP asks for confirmation. (decided)
 
-### Music player (implemented in Phase 4b)
+### Music player
 Decided:
 - **Who hears it:** only the GM on a desktop screen and the Display Screen. Phones, and players on
   any device, get no music, no sound and no controls at all (the server refuses to let them
@@ -1590,11 +1580,10 @@ Behaviour:
   looping. Reported durations under 5 seconds (an advert) are ignored and the largest is kept.
 - Deleting the playing track or playlist stops the music.
 - The GM's browser tab must stay open for the GM to hear it; nothing else depends on it.
-- The end-to-end tests block YouTube (they use made-up video ids, which the real player rightly rejects and skips), so they check the server, the bar and the controls, not sound.
-- I could not check real YouTube playback in my test environment (it has no access to YouTube), so
-  the first Render playtest is the real test of sound.
+- The end-to-end tests block YouTube (they use made-up video ids, which the real player rightly rejects and skips), so they check the
+  server, the bar and the controls, not sound: that can only be heard on the real site.
 
-### Arcane tab (decided, built in four PRs: General, Magic, Stances, Manifest and Locks; all implemented)
+### Arcane tab
 The Arcane tab is a major part of Combat. Header: **General** (grey, the narrowest: 2 parts of 11) and three
 sub-tabs sharing the rest: **Magic**, **Stances**, **Manifest** (same colours as the sheet's
 Combat Masteries).
@@ -1626,9 +1615,10 @@ flourish of its own in the card corners: General a dot, Magic a star, Stances a 
   ordinary buttons and fields get a gold hairline, focus is gold. Cards everywhere get a gold hairline. On the **character sheet only
   the sections** are framed with corner flourishes (decided: the small rows inside keep the hairline, for readability); its headings,
   the picker, page titles and chat card titles use the engraved lettering. On the **Scene** only the tools and menus are dressed (tool
-  rail, scene title, drawers); the map, tokens and pictures never are (decided). The GM can also open the Arcane tab **without choosing a character** (the general
-Arcane tab): what is created there applies to every character, PCs and NPCs alike; the same actions
-inside a character's sheet affect only that character.
+  rail, scene title, drawers); the map, tokens and pictures never are (decided).
+
+**The general Arcane tab.** The GM can also open the Arcane tab **without choosing a character**: what is created there applies to every
+character, PCs and NPCs alike; the same actions inside a character's sheet affect only that character.
 
 **Overall attack (footer).** An attack is built from all four parts: exactly one **Weapon** (a physical
 weapon from General, a crafted spell from Magic, or a Manifestation) plus any number of Enhancements
@@ -1741,7 +1731,7 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
   written as one sentence in small letters, very close to the runes (`runeSentence` in `shared/runes.js`): the names in order, separated by spaces, all lower case
   except the first letter, ending with a full stop ("If then fire."); a rune with two names ("Force / Strength") is read by the first. It is one line of text
   under the whole chain, not a caption under each rune. The Editor's list of Circle rows (a picker, several Circles) shows only the runes, to stay short.
-- **Fine Tuning balance (decided with the user, implemented in 0.2.19; `shared/fineTuning.js`).** Each Circle's row of runes is read as one
+- **Fine Tuning balance (0.2.19, decided with the user; `shared/fineTuning.js`).** Each Circle's row of runes is read as one
   sum, and the goal is 0. The design was tried out on a calculator page first.
   - **Values:** every rune that is not Logic or a Modifier has a value: **+** for chaotic, weird or massive, **-** for calm, controlled or
     small, **0** for neutral. Properties: Force +2, Emotion +2; Speed, Time, Space, Sound, Pressure +1; Weight, Size, Form, Temperature 0;
@@ -1884,7 +1874,7 @@ roll when Done is pressed, before the attack; its band's effects then apply to t
 **Manifest tab.** Background in the Manifest colour; players can only read and choose. Two sub-sections:
 - **Tarot Cards:** the character's cards (name, effect text); the selected card has a golden frame. **Tap a
   card to select it; tap the selected card to unselect it; a tap on another card while one is selected does nothing**
-  (at most one is selected, nothing is selected at first). Text only for now (no mechanics).
+  (at most one is selected, nothing is selected at first). Text only (no mechanics).
   Cards are created inside a character only by the GM; only the GM sees **Transfer** (moves a card to
   another character) and the **hide** toggle (see Tarot star).
 - **Manifestations:** granted by gods, created only by the GM (text and description). A Manifestation
@@ -1898,7 +1888,7 @@ sees everything, with a lock icon on what is locked. Lockable: the tabs (Magic, 
 inside them Tarot Cards, Manifestations, each Zodiac's Stances (a separate lock per Zodiac), Spell
 Stones, Spell Combinations, Spell Fine Tuning.
 
-**How the General tab is built (my defaults where you gave none, open to change):**
+**How the General tab is built:**
 - **Where:** a **Sheet | Arcane** switch under the character's name (players and the GM on a character).
   The GM's general Arcane tab is **Arcane** in the top bar (`/arcane`); it lists the Enhancements for
   everyone (create, edit, delete). The draft (chosen weapon, Enhancements, Advantage, modifier) survives
@@ -1911,7 +1901,7 @@ Stones, Spell Combinations, Spell Fine Tuning.
   under it, except "Attacks need a Battle map" (no longer shown: it told nothing new); the Action Builder does the same.
 - **Weapon roll:** default weapons and Unarmed roll d20 + the **Prime stat** (highest of the five stats) +
   the **Experience Modifier**, plus statuses, Advantage levels and Dice Roll Bonuses. Weapons of other tabs
-  will use their own roll (Magic for spells, Manifest for Manifestations). The footer shows the total
+  use their own roll (Magic for spells, Manifest for Manifestations). The footer shows the total
   modifier ("d20 +N", extra dice, Advantage, AP). **Options** in the footer hold the extra Advantage levels
   and the custom modifier of the old Attack dialog.
 - **Weapon item fields:** base damage, damage type, Defence (Physical or Mental), AP cost, Range (Spaces,
@@ -1946,8 +1936,8 @@ Stones, Spell Combinations, Spell Fine Tuning.
   target markers on the map; amber when none is set), with a **crosshair** icon and "Targets" in that colour, so it reads as targeting
   at a glance.
 
-**How the Magic tab is built (answers and my defaults):**
-- **Sub-tabs of Magic:** Stones, Editor, Spell Drafts (the compendium) and Created Spells. The spell being edited
+**How the Magic tab is built:**
+- **Sub-tabs of Magic:** Stones, Editor, Spell Drafts (the compendium), Created Spells and Learned Spells. The spell being edited
   survives switching tabs.
 - **Stones:** the count per sign lives on the sheet and is edited in Magic > Stones by the owner or the GM; the
   palette in the editor shows "xN" for signs with at least 1, but drafting never spends any. The editor lists the
@@ -1966,8 +1956,8 @@ Stones, Spell Combinations, Spell Fine Tuning.
   (5 uses if Taurus is in the scheme, else 1; Stabilization 10; icon Fire and a default weapon effect until the
   player fills it in). It posts a Magic roll (d20 + Magic + Experience) titled "Spell crafting" and a chat line; a spell of several Circles
   spends the stones of all of them and posts one such roll per Circle, in order (see Spell Circles).
-- **Created spells:** name, description, damage type **icon** (twelve plain placeholder glyphs drawn in the app, to be
-  swapped for real art), effect (Weapon or Enhancement, edited by the owner; the GM also sets uses, Stabilization
+- **Created spells:** name, description, damage type **icon** (one of twelve simple drawings, `DamageIcon.jsx`; better ones: see
+  Open questions), effect (Weapon or Enhancement, edited by the owner; the GM also sets uses, Stabilization
   and whether the signature is hidden), uses, Stabilization. A weapon spell is chosen with "Use as weapon" (it rolls the
   **Magic Mastery**: d20 + Magic + Experience) and an Enhancement spell with "Add to attack". A destroyed spell is
   greyed out and can only be deleted (the GM can also edit it).
@@ -1997,9 +1987,9 @@ Stones, Spell Combinations, Spell Fine Tuning.
   most 100%**: learning is refused when it would go over. The Learned Spells tab shows each spell's Coverage and the total. Only the
   GM deletes a Learned Spell.
 
-**How the Stances tab is built (answers and my defaults):**
+**How the Stances tab is built:**
 - **List:** twelve entries, one per sign: a big glyph in the base Stance's colour, the name and a "vibe" text. The
-  default vibe texts are my short drafts (English and Russian in `LOCALIZATION.md`); the GM can replace one with
+  default vibe texts are in `LOCALIZATION.md` (English and Russian); the GM can replace one with
   **Edit vibe** (a replaced text is the GM's own and is not translated). The list looks the same in the GM's general
   Arcane tab and on a character's Arcane tab.
 - **Tree:** a tap on a sign opens the tree: the base Stance in the centre and its variations in rings around it, laid
@@ -2009,7 +1999,7 @@ Stones, Spell Combinations, Spell Fine Tuning.
 - **Access (decided):** **every Stance, the base ones too, must be Learned** by a character before it can be used in
   an attack. The GM has two toggles per Stance: **Character-Known** (characters have seen it and can read it; shown
   greyed out and half transparent) and, when Known is on, **Learned** with a list of PCs and NPCs. A base Stance is
-  Known from the start, a new variation is not (my default). A Stance that is neither Known nor Learned by the
+  Known from the start, a new variation is not. A Stance that is neither Known nor Learned by the
   viewer's character is hidden from players; the list of who learned it is only the GM's. On a character's tab (the
   GM sees it too) a Stance that character has not learned is greyed out.
 - **Table:** six bands: Less than 10, 10-14, 15-19, 20-24, 25-29, 30 or more. Each holds an effect: roll bonus,
@@ -2031,13 +2021,14 @@ Stones, Spell Combinations, Spell Fine Tuning.
   band's effect joins the attack (its roll bonus is a term of the attack roll) and the GM's card shows the Stance and
   the band. A Stance costs only what its Cost says. The out-of-range warning ignores what the band adds to
   the range, and the Stance is only rolled once the attack is sure to go ahead.
-**How the Manifest tab is built (answers and my defaults):**
+
+**How the Manifest tab is built:**
 - **Look:** a gold background. Two sub-sections, **Tarot Cards** and **Manifestations**. Nothing is editable by a
   player: they read and make the choices below; the GM makes everything.
 - **Tarot Cards:** the character's cards with name and effect text; the selected card has a golden frame and glow. A
   tap on a card selects it, a tap on the selected one unselects it, a tap on another one while one is selected does
   nothing (decided); the player may do this too and at any time (unless the Tarot Cards tile is locked). A new or
-  transferred card is never selected by itself. **Swap Card** is gone. A card has no mechanics yet (text only). Only the
+  transferred card is never selected by itself. **Swap Card** is gone. A card has no mechanics (text only). Only the
   GM adds, edits, deletes and sees **Transfer** (moves a card to another character; the receiver gets it as a new,
   unselected card) and the **hide** toggle. Transferring or deleting the selected card leaves nothing selected.
 - **Tarot star (decided):** a character with a **selected** card has a **gold star** next to its name on the maps (the
@@ -2053,7 +2044,7 @@ Stones, Spell Combinations, Spell Fine Tuning.
   Enhancement joins any attack. They have no uses or durability of their own (decided): only what their Weapon or
   Enhancement costs. They are chosen with **Use as weapon** or **Add to attack**.
 
-**How the Locks are built (answers and my defaults):**
+**How the Locks are built:**
 - **Locking mode:** in the GM's general Arcane tab (no character) a lock button at the top right turns locking mode
   on. Then a tap on the **tab that is already open** locks or unlocks it (General cannot be locked), and a tap on a
   **part** toggles its lock: in the Stances list a tap on a sign (instead of opening it), and in the general Magic and
@@ -2087,17 +2078,12 @@ Stones, Spell Combinations, Spell Fine Tuning.
     why. The rules still use the values on the server. On the chat the Imbalance lines go: a player sees the final Stabilization number
     ("Fire Lance rolls against 12.") and the total Blood Oxidization, without the Imbalance part (decided: totals shown, no breakdown).
 
-**Build order (four PRs, each playtestable):** (1) General tab and the footer attack flow (weapon toggle,
-Unarmed Attack, Enhancements, range check, Stance-less attack from the footer, replaces the sheet's
-Attack); (2) Magic (stones, editor, drafts, compendium, craft, Created Spells, tattoos); (3) Stances;
-(4) Manifest and Locks.
+### Game data
+Rules data (stats, skills, statuses, damage types, stones, runes, the default wounds and Basic Actions) is hard-coded in `shared/`; what the
+GM and the players make or change (characters, Enhancements, Effects, Stances, edited wounds and Basic Actions) lives in the database.
+(decided)
 
-### Game data (planned)
-Base building blocks (Zodiacs, Tarrot cards and effects, spontaneous-casting tables keyed by
-parameters, sheet schema, classes, items) are hard-coded in the repo as data files. Character-local
-combinations and calculations live in Turso. (decided)
-
-### Images (implemented in Phase 4a)
+### Images
 Stored in Turso and served as immutable, cacheable URLs (`GET /api/images/:id`). Ids are random, so
 a hidden character's picture cannot be guessed. The browser re-encodes every upload before sending it (`client/src/lib/image.js`):
 - **Backgrounds (Scene pictures and Battle maps) keep their own resolution (decided):** they are **not shrunk** (only a picture over
@@ -2112,8 +2098,8 @@ sender's permission is checked. Images nothing points to any more (no scene, Pic
 
 ## Data model
 
-Implemented:
-- `meta(key, value)`: Phase 1 placeholder.
+- `meta(key, value)`: remembers what is done only once (the shipped Basic Actions and Effects put in, old spells cleared, locks set by an
+  update).
 - `character_folders(id, parent_id, name, created_at)`: nested tree, shared by PCs and NPCs.
 - `characters(id, name, type 'pc'|'npc', folder_id, sheet, portrait_image_id, created_at)`. Names are 1 to 60
   characters after trimming and need not be unique. `sheet` is one JSON document per character. `portrait_image_id` is the Portrait (an `images` id, or null).
@@ -2126,7 +2112,7 @@ Implemented:
   `enhancements` (the character's own, see Arcane tab), `attackPresets` (`id, name, weapon { kind: 'unarmed' | 'item' | 'spell' | 'manifestation', name }, enhancements [{ name, origin, count }], stance { name, sign } | null, advantage, modifier`: names only, see Attack Presets), `helpDice` (list of sides, up to 5), `stones` (count per sign), `spellDrafts`
   (`id, name, description, scheme { circles (1 to 9), stones: [{ id, sign, note, circle }], arrows: [{ from, to }] }, runes` (a stone may have `ether`, its whole percents; one row per Circle: `[[Circle 1's rune ids], [Circle 2's], ...]`, each at most 99 ids, see `shared/runes.js`; Spell Stone runes are `stone_<sign>`; a flat chain stored before Circles is the row of Circle 1)), `spells`
   (`id, name, description, draftId, circles, runes` (a row per Circle the spell has)`, ether` (the Ether of each Circle by sign, `[{ aries: 40 }]`)`, icon, effect { kind: 'weapon' | 'enhancement', ... }, uses {current, max}, stabilization,
-  tattoo, destroyed`), `tarot` (`{ cards: [{ id, name, description, hidden }], active }`, `active` = the selected card's id or null), `manifestations` (`id, name,
+  learned, coverage, authorId, authorName, authorHidden, scheme, destroyed`, see Spell items), `tarot` (`{ cards: [{ id, name, description, hidden }], active }`, `active` = the selected card's id or null), `manifestations` (`id, name,
   description, effect` like a spell's), `resistances`
   (per damage type), `statuses` (key to stacks), `effects` (running Effects: `id, defId, name, description, icon, duration, rounds?, uses { current, max } | null, parts, source`) and
   `effectDefs` (the character's own Effect library: `id, name, description, icon, duration, uses, parts`). Every read and write passes through
@@ -2140,8 +2126,7 @@ Implemented:
 
 - `effect_defs(id, data, position)` (the global Effects) and `basic_actions(id, data, position)` (the Basic Actions; `data` holds `name, description, icon, ap, roll, effects, statuses, help`); the shipped ones are put in once (a `meta` row remembers it).
 - `images(id, mime, data, bytes)`: random 32-hex id, stored as a BLOB.
-- `scene_folders`, `scenes(id, name, folder_id, scene_image_id, scene_fit, battle_image_id, battle_fit)` (`scene_fit` and `battle_fit`: see Fit; the Battle
-  image is used from Phase 5), `scene_state(id = 1, active_scene_id)`.
+- `scene_folders`, `scenes(id, name, folder_id, scene_image_id, scene_fit, battle_image_id, battle_fit)` (`scene_fit` and `battle_fit`: see Fit), `scene_state(id = 1, active_scene_id)`.
 - `temp_npc_folders`, `temp_npcs(id, name, folder_id)`.
 - `pictures(id, character_id | temp_npc_id, image_id, name, position, scale)`: exactly one owner. `scale` (0.3 to 2, default 1) is the size of every Scene figure showing the picture.
 - `stage_summons(id, scene_id, character_id | temp_npc_id, picture_id, position, scale, hidden, silhouette, pos_x,
@@ -2155,12 +2140,12 @@ Implemented:
   duration_ms, position)`. Deleting a playlist deletes its tracks by code. What is playing is not in
   the database (server memory).
 
-Battle (Phase 5a):
+Battle:
 - `scenes` gains `battle_aspect` (picture width / height), `grid_cell`, `grid_ox`, `grid_oy`
   (fractions of the picture; the shifts may be negative), `show_grid` (1 shown, 0 hidden, for everybody); `scene_state.mode` ('scene' | 'battle'); `temp_npcs` gains `is_prop`
   and `size`.
 - `battle_tokens(id, scene_id, character_id | temp_npc_id, picture_id, col, row, hidden, bank, height)`:
-  one token per owner per scene; `height` is the Spaces in the air; `bank` is the leftover Movement squares. `col` and `row` are whole squares while the scene's grid is on and may be **fractional** (to a hundredth) while it is off; they are
+  one token per owner per scene (`picture_id` is no longer read, see Token pictures); `height` is the Spaces in the air; `bank` is the leftover Movement squares. `col` and `row` are whole squares while the scene's grid is on and may be **fractional** (to a hundredth) while it is off; they are
   clamped back onto the map when the grid changes.
 - `battle_marks(id, scene_id, kind 'draw' | 'template', data JSON)` (a template's data has `shape`, `x`, `y`, `size`, `angle`, `color` and its number `n`).
 - Sheet JSON gains `movement` (0 to 99, default 5) and `size` (1 to 6, default 1).
@@ -2199,14 +2184,10 @@ an item gains `spellId` (the Created Spell it is, or null); a spell gains `learn
 `authorHidden` (`tattoo` is read once and becomes `learned`).
 - Server memory only: the Rewind steps (`shared.rewind`) and the last sheet sent per character (`shared.fxSheets`, for animations).
 
-Planned (not final): character-local spells.
-
 ## Real-time events
 
 All client-to-server events use an ack of the form `{ ok: true, ... }` or
 `{ ok: false, code, error }`.
-
-Implemented:
 
 - `ping:check`: replies `{ ok: true, echo }`. Connectivity check.
 - `lang:set` `{ lang: 'en' | 'ru' }`: the language of this socket; error texts in acks and (for the
@@ -2246,7 +2227,7 @@ Implemented:
   `{ offerId, fromName, itemName, toId }` to the recipient's devices and `trade:resolved` `{
   offerId, accepted, itemName, fromName, toName }` to both sides.
 
-Scenes and the stage (Phase 4a). Owners are `{ characterId }` or `{ tempNpcId }`:
+Scenes and the stage. Owners are `{ characterId }` or `{ tempNpcId }`:
 - `identity:set` also accepts `{ role: 'display' }`.
 - `library:get` (GM) returns `{ library: { sceneFolders, scenes, tempNpcFolders, tempNpcs } }`;
   `library:updated` pushes it to the GM after any change.
@@ -2271,7 +2252,7 @@ Scenes and the stage (Phase 4a). Owners are `{ characterId }` or `{ tempNpcId }`
 - Display sockets get no chat, sheets, roster or rolls.
 - Error codes added: `no_scene`, `no_picture`, `already_on_stage`, `bad_image`, `image_too_large`, `no_portrait`, `already_there`.
 
-Music (Phase 4b):
+Music:
 - `audio:ping` `{ t0 }` (anyone) returns `{ t0, serverMs }` for clock alignment.
 - `audio:listen` `{ on }`: GM and Display only; returns `{ state }` and joins or leaves the `audio`
   room. `audio:state` `{ trackId, youtubeId, name, playlistId, durationMs, isPlaying, positionMs,
@@ -2287,7 +2268,7 @@ Music (Phase 4b):
   `audio:track_unplayable` `{ trackId, name, code }` tells the GM a track was skipped.
 - Error codes added: `not_youtube`.
 
-Battle (Phase 5a):
+Battle:
 - `stage:get` / `stage:updated` now carry `{ scene, summons, mode, battle }`, where `battle` is
   `{ imageId, aspect, grid: { cell, ox, oy }, showGrid, cols, rows, tokens: [{ id, ownerKind, ownerId, name,
   pictureId, imageId, col, row, size, hidden, prop, bank, targetedBy }], marks, targetId? }`; hidden
@@ -2343,10 +2324,10 @@ Battle (Phase 5a):
   selected Tarot Card (for the gold star; the stage is sent again when they change).
 - Basic Actions: `basic:list` returns `{ actions }` (`basic:actions` is sent again after every change), GM only `basic:save` `{ id?, action }` and
   `basic:delete` `{ id }`; `basic:use` `{ characterId, actionId }` (the GM, or the player of the character) does the action at once.
-- Improvised Action (GM only): `spontaneous:do` `{ characterId, ap: 1|2, roll: 'weapon'|'magic'|'stances'|'manifestation', defence, help?, effects: { damage?: { amount, kind }, help?: { sides }, status?: { key, stacks }, temp?: { value }, effect?: { id, to } } }`: replies `{ instant: true }` (Help Die and Temp HP only, given at once) or sends `attack:pending` like an attack. `combat:roll` also takes `help`.
+- Improvised Action (the GM, or the player of the character): `spontaneous:do` `{ characterId, ap: 1|2, roll: 'weapon'|'magic'|'stances'|'manifestation', defence, help?, effects: { damage?: { amount, kind }, help?: { sides }, status?: { key, stacks }, temp?: { value }, effect?: { id, to } } }`: replies `{ instant: true }` (Help Die and Temp HP only, given at once) or sends `attack:pending` like an attack. `combat:roll` also takes `help`.
 - Spells: `spell:craft` `{ characterId, draftId }` (spends the stones of every Circle, posts a Magic roll for each Circle in order and a chat line, adds the
   spell; errors `illegal`, `not_enough_stones`), `spell:update` `{ characterId, id, patch }` (the owner: name, description,
-  icon, effect; the GM also `uses`, `stabilization`, `tattoo`), `spell:grant` `{ characterId, spell }` (GM only),
+  icon, effect; the GM also `uses`, `stabilization`, `authorHidden`), `spell:grant` `{ characterId, spell }` (GM only),
   `spell:remove` `{ characterId, id }`. Same permission as editing the sheet.
 - Attacks: `attack:roll` `{ characterId, help?, weapon: { kind: 'unarmed' } | { kind: 'item', itemId } | { kind: 'spell', spellId } | { kind: 'manifestation', manifestationId }, stance?, enhancements: [{ id, count }], advantage?, modifier?, confirmRange? }`
   (the GM, or a player for their own PC) works out the attack with `planAttack`, rolls it, posts the roll in the chat and
@@ -2368,8 +2349,8 @@ Battle (Phase 5a):
   card's live preview) and `shared/templates.js` (which tokens are inside an area).
 - `battle:move` `{ tokenId, dc, dr, free?, confirmAp? }`: one D-pad step by the GM or the
   player who owns the token; replies with the new position, or asks for confirmation when the step
-  needs AP. `battle:target` `{ characterId, tokenId | null }`: toggles a token in the selected targets of a PC
-  (the GM or that PC's player), or clears all targets with `null`; `mark:update` `{ id, x?, y?, angle? }` (GM and Display) moves or turns an area. `battle:target_area` `{ characterId,
+  needs AP. `battle:target` `{ tokenId | null, only? }`: toggles a token in the caller's own targets (`only`: that
+  token alone), or clears them with `null`; `mark:update` `{ id, x?, y?, angle? }` (GM and Display) moves or turns an area. `battle:target_area` `{ characterId,
   markId | null }` adds the characters inside an area, now, to the character's targets (pressing it again refreshes its part, see Targets; `null` only
   forgets what areas added). Area marks in `stage.battle.marks` carry `n` (their number), `selfTokenId`, `includeSelf` and `follow` (see From Token). `settings:force` `{ key, value }` (GM only) is
   relayed to every socket as `setting:forced` `{ key, value }`. Statuses: `status:add` `{ characterId, key, stacks?, duration?, dc? }`
@@ -2451,7 +2432,7 @@ signature emptied, with `authorSelf` saying whether they made it. Players may no
 HTTP: `GET /api/pcs` returns `[{ id, name, portraitImageId, portraitCrop }]` (PCs only) for the picker. `GET /api/images/:id`
 serves an image with a one-year immutable cache header.
 
-### Action Builder (0.2.25, decided, implemented)
+### Action Builder (0.2.25, decided)
 A full-screen window to put together what a character does, opened by an **Action Builder** button in three places: the Arcane tab's
 General tab (beside Improvised Action), the Attack Presets on the full sheet, and the combat card (beside Improvised Action). GM and
 players alike.
@@ -2480,7 +2461,7 @@ players alike.
   Enhancements or attack Stance). Its row says "Stance" and its cost, and its button is **Use** (as the Stance's own Use); it cannot be
   loaded into the footer. It is found again by name among the action Stances the character may use.
 
-### Combat card (decided, implemented)
+### Combat card (decided)
 A **double-click** (or a quick double tap) on a character's **battle token** or its **row in the combat order** opens a small **combat
 card**: the GM opens anyone's, a player only their own character's (the Display none). It is the character's fight at a glance, editable
 just as on the full sheet, with smaller icons and short labels: the Portrait and name (with **Full sheet** and Close), **AP** cubes, **HP**
@@ -2510,7 +2491,7 @@ the first tap still opens the token menu; the second tap within 0.4 s opens the 
   tap of the double tap that opened the card; it used to land on the new backdrop and close the card at once, so a double tap seemed to
   do nothing on phones. Fixed in 0.2.10.)
 
-### Pop-out (decided, implemented)
+### Pop-out (decided)
 A sheet can be **popped out into a browser window of its own** (since 0.2.14 a real window, sized about 60% x 90% of the screen; before, a
 new tab): the `/popout/<id>` page shows **only the character sheet**, whole (Sheet, Arcane and Relations tabs), live and editable, with no
 top bar, no chat and no "Back to roster", so it can stay beside the map. Each character has its own window (popping it out again brings
@@ -2521,10 +2502,10 @@ that window back).
   in Scene mode alone in a small bar in the same place).
 - A player's pop-out always shows their own PC, whatever the address says.
 
-### Features from Custom-VTT (reviewed with the user, decided; all the "Yes" ones implemented in 0.2.0)
+### Features from Custom-VTT (reviewed with the user, decided; every "Yes" was built in 0.2.0)
 The user's other project (`AprilLiar/Custom-VTT`, "Dogfight") was gone through feature by feature (its Panic at the Dojo rules left
 out). Each answer is the user's; "No" means it is not wanted. How each one was built is described after the list, in "Built from the
-Custom-VTT review"; a detail marked "chosen while building" there was not asked and is open to change.
+Custom-VTT review".
 1. **Players follow the active scene:** No. Nobody is moved (as decided before).
 2. **Copy a scene:** Yes, **settings only**: a Copy in the Scenes list makes a new scene with the same pictures (shared, no second upload),
    fits, music, battle map and grid; no figures, tokens or drawings.
@@ -2535,7 +2516,7 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
    and manage notes.
 5. **Cutscene cards:** Yes, as a kind of the notes above: creating a note has a toggle **Note / Card**. A Card works as in Custom-VTT: it is
    played to everyone as a full-screen darkened card (there: 90% black, a big title line and an optional smaller line, fading in, holding
-   and fading out). How it is played from its button and for how long: to confirm.
+   and fading out).
 6. **Hide interface (cinematic mode):** Yes, **per device**: anyone hides the controls over the scene on their own screen and brings them
    back.
 7. **Stage display settings per device** (figure height, spacing, name plaques): No.
@@ -2544,7 +2525,7 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
 9. **Board animations:** Yes: **damage and healing numbers** (a red number and a hit flash, the Temp HP part blue; a green heal number),
    **statuses gained or lost** (the icon pops with + or -), **token movement slides**. Also **new attack animations** for an attack that
    uses a **Stance**, a **Spell** and/or a **Manifestation**; **very important:** they must be built so that any two of them, or all
-   three at once, combine neatly into **one coherent animation**, never overlapping. Other animations are to be explored and proposed.
+   three at once, combine neatly into **one coherent animation**, never overlapping. More were added later (see Board animations).
 10. **Map tiles (hazards palette):** No.
 11. **Several tokens of one NPC:** No.
 12. **Fight setup:** **Leave out of combat** only: a GM switch per token (Token Settings); such a token is not enrolled by Start combat and
@@ -2568,14 +2549,14 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
     name and text, optionally secret from the player; reaching a non-secret Gate posts a chat line.
 23. **Chat:** **pictures and GIFs** in messages, and a **Dice Tray** (d4 to d20 buttons and a modifier; the server rolls and posts it).
     The GM posting as an NPC: No.
-24. **Primary colour:** Yes, **per device**: a colour picker in Settings for the app's accent colour (today violet).
+24. **Primary colour:** Yes, **per device**: a colour picker in Settings for the app's accent colour (violet by default).
 25. **Crop editor:** Yes for the **Portrait** (what the round thumbnails show: roster, picker, combat order) and for the **default token**
     (adjusting the automatic head-and-shoulders cut). Not for custom tokens.
 26. **Crash screen:** Yes: a page that breaks shows "Something went wrong" with a Reload button instead of a blank screen.
 27. **Search:** Yes, **for everyone**: one box in the top bar finds by name characters, items, spells, Stances, Effects, Tarot cards and
     scenes, and opens them; players find only what they may see.
 
-### Built from the Custom-VTT review (implemented)
+### Built from the Custom-VTT review
 - **Crash screen:** an error boundary (`CrashScreen.jsx`) round the whole app shows "Something went wrong." with a Reload button.
 - **Patch note:** the picker shows the version and one sentence (`client/src/lib/patchNotes.js`, English key with its Russian row). Every
   push to main bumps the patch number in both `package.json` files and their lockfiles and rewrites the sentence
@@ -2659,17 +2640,17 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
   colour's hue (and its strength: a greyish colour gives greyish shades).
 - **Dice Tray** (chat): a dice button beside the message box opens a tray of d4, d6, d8, d10, d12 and d20; each tap adds a die (up to 20,
   counts shown on the buttons), - and + set a modifier (-99 to 99), **Roll** has the server roll them and post one card ("2d6 + d20 + 2",
-  the total big, every die under it; a die at its highest green, at 1 red). Chosen while building: dice are gathered before rolling
-  rather than rolled one tap at a time.
+  the total big, every die under it; a die at its highest green, at 1 red). Dice are
+  gathered before rolling, not rolled one tap at a time.
 - **Pictures and GIFs in the chat:** a picture button beside the message box sends a PNG, JPEG, WebP (resized like character art) or a
-  **GIF** (sent as it is, so it keeps moving; at most **8 MB**, chosen while building), with what is typed in the box as its caption. A tap
+  **GIF** (sent as it is, so it keeps moving; at most **8 MB**), with what is typed in the box as its caption. A tap
   opens it full size. GIFs are accepted only in the chat. The chat lives in memory, so its pictures are deleted when their message leaves
   the log (trimmed or cleared) and all of them when the server starts.
 - **Counters** (a section on the sheet): named clocks of 2 to 20 pips with - and +. The **GM** adds, edits and deletes them (at most 12 per
   character); the GM and the PC's player move them one pip at a time. In a counter's editor the GM adds **Gates**: a pip, a name, an
   optional text and **Secret from the player**. Gates are drawn as gold-ringed pips (a secret one dashed, and only for the GM). When a
   counter fills up to a Gate's pip, a chat line says "<character> reached <Gate> on <counter>: <text>"; a secret Gate is told only to the
-  GM, as a notice. Chosen while building: a counter may have several Gates (one per pip); a player does not see the section while the
+  GM, as a notice. A counter may have several Gates (one per pip); a player does not see the section while the
   character has no counters.
 - **Events board:** an **Events** page in the top bar for everyone (on a phone the player's top bar shows Sheet and Events; the top bar's
   links scroll sideways when they do not fit). The GM adds lanes (a name and **Everyone** or **GM only**), renames them, moves them left
@@ -2681,7 +2662,7 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
   PC's own card is always there (in the middle at first, and the board opens on it). **Add a card** puts on a made-up person (a name) or a
   character of the roster; cards are dragged around a 1600 x 1000 board and a tap opens a card's notes. **Connect**, then two taps (from,
   then to), makes an arrow with a name, one of six colours (green, red, amber, blue, violet, grey) and a note; a tap on an arrow's name
-  opens it. Two arrows between the same cards in opposite directions are drawn side by side. Chosen while building: a **player** can add
+  opens it. Two arrows between the same cards in opposite directions are drawn side by side. A **player** can add
   PCs and made-up people only, and NPCs of the roster are added by the **GM** (so a player's list never shows NPCs they may not know).
 - **Search:** a magnifier button in the top bar (everyone) opens a box; from two letters, the server finds by name: characters, items,
   spells, Tarot cards and Effects (running ones and each character's own library), Stances, the global Effects and scenes. The GM finds
@@ -2690,67 +2671,34 @@ Custom-VTT review"; a detail marked "chosen while building" there was not asked 
   and flashed; a spell or a Tarot card on the sheet's Arcane tab (Magic or Manifest); a Stance or a global Effect on the Arcane tab; a
   scene opens the Scenes list on the Scene page. Up to 30 results, names starting with the text first.
 
-## Phases
+## History
 
-Each phase ends in a deploy and playtest checkpoint.
+What was built, in order. All of it is live; unit tests are in `server/test/`, end-to-end tests in `e2e/`.
 
-1. **Platform** (implemented): server, client, Turso/local DB, Render blueprint, CI, tests, README
-   and CLAUDE.md. Check: `/api/health`, socket round trip, mobile e2e smoke.
-2. **Identity and character roster** (implemented, awaiting playtest): picker with name cards,
-   device memory, switch button, GM/PC/NPC types, nested folders (create, rename, move, delete),
-   permanent delete with typed-name confirmation, server-side permissions, live updates.
-   Check: two browser contexts, PC controlled from a player device, NPC never offered.
-   Covered by `e2e/identity.spec.js` (create PC/NPC, picker lists only PCs, identity survives a
-   reload, delete revokes the player) and `server/test/roster.test.js`.
-   Decisions made without asking, open to change: one folder tree shared by PCs and NPCs; only
-   empty folders can be deleted; the GM's own device has no PC/NPC "play as" option yet.
-3. **Character sheet and chat** (implemented, awaiting playtest): the full sheet described above,
-   server-side rolls with the breakdown card, the global chat log, item copy and trading.
-   Check: on a phone, edit stats, roll a skill, see the breakdown in the chat on the GM's screen;
-   trade an item between two players; GM clears the chat. Covered by `server/test/sheet.test.js`,
-   `rolls.test.js`, `sheetSockets.test.js`, `rulesData.test.js` and `e2e/sheet.spec.js`.
-   The layout is a single column that works on phone and desktop; a dedicated wide desktop layout
-   is not built yet.
-4. **Scene and Music**, split in two parts, each playtested on its own:
-   - **4a Scenes** (implemented, awaiting playtest): image pipeline, scenes and folders, temp NPCs,
-     pictures, stage with summoning, Hidden with the token menu, Display Screen, desktop and
-     mobile GM views. Check: build a scene, summon PCs and NPCs, watch it on a Display in another
-     window, hide and reveal, drag figures anywhere from the Display, join and leave from a phone.
-     Covered by `server/test/sceneSockets.test.js` and `e2e/scene.spec.js`.
-   - **4b Music** (implemented, awaiting playtest): YouTube playlists and player for the GM on
-     desktop, synced playback on the Display, the music bar, volume. Check: add a playlist with two
-     YouTube links, play, see and hear it on the Display, pause and skip, right-click the bar on
-     the Display for volume, reload the Display mid-song. Covered by `server/test/audio.test.js`
-     and `e2e/music.spec.js`; real sound needs your playtest.
-5. **Battle**, split in two parts:
-   - **5a Map** (implemented, awaiting playtest): Battle mode toggle, battle map and live grid,
-     tokens with sizes and props, free dragging, D-pad remote with Movement banking and AP,
-     targeting, drawing, areas, pings, ruler, Hidden. Covered by `server/test/battle.test.js` and
-     `e2e/battle.spec.js`. Scene, music and battle playtests are done in one later batch.
-   - **5b Combat tracker** (implemented, playtested): initiative rolled by the players,
-     one sorted list, rounds, Next turn and End turn, Movement costs on your own turn, turn-start
-     effects. Covered by `server/test/combat.test.js` and the combat test in `e2e/battle.spec.js`.
-6. **Mechanics and Arcane**, split in two parts:
-   - **6a Attacks** (implemented, awaiting playtest): Combat Mastery attack rolls from the Battle
-     remote, the GM confirm card (editable numbers, several targets, areas), Hit Severity, damage
-     through resistances, statuses, AP. Covered by `server/test/attack.test.js` and the attack test in
-     `e2e/battle.spec.js`.
-   - **6b Arcane** (rules received, see Arcane tab; four PRs: General and footer attack flow (implemented,
-     awaiting playtest), Magic (implemented, awaiting playtest), Stances (implemented, awaiting playtest), Manifest and
-     Locks (implemented, awaiting playtest)). Covered by `server/test/attack.test.js`, `spells.test.js`, `stances.test.js`,
-     `manifest.test.js` and the arcane, magic, stances and manifest specs in `e2e/`.
-7. **Settings and Russian** (implemented, added after the playtest): Settings on the picker with a
-   language selector, the whole app in English and Russian, and `LOCALIZATION.md`. Covered by
-   `server/test/localization.test.js` and `e2e/language.spec.js`.
+| Step | What |
+|---|---|
+| Platform | Server, client, database, Render, CI. |
+| Identity and roster | The picker, GM, PCs and NPCs, folders. |
+| Character sheet and chat | The sheet, server-side rolls, the chat log, items and trading. |
+| Scenes and music | Pictures, the stage, the Display Screen, the YouTube player. |
+| Battle | The map and grid, tokens, the phone's D-pad, targets, drawings and areas, the combat tracker. |
+| Attacks and Arcane | The GM's confirm card, General, Magic, Stances, Manifest, Locks. |
+| Settings and Russian | Languages and `LOCALIZATION.md`. |
+| 0.2.0 | The features taken from Custom-VTT. |
+| 0.2.4 to 0.2.9 | Body, equipment, armor, called shots, wounds and healing. |
+| 0.2.10 to 0.2.36 | Phone and layout passes, Fine Tuning balance, action Stances, the Action Builder, Help Dice afterwards, the Grimoire look. |
+| 0.2.37 to 0.2.49 | Automated statuses, reactions, stored actions, animations, contests, a faster first load. |
+| 0.2.50 to 0.2.56 | Stone Balancing, the damage figure, the interface pass, Races and Progress, token names. |
+
+Not built, by decision: sound effects, a phone app, backups or export of characters. At 0 HP nothing happens on its own (the GM decides),
+and the GM has no "play as" choice (they open any sheet instead).
 
 ## Open questions
 
-Asked one batch at a time; answers move into the sections above.
+- **Damage type icons:** better ones from game-icons.net were proposed and wait for the user's choice.
 
-Answered after the second playtest (all recorded above): no extra magic automation (spell effects are entered by
-hand), statuses affect Stance and Manifest rolls but never Magic rolls, everything is measured in Spaces, no sound
-effects and the music bar is always shown, the Phase 4a image limits stay, there is no phone app (the phone web
-client is enough), no backups or export of characters, and animation and the final look come at the end, when
-every feature is done. "Undo of applied results" became **Revert and Edit on effect cards** (see Chat log).
+New questions are asked one batch at a time, and the answers move into the sections above.
 
-Nothing is open at the moment.
+Decided on 25 Dec 2026: Exposed comes from a natural 1 on **attacks only**; temporary NPCs keep Defence 10; PCs and NPCs share one folder
+tree and only an empty folder can be deleted; Human, Dwarf and Other do nothing; Tarot Cards stay text only; the Elven and Dwarven scripts
+stay as they are; the built-in names that are still English in Russian ("Power Attack", "Dodge") stay English.
