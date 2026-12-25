@@ -409,6 +409,12 @@ Per damage type, with any combination of: (decided)
 Damage types: Fire, Cold, Acid, Poison, Lightning, Sound, Bludgeoning, Slashing, Piercing, Soul,
 Decay, Psychic.
 
+**Damage type icons (0.2.57, picked by the user):** each type has one icon in its own colour, used everywhere a type is shown by a sign
+(weapon cards, the Action Builder, spells, the Resistances list): flames, a snowflake, a dripping test tube, a skull and crossbones, three
+lightning bolts, a ringing bell, a hammer, a slash, an arrowhead, a spectre, a half-decayed face and a brain, in the order above. They are
+[game-icons.net](https://game-icons.net) glyphs (CC BY 3.0; Lorc, Delapouite and other authors, so this credit must stay), in
+`damageIconData.js`, drawn by `DamageIcon.jsx`; none is also the icon of a status. True damage has no icon.
+
 ### Statuses
 All statuses from the DC20 Foundry system are used, remapped to Tarrot stats: Might is Strength,
 Agility is Dexterity, Charisma is Spirit. (decided) They are **automated** (decided, 0.2.37): on rolls (see Character sheet), on attacks
@@ -737,8 +743,7 @@ Behaviour:
 - **Awareness** scales from the highest of all five stats, Luck included. (confirmed in playtest)
 - **Minion** can only be set on NPCs; it lowers max AP to 2 and clamps current AP.
 - **Resistances:** each damage type has a flat X, Half, Double, Immunity and Consumption. Empty rows
-  are dropped. A type is marked by a coloured disc with its first letter (the damage type
-  icons take its place once chosen, see Open questions).
+  are dropped. Each row starts with its damage type icon.
 - **Statuses:** all 39 are addable; stackable ones have a +/- counter, and rule text shows "X"
   replaced by the stack count. The text lives in
   `shared/rules-data.js` and a test fails if it drifts from the table above.
@@ -1956,8 +1961,7 @@ Stones, Spell Combinations, Spell Fine Tuning.
   (5 uses if Taurus is in the scheme, else 1; Stabilization 10; icon Fire and a default weapon effect until the
   player fills it in). It posts a Magic roll (d20 + Magic + Experience) titled "Spell crafting" and a chat line; a spell of several Circles
   spends the stones of all of them and posts one such roll per Circle, in order (see Spell Circles).
-- **Created spells:** name, description, damage type **icon** (one of twelve simple drawings, `DamageIcon.jsx`; better ones: see
-  Open questions), effect (Weapon or Enhancement, edited by the owner; the GM also sets uses, Stabilization
+- **Created spells:** name, description, damage type **icon** (see Damage type icons), effect (Weapon or Enhancement, edited by the owner; the GM also sets uses, Stabilization
   and whether the signature is hidden), uses, Stabilization. A weapon spell is chosen with "Use as weapon" (it rolls the
   **Magic Mastery**: d20 + Magic + Experience) and an Enhancement spell with "Add to attack". A destroyed spell is
   greyed out and can only be deleted (the GM can also edit it).
@@ -2688,16 +2692,14 @@ What was built, in order. All of it is live; unit tests are in `server/test/`, e
 | 0.2.4 to 0.2.9 | Body, equipment, armor, called shots, wounds and healing. |
 | 0.2.10 to 0.2.36 | Phone and layout passes, Fine Tuning balance, action Stances, the Action Builder, Help Dice afterwards, the Grimoire look. |
 | 0.2.37 to 0.2.49 | Automated statuses, reactions, stored actions, animations, contests, a faster first load. |
-| 0.2.50 to 0.2.56 | Stone Balancing, the damage figure, the interface pass, Races and Progress, token names. |
+| 0.2.50 to 0.2.57 | Stone Balancing, the damage figure, the interface pass, Races and Progress, token names, damage type icons. |
 
 Not built, by decision: sound effects, a phone app, backups or export of characters. At 0 HP nothing happens on its own (the GM decides),
 and the GM has no "play as" choice (they open any sheet instead).
 
 ## Open questions
 
-- **Damage type icons:** better ones from game-icons.net were proposed and wait for the user's choice.
-
-New questions are asked one batch at a time, and the answers move into the sections above.
+Nothing is open at the moment. New questions are asked one batch at a time, and the answers move into the sections above.
 
 Decided on 25 Dec 2026: Exposed comes from a natural 1 on **attacks only**; temporary NPCs keep Defence 10; PCs and NPCs share one folder
 tree and only an empty folder can be deleted; Human, Dwarf and Other do nothing; Tarot Cards stay text only; the Elven and Dwarven scripts

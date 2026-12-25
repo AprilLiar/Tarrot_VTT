@@ -687,7 +687,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Only the rules document was tidied up; nothing changed in the app. | Приведён в порядок только документ с правилами; в самом приложении ничего не изменилось. |
+| Every damage type has a new icon, also in the Resistances list of the sheet. | У каждого типа урона новая иконка, в том числе в списке сопротивлений на листе. |
 
 ## Characters and roster (GM)
 
@@ -2255,6 +2255,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Only the rules document was tidied up; nothing changed in the app. | Приведён в порядок только документ с правилами; в самом приложении ничего не изменилось. |
 | Names of tokens standing side by side no longer cover each other; hold the mouse over a token to read its whole name. | Имена стоящих рядом фишек больше не закрывают друг друга; наведите мышь на фишку, чтобы прочитать имя целиком. |
 | Progress tab for player characters (points that raise Stats, Skills and Masteries, and custom bars) and Races for NPCs (Elf, Iarch). | Вкладка «Прогресс» для персонажей игроков (очки, которые повышают характеристики, навыки и мастерства, и свои шкалы) и расы для НПС (эльф, иарх). |
 | Interface pass: signs on buttons are drawn and centred, and texts and buttons that overlapped or were cut (also in Russian) are fixed. | Проверка интерфейса: знаки на кнопках нарисованы и стоят по центру; исправлены тексты и кнопки, которые накладывались или обрезались (в том числе на русском). |

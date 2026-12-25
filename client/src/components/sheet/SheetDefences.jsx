@@ -12,6 +12,7 @@ import { DurationPicker } from '../StatusSetup.jsx';
 import { DURATION_LABELS, statusSave } from '../../../../shared/statuses.js';
 import { useT } from '../../i18n.jsx';
 import { Glyph } from '../Glyph.jsx';
+import { DamageIcon } from '../arcane/DamageIcon.jsx';
 
 const card = 'group-card p-3';
 const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
@@ -28,20 +29,6 @@ export function describeResistance(r, t = (x) => x) {
   if (r.half) parts.push(t('Resistance (Half)'));
   if (r.double) parts.push(t('Resistance (Double)'));
   return parts.join(', ');
-}
-
-// Placeholder for the damage type icons: a colored disc with the initial.
-function TypeIcon({ type }) {
-  const hue = (D.DAMAGE_TYPES.indexOf(type) * 360) / D.DAMAGE_TYPES.length;
-  return (
-    <span
-      aria-hidden
-      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
-      style={{ background: `hsl(${hue} 50% 35%)` }}
-    >
-      {type[0].toUpperCase()}
-    </span>
-  );
 }
 
 function ResistanceDialog({ s, initialType, onClose }) {
@@ -142,7 +129,9 @@ export function Resistances({ s }) {
             className="flex min-h-12 w-full items-center gap-3 border-b border-white/10 px-3 text-left last:border-b-0 active:bg-white/10"
             onClick={() => setDialog({ type: dt })}
           >
-            <TypeIcon type={dt} />
+            <span aria-hidden className="flex w-7 shrink-0 justify-center">
+              <DamageIcon kind={dt} size={24} />
+            </span>
             <span className="w-24 shrink-0">{t(label(dt))}</span>
             <span className="text-sm opacity-80">{describeResistance(s.sheet.resistances[dt], t)}</span>
           </button>
