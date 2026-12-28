@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { attackMenu } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -30,7 +31,6 @@ beforeEach(async () => {
     'write',
   );
   server.shared.targets.clear();
-  server.shared.attacks.clear();
   server.shared.combat = null;
   server.shared.chat.clear();
 });
@@ -68,7 +68,7 @@ async function fighter(g, name, type = 'pc') {
 }
 const sheetOf = async (g, id) => (await g.call('sheet:get', { characterId: id })).sheet;
 const texts = () => server.shared.chat.history().filter((m) => m.type === 'text' || m.type === 'effects').map((m) => m.text);
-const nextPending = (g) => new Promise((resolve) => g.once('attack:pending', resolve));
+const nextPending = (g) => attackMenu(server, g);
 
 async function setup() {
   const g = await gm();

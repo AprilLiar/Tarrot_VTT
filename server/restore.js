@@ -1,6 +1,7 @@
 import * as sheets from './sheet.js';
 import { buildRoll } from './rolls.js';
 import { under } from './tape.js';
+import { tuned } from './tune.js';
 import { gainTemp } from '../shared/hp.js';
 import { healRoom } from '../shared/body.js';
 import { healAfterDoom, healEndsBleeding } from '../shared/status-rules.js';
@@ -10,8 +11,9 @@ import { restoreAmount } from '../shared/restore.js';
 // Gives Heal and Temp HP (shared/restore.js) as part of a card. `user` = { id, name } (who rolls a restore's roll, and who gets it
 // "on the user"); `targets` = [{ id, name }] (characters; with none, a restore "on the targets" goes to the user). Every change goes in
 // `journal`. Each roll is made on the tape (server/tape.js), so a redone card rolls it the same way.
+// `state`: what the GM changed about the first roll (server/tune.js); it is told that roll.
 // -> { rows: Map(characterId -> [row]), rolls: [{ roll, name, characterId }] }
-export async function giveRestores(db, journal, { list, user, targets, emitSheet }) {
+export async function giveRestores(db, journal, { list, user, targets, emitSheet, state = null }) {
   const rows = new Map();
   const rolls = [];
   const push = (id, row) => rows.set(id, [...(rows.get(id) ?? []), row]);
@@ -22,7 +24,11 @@ export async function giveRestores(db, journal, { list, user, targets, emitSheet
     let dc = null;
     if (r.roll) {
       dc = r.dc === 'auto' ? autoDc(userSheet) : r.dc;
-      const roll = under(`restore:${i}`, () => buildRoll(userSheet, { kind: r.roll.kind, key: r.roll.key, ...(r.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) }));
+      let roll = under(`restore:${i}`, () => buildRoll(userSheet, { kind: r.roll.kind, key: r.roll.key, ...(r.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) }));
+      if (state && !rolls.length) {
+        state.roll = roll;
+        roll = tuned(state, roll);
+      }
       roll.against = { label: 'DC', targets: [{ name: r.kind === 'heal' ? 'Heal' : 'Temp HP', value: dc }] };
       total = roll.total;
       rolls.push({ roll, name: user.name, characterId: user.id });

@@ -8,8 +8,8 @@ import * as stances from './stances.js';
 import { listLocks, lockedError } from './locks.js';
 import { magicLocked, stancesLocked, manifestationsLocked } from '../shared/locks.js';
 import * as D from '../shared/rules-data.js';
-import { buildRoll, adjustLevels } from './rolls.js';
-import { createJournal } from './journal.js';
+import { buildRoll } from './rolls.js';
+import { blankTune, intIn, rollGm, setTune, tuned, cleanLevels } from './tune.js';
 import { onTape, under } from './tape.js';
 import { normalizeApply } from '../shared/statuses.js';
 import { planAttack, enhancementCatalog, tokenDistance } from '../shared/arcane.js';
@@ -36,12 +36,11 @@ import { PARTS, randomPart, armorOn, partArmor, handWoundMods } from '../shared/
 
 // Socket events for attacks. See server/attack.js for the flow.
 //  - attack:roll   (the GM, or a player for their own PC)  rolls the weapon and Enhancements drafted in
-//                  the Arcane tab, posts it in the chat and sends a pending attack to the GM's confirm card.
-//  - attack:list / attack:targets / attack:apply / attack:cancel   (GM only)
+//                  the Arcane tab, posts it in the chat and applies it at once, as a card the GM can Revert or Change.
+//  - attack:targets  (GM only)   the targets' numbers, for the Change window
 export function registerAttackHandlers(ctx) {
   const { io, db, on, requireControl, emitSheet, effects: cards, saves, retro, authorName, shared, isGm, rooms, fx, reactions } = ctx;
   const { GM_ROOM, CHAT_ROOM } = rooms;
-  const pending = shared.attacks;
 
   // What an attack used that the GM can hide from the players' chat (shared/locks.js redactMessage).
   const secretOf = (entry) => [...(entry.spells?.length ? ['spells'] : []), ...(entry.stance ? ['stances'] : []), ...(entry.manifestations?.length ? ['manifestations'] : [])];
@@ -63,43 +62,90 @@ export function registerAttackHandlers(ctx) {
     return message;
   };
 
-  // ---- Help Dice added afterwards (server/retro.js) ----------------------------------------------------------------------------
-  // The applied attacks that can be redone, by the attack they come from: { entry, clean, chain }.
-  const applied = (shared.appliedAttacks ??= new Map());
-  const waitingFor = (origin) => [...pending.values()].find((e) => (e.origin ?? e.id) === origin) ?? null;
-  // The attack `origin` is now `fields` (its roll, and with a new Stance band its parts): a waiting attack's confirm card shows it, an
-  // applied one is redone as if it had been so from the start (keeping what the GM changed on the card).
-  async function follow(origin, fields) {
-    const waiting = waitingFor(origin);
-    if (waiting) {
-      const delta = fields.roll.total - waiting.roll.total;
-      Object.assign(waiting, fields);
-      if (waiting.total != null) waiting.total += delta;
-      io.to(GM_ROOM).emit('attack:pending', waiting);
-      return;
+  // ---- The card of an attack (server/retro.js) -----------------------------------------------------------------------------------
+  // Applies an attack at once and posts its card. `entry` is the attack as rolled, `message` its roll card. `opts` go to retro.make (`key`,
+  // `seed`, `rollTape`, `spent`). -> { card: the card's message id, follow }: `follow(fields)` makes it again when the attack is now `fields`
+  // (a Help Die on its roll, and with a new Stance band its parts), keeping what the GM changed on the card.
+  async function applyAtOnce(entry, message, opts) {
+    // What the GM can change (the Change window), as the attack was rolled at first.
+    const state = {
+      ...blankTune(),
+      roll: entry.roll,
+      input: { base: entry.base, kind: entry.kind, ap: entry.ap, statuses: entry.statuses.map((x) => ({ ...x })), hits: entry.hits },
+    };
+    // The attack as it stands, checked and cleaned, against the targets as they are now (or as `sheetOf` shows them).
+    const cleaned = async (input, sheetOf = null) => {
+      const hits = attack.cleanHits(entry, input.hits);
+      const infos = [];
+      for (const h of hits) {
+        try {
+          infos.push(await attack.targetInfo(db, h.tokenId, h.part, { sheetOf }));
+        } catch {
+          // A token that has left the map is skipped.
+        }
+      }
+      return attack.cleanApply(entry, input, infos, hits);
+    };
+    const show = () => {
+      entry.roll = tuned(state, state.roll);
+      update(message.id, { roll: entry.roll });
+    };
+    const gm = {
+      menu: () => ({ type: 'attack', ...entry, ...state.input, levels: state.levels }),
+      async set(p) {
+        const input = { ...state.input };
+        for (const k of ['base', 'kind', 'ap', 'statuses', 'hits']) if (p[k] !== undefined) input[k] = p[k];
+        const tune = { ...state, spare: state.spare };
+        setTune(tune, state.roll, p);
+        await cleaned(input); // refused before anything is taken back
+        state.levels = tune.levels;
+        state.shift = tune.shift;
+        state.input = input;
+        show();
+      },
+      preview: (levels) => ({ roll: tuned({ ...state, levels: cleanLevels(levels) }, state.roll) }),
+      rolled: () => state.roll,
+    };
+
+    await rewind.record(db, shared, { key: 'Attack by {name}', params: { name: entry.characterName } });
+    // Board animation: one combined strike for the Stance, Spell and Manifestation it used, then each target's outcome.
+    const sources = [...(entry.stance ? ['stance'] : []), ...(entry.spells?.length ? ['spell'] : []), ...(entry.manifestations?.length ? ['manifestation'] : [])];
+    fx?.send({ kind: 'attack', from: entry.attackerTokenId, to: entry.targets, sources });
+    const outcome = (tokenId, result) => fx?.send({ kind: 'outcome', tokenId, outcome: result.critical ? 'crit' : result.hit ? 'hit' : 'miss' });
+    const work = async (journal) => {
+      const { blocks, rolls } = await attack.applyAttack(db, entry, await cleaned(state.input), { emitSheet, journal, saves, outcome });
+      return {
+        rolls,
+        card: {
+          kind: 'attack',
+          title: { key: '{name} attacks with {weapon}', params: { name: entry.characterName, weapon: entry.weaponName } },
+          blocks,
+          secret: secretOf(entry),
+          secretTitle: { key: '{name} attacks.', params: { name: entry.characterName } },
+        },
+      };
+    };
+    let made;
+    try {
+      made = await retro.make(work, { postRoll, gm, who: entry.characterId, check: () => cleaned(state.input), ...opts });
+    } catch (err) {
+      rewind.dropLast(shared);
+      throw err;
     }
-    const st = applied.get(origin);
-    if (!st || !retro.standing(st.chain)) return;
-    const { entry, clean } = st;
-    clean.total += fields.roll.total - entry.roll.total;
-    if (fields.base != null) clean.base = Math.max(0, clean.base + fields.base - entry.base);
-    // Statuses the new band added or took away; the GM's own changes to the list stay.
-    if (fields.statuses) {
-      const had = new Set(entry.statuses.map((x) => x.key));
-      const has = new Set(fields.statuses.map((x) => x.key));
-      clean.statuses = [
-        ...clean.statuses.filter((x) => !had.has(x.key) || has.has(x.key)),
-        ...fields.statuses.filter((x) => !had.has(x.key)).map((x) => ({ ...normalizeApply(x), name: D.STATUSES.find((d) => d.key === x.key).name, stackable: D.STATUSES.find((d) => d.key === x.key).stackable })),
-      ];
+    async function follow(fields) {
+      state.roll = fields.roll;
+      if (fields.base != null) state.input.base = Math.max(0, state.input.base + fields.base - entry.base);
+      // Statuses the new band added or took away; the GM's own changes to the list stay.
+      if (fields.statuses) {
+        const had = new Set(entry.statuses.map((x) => x.key));
+        const has = new Set(fields.statuses.map((x) => x.key));
+        state.input.statuses = [...state.input.statuses.filter((x) => !had.has(x.key) || has.has(x.key)), ...fields.statuses.filter((x) => !had.has(x.key))];
+      }
+      Object.assign(entry, fields);
+      show();
+      await retro.redo(made.chain);
     }
-    Object.assign(entry, fields);
-    await retro.redo(st.chain);
-  }
-  // A Help Die on a roll that is not rolled again (the GM's Advantage roll, an Improvised Action): only its total goes up.
-  async function bump(origin, message, term) {
-    const roll = { ...message.roll, terms: [...message.roll.terms, term], total: message.roll.total + term.value };
-    update(message.id, { roll });
-    await follow(origin, { roll });
+    return { card: made.message?.id ?? null, follow, state };
   }
   // What the targets' Effects add to the one attack roll (only what every target shares), and the spending of Uses afterwards.
   const NONE = { levels: [], terms: [], used: [] };
@@ -130,7 +176,7 @@ export function registerAttackHandlers(ctx) {
         const token = await battle.getToken(db, id);
         const body = token.ownerKind === 'character';
         const isCalled = body && oneBody && PARTS.includes(called?.part);
-        const part = body ? (isCalled ? called.part : randomPart()) : null;
+        const part = body ? (isCalled ? called.part : under(`aim:${id}`, () => randomPart())) : null;
         infos.push(await attack.targetInfo(db, id, part, { melee }));
         hits.push({ tokenId: id, part, called: isCalled });
       } catch {
@@ -191,12 +237,6 @@ export function registerAttackHandlers(ctx) {
   // A called shot (a part picked in the popup) has -2 to hit; a generic attack (a random part) has nothing (0.2.31, decided).
   const CALLED = { label: T('Called shot'), value: -2 };
 
-  const get = (id) => {
-    const p = pending.get(id);
-    if (!p) throw new AppError('not_found', 'That attack is no longer waiting.');
-    return p;
-  };
-
   // ---- Enhancements everyone can use (made by the GM) -------------------------------------------
 
   const sendGlobals = async () => io.emit('arcane:enhancements', { enhancements: await arcane.listGlobal(db) });
@@ -213,8 +253,9 @@ export function registerAttackHandlers(ctx) {
 
   // ---- The attack drafted in the Arcane tab ----------------------------------------------------------
   // p: { characterId, weapon, enhancements: [{ id, count }], advantage, modifier, confirmRange }
-  // Rolls it, posts the roll in the chat and sends a pending attack to the GM's confirm card. When a
-  // target is out of range the first call only answers { needsConfirm } (the range is a suggestion).
+  // Rolls it, posts the roll in the chat and applies it at once (0.2.60, decided: the GM changes or reverts it on its card instead of
+  // confirming it). When a target is out of range the first call only answers { needsConfirm } (the range is a suggestion).
+  // After a Revert, the same weapon used next by the same character rolls the same dice (`replay`).
   on('attack:roll', { needsIdentity: true }, async (p) => {
     const c = await requireControl(p.characterId);
     const sheet = await sheets.getSheet(db, c.id);
@@ -240,7 +281,10 @@ export function registerAttackHandlers(ctx) {
     // ranged; an Unarmed Attack with no Range is melee; any other weapon with no Range asks the attacker (`p.melee`) when a target is
     // Prone, Paralyzed or Unconscious.
     const melee = plan.range != null ? plan.range <= 1 : plan.weapon.unarmed ? true : typeof p.melee === 'boolean' ? p.melee : null;
-    const { infos, hits, generic } = await aimAt(picked, p.calledShot, melee);
+    const replayKey = `attack:${p.weapon?.kind}:${p.weapon?.itemId ?? p.weapon?.spellId ?? p.weapon?.manifestationId ?? ''}`;
+    const replay = retro.peekReplay(c.id, replayKey);
+    const aim = await onTape({ saved: replay ?? {} }, () => aimAt(picked, p.calledShot, melee));
+    const { infos, hits, generic } = aim.result;
     if (!infos.length) throw new AppError('no_target', 'Select at least one target first.');
     if (melee == null && infos.some((t) => meleeMatters(t.statuses))) return { needsMelee: true };
     const sourceLevels = [...sourcedLevels(c, sheet, infos), ...(melee ? await flankLevels(c, sheet, infos) : [])];
@@ -314,7 +358,8 @@ export function registerAttackHandlers(ctx) {
       };
       return { plan: made, stanceEntry, stanceRoll, roll };
     };
-    const dice = await onTape(null, async () => rollParts());
+    retro.useReplay(c.id, replayKey);
+    const dice = await onTape(aim.tape, async () => rollParts());
     plan = dice.result.plan;
     const { stanceEntry, stanceRoll, roll } = dice.result;
     await spendHelp(db, c.id, p.help, emitSheet);
@@ -348,7 +393,6 @@ export function registerAttackHandlers(ctx) {
     const attackId = shared.nextAttackId = (shared.nextAttackId ?? 0) + 1;
     const entry = {
       id: attackId,
-      origin: attackId, // the attack this one comes from (kept through an Edit), for Help Dice added afterwards
       ts: Date.now(),
       characterId: c.id,
       characterName: c.name,
@@ -360,11 +404,8 @@ export function registerAttackHandlers(ctx) {
       hits,
       generic,
     };
-    pending.set(attackId, entry);
-    while (pending.size > attack.MAX_PENDING) pending.delete(pending.keys().next().value);
-
     const author = await authorName();
-    for (const n of against.notes) say({ key: '{effect} on {name} is not added to the roll: the targets differ. Use Edit on the card if it should count.', params: { effect: { t: n.label, c: 'effect' }, name: n.name } });
+    for (const n of against.notes) say({ key: '{effect} on {name} is not added to the roll: the targets differ. Use Change on the card if it should count.', params: { effect: { t: n.label, c: 'effect' }, name: n.name } });
     let stanceCard = null;
     let stanceLine = null;
     const stanceLineOf = (st) =>
@@ -378,43 +419,37 @@ export function registerAttackHandlers(ctx) {
     if (stanceEntry) stanceLine = say(stanceLineOf(stanceEntry), ['stances']);
     const message = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, ...tag(secretOf(entry)) });
     shared.chat.send(message);
-    io.to(GM_ROOM).emit('attack:pending', entry);
+    const tape = dice.tape;
+    const spent = { characterId: c.id, help: helpDiceFor(sheet, p.help).map((d) => d.sides), nextAttack: sheet.nextAttack ?? null, stored: fromStore ? sheet.stored : null };
+    const applied = await applyAtOnce(entry, message, { key: replayKey, seed: replay, rollTape: tape, spent });
     // The attack answers the Opportunity Attack offer: the move waiting for it may go on once everyone answered.
     if (offer) reactions.answer(offer.id, c.id);
     if (fromStore) await clearStored(db, c.id, emitSheet);
 
     // A Help Die added afterwards to the attack roll or the Stance roll: both are rolled again on the tape (the same dice, the die
-    // added), the band and the attack are worked out again, and the attack follows (waiting, or redone when applied).
-    const tape = dice.tape;
+    // added), the band and the attack are worked out again, and its card is made again.
     const again = async (key, term) => {
-      // Once the GM has given the roll Advantage, that roll is the attack's: the die is added to it.
-      const now = waitingFor(attackId) ?? applied.get(attackId)?.entry;
-      if (now?.adjusted) return bump(attackId, shared.chat.history().find((m) => m.id === now.rollMessage) ?? message, term);
       tape.extra[key] = [...(tape.extra[key] ?? []), term];
       const next = await onTape(tape, async () => rollParts());
       Object.assign(tape, next.tape);
       const r = next.result;
-      update(message.id, { roll: r.roll });
       if (stanceCard) update(stanceCard.id, { roll: r.stanceRoll });
       if (stanceLine) update(stanceLine.id, chatLine(stanceLineOf(r.stanceEntry)));
-      await follow(attackId, await fromPlan(r.plan, r.stanceEntry, r.roll));
+      await applied.follow(await fromPlan(r.plan, r.stanceEntry, r.roll));
     };
     retro.link(message.id, (term) => again(roll.tapeKey, term));
     if (stanceCard) retro.link(stanceCard.id, (term) => again(stanceRoll.tapeKey, term));
-    return { attackId, message };
+    return { attackId, message, card: applied.card };
   });
 
-  // ---- Improvised Action (GM only, one time, stored nowhere) ----------------------------------------------
+  // ---- Improvised Action (one time, stored nowhere) ----------------------------------------------
   // p: { characterId, ap: 1|2, roll: 'weapon'|'magic'|'stances'|'manifestation',
   //      defence: 'physical'|'mental', help?: [indices], effects: { damage?: { amount, kind }, help?: { sides },
   //      status?: { key, stacks }, temp?: { value } } }
-  // Any combination of the four effects. Damage and Status need a roll (the picked Combat roll against the Defence,
-  // then the usual confirm card); a Help Die and Temp HP alone are given at once. Everything goes to the selected
+  // Any combination of the four effects. Damage and Status need a roll (the picked Combat roll against the Defence)
+  // and make an attack's card; a Help Die and Temp HP alone are given at once. Everything goes to the selected
   // targets, and with none selected to the acting character.
-  const intIn = (v, min, max, what) => {
-    if (!Number.isInteger(v) || v < min || v > max) throw new AppError('bad_value', '{what} must be a whole number from {min} to {max}.', { what: { t: what }, min, max });
-    return v;
-  };
+  const IMPROVISED = 'improvised'; // the action, for the dice remembered after a Revert
   on('spontaneous:do', { needsIdentity: true }, async (p) => {
     const c = await requireControl(p.characterId);
     if (p.ap !== 1 && p.ap !== 2) throw new AppError('bad_value', 'An Improvised Action costs 1 or 2 AP.');
@@ -463,12 +498,16 @@ export function registerAttackHandlers(ctx) {
     // An Improvised Action is always a generic attack (no popup): each target is hit on a weighted random part.
     // Melee or ranged (an Improvised Action has no weapon): asked of the attacker when a target is Prone, Paralyzed or Unconscious.
     const melee = needsRoll && typeof p.melee === 'boolean' ? p.melee : null;
-    const aimed = await aimAt(picked.length ? picked : ownToken ? [ownToken.id] : [], null, melee);
+    const replay = retro.peekReplay(c.id, IMPROVISED);
+    const aim = await onTape({ saved: replay ?? {} }, () => aimAt(picked.length ? picked : ownToken ? [ownToken.id] : [], null, melee));
+    const aimed = aim.result;
     const infos = aimed.infos;
     if (picked.length && !infos.length) throw new AppError('no_target', 'Select at least one target first.');
     if (needsRoll && melee == null && picked.length && infos.some((t) => meleeMatters(t.statuses))) return { needsMelee: true };
 
     const title = T('Improvised Action');
+    retro.useReplay(c.id, IMPROVISED);
+    const stored = fromStore ? sheet.stored : null;
     if (!needsRoll) {
       // Instant: a Help Die, Heal, Temp HP and an Effect, with no attack roll (a Heal or Temp HP may roll for its amount). Made on a tape
       // so a Help Die added afterwards to such a roll redoes the card (server/retro.js).
@@ -477,6 +516,7 @@ export function registerAttackHandlers(ctx) {
         const token = await battle.getToken(db, t.tokenId);
         if (token.ownerKind === 'character') chars.push({ id: token.ownerId, name: token.name, hidden: token.hidden, tokenId: t.tokenId });
       }
+      const state = { ...blankTune(), roll: null, ap: apCost };
       const work = async (journal) => {
         const blocks = [];
         const blockOf = (w) => {
@@ -487,7 +527,7 @@ export function registerAttackHandlers(ctx) {
         if (effects.help) {
           for (const w of chars.length ? chars : [{ id: c.id, name: c.name }]) blockOf(w).rows.push(...(await attack.grantBenefits(db, journal, w.id, w.name, { help: effects.help }, emitSheet)));
         }
-        const restored = await giveRestores(db, journal, { list: effects.restores ?? [], user: { id: c.id, name: c.name }, targets: chars, emitSheet });
+        const restored = await giveRestores(db, journal, { list: effects.restores ?? [], user: { id: c.id, name: c.name }, targets: chars, emitSheet, state });
         for (const [id, rows] of restored.rows) blockOf(chars.find((x) => x.id === id) ?? { id: c.id, name: c.name }).rows.push(...rows);
         if (effects.effect) {
           for (const g of await grantsOf(sheet, [effects.effect])) {
@@ -500,14 +540,14 @@ export function registerAttackHandlers(ctx) {
         }
         const spent = await journal.update(db, c.id, (s) => {
           const next = structuredClone(s);
-          next.ap.current = Math.max(0, next.ap.current - apCost);
+          next.ap.current = Math.max(0, next.ap.current - state.ap);
           return sheets.normalizeSheet(next);
         });
         emitSheet(c.id, spent);
-        blockOf({ id: c.id, name: c.name }).rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: apCost, c: 'ap' } } });
+        blockOf({ id: c.id, name: c.name }).rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: state.ap, c: 'ap' } } });
         return { rolls: restored.rolls, card: { kind: 'spontaneous', title: { key: '{name} uses an Improvised Action ({ap} AP).', params: { name: c.name, ap: p.ap } }, blocks: blocks.map(({ id, ...b }) => b) } };
       };
-      await retro.make(work, { postRoll });
+      await retro.make(work, { postRoll, gm: rollGm(state, { title, name: c.name }), who: c.id, key: IMPROVISED, seed: replay, spent: { characterId: c.id, stored } });
       if (fromStore) await clearStored(db, c.id, emitSheet);
       return { instant: true };
     }
@@ -517,7 +557,7 @@ export function registerAttackHandlers(ctx) {
     const dice = helpDiceFor(sheet, p.help);
     const against = againstOf(infos);
     const levels = sourcedLevels(c, sheet, infos);
-    const roll = buildRoll(sheet, { kind: mastery ? 'mastery' : 'weapon', key: mastery ?? 'prime', attack: mastery === 'stances' ? undefined : (mastery ?? 'weapon'), against, dice, levels });
+    const { result: roll, tape: rollTape } = await onTape(aim.tape, async () => under('attack', () => buildRoll(sheet, { kind: mastery ? 'mastery' : 'weapon', key: mastery ?? 'prime', attack: mastery === 'stances' ? undefined : (mastery ?? 'weapon'), against, dice, levels })));
     await spendHelp(db, c.id, p.help, emitSheet);
     await spendAfterRoll(c.id, roll, infos, against);
     const mine = combatMods(sheet);
@@ -556,18 +596,14 @@ export function registerAttackHandlers(ctx) {
       generic: true,
       melee,
     };
-    pending.set(attackId, entry);
-    while (pending.size > attack.MAX_PENDING) pending.delete(pending.keys().next().value);
-    entry.origin = attackId;
     const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
     shared.chat.send(message);
-    retro.link(message.id, (term) => bump(attackId, message, term));
-    io.to(GM_ROOM).emit('attack:pending', entry);
+    const applied = await applyAtOnce(entry, message, { key: IMPROVISED, seed: replay, rollTape, spent: { characterId: c.id, help: dice.map((d) => d.sides), stored } });
+    // A Help Die added afterwards only raises the total.
+    retro.link(message.id, (term) => applied.follow({ roll: { ...applied.state.roll, terms: [...applied.state.roll.terms, term], total: applied.state.roll.total + term.value } }));
     if (fromStore) await clearStored(db, c.id, emitSheet);
-    return { attackId };
+    return { attackId, message, card: applied.card };
   });
-
-  on('attack:list', { gmOnly: true }, () => ({ attacks: [...pending.values()] }));
 
   // Before an attack: is there a called shot to ask about? Only with exactly one target that has a body. -> { aim: null } or
   // { aim: { tokenId, name, armored: [part], armor } }: everyone sees which parts are armored; only the GM gets the numbers.
@@ -583,114 +619,18 @@ export function registerAttackHandlers(ctx) {
     return { aim: { tokenId: token.id, name: token.name, armored, armor } };
   });
 
-  // p: { tokenIds, parts?: { [tokenId]: part } } (the part each attack lands on, for its armor).
+  // The targets' numbers for the Change window. p: { tokenIds, parts?: { [tokenId]: part } (the part each attack lands on, for its armor),
+  // messageId? } (the card being changed: the targets as they would be without it).
   on('attack:targets', { gmOnly: true }, async (p) => {
     const ids = Array.isArray(p.tokenIds) ? p.tokenIds.slice(0, attack.MAX_TARGETS) : [];
     const infos = [];
     for (const id of ids) {
       try {
-        infos.push(await attack.targetInfo(db, id, p.parts?.[id] ?? null));
+        infos.push(await attack.targetInfo(db, id, p.parts?.[id] ?? null, { sheetOf: p.messageId ? (who, sheet) => cards.without(p.messageId, who, sheet) : null }));
       } catch {
         // A token that has left the map is simply not offered.
       }
     }
     return { targets: infos };
   });
-
-  on('attack:cancel', { gmOnly: true }, (p) => {
-    get(p.id);
-    pending.delete(p.id);
-    io.to(GM_ROOM).emit('attack:resolved', { id: p.id });
-  });
-
-  // The GM gives the roll Advantage (levels > 0) or Disadvantage (levels < 0): the d20 that counted stays, more d20s join it
-  // and the best or worst counts. Everything that had changed the dice before is forgotten. The adjusted roll is posted as a
-  // new roll card and the confirm card shows the new numbers.
-  on('attack:advantage', { gmOnly: true }, async (p) => {
-    const entry = get(p.id);
-    const roll = adjustLevels(entry.roll, p.levels);
-    roll.title = T('Attack roll (set by the GM)');
-    entry.roll = roll;
-    delete entry.total;
-    const message = shared.chat.add({ type: 'roll', author: { role: 'gm', name: 'GM' }, characterId: entry.characterId, characterName: entry.characterName, roll, ...tag(secretOf(entry)) });
-    shared.chat.send(message);
-    entry.adjusted = true;
-    entry.rollMessage = message.id;
-    const origin = entry.origin ?? entry.id;
-    retro.link(message.id, (term) => bump(origin, message, term));
-    io.to(GM_ROOM).emit('attack:pending', entry);
-  });
-
-  // Edit on an applied attack card: take its effects back and reopen the confirm card with what was applied, so the
-  // GM can change the damage, the statuses or the roll and apply again. The old card shows as replaced.
-  on('effects:edit', { gmOnly: true }, async ({ messageId }) => {
-    const fx = cards.store.get(messageId);
-    if (!fx?.entry || !fx.clean) throw new AppError('not_found', 'That card cannot be edited.');
-    await cards.revert(messageId, 'replaced');
-    const { entry: old, clean } = fx;
-    const id = (shared.nextAttackId = (shared.nextAttackId ?? 0) + 1);
-    const entry = {
-      ...structuredClone(old),
-      id,
-      ts: Date.now(),
-      base: clean.base,
-      kind: clean.kind,
-      ap: clean.ap,
-      statuses: clean.statuses.map((x) => ({ key: x.key, stacks: x.stacks, duration: x.duration, dc: x.dc })),
-      total: clean.total,
-      hits: clean.targets.map((t) => ({ tokenId: t.tokenId, part: t.part, called: t.called })),
-    };
-    pending.set(id, entry);
-    while (pending.size > attack.MAX_PENDING) pending.delete(pending.keys().next().value);
-    io.to(GM_ROOM).emit('attack:pending', entry);
-    return { attackId: id };
-  });
-
-  on('attack:apply', { gmOnly: true }, async (p) => {
-    const entry = get(p.id);
-    // Where each target is hit, as the GM left it on the card.
-    const hits = attack.cleanHits(entry, p.hits);
-    const infos = [];
-    for (const h of hits) {
-      try {
-        infos.push(await attack.targetInfo(db, h.tokenId, h.part));
-      } catch {
-        // A token that has left the map is skipped.
-      }
-    }
-    const clean = attack.cleanApply(entry, p, infos, hits);
-    // Claim it first, so a double tap cannot apply it twice.
-    pending.delete(p.id);
-    await rewind.record(db, shared, { key: 'Attack by {name}', params: { name: entry.characterName } });
-    // Board animation: one combined strike for the Stance, Spell and Manifestation it used, then each target's outcome.
-    const sources = [...(entry.stance ? ['stance'] : []), ...(entry.spells?.length ? ['spell'] : []), ...(entry.manifestations?.length ? ['manifestation'] : [])];
-    fx?.send({ kind: 'attack', from: entry.attackerTokenId, to: clean.targets.map((t) => t.tokenId), sources });
-    try {
-      const outcome = (tokenId, result) => fx?.send({ kind: 'outcome', tokenId, outcome: result.critical ? 'crit' : result.hit ? 'hit' : 'miss' });
-      // Made on a tape so a Help Die added afterwards (to the attack roll or to a roll made here) can redo it (server/retro.js).
-      const state = { entry, clean };
-      const work = async (journal) => {
-        const { blocks, rolls } = await attack.applyAttack(db, state.entry, state.clean, { emitSheet, journal, saves, outcome });
-        return {
-          rolls,
-          card: {
-            kind: 'attack',
-            title: { key: '{name} attacks with {weapon}', params: { name: state.entry.characterName, weapon: state.entry.weaponName } },
-            blocks,
-            entry: state.entry,
-            clean: state.clean,
-            secret: secretOf(state.entry),
-            secretTitle: { key: '{name} attacks.', params: { name: state.entry.characterName } },
-          },
-        };
-      };
-      const made = await retro.make(work, { postRoll });
-      applied.set(entry.origin ?? entry.id, { ...state, chain: made.chain });
-    } catch (err) {
-      pending.set(p.id, entry);
-      throw err;
-    }
-    io.to(GM_ROOM).emit('attack:resolved', { id: p.id });
-  });
-
 }

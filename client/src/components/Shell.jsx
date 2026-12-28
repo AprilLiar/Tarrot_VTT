@@ -5,7 +5,6 @@ import { useIsDesktop } from '../lib/useMedia.js';
 import { Initial } from './Picker.jsx';
 import ChatPanel from './ChatPanel.jsx';
 import { TarotInfo } from './TarotStar.jsx';
-import { AttackInbox } from './AttackCard.jsx';
 import { SaveInbox } from './SavePrompt.jsx';
 import { ContestInbox } from './ContestPrompt.jsx';
 import { ReactionInbox } from './ReactionPrompt.jsx';
@@ -109,7 +108,6 @@ export default function Shell({ children }) {
       <ChatPanel />
       <CombatCardHost />
       <TarotInfo />
-      {isGm && <AttackInbox />}
       <SaveInbox />
       <ContestInbox />
       <ReactionInbox />

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { attackMenu, change, fixNatural } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -26,7 +27,6 @@ beforeEach(async () => {
     'write',
   );
   server.shared.targets.clear();
-  server.shared.attacks.clear();
   server.shared.combat = null;
   server.shared.chat.clear();
 });
@@ -49,7 +49,7 @@ const player = async (characterId) => {
   return s;
 };
 const sheetOf = async (s, id) => (await s.call('sheet:get', { characterId: id })).sheet;
-const seenPending = (g) => new Promise((resolve) => g.once('attack:pending', resolve));
+const seenPending = (g) => attackMenu(server, g);
 
 async function fight() {
   const g = await gm();
@@ -154,8 +154,8 @@ async function statusOn(ctx, tokenId, status, ap = 1) {
   const r = await act(ctx.g, ctx, { ap, effects: { status } });
   expect(r.ok).toBe(true);
   const pending = await seen;
-  server.shared.attacks.get(pending.id).roll.natural = 10;
-  const applied = await ctx.g.call('attack:apply', { id: pending.id, total: 30, base: 0, kind: 'true', ap, statuses: pending.statuses });
+  await fixNatural(server, ctx.g, pending, 10);
+  const applied = await change(ctx.g, pending, { total: 30, base: 0, kind: 'true', ap, statuses: pending.statuses });
   expect(applied.ok).toBe(true);
   return pending;
 }
@@ -200,7 +200,7 @@ describe('a status with a Save put on a non-player character', () => {
     await ctx.g.call('status:add', { characterId: ctx.foe, key: 'burning', stacks: 1, duration: 'long' });
     await statusOn(ctx, ctx.foeToken, { key: 'burning', stacks: 2, duration: 'repeated', dc: 99 });
     expect((await sheetOf2(ctx.g, ctx.foe)).statuses.burning).toBe(3);
-    await ctx.g.call('effects:revert', { messageId: cards().find((c) => c.kind === 'attack').id });
+    await ctx.g.call('effects:revert', { messageId: cards().find((c) => c.kind === 'attack' && c.status === 'applied').id });
     expect(await groupsOf(ctx, ctx.foe)).toMatchObject([{ key: 'burning', stacks: 1, duration: 'long' }]);
   });
 });
@@ -245,6 +245,105 @@ describe('a status with a Save put on a player character', () => {
     const sheet = await sheetOf2(ctx.g, ctx.ally);
     expect(sheet.ap.current).toBe(4);
     expect(sheet.statuses.bleeding).toBe(1);
+  });
+});
+
+describe('the Saves an attack asked for follow it (Revert and Change)', () => {
+  const lastAttack = () => cards().filter((c) => c.kind === 'attack').at(-1);
+  const saveCards = () => cards().filter((c) => c.kind === 'save');
+  const saveRolls = () => server.shared.chat.history().filter((m) => m.type === 'roll' && m.roll.title === 'Physical Save');
+  const burning = async (ctx) => (await sheetOf2(ctx.g, ctx.ally)).statuses.burning;
+  // Bram is set burning by an attack (a Brutal Hit, so a Save against a wound is asked too).
+  const hitBram = (ctx) => statusOn(ctx, ctx.allyToken, { key: 'burning', stacks: 2, duration: 'long', dc: 99 });
+
+  it('an answered Save is taken back with the attack, and the same answer counts again when it is made again', async () => {
+    const ctx = await fight();
+    const bram = await player(ctx.ally);
+    await hitBram(ctx);
+    const ask = (await bram.call('save:list')).saves.find((x) => x.kind === 'apply');
+    expect((await bram.call('save:answer', { id: ask.id, ap: 1 })).ok).toBe(true);
+    expect(await burning(ctx)).toBe(2);
+    const dice = saveRolls().at(-1).roll.dice;
+    expect(dice).toHaveLength(2); // 1 AP: one level of Advantage
+
+    // Revert: the attack, the status and the AP the Save cost.
+    expect((await ctx.g.call('effects:revert', { messageId: lastAttack().id })).ok).toBe(true);
+    expect(await burning(ctx)).toBeUndefined();
+    expect((await sheetOf2(ctx.g, ctx.ally)).ap.current).toBe(4);
+    expect(saveCards().at(-1).status).toBe('reverted');
+
+    // Applied again from its card: Bram is not asked again.
+    let asked = false;
+    bram.on('save:ask', (a) => (asked ||= a.kind === 'apply')); // (the Save against the wound was never answered)
+    expect((await ctx.g.call('effects:change', { messageId: lastAttack().id })).ok).toBe(true);
+    expect(await burning(ctx)).toBe(2);
+    expect((await sheetOf2(ctx.g, ctx.ally)).ap.current).toBe(3);
+    expect(saveRolls().at(-1).roll.dice).toEqual(dice);
+    expect(saveCards().at(-1).status).toBe('applied');
+
+    // Changed into a miss it needs no Save, so the answer goes too; back to a hit, it counts again.
+    expect((await ctx.g.call('effects:change', { messageId: lastAttack().id, total: -5 })).ok).toBe(true);
+    expect(await burning(ctx)).toBeUndefined();
+    expect(saveCards().at(-1).status).toBe('reverted');
+    expect((await ctx.g.call('effects:change', { messageId: lastAttack().id, total: 30 })).ok).toBe(true);
+    expect(await burning(ctx)).toBe(2);
+    expect(asked).toBe(false);
+  });
+
+  it('a Save still waiting disappears with the attack; applied again, the player is asked again', async () => {
+    const ctx = await fight();
+    const bram = await player(ctx.ally);
+    await hitBram(ctx);
+    const waiting = async () => (await bram.call('save:list')).saves.filter((x) => x.kind === 'apply').length;
+    expect(await waiting()).toBe(1);
+    // A change that still needs it keeps the one prompt.
+    await ctx.g.call('effects:change', { messageId: lastAttack().id, statuses: [{ key: 'burning', stacks: 3, duration: 'long', dc: 50 }] });
+    expect((await bram.call('save:list')).saves.filter((x) => x.kind === 'apply')).toMatchObject([{ dc: 50, apply: { stacks: 3 } }]);
+    const gone = new Promise((resolve) => bram.once('save:resolved', resolve));
+    await ctx.g.call('effects:revert', { messageId: lastAttack().id });
+    await gone;
+    expect(await waiting()).toBe(0);
+    await ctx.g.call('effects:change', { messageId: lastAttack().id });
+    expect(await waiting()).toBe(1);
+  });
+
+  it('a Save has a Change of its own: its total, its Advantage and the AP it cost', async () => {
+    const ctx = await fight();
+    await hitBram(ctx);
+    const ask = (await ctx.g.call('save:list')).saves.find((x) => x.kind === 'apply');
+    await ctx.g.call('save:answer', { id: ask.id, ap: 0 });
+    expect(await burning(ctx)).toBe(2);
+    const { menu } = await ctx.g.call('effects:edit', { messageId: saveCards().at(-1).id });
+    expect(menu).toMatchObject({ type: 'roll', name: 'Bram', ap: 0, levels: 0 });
+    expect((await ctx.g.call('effects:change', { messageId: saveCards().at(-1).id, total: 99, ap: 2 })).ok).toBe(true);
+    expect(await burning(ctx)).toBeUndefined();
+    expect((await sheetOf2(ctx.g, ctx.ally)).ap.current).toBe(2);
+    expect(saveRolls().at(-1).roll).toMatchObject({ total: 99 });
+    expect(saveRolls().at(-1).roll.terms.at(-1).label).toBe('Set by the GM');
+  });
+});
+
+describe('Change on a Basic Action', () => {
+  it('its roll can be changed and is judged again; reverted, the same action rolls the same dice', async () => {
+    const ctx = await fight();
+    await ctx.g.call('status:add', { characterId: ctx.a, key: 'bleeding', stacks: 1 });
+    await ctx.g.call('battle:target', { tokenId: null });
+    const use = () => ctx.g.call('basic:use', { characterId: ctx.a, actionId: 'default:medicine' });
+    const rollOf = () => server.shared.chat.history().filter((m) => m.type === 'roll').at(-1).roll;
+    const bleeding = async () => (await sheetOf2(ctx.g, ctx.a)).statuses.bleeding;
+    expect((await use()).ok).toBe(true);
+    const natural = rollOf().natural;
+    const card = () => cards().filter((c) => c.kind === 'action').at(-1);
+    expect((await ctx.g.call('effects:change', { messageId: card().id, total: 5 })).ok).toBe(true);
+    expect(await bleeding()).toBe(1);
+    expect(card().text).toMatch(/5 vs DC 10: failure/);
+    expect((await ctx.g.call('effects:change', { messageId: card().id, total: 10, ap: 0 })).ok).toBe(true);
+    expect(await bleeding()).toBeUndefined();
+    expect((await sheetOf2(ctx.g, ctx.a)).ap.current).toBe(4);
+    await ctx.g.call('effects:revert', { messageId: card().id });
+    expect(await bleeding()).toBe(1);
+    expect((await use()).ok).toBe(true);
+    expect(rollOf()).toMatchObject({ natural, dice: [natural] });
   });
 });
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { attackMenu, change, fixNatural } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -207,7 +208,6 @@ beforeEach(async () => {
     'write',
   );
   server.shared.targets.clear();
-  server.shared.attacks.clear();
   server.shared.chat.clear();
 });
 afterEach(() => {
@@ -250,7 +250,7 @@ async function setup() {
 }
 const sheetOf = async (g, id) => (await g.call('sheet:get', { characterId: id })).sheet;
 const rollAt = (ctx, extra = {}) => {
-  const seen = new Promise((resolve) => ctx.g.once('attack:pending', resolve));
+  const seen = attackMenu(server, ctx.g);
   return ctx.p.call('attack:roll', { characterId: ctx.a.id, weapon: { kind: 'unarmed' }, enhancements: [], ...extra }).then(() => seen);
 };
 
@@ -274,10 +274,10 @@ describe('called shots, armor and wounds', () => {
   it('a Heavy Hit opens a wound that holds its damage; Revert takes it back; the GM can move the hit to another part', async () => {
     const ctx = await setup();
     const pending = await rollAt(ctx, { calledShot: { part: 'chest' } });
-    server.shared.attacks.get(pending.id).roll.natural = 10;
+    await fixNatural(server, ctx.g, pending, 10);
     // 20 vs 12 on the chest: a Heavy Hit, 4 + 1 = 5 slashing. The wound roll d10 = 2: Cracked Ribs.
     bodyDice.rng = () => 0.15;
-    expect((await ctx.g.call('attack:apply', { id: pending.id, total: 20, base: 4, kind: 'slashing', ap: 1 })).ok).toBe(true);
+    expect((await change(ctx.g, pending, { total: 20, base: 4, kind: 'slashing', ap: 1 })).ok).toBe(true);
     let ogre = await sheetOf(ctx.g, ctx.o.id);
     expect(ogre.hp.current).toBe(25);
     expect(ogre.body.wounds).toMatchObject([{ name: 'Cracked Ribs', part: 'chest', damage: 5, index: 2 }]);
@@ -291,8 +291,8 @@ describe('called shots, armor and wounds', () => {
 
     // On the card the GM moves the hit to the head (called): the helm's 3 joins the Defence: 19 vs 15, a plain Hit, damage on the head.
     const again = await rollAt(ctx, { calledShot: { part: 'chest' } });
-    server.shared.attacks.get(again.id).roll.natural = 10;
-    await ctx.g.call('attack:apply', { id: again.id, total: 19, base: 4, kind: 'slashing', ap: 1, hits: [{ tokenId: ctx.o.token, part: 'head', called: true }] });
+    await fixNatural(server, ctx.g, again, 10);
+    await change(ctx.g, again, { total: 19, base: 4, kind: 'slashing', ap: 1, hits: [{ tokenId: ctx.o.token, part: 'head', called: true }] });
     ogre = await sheetOf(ctx.g, ctx.o.id);
     expect(ogre.hp.current).toBe(26);
     expect(ogre.body.damage).toEqual({ head: 4 });
@@ -302,9 +302,9 @@ describe('called shots, armor and wounds', () => {
   it('a Save against the wound, DC 10 + twice the HP taken: a pass leaves plain damage; Psychic asks for a Mental Save', async () => {
     const ctx = await setup();
     const pending = await rollAt(ctx, { calledShot: { part: 'chest' } });
-    server.shared.attacks.get(pending.id).roll.natural = 10;
+    await fixNatural(server, ctx.g, pending, 10);
     bodyDice.d20 = () => 20; // 20 vs DC 10 + 2 x 5 = 20: resisted
-    await ctx.g.call('attack:apply', { id: pending.id, total: 20, base: 4, kind: 'psychic', ap: 1 });
+    await change(ctx.g, pending, { total: 20, base: 4, kind: 'psychic', ap: 1 });
     const ogre = await sheetOf(ctx.g, ctx.o.id);
     expect(ogre.body.wounds).toEqual([]);
     expect(ogre.body.damage).toEqual({ chest: 5 });

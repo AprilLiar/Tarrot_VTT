@@ -21,6 +21,7 @@ import { CombatBar } from './CombatBar.jsx';
 import { useT } from '../../i18n.jsx';
 import { useSetting } from '../../lib/settings.js';
 import { StatusIcon, TokenStatuses } from './StatusIcon.jsx';
+import { TokenInfo } from './TokenInfo.jsx';
 import { TarotStar } from '../TarotStar.jsx';
 import { areaName } from '../../lib/areaName.js';
 import { membersOf } from '../../../../shared/templates.js';
@@ -299,6 +300,7 @@ export default function BattleView() {
   const [draft, setDraft] = useState(null); // in-progress stroke, ruler or template
   const [pings, setPings] = useState([]);
   const [menu, setMenu] = useState(null);
+  const [reading, setReading] = useState(null); // the token clicked last: what is on it shows at the top right, for everybody
   const [settings, setSettings] = useState(null);
   const [drag, setDrag] = useState(null); // { id, u, v } a token being dragged (picture fractions)
   // Where a dropped token was put, until the server's update shows it there: without it the token jumped back to its old square while
@@ -436,6 +438,7 @@ export default function BattleView() {
   const draftSize = (d) => Math.min(60, tsize + (d?.bonus ?? 0));
 
   function surfaceDown(e) {
+    setReading(null);
     // Placing a token: this tap is its square.
     if (placing && isGm && ready && e.button !== 2) {
       const f = toFractions(e);
@@ -651,8 +654,9 @@ export default function BattleView() {
         toast(r.error);
         setPlaced((p) => (p?.id === tk.id ? null : p)); // refused: it goes back
       }
-    } else if (!d.moved && canOpenMenu(tk)) {
-      setMenu({ id: tk.id, anchor: e.currentTarget });
+    } else if (!d.moved) {
+      setReading(tk.id);
+      if (canOpenMenu(tk)) setMenu({ id: tk.id, anchor: e.currentTarget });
     }
   }
 
@@ -1297,11 +1301,15 @@ export default function BattleView() {
 
       {isGm && gridOpen && ready && <GridPanel scene={scene} battle={battle} natural={natural} onClose={() => setGridOpen(false)} />}
 
+      {ready && battle.tokens.some((tk) => tk.id === reading) && <TokenInfo token={battle.tokens.find((tk) => tk.id === reading)} shift={!!battle.combat} low={isGm && !battle.combat} />}
       {menuToken && (
         <TokenMenu
           anchor={menu.anchor}
           containerRef={ref}
-          onClose={() => setMenu(null)}
+          onClose={() => {
+            setMenu(null);
+            setReading(null);
+          }}
           onAnchorPress={() => {
             const tk = menuToken;
             const quick = lastTap.current && lastTap.current.id === tk.id && Date.now() - lastTap.current.at < DOUBLE_TAP_MS;

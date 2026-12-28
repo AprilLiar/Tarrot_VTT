@@ -2,7 +2,7 @@ import { randomInt } from 'node:crypto';
 import { planRoll, formatExpression, MAX_NET_LEVELS } from '../shared/roll-plan.js';
 import { T } from '../shared/localization.js';
 import { AppError } from './errors.js';
-import { draw, nextRoll } from './tape.js';
+import { draw, nextRoll, under } from './tape.js';
 
 // Rolls are made on the server from the stored sheet, so a result and its
 // breakdown can never disagree with the sheet (and nobody can fake a roll).
@@ -20,8 +20,9 @@ export function buildRoll(sheet, request, rng = rollD20) {
   const { key, extra } = nextRoll(); // on a tape: this roll's key, and the Help Dice added to it afterwards
   const dice = Array.from({ length: plan.diceCount }, () => rng());
   const natural = plan.net < 0 ? Math.min(...dice) : Math.max(...dice);
-  // Dice Roll Bonuses are rolled with the d20 and added or subtracted like any other bonus.
-  const terms = [...plan.terms, ...plan.bonusDice.map((d) => ({ label: `${d.source} (d${d.sides})`, value: d.sign * draw(() => randomInt(1, d.sides + 1)) })), ...extra];
+  // Dice Roll Bonuses are rolled with the d20 and added or subtracted like any other bonus. Each size of die is written on the tape under a
+  // label of its own, so dice that come back after a Revert fit even when the number of d20s has changed.
+  const terms = [...plan.terms, ...plan.bonusDice.map((d) => ({ label: `${d.source} (d${d.sides})`, value: d.sign * under(`d${d.sides}`, () => draw(() => randomInt(1, d.sides + 1))) })), ...extra];
   const total = natural + terms.reduce((sum, t) => sum + t.value, 0);
   const flags = [];
   if (natural === 20) flags.push('critical');

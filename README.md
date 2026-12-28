@@ -237,8 +237,7 @@ under Soul Control. **Mental Resolve was removed** as a skill (a tier a sheet he
 
 ### Hit severity and damage
 Damage is not rolled. It is calculated from the Hit Severity: attack total minus the target's
-defence value. Which defence (Physical or Mental) is chosen by the ability or item being used; the
-GM's confirm card can change it. (decided)
+defence value. Which defence (Physical or Mental) is chosen by the ability or item being used. (decided)
 
 | Result | Severity | Damage |
 |---|---|---|
@@ -248,8 +247,8 @@ GM's confirm card can change it. (decided)
 | 10 or more | Brutal Hit | base + 2 |
 | Natural 20 | Critical Hit | +2, added on top of the severity bonus (Brutal + Crit = base + 4) |
 
-Base damage and damage type are numbers carried by the ability or item being used. The GM's confirm
-card can edit any value before it is applied.
+Base damage and damage type are numbers carried by the ability or item being used. The GM can
+change them on the attack's chat card (see Revert and Change).
 
 ### Action Points
 Every PC has 4 AP. NPCs have 4 AP, with an optional "Minion" checkbox that makes max AP 2. AP is
@@ -349,9 +348,8 @@ A Help Die can also be added **after** a roll, to one of the **last 5 d20 rolls 
 - **What happens:** the die is rolled and added to the roll as a term ("Help Die (d6) +4"); the roll card shows the new total, and a
   chat line says who added which die and the new total. Then **whatever the roll decided follows as if it had been rolled that way
   from the start** (decided):
-  - **An attack roll** (or the Stance roll of an attack): a waiting attack's confirm card shows the new total (and, with a new Stance
-    band, the new parts). An **already applied attack is redone**: its card is taken back (marked Replaced) and made again with the
-    new total, keeping what the GM changed on the card (the total they typed moves by the die; base damage, damage type, statuses).
+  - **An attack roll** (or the Stance roll of an attack): the attack is **redone**: its card is taken back (marked
+    Replaced) and made again with the new total (and, with a new Stance band, the new parts), keeping what the GM changed on the card (the total they typed moves by the die; base damage, damage type, statuses).
     A miss can become a hit, a hit can get heavier.
   - **A Save** a player answered: its card is redone (a fail can become a pass: the status does not land). A Save a non-player character
     rolled inside a card (an attack, an action Stance, a Basic Action) redoes that card.
@@ -360,9 +358,11 @@ A Help Die can also be added **after** a roll, to one of the **last 5 d20 rolls 
   - **Initiative:** the combatant's Initiative goes up by the die (the order follows as when the GM sets it).
   - **A Repeated Save at the end of a turn** (a non-player character's): when the die makes a failed Save pass, the status ends then,
     in a small card of its own.
-  - Every other roll (attributes, skills, Saves rolled from the sheet, a Basic Action's own roll, crafting) only gets the new number.
+  - **A Basic Action's own roll** (0.2.60): a contest or a DC is judged again.
+  - Every other roll (attributes, skills, Saves rolled from the sheet, crafting) only gets the new number.
 - **The same dice (decided):** a redone card uses **exactly the dice it rolled the first time** for everything else (where a generic hit
-  landed, wound dice, Stabilization, the Saves the targets rolled); a player is not asked again for a Save they were already asked.
+  landed, wound dice, Stabilization, the Saves the targets rolled); a player who has answered a Save is not asked again: the answer counts again with
+  the same dice (see Revert and Change).
   Only something that was never rolled before (a hit that now opens a wound) rolls new dice. The rolls already posted keep their cards,
   updated in place.
 - **How it is built:** every action that rolls runs on a **tape** (`server/tape.js`): each random number is written down under a
@@ -376,14 +376,14 @@ A core rule (decided): a one-time action made up on the spot, stored nowhere. Ca
 renamed everywhere a person sees it (decided); the code still calls it `spontaneous` (`spontaneous:do`, `Spontaneous.jsx`). A
 button **Improvised Action** in the **General tab** of a character's Arcane tab, and on the combat card above the Attack Presets, opens
 the menu. Since 0.2.25 **players** have it too, for their own character (decided), and it works exactly as the GM's (a Help Die or Temp
-HP alone is given at once; Damage or a Status goes through the roll and the GM's confirm card). The menu: **1 or 2 AP**; there is **no
+HP alone is given at once; Damage or a Status is rolled and applied like an attack). The menu: **1 or 2 AP**; there is **no
 setting for the number of targets**: it goes to **all the selected targets** (chosen in the Targets list of the General
 tab; with none selected it is for the acting character itself); any
 combination of the effects **Damage** (value and type), **Help** (a Help Die of a chosen size), **Status** (any
 status, with stacks where it stacks, a Duration and the DC of its Save), **Heal** and **Temp HP** (each as in "Heal and Temp HP"
 below: on the targets or the user, a fixed amount or a roll against a DC) and an **Effect** (any Effect of the library, put on the targets or on the user, see Effects); and, when Damage or Status is chosen, the **roll**
 (Weapon attack: Prime + Experience, Magic, Stances or Manifest) and the **Defence** it is rolled against (Physical or
-Mental), set apart by a thin divider line and an "Against" label from what is rolled. Damage or Status goes through that roll and the usual **confirm card** (prefilled, GM can edit); a Help Die
+Mental), set apart by a thin divider line and an "Against" label from what is rolled. Damage or Status goes through that roll and is applied at once like an attack (the GM can Change it on its card); a Help Die
 or Temp HP alone is given at once without a roll. **Everything goes to the selected targets** (with none selected, to
 the actor, who is then also the target of the roll against their own Defence); Help Dice and Temp HP are given to
 every target, hit or not, after the damage. AP is spent when it is applied.
@@ -541,10 +541,10 @@ hand on a sheet** need **no Save**.
   (every Advantage or Disadvantage from effects and conditions listed with its source) and an **AP stepper, 0 by default**:
   **1 AP buys 1 level of Advantage** (at most the AP they have, up to 10). The AP is spent when they roll. If they close the
   prompt a **Saves waiting** badge brings it back, also after a reload.
-- **The flow:** Apply puts the damage in at once; the status row of the chat card says "waiting for {name}", and the roll and the
+- **The flow:** the attack puts the damage in at once; the status row of the chat card says "waiting for {name}", and the roll and the
   result arrive as their own **effect card** (kind Save, revertible) when the player answers. If the player is not there the GM
-  sees the same waiting Saves and can press **Roll for them** (rolled for them, no AP spent). An attack card that is Edited does
-  not undo Saves that were already answered.
+  sees the same waiting Saves and can press **Roll for them** (rolled for them, no AP spent). The Save
+  **belongs to the attack that asked for it** (0.2.60): it goes, and comes back, with it (see Revert and Change).
 - **Temporary NPCs** have no sheet and no statuses (as before: applied by hand).
 
 **Duration.** Chosen next to every status that is set up (default **Long**):
@@ -631,8 +631,8 @@ Martial Enhancements, the MP/SP converters, Opportunity Attack, Spell Duel and S
 **AP cost**, an optional **roll** (a Tarrot roll: Athletics became Weight Manipulation, Acrobatics and Stealth Body Movement,
 Insight and Awareness Awareness, Trickery Fine Motor Skills, Influence and Intimidation Likability, Knowledge and Medicine
 Symbolism; the GM can change each), **Effects** and **statuses (conditions)** it puts on the user or the selected targets, and an optional **Help Die**. A status goes through the same rule as an attack's statuses (see Status Saves and Durations): one with a Save is only put on after that Save fails, with its Duration and DC (Automatic DC is the user's).
-**Using an action** (the GM, or the player of the character) is **instant, with no GM confirm card**: it spends the AP, posts
-the roll, puts the Effects on and gives the Help Die, and posts **one chat card with Revert**.
+**Using an action** (the GM, or the player of the character) is **instant**: it spends the AP, posts
+the roll, puts the Effects on and gives the Help Die, and posts **one chat card** the GM can Revert or Change.
 **Contests and DCs (0.2.47, decided; replaces "judged by the GM" and Open question 16; `server/contests.js`):**
 - A **contested** action (`contest.against`: the rolls a target may defend with) makes **each selected target defend**: a PC's
   player gets a prompt (the user's total, and one button per allowed roll with its modifier; the GM can roll for an absent player),
@@ -783,6 +783,9 @@ switch of 0.2.4 were dropped in 0.2.5). Temp NPCs have no body.
   coloured by how bad it is, and one grey segment of plain damage), its **wounds** (tap one for what it does, with how much of it is
   healed), what is worn there, what is held (Hands) and No-slot items.
 - With no part picked, it lists everything equipped.
+- **What an item does (0.2.60, decided):** every worn or held item shows it under its name, in the list and in a part's details: a weapon's
+  damage with its type's icon, the Defence it is rolled against, AP, Range, dice, statuses and Unique Effects; armor's scores; the Effects
+  it gives while equipped; its uses and State (`ItemFacts.jsx`).
 - Armored parts are outlined and shaded gold; parts are tinted red by their damage (twice the damage over max HP, capped).
 - A wound's penalties also show among the running Effects with a "Wound" tag; they cannot be removed by hand ("A wound ends when its
   damage is healed.").
@@ -835,7 +838,7 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
   combat card.
 - A generic attack still lands on a **weighted random part, rolled per target** (Head 1, Chest 5, each Hand 3, each Leg 2). That
   part's armor raises the Defence just like a called shot. A called shot's -2 is a roll term labelled "Called shot".
-- The GM's confirm card shows each target's part, with a picker to change it and a "Called shot" box. Changing the part asks the server
+- The GM's Change window shows each target's part, with a picker to change it and a "Called shot" box. Changing the part asks the server
   for that part's Defence again; switching a target between called and generic moves that target's total by 2 ("Total 22"). A hit that
   will open a wound says "(opens a wound)".
 - A temporary NPC has no body: no part, no armor, no wounds.
@@ -907,7 +910,7 @@ statuses (no Save, lasting as the Effect does) and Temp HP given on every hit.
   parts), statuses it starts with, the hand levers (Hand slots) and "needs twice its damage healed"; an edited slot is marked and has
   **Reset to default**. No adding or removing. The tables below are the defaults (`shared/wounds.js`); an opened wound keeps a copy of
   its slot as it was.
-- Revert and Edit on an attack card undo its part damage and wounds.
+- Revert and Change on an attack card undo its part damage and wounds.
 
 #### Balance rules (the user's)
 - **Disadvantage on Attacks is a severe effect.** It appears only at 5 in the part lists and at 9-10 in the type lists.
@@ -1157,16 +1160,31 @@ Decided:
   category:** damage red, healing green, Temp HP light blue, HP rose, statuses amber, AP violet, Help Dice indigo,
   Hit green, Miss grey, Critical gold, resistance steps teal, item uses orange, spells fuchsia; numbers white.
   (The server tags each value with its category; the words stay translatable.)
-- **Revert and Edit (decided):** the GM sees two buttons on every effect card that changed something (nobody else does).
-  **Revert** takes away exactly what the card did: it subtracts the card's own changes (HP, Temp HP, AP, statuses, item
-  uses, spell durability, Help Dice, and for crafting the stones and the spell), so anything that happened to the
-  characters afterwards stays and several cards can be reverted in any order. The card stays in the chat, dimmed, with
-  a **Reverted** tag and no buttons. Crafting cannot be reverted once the spell has been used (the GM is told).
-  **Edit** exists on attack cards only (not on turn starts, crafting, or an Improvised Action without a roll): it
-  reverts, tags the old card **Replaced**, and reopens the confirm card with what was applied (Total, Base damage,
-  damage type, AP, statuses), so the GM can change them or give Advantage or Disadvantage to the final roll and apply
-  again, which posts a fresh card. Durability rolls of spells are rolled again on the new apply. There is no extra
-  Combat line about a revert or an edit; the tag is the record. Cards live in server memory with the chat.
+- **Revert and Change (decided; reworked in 0.2.60: nothing waits for the GM any more).** Every action is **applied at once**, a player's too; the
+  GM corrects it afterwards on its chat card, with two buttons nobody else sees.
+  - **Revert** takes away exactly what the card did: it subtracts the card's own changes (HP, Temp HP, AP, statuses, item uses, spell
+    durability, Help Dice, and for crafting the stones and the spell), so anything that happened to the characters afterwards stays and
+    several cards can be reverted in any order. The Help Dice spent on the roll, an action Stance's numbers kept for that attack and a
+    stored action come back too. The card stays, dimmed, with a **Reverted** tag. Crafting cannot be reverted once the spell has been used.
+  - **Change** opens a window with the action's numbers as they stand; nothing happens before **Apply**. Then the card is taken back
+    (**Replaced**) and made again with the new numbers. A **reverted** card keeps Change, so it can be **applied again**.
+    - An **attack** (and an Improvised Action that rolls): Advantage levels, Total, Base damage, damage type, AP cost, statuses (stacks,
+      Duration, DC) and, per target, the body part and called or generic. Each target's outcome is shown as it will be.
+    - **Every other action** (a Basic Action, an action Stance, an instant Improvised Action, a Save, a contest answer): its roll's Total and
+      Advantage levels, and the AP it cost. A contest or a DC is judged again, a Stance finds its band again.
+    - The start and end of a turn, crafting and an Effect put on by hand have Revert only.
+    - What the GM set shows on the roll card ("Set by the GM").
+  - **The dice are remembered (decided):** a card made again uses exactly the dice it rolled the first time. **Advantage** given by the GM keeps
+    the d20 that counted and adds d20s to it (everything earlier that changed the dice is forgotten); the added d20s are fixed too: the same
+    levels always give the same dice, and 0 levels give the roll back. And **after a Revert, the same action made next by the same character
+    rolls the same dice again** (the same weapon, Basic Action, Stance, or an Improvised Action; its d20s, Help Dice, body part, wound dice and
+    Saves), so a Revert is never a free re-roll. This is used up once, and another action in between forgets it.
+  - **Saves follow (decided):** the Saves (and contest answers) an action asked players for belong to it. A prompt still waiting disappears with a
+    Revert, and an answered one is taken back with it. Made again and still needing it, the answer already given (its AP too) counts again
+    with the same dice; no longer needed (the attack now misses), it goes.
+  - There is no extra Combat line about it; the tag is the record. Cards live in server memory with the chat.
+  - **How it is built:** `server/retro.js` keeps a chain per action (its work, tape, card, prompts, and what the roll spent), `server/tune.js`
+    what the GM changed about a roll, `ChangeCard.jsx` the windows.
 
 ### Scene mode
 Light-novel style: a fullscreen background with character art standing along the bottom. Decided:
@@ -1314,6 +1332,12 @@ Decided:
   token for its circles, standing on the two sides of the token (up to two per side, each column
   centred on the middle of the token; next to a screen edge the column moves beside the other one):
   **Token Settings**, **Hide/Reveal**, **Set Height** and **Remove** (takes the token off the map).
+  **Reading a token (0.2.60, decided):** a **click on any token, by anybody** (the Display and players too, also on an enemy's), lists what is on it
+  at the **top right of the map**: a column of small squares with their icons, one per status (with its stacks), running Effect, Effect of an
+  equipped item and open wound (their edges amber, green, blue and red). **Hovering** a square, or a click or tap that keeps it open, shows its
+  text, what it does and how long it lasts. During combat the column stands beside the turn order. A click on the map closes it. Hidden tokens
+  are the GM's only; props and temporary NPCs have nothing to list. (`TokenInfo.jsx`; event `token:info` `{ tokenId }` -> `{ info: { statuses,
+  effects } }`.)
   **Conditions (decided):** while the GM has a character's token menu open, its active conditions (statuses) show as icons in a strip
   under the token, with their stacks. A tap on one takes **one stack off** (a condition without stacks, or the last stack, goes away),
   exactly as on the sheet; the menu stays open for more taps. Temp NPCs have no conditions; the Display and players do not see the strip.
@@ -1438,7 +1462,7 @@ Decided:
 ### Targeting and attacks
 Decided:
 - **Attack data:** an attack is drafted in the Arcane tab (see there): a Weapon plus Enhancements.
-  Their damage, damage type, statuses and AP cost prefill the confirm card, which the GM can still edit.
+  Their damage, damage type, statuses and AP cost are what is applied; the GM can Change them afterwards.
 - **Flow:** on the Battle remote (phone, or the GM on an NPC's sheet) the player first selects the
   targets (see Targets), then taps **Attack**, which opens the character's **Arcane tab** (the old
   Mastery / Defence / AP dialog is gone: those choices are now part of the weapon). There the attack
@@ -1447,15 +1471,10 @@ Decided:
   "select a target" hint, so choosing a target never shifts the layout), Done is greyed out when the AP cost of the weapon and its
   Enhancements is more than the character has (the server refuses it too). The server rolls it (d20 + the
   Prime stat + Experience Modifier for basic weapons, plus status effects, Advantage and the Dice Roll
-  Bonuses) and posts the roll in the chat; a **confirm card** pops up on the GM's screen (desktop or phone).
-  Attacks that the GM postpones ("Later") wait in a badge; the GM can also **Discard** one.
-- **The card** is deliberately small (changed after the playtest): the GM sets only the **Total**,
-  **Base damage**, **Damage type** (the twelve types, or True, which ignores resistances), **AP
-  cost** and **Add status** (with stacks, a Duration and, for a status with a Save, the DC: Automatic or Manual; each status is
-  added to every target that is hit, after that target's Save, see Status Saves and Durations). Everything else is
-  automatic: the natural roll, the critical range (natural 20), Exposed on a natural 1, the targets and
-  each target's Defence. Below the fields the card lists each target with its Defence and the outcome
-  as it will be applied (read only).
+  Bonuses) and posts the roll in the chat, and **applies it at once** (0.2.60, decided; until then the GM confirmed each attack on a card).
+- **Automatic:** the natural roll, the critical range (natural 20), Exposed on a natural 1, the targets and each target's Defence. The numbers
+  the GM can change are in **Revert and Change** (Chat log). The statuses are added to every target that is hit, after that target's Save (see
+  Status Saves and Durations).
 - **Targets:** the player chooses them. On the Battle remote a tap on a character selects it and a
   second tap deselects it, so any number of characters can be selected (each shows a pulsing ring on
   the map); "Clear targets" deselects all. The GM cannot change the targets on the card. Wherever a
@@ -1478,17 +1497,10 @@ Decided:
   natural 20 always hits) gives the bonus; damage is base + severity bonus + 2 for a critical, then
   the target's resistance for that damage type (flat, then Half/Double; Immunity 0; Consumption heals
   half). HP never goes below 0 or above max.
-- **Apply:** subtracts the damage from each target's HP, adds the chosen statuses to targets that were
-  hit, spends the attacker's AP (at Apply, not at the roll, so a discarded card costs
-  nothing), gives the attacker Exposed 1 on a natural 1, and posts **one effect card** in the chat (see Effect
+- **What it does:** subtracts the damage from each target's HP, adds the statuses to targets that were
+  hit, spends the attacker's AP, gives the attacker Exposed 1 on a natural 1, and posts **one effect card** in the chat (see Effect
   cards in the Chat log section; blocks about hidden tokens are not posted). A temp NPC has no sheet: its block
   says so and the GM applies it by hand. A miss changes nothing but the AP.
-- **Advantage or Disadvantage on the card (decided):** the confirm card has a field for levels (positive =
-  Advantage, negative = Disadvantage) and a button. The d20 that counted stays, that many extra d20s are rolled and join
-  it, and the highest (Advantage) or lowest (Disadvantage) counts. Every other earlier die and every earlier
-  Advantage or Disadvantage (statuses, manual levels) is forgotten; the modifiers and Dice Roll Bonuses stay as rolled.
-  The Total follows the new natural roll, and the adjusted roll is posted as a new roll card ("Attack roll (set by
-  the GM)"). Used again, it starts from the d20 that counts now.
 - **Exposed on the target (0.2.31):** an attack against a character with **Exposed X** has **Advantage X** (a roll level labelled
   "Exposed X", from `againstMods` in `shared/effects.js`). The Exposed a natural 1 gives is a status group marked `once`: it ends after
   the first attack roll made against that character (with the Applies Once Effects, `endOnceEffects`); Exposed put on any other way
@@ -1637,8 +1649,7 @@ character, PCs and NPCs alike; the same actions inside a character's sheet affec
 weapon from General, a crafted spell from Magic, or a Manifestation) plus any number of Enhancements
 from any tab (an Enhancement spell, one Stance, a Manifestation Enhancement). The footer of the
 Arcane tab lists the names of everything chosen and has a small **Done** button at the right edge.
-Done makes one attack roll against all selected targets with all modifiers and then the usual GM
-confirm card (prefilled from the parts). Targets are selected here too (mirrored with the Battle
+Done makes one attack roll against all selected targets with all modifiers and applies it at once. Targets are selected here too (mirrored with the Battle
 remote's targets, so no switching tabs). Only crafted spells can be used; drafts cannot.
 
 **Attack Presets (decided).** A **hollow star** appears in the footer, beside Options and Done, as soon as the attack being drafted is
@@ -1658,7 +1669,7 @@ Once a preset holds exactly this setup the star is **filled**; a filled star doe
 - **Where:** an **Attack Presets** section in the **General tab** (after Basic Actions) and on the **character sheet** at the end of the first column,
   right under the Battle remote (on a phone, after the remote). It is always shown (also outside Battle), so presets can be loaded and managed anywhere.
 - **Two buttons per preset:** **Attack** makes the saved attack **at once** at the character's current targets, with everything a Done press does
-  (the Help Dice question, the AP and target checks, the out-of-range warning, the GM's confirm card), so presets give fully working attacks from the sheet without
+  (the Help Dice question, the AP and target checks, the out-of-range warning), so presets give fully working attacks from the sheet without
   the Arcane tab; it is greyed out without a Battle map, a target, enough AP or when a part is missing. **Load** (the arrow into a tray) fills the
   **footer** with the preset's parts so they can be changed (it replaces the drafted attack; on the sheet it also opens the Arcane tab).
 - **A preset with a missing part** (a name that nothing has right now, or a Stance the character cannot use) gets a **slight red tint** and says
@@ -2181,7 +2192,7 @@ Added in 0.2.6: `body` becomes `{ disabledHands, noTwoHands, damage: { [part]: n
 damage, healed, need, parts, hand }], heal, heldHp }` (`need` = damage x the slot's heal factor; `heal` is for 0.2.7). A wound's
 penalties run as an Effect instance `{ id: 'wound-<id>', wound: { id }, ... }` made from the wound on every read. A status group may
 carry `part`. New table `wound_defs(slot TEXT PRIMARY KEY, data TEXT)`: the GM's edits of the 80 wound slots (the defaults live in
-`shared/wounds.js`). The journal's delta gains `body: { damage, woundsAdded, woundsRemoved, healed, heldHp, heal }`, so Revert and Edit
+`shared/wounds.js`). The journal's delta gains `body: { damage, woundsAdded, woundsRemoved, healed, heldHp, heal }`, so Revert and Change
 undo part damage and wounds.
 
 Added in 0.2.4: an item gains `equip` (`null` or `{ mode: 'worn' | 'held' | 'none', parts, hands }`), `equipped` (`null` or `{ parts }`),
@@ -2331,32 +2342,29 @@ Battle:
   character's own library onto a character: the GM on anyone, a player on their own PC; posts a card with Revert) and `effect:remove`
   `{ characterId, id }` (by hand). The character's own library is edited with `sheet:list` `{ list: 'effectDefs', action, id?, effect? }`.
   A weapon, an Enhancement's `effect`, a band's `effect` and `spontaneous:do`'s `effects.effect` `{ id, to }` carry references to Effects; the
-  pending attack has `effectGrants: [{ def, to }]`, `critThreshold` and the damage already changed by the attacker's Effects; tokens in the
+  attack has `effectGrants: [{ def, to }]`, `critThreshold` and the damage already changed by the attacker's Effects; tokens in the
   stage carry `statuses: [{ key, stacks }]` and `effects: [{ id, name, icon }]` for their icons, and `tarot: true` when the character has a
   selected Tarot Card (for the gold star; the stage is sent again when they change).
 - Basic Actions: `basic:list` returns `{ actions }` (`basic:actions` is sent again after every change), GM only `basic:save` `{ id?, action }` and
   `basic:delete` `{ id }`; `basic:use` `{ characterId, actionId }` (the GM, or the player of the character) does the action at once.
-- Improvised Action (the GM, or the player of the character): `spontaneous:do` `{ characterId, ap: 1|2, roll: 'weapon'|'magic'|'stances'|'manifestation', defence, help?, effects: { damage?: { amount, kind }, help?: { sides }, status?: { key, stacks }, temp?: { value }, effect?: { id, to } } }`: replies `{ instant: true }` (Help Die and Temp HP only, given at once) or sends `attack:pending` like an attack. `combat:roll` also takes `help`.
+- Improvised Action (the GM, or the player of the character): `spontaneous:do` `{ characterId, ap: 1|2, roll: 'weapon'|'magic'|'stances'|'manifestation', defence, help?, effects: { damage?: { amount, kind }, help?: { sides }, status?: { key, stacks }, temp?: { value }, effect?: { id, to } } }`: replies `{ instant: true }` (Help Die and Temp HP only, given at once) or answers like `attack:roll`. `combat:roll` also takes `help`.
 - Spells: `spell:craft` `{ characterId, draftId }` (spends the stones of every Circle, posts a Magic roll for each Circle in order and a chat line, adds the
   spell; errors `illegal`, `not_enough_stones`), `spell:update` `{ characterId, id, patch }` (the owner: name, description,
   icon, effect; the GM also `uses`, `stabilization`, `authorHidden`), `spell:grant` `{ characterId, spell }` (GM only),
   `spell:remove` `{ characterId, id }`. Same permission as editing the sheet.
 - Attacks: `attack:roll` `{ characterId, help?, weapon: { kind: 'unarmed' } | { kind: 'item', itemId } | { kind: 'spell', spellId } | { kind: 'manifestation', manifestationId }, stance?, enhancements: [{ id, count }], advantage?, modifier?, confirmRange? }`
-  (the GM, or a player for their own PC) works out the attack with `planAttack`, rolls it, posts the roll in the chat and
-  sends `attack:pending` `{ id, characterId, characterName, attackerTokenId, weaponName, enhancements, ap, base, kind, statuses, unique, costs,
-  defenceKind, roll, targets }` to the GM room. When a target is out of the weapon's range and `confirmRange` is not true it
+  (the GM, or a player for their own PC) works out the attack with `planAttack`, rolls it, posts the roll in the chat,
+  applies it and answers `{ attackId, message, card }` (the roll message, and the id of its effect card). When a target is out of the weapon's range and `confirmRange` is not true it
   only answers `{ needsConfirm: { range, targets: [{ name, distance }] } }`. `arcane:enhancements` returns
   `{ enhancements }` (the global ones; `arcane:enhancements` is also broadcast on every change); GM only:
-  `arcane:enhancement:save` `{ id?, enhancement }` and `arcane:enhancement:delete` `{ id }`. GM only: `attack:list` `{ attacks }`, `attack:targets` `{ tokenIds }` (name, Defences,
-  resistances and HP of each), `attack:apply` `{ id, total, base, kind, ap, statuses: [{ key, stacks }] }` and
-  `attack:cancel` `{ id }`; both send `attack:resolved` `{ id }` to the GM room; GM only: `attack:advantage` `{ id, levels }`
-  (levels -10..10, not 0: re-rolls the final d20 as described above, posts a roll card and sends the updated `attack:pending`),
-  `effects:revert` `{ messageId }` and `effects:edit` `{ messageId }` (the latter reopens the attack as a new pending card and
-  answers `{ attackId }`). An effect card is the chat message `{ type: 'effects', kind: 'attack' | 'spontaneous' | 'turn' | 'craft',
+  `arcane:enhancement:save` `{ id?, enhancement }` and `arcane:enhancement:delete` `{ id }`. GM only: `attack:targets` `{ tokenIds, parts?, messageId? }` (name, Defences,
+  resistances and HP of each; with `messageId` as they would be without that card), `effects:revert` `{ messageId }`, `effects:edit` `{ messageId }`
+  -> `{ menu }` (what the Change window shows: `type: 'attack'` with the whole attack, or `type: 'roll'` with `roll, levels, ap`; changes nothing),
+  `effects:preview` `{ messageId, levels }` -> `{ roll }` (the roll with that much Advantage) and `effects:change` `{ messageId, total?, levels?, ap?,
+  base?, kind?, statuses?, hits? }` -> `{ messageId }` (the new card). An effect card is the chat message `{ type: 'effects', kind: 'attack' | 'spontaneous' | 'turn' | 'craft',
   title?, blocks: [{ name, rows: [{ key, params }] }], text, status: 'applied' | 'reverted' | 'replaced', reversible, editable }`;
   parameters of its rows can carry a category: `{ t, c }`, `{ v, c }` or `{ key, params, c }`. A change to a card is sent as
-  `chat:updated` (the whole message) to everyone in the chat. New error codes: `already_reverted`, `cannot_revert`. Pending attacks live in
-  server memory (at most 30). The roll posted in the chat carries `roll.against` = `{ label, targets: [{ name,
+  `chat:updated` (the whole message) to everyone in the chat. New error codes: `already_reverted`, `cannot_revert`, `busy`. The roll posted in the chat carries `roll.against` = `{ label, targets: [{ name,
   value }] }` (the numbers to beat). New error codes: `no_ap`, `no_target`. The rules code is in `shared/damage.js` (used by the server and by the
   card's live preview) and `shared/templates.js` (which tokens are inside an area).
 - `battle:move` `{ tokenId, dc, dr, free?, confirmAp? }`: one D-pad step by the GM or the
@@ -2370,7 +2378,7 @@ Battle:
   asks the player with `save:ask` `{ id, characterId, name, kind: 'apply' | 'repeated', apply: { key, stacks, duration }, save, dc,
   source, net, sources, expression, apMax }` (to the PC's devices; `save:pending` with the same data to the GM) and `save:resolved`
   `{ id }` when it is answered; `save:answer` `{ id, ap }` answers (the character's player, or the GM who rolls for them with no
-  AP), `save:list` returns the `{ saves }` waiting for me. The statuses of `attack:apply` and of an Improvised Action's
+  AP), `save:list` returns the `{ saves }` waiting for me. The statuses of `effects:change` and of an Improvised Action's
   `effects.status` are `{ key, stacks, duration, dc: 'auto' | number }`.
 
 Added in 0.2.0 (all with the usual ack):
@@ -2426,9 +2434,9 @@ Added in 0.2.7: `body:heal` `{ characterId, part, wound?: id | 'plain' }` places
 `{ characterId, name, heal }` is sent to the PC's player (or to the GM for an NPC) when new healing waits.
 
 Added in 0.2.6: `body:aim` `{ characterId }` -> `{ aim: null }` or `{ aim: { tokenId, name, armored: [part], armor } }` (`armor` the
-P/M per part, GM only; only with exactly one target that has a body). `attack:roll` takes `calledShot: { part } | null`; a pending attack
+P/M per part, GM only; only with exactly one target that has a body). `attack:roll` takes `calledShot: { part } | null`; an attack
 gains `hits: [{ tokenId, part, called }]` and `generic`. `attack:targets` takes `parts: { [tokenId]: part }` and each target gains
-`part`, `armor` and `baseDefence` (`defence` includes the armor). `attack:apply` takes `hits` (the GM's part and called/generic per
+`part`, `armor` and `baseDefence` (`defence` includes the armor). `effects:change` takes `hits` (the GM's part and called/generic per
 target). `wound:library` -> `{ wounds: { [slot]: def + edited } }` (also broadcast after a change); `wound:save` `{ slot, wound }` and
 `wound:reset` `{ slot }` (GM). `effect:remove` refuses a wound's Effect.
 
@@ -2468,7 +2476,7 @@ players alike.
   numbers a little larger (0.2.28): **Attack** (the roll, "d20 +5, 3 AP") and **Damage** (of a regular hit, with the attacker's flat
   damage Effects; in the colour of its damage type and with its icon), **Advantage** - / + and a **modifier**, a **star** that saves it as an **Attack Preset** (filled once saved) and **Attack**
   (or **Use** for an action Stance), which makes it at once with everything Done does (Help Dice, called shot, AP, targets and range
-  checks, the GM's confirm card) and closes the builder. Why it cannot be made yet shows under the bar.
+  checks) and closes the builder. Why it cannot be made yet shows under the bar.
 - **Presets of an action Stance (decided):** a preset can also hold an action Stance (`weapon: { kind: 'stance', name }`, no
   Enhancements or attack Stance). Its row says "Stance" and its cost, and its button is **Use** (as the Stance's own Use); it cannot be
   loaded into the footer. It is found again by name among the action Stances the character may use.
@@ -2697,13 +2705,13 @@ What was built, in order. All of it is live; unit tests are in `server/test/`, e
 | Character sheet and chat | The sheet, server-side rolls, the chat log, items and trading. |
 | Scenes and music | Pictures, the stage, the Display Screen, the YouTube player. |
 | Battle | The map and grid, tokens, the phone's D-pad, targets, drawings and areas, the combat tracker. |
-| Attacks and Arcane | The GM's confirm card, General, Magic, Stances, Manifest, Locks. |
+| Attacks and Arcane | Attacks, General, Magic, Stances, Manifest, Locks. |
 | Settings and Russian | Languages and `LOCALIZATION.md`. |
 | 0.2.0 | The features taken from Custom-VTT. |
 | 0.2.4 to 0.2.9 | Body, equipment, armor, called shots, wounds and healing. |
 | 0.2.10 to 0.2.36 | Phone and layout passes, Fine Tuning balance, action Stances, the Action Builder, Help Dice afterwards, the Grimoire look. |
 | 0.2.37 to 0.2.49 | Automated statuses, reactions, stored actions, animations, contests, a faster first load. |
-| 0.2.50 to 0.2.59 | Stone Balancing, the damage figure, the interface pass, Races and Progress, token names, damage type icons. |
+| 0.2.50 to 0.2.60 | Stone Balancing, the damage figure, the interface pass, Races and Progress, token names, damage type icons, actions applied at once with Revert and Change, reading a token. |
 
 Not built, by decision: sound effects, a phone app, backups or export of characters. At 0 HP nothing happens on its own (the GM decides),
 and the GM has no "play as" choice (they open any sheet instead).

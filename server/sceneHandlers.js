@@ -99,6 +99,25 @@ export function registerSceneHandlers(ctx) {
   on('library:get', { gmOnly: true }, async () => ({ library: await library() }));
 
   // The stage as this socket is allowed to see it.
+  // What is on a token, to be read by anyone who sees it (0.2.60, decided: also an enemy's): its statuses with how long each part lasts, its
+  // running Effects, those of equipped items and its open wounds. -> { info: { statuses: [{ key, stacks, groups }], effects: [instance] } }
+  on('token:info', { needsIdentity: true }, async ({ tokenId }) => {
+    const token = await battle.getToken(db, tokenId);
+    if (token.hidden && !isGm()) throw new AppError('not_found', 'That token is not on the map.');
+    if (token.ownerKind !== 'character') return { info: { statuses: [], effects: [] } };
+    const sheet = await sheets.getSheet(db, token.ownerId);
+    const groups = sheet.statusGroups ?? [];
+    return {
+      info: {
+        statuses: Object.entries(sheet.statuses ?? {}).filter(([, n]) => n > 0).map(([key, stacks]) => ({
+          key,
+          stacks,
+          groups: groups.filter((g) => g.key === key).map((g) => ({ stacks: g.stacks, duration: g.duration, rounds: g.rounds ?? null, dc: g.dc ?? null })),
+        })),
+        effects: (sheet.effects ?? []).map((e) => ({ id: e.id, name: e.name, description: e.description, icon: e.icon, duration: e.duration, rounds: e.rounds ?? null, uses: e.uses ?? null, once: !!e.once, parts: e.parts, wound: !!e.wound, item: !!e.item })),
+      },
+    };
+  });
   on('stage:get', { needsIdentity: true }, async () => ({ stage: await stageFor(isGm()) }));
 
   on('picture:list', { needsIdentity: true }, async (p) => {

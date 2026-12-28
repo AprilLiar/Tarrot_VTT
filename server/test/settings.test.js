@@ -26,7 +26,6 @@ beforeEach(async () => {
     'write',
   );
   server.shared.targets.clear();
-  server.shared.attacks.clear();
   server.shared.combat = null;
   server.shared.chat.clear();
 });

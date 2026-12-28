@@ -10,6 +10,7 @@ import { canUseStance, fixedStanceTotal } from '../shared/races.js';
 import { listLocks, lockedError } from './locks.js';
 import { stancesLocked } from '../shared/locks.js';
 import { buildRoll } from './rolls.js';
+import { blankTune, rollGm, tuned } from './tune.js';
 import { under } from './tape.js';
 import { giveRestores } from './restore.js';
 import { AppError } from './errors.js';
@@ -92,9 +93,14 @@ export function registerStanceHandlers(ctx) {
     }
 
     const author = await authorName();
+    // What the GM changes on the card (server/tune.js); after a Revert the same Stance rolls the same dice again.
+    const state = { ...blankTune(), roll: null, ap: fromStore ? null : apCost };
+    const replayKey = `stance:${stance.id}`;
+    const seed = retro.useReplay(c.id, replayKey);
     // The whole use is made on a tape (server/retro.js): a Help Die added afterwards to its Stance roll (or to a Save it asked for)
     // takes it back and makes it again with the same dice, so the band and everything after it follow.
     const work = async (journal) => {
+      const ap = state.ap ?? 0;
       const own = { name: c.name, rows: [] };
       const blocks = [own];
       const blockOf = (tk) => {
@@ -105,9 +111,9 @@ export function registerStanceHandlers(ctx) {
       // The Cost: AP, damage taken (through the user's resistances), statuses gained.
       const paid = await journal.update(db, c.id, (s) => {
         const next = structuredClone(s);
-        next.ap.current = Math.max(0, next.ap.current - apCost);
+        next.ap.current = Math.max(0, next.ap.current - ap);
         if (fromStore) next.stored = null;
-        if (apCost) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: apCost, c: 'ap' } } });
+        if (ap) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: ap, c: 'ap' } } });
         if (cost.damage) {
           const res = cost.damage.kind === 'true' ? { damage: cost.damage.amount, heal: 0 } : applyResistance(effectiveResistances(next)[cost.damage.kind], cost.damage.amount);
           const before = next.hp.current;
@@ -141,8 +147,10 @@ export function registerStanceHandlers(ctx) {
       const posts = [];
       let total = fixed;
       if (fixed == null) {
-        const roll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
-        roll.title = T('Stance roll');
+        const rolled = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
+        rolled.title = T('Stance roll');
+        state.roll = rolled;
+        const roll = tuned(state, rolled);
         if (fromStore) roll.reactionKind = 'stored';
         else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
         posts.push({ roll, post: () => shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, secret: ['stances'] }) });
@@ -217,7 +225,7 @@ export function registerStanceHandlers(ctx) {
       shared.chat.send(m);
       return m;
     };
-    const made = await retro.make(work, { postRoll });
+    const made = await retro.make(work, { postRoll, gm: rollGm(state, { title: { v: stance.name }, name: c.name }), who: c.id, key: replayKey, seed, spent: { characterId: c.id, stored: fromStore ? sheet.stored : null } });
     return { ok: true, band: made.result.band, total: made.result.total };
   });
 }

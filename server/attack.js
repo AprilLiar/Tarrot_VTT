@@ -22,12 +22,11 @@ import { giveRestores } from './restore.js';
 import { AppError } from './errors.js';
 import { STABILIZATION_START, STABILIZATION_STEP, TATTOO_STATUS, usable } from '../shared/spells.js';
 
-// Attacks. A player (or the GM, for an NPC) drafts a weapon and Enhancements in the Arcane tab and rolls; the roll waits as a
-// "pending attack" in server memory until the GM confirms it on a card. The card carries every number
-// (roll, Defence, base damage, damage type, AP, statuses, targets) and the GM can change any of them.
+// Attacks. A player (or the GM, for an NPC) drafts a weapon and Enhancements in the Arcane tab and rolls; the attack is applied at once
+// (0.2.60; before, the GM confirmed each one). Its chat card can be taken back, or its numbers (roll, base damage, damage type, AP,
+// statuses, where it hits) changed by the GM afterwards (server/retro.js).
 // Applying works the damage out per target through that target's resistances and updates the sheets.
 
-export const MAX_PENDING = 30;
 export const MAX_TARGETS = 30;
 // A temporary NPC has no sheet, so no Defence: it gets a fixed one.
 export const TEMP_NPC_DEFENCE = 10;
@@ -38,12 +37,14 @@ const int = (v, min, max, what) => {
 
 // The numbers the card needs about a target token: its name, Defences, resistances and HP. `part` is the body part the attack lands on:
 // that part's armor joins the Defence of each kind, and the Effects of equipped items that count on attacks (to it) join the rest.
-// `melee` (true, false or null): what the attack is, for the target's Prone (shared/status-effects.js).
-export async function targetInfo(db, tokenId, part = null, { melee = null } = {}) {
+// `melee` (true, false or null): what the attack is, for the target's Prone (shared/status-effects.js). `sheetOf(characterId, sheet)`: the
+// sheet to look at instead of the stored one (without what a card did to it).
+export async function targetInfo(db, tokenId, part = null, { melee = null, sheetOf = null } = {}) {
   const token = await battle.getToken(db, tokenId);
   const base = { tokenId: token.id, name: token.name, ownerKind: token.ownerKind, ownerId: token.ownerId, hidden: token.hidden };
   if (token.ownerKind !== 'character') return { ...base, sheet: false, part: null, armor: null, defence: { physical: TEMP_NPC_DEFENCE, mental: TEMP_NPC_DEFENCE } };
-  const sheet = await sheets.getSheet(db, token.ownerId);
+  const stored = await sheets.getSheet(db, token.ownerId);
+  const sheet = sheetOf ? sheetOf(token.ownerId, stored) : stored;
   const hit = PARTS.includes(part) ? part : null;
   const view = onAttack(sheet, hit);
   const own = effectiveDefence(view);
@@ -139,7 +140,7 @@ export async function grantBenefits(db, journal, characterId, name, benefits, em
   return rows;
 }
 
-// Applies a confirmed attack. `emitSheet(characterId, sheet, how)` tells the sheets' viewers (`how`: see dollFx in fx.js); `journal` notes every change so the
+// Applies an attack. `emitSheet(characterId, sheet, how)` tells the sheets' viewers (`how`: see dollFx in fx.js); `journal` notes every change so the
 // card can be reverted. -> { blocks, rolls }: what happened to each character as blocks of rows (the card shows them
 // in the chat), and the durability rolls to post as roll cards.
 export async function applyAttack(db, pending, clean, { emitSheet, journal, saves, outcome = null }) {

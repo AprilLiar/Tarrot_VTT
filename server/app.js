@@ -86,7 +86,7 @@ export function createServer({ db, fetchTitle } = {}) {
   // Per-instance state that is deliberately not in the database: the chat log
   // (clears on restart), pending trade offers and what is playing (stops on restart).
   const shared = {
-    chat: createChat({ onDrop: (gone) => deleteChatImages(db, gone.filter((m) => m.imageId).map((m) => m.imageId)).catch(() => {}) }), offers: new Map(), audio: createPlayer(), fetchTitle, targets: new Map(), areaPicks: new Map(), attacks: new Map() };
+    chat: createChat({ onDrop: (gone) => deleteChatImages(db, gone.filter((m) => m.imageId).map((m) => m.imageId)).catch(() => {}) }), offers: new Map(), audio: createPlayer(), fetchTitle, targets: new Map(), areaPicks: new Map() };
   shared.sceneMusic = createSceneMusic({ db, player: shared.audio, broadcast: () => io.to(AUDIO_ROOM).emit('audio:state', shared.audio.snapshot()) });
   // Where hits land and which wounds open go through the tape too (server/tape.js), so a redone card lands them the same way.
   if (!bodyDice.taped) {

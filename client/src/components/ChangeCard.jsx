@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { socket } from '../socket.js';
 import { call, useApp } from '../AppContext.jsx';
-import Dialog, { btn, btnPrimary, btnDanger } from './Dialog.jsx';
+import Dialog, { btn, btnPrimary } from './Dialog.jsx';
 import { IntInput, NumInput, isWholeNumber } from './sheet/fields.jsx';
 import { computeTarget, hitLabel, DAMAGE_KINDS, DEFAULT_CRIT } from '../../../shared/damage.js';
 import { takeDamage } from '../../../shared/hp.js';
@@ -15,69 +15,153 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const field = 'flex flex-col gap-1 text-sm';
 const select = 'min-h-11 w-full rounded-lg border border-white/20 bg-black/30 px-2 text-base';
 
-// GM only. Attacks wait here until the GM confirms them on a card. Mounted once, in the top-level shell.
-export function AttackInbox() {
-  const t = useT();
-  const [attacks, setAttacks] = useState([]);
-  const [open, setOpen] = useState(null); // id of the attack whose card is open
+const signed = (n) => (n > 0 ? `+${n}` : String(n));
 
+// GM only: the Change window of a chat card (see the README, "Revert and Change"). It shows the action as it stands; nothing changes until
+// Apply, which takes the card back and makes it again with the new numbers and the same dice. A reverted card can be applied again here.
+export function ChangeDialog({ messageId, onClose }) {
+  const { toast } = useApp();
+  const [menu, setMenu] = useState(null);
   useEffect(() => {
     let alive = true;
-    const load = () =>
-      call('attack:list').then((r) => {
-        if (alive && r.ok) setAttacks(r.attacks);
-      });
-    const onPending = (a) => {
-      setAttacks((list) => [...list.filter((x) => x.id !== a.id), a]);
-      setOpen(a.id); // a new attack pops up at once
-    };
-    const onResolved = ({ id }) => {
-      setAttacks((list) => list.filter((x) => x.id !== id));
-      setOpen((cur) => (cur === id ? null : cur));
-    };
-    load();
-    socket.on('connect', load);
-    socket.on('attack:pending', onPending);
-    socket.on('attack:resolved', onResolved);
+    call('effects:edit', { messageId }).then((r) => {
+      if (!alive) return;
+      if (r.ok) setMenu(r.menu);
+      else {
+        toast(r.error);
+        onClose();
+      }
+    });
     return () => {
       alive = false;
-      socket.off('connect', load);
-      socket.off('attack:pending', onPending);
-      socket.off('attack:resolved', onResolved);
     };
-  }, []);
+  }, [messageId]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!menu) return null;
+  const Card = menu.type === 'attack' ? AttackChange : RollChange;
+  return <Card menu={menu} messageId={messageId} onClose={onClose} />;
+}
 
-  const current = attacks.find((a) => a.id === open);
+// The roll of a card while the GM changes it: Advantage levels (the joining d20s are the same every time, server/tune.js) and the total.
+function useTunedRoll(menu, messageId) {
+  const { toast } = useApp();
+  const [roll, setRoll] = useState(menu.roll);
+  const [levels, setLevelsNow] = useState(menu.levels);
+  const [total, setTotal] = useState(String(menu.roll?.total ?? ''));
+  async function setLevels(n) {
+    const r = await call('effects:preview', { messageId, levels: n });
+    if (!r.ok) return toast(r.error);
+    // The total moves with the die that counts now; what the GM typed on top of it stays.
+    if (isWholeNumber(total)) setTotal(String(Number(total) + r.roll.total - roll.total));
+    setRoll(r.roll);
+    return setLevelsNow(n);
+  }
+  return { roll, levels, setLevels, total, setTotal };
+}
+
+function AdvantageField({ tune }) {
+  const t = useT();
+  const { roll, levels, setLevels } = tune;
   return (
-    <>
-      {attacks.length > 0 && !current && (
-        <button
-          className="fixed bottom-20 left-3 z-40 rounded-full bg-amber-600 px-4 py-2 text-sm font-medium shadow-lg"
-          data-testid="attack-badge"
-          onClick={() => setOpen(attacks[0].id)}
-        >
-          {t('Attacks waiting: {n}', { n: attacks.length })}
+    <div className="flex flex-col gap-1 text-sm" data-testid="change-advantage">
+      {t('Advantage (+) or Disadvantage (-)')}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={`${btn} w-11 !px-0`} aria-label={t('Less Advantage')} data-testid="change-levels-down" disabled={levels <= -10} onClick={() => setLevels(levels - 1)}>
+          <Glyph name="minus" />
         </button>
-      )}
-      {current && <AttackCard key={current.id} attack={current} onClose={() => setOpen(null)} />}
-    </>
+        <span className="w-8 text-center text-lg font-semibold tabular-nums" data-testid="change-levels">
+          {signed(levels)}
+        </span>
+        <button type="button" className={`${btn} w-11 !px-0`} aria-label={t('More Advantage')} data-testid="change-levels-up" disabled={levels >= 10} onClick={() => setLevels(levels + 1)}>
+          <Glyph name="plus" />
+        </button>
+        {roll.dice.length > 1 && (
+          <span className="text-xs opacity-70" data-testid="attack-dice">
+            {t('Dice: {list}', { list: roll.dice.join(', ') })}
+          </span>
+        )}
+      </div>
+    </div>
   );
 }
 
-// The card is deliberately small: the GM decides the Total, the Base damage, the damage type, the AP
-// cost and any statuses (all prefilled from the weapon and Enhancements the player chose). The natural roll, the critical range, the targets (chosen by the player) and
-// each target's Defence are automatic, and the outcome per target is shown as it will be applied.
-function AttackCard({ attack, onClose }) {
+function Buttons({ applied, valid, busy, onApply, onClose }) {
   const t = useT();
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      <span className="min-w-0 flex-1 text-xs opacity-60">{t('The dice stay as they were rolled.')}</span>
+      <button type="button" className={btn} data-testid="change-cancel" onClick={onClose}>
+        {t('Cancel')}
+      </button>
+      <button type="button" className={btnPrimary} data-testid="attack-apply" disabled={!valid || busy} onClick={onApply}>
+        {applied ? t('Apply') : t('Apply again')}
+      </button>
+    </div>
+  );
+}
+
+const num = (v) => (isWholeNumber(v) ? Number(v) : null);
+
+// Sends the change; the window closes when the card was made again.
+function useApply(messageId, onClose) {
   const { toast } = useApp();
-  const [total, setTotal] = useState(String(attack.total ?? attack.roll.total));
-  const [levels, setLevels] = useState('0');
+  const [busy, setBusy] = useState(false);
+  async function apply(p) {
+    setBusy(true);
+    const r = await call('effects:change', { messageId, ...p });
+    setBusy(false);
+    if (!r.ok) toast(r.error);
+    else onClose();
+  }
+  return { busy, apply };
+}
+
+// The small window of every other action: its roll and the AP it cost.
+function RollChange({ menu, messageId, onClose }) {
+  const t = useT();
+  const tune = useTunedRoll(menu, messageId);
+  const [ap, setAp] = useState(String(menu.ap ?? ''));
+  const { busy, apply } = useApply(messageId, onClose);
+  const valid = (!menu.roll || num(tune.total) != null) && (menu.ap == null || num(ap) != null);
+  return (
+    <Dialog title={t('Change: {what}', { what: menu.title.key ? t(menu.title.key, menu.title.params) : typeof menu.title === 'string' ? t(menu.title) : menu.title.t ? t(menu.title.t) : menu.title.v })} onClose={onClose}>
+      <div className="flex flex-col gap-3" data-testid="change-roll">
+        <div className="text-sm opacity-80">
+          {menu.name}
+          {tune.roll ? `: ${t(tune.roll.title)}, ${t('natural {n}', { n: tune.roll.natural })}` : ''}
+        </div>
+        {tune.roll && <AdvantageField tune={tune} />}
+        <div className="grid grid-cols-2 gap-2">
+          {tune.roll && (
+            <label className={field}>
+              {t('Total')}
+              <IntInput label={t('Total')} testId="change-total" value={tune.total} onChange={tune.setTotal} />
+            </label>
+          )}
+          {menu.ap != null && (
+            <label className={field}>
+              {t('AP cost')}
+              <IntInput label={t('AP cost')} testId="change-ap" value={ap} onChange={setAp} />
+            </label>
+          )}
+        </div>
+        <Buttons applied={menu.applied} valid={valid} busy={busy} onClose={onClose} onApply={() => apply({ ...(tune.roll ? { total: num(tune.total), levels: tune.levels } : {}), ...(menu.ap == null ? {} : { ap: num(ap) }) })} />
+      </div>
+    </Dialog>
+  );
+}
+
+// The whole menu of an attack (and of an Improvised Action that rolls): the total, the damage, its type, the AP cost, the statuses and where
+// each target is hit. The targets, chosen by the attacker, and their Defences are automatic; the outcome is shown as it will be applied.
+function AttackChange({ menu: attack, messageId, onClose }) {
+  const t = useT();
+  const tune = useTunedRoll(attack, messageId);
+  const { total, setTotal, levels, roll } = tune;
+  const { busy, apply } = useApply(messageId, onClose);
   const [base, setBase] = useState(String(attack.base));
   const [kind, setKind] = useState(attack.kind);
   const [ap, setAp] = useState(String(attack.ap));
-  const [statuses, setStatuses] = useState(() => attack.statuses.map((x) => ({ key: x.key, stacks: x.stacks, duration: x.duration ?? 'long', dc: x.dc ?? 'auto' }))); // [{ key, stacks }]
+  const [statuses, setStatuses] = useState(() => attack.statuses.map((x) => ({ key: x.key, stacks: x.stacks, duration: x.duration ?? 'long', dc: x.dc ?? 'auto' })));
   const [info, setInfo] = useState([]); // what the server knows about each target
-  const [busy, setBusy] = useState(false);
   // Where each target is hit: [{ tokenId, part, called }] (the GM can move it to another part, or switch called and generic).
   const [hits, setHits] = useState(() => attack.targets.map((id) => (attack.hits ?? []).find((h) => h.tokenId === id) ?? { tokenId: id, part: null, called: false }));
   const partsKey = hits.map((h) => `${h.tokenId}:${h.part}`).join(',');
@@ -85,25 +169,18 @@ function AttackCard({ attack, onClose }) {
   useEffect(() => {
     let alive = true;
     const parts = Object.fromEntries(hits.filter((h) => h.part).map((h) => [h.tokenId, h.part]));
-    call('attack:targets', { tokenIds: attack.targets, parts }).then((r) => {
+    call('attack:targets', { tokenIds: attack.targets, parts, messageId }).then((r) => {
       if (alive && r.ok) setInfo(r.targets);
     });
     return () => {
       alive = false;
     };
-  }, [attack.id, attack.targets, partsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [messageId, partsKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const hitOf = (tokenId) => hits.find((h) => h.tokenId === tokenId) ?? { tokenId, part: null, called: false };
   const setHit = (tokenId, change) => setHits(hits.map((h) => (h.tokenId === tokenId ? { ...h, ...change } : h)));
   // A called shot has -2 to hit: a target switched from how the roll was made moves its total by 2.
   const shiftOf = (tokenId) => (hitOf(tokenId).called ? -2 : 0) - (attack.generic ? 0 : -2);
 
-  // The roll was changed (Advantage or Disadvantage): the Total follows it.
-  useEffect(() => {
-    setTotal(String(attack.total ?? attack.roll.total));
-    setLevels('0');
-  }, [attack.roll.total, attack.roll.natural, attack.roll.dice.length]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const num = (v) => (isWholeNumber(v) ? Number(v) : null);
   const valid = num(total) != null && num(base) != null && num(ap) != null && info.length > 0 && statusesValid(statuses);
 
   const results = useMemo(
@@ -112,8 +189,8 @@ function AttackCard({ attack, onClose }) {
         if (num(total) == null || num(base) == null) return null;
         return computeTarget({
           total: num(total) + shiftOf(tg.tokenId),
-          natural: attack.roll.natural,
-          critThreshold: DEFAULT_CRIT,
+          natural: roll.natural,
+          critThreshold: attack.critThreshold ?? DEFAULT_CRIT,
           defence: tg.defence[attack.defenceKind],
           base: num(base),
           kind,
@@ -121,35 +198,14 @@ function AttackCard({ attack, onClose }) {
           override: null,
         });
       }),
-    [info, hits, total, base, kind, attack.roll.natural, attack.defenceKind], // eslint-disable-line react-hooks/exhaustive-deps
+    [info, hits, total, base, kind, roll.natural, attack.defenceKind], // eslint-disable-line react-hooks/exhaustive-deps
   );
 
-  async function apply() {
-    setBusy(true);
-    const r = await call('attack:apply', { id: attack.id, total: num(total), base: num(base), kind, ap: num(ap), statuses, hits });
-    setBusy(false);
-    if (!r.ok) toast(r.error);
-  }
-
-  // Advantage (more than 0) or Disadvantage (less than 0): the d20 that counted stays, that many d20s join it and the
-  // best (or worst) counts; every other earlier die is forgotten.
-  async function setAdvantage() {
-    setBusy(true);
-    const r = await call('attack:advantage', { id: attack.id, levels: num(levels) });
-    setBusy(false);
-    if (!r.ok) toast(r.error);
-  }
-
-  async function discard() {
-    const r = await call('attack:cancel', { id: attack.id });
-    if (!r.ok) toast(r.error);
-  }
-
   return (
-    <Dialog title={t('{name} attacks with {weapon}', { name: attack.characterName, weapon: attack.weaponName })} onClose={onClose}>
+    <Dialog title={t('Change: {name} attacks with {weapon}', { name: attack.characterName, weapon: attack.weaponName })} onClose={onClose}>
       <div className="flex flex-col gap-3" data-testid="attack-card">
         <div className="text-sm opacity-80" data-testid="attack-roll-info">
-          {t('Rolled {total} (natural {natural}) against {label}', { total: attack.roll.total, natural: attack.roll.natural, label: { t: attack.roll.against?.label } })}
+          {t('Rolled {total} (natural {natural}) against {label}', { total: roll.total, natural: roll.natural, label: { t: attack.roll.against?.label } })}
         </div>
 
         {attack.enhancements.length > 0 && (
@@ -182,20 +238,7 @@ function AttackCard({ attack, onClose }) {
           </div>
         ))}
 
-        <div className="flex flex-wrap items-end gap-2" data-testid="attack-advantage">
-          <label className={`${field} w-40`}>
-            {t('Advantage (+) or Disadvantage (-)')}
-            <IntInput label={t('Advantage levels')} value={levels} onChange={setLevels} />
-          </label>
-          <button className={btn} data-testid="attack-advantage-set" disabled={busy || !num(levels) || Math.abs(num(levels)) > 10} onClick={setAdvantage}>
-            {num(levels) < 0 ? t('Roll with Disadvantage') : t('Roll with Advantage')}
-          </button>
-          {attack.roll.dice.length > 1 && (
-            <span className="pb-3 text-xs opacity-70" data-testid="attack-dice">
-              {t('Dice: {list}', { list: attack.roll.dice.join(', ') })}
-            </span>
-          )}
-        </div>
+        <AdvantageField tune={tune} />
 
         <div className="grid grid-cols-2 gap-2">
           <label className={field}>
@@ -313,17 +356,7 @@ function AttackCard({ attack, onClose }) {
           {info.length === 0 && <li className="text-amber-300">{t('None of the targets is on the map any more.')}</li>}
         </ul>
 
-        <div className="flex flex-wrap justify-end gap-2">
-          <button className={btnDanger} data-testid="attack-discard" onClick={discard}>
-            {t('Discard')}
-          </button>
-          <button className={btn} data-testid="attack-later" onClick={onClose}>
-            {t('Later')}
-          </button>
-          <button className={btnPrimary} data-testid="attack-apply" disabled={!valid || busy} onClick={apply}>
-            {t('Apply')}
-          </button>
-        </div>
+        <Buttons applied={attack.applied} valid={valid} busy={busy} onClose={onClose} onApply={() => apply({ total: num(total), levels, base: num(base), kind, ap: num(ap), statuses, hits })} />
       </div>
     </Dialog>
   );

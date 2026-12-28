@@ -169,7 +169,7 @@ export function registerHandlers(io, socket, db, shared) {
 
   const effects = createEffects({ io, db, shared, emitSheet, chatRoom: CHAT_ROOM });
   // Cards that can be redone when a Help Die is added to one of their rolls afterwards (server/retro.js).
-  const retro = createRetro({ shared, cards: effects });
+  const retro = createRetro({ shared, cards: effects, db, emitSheet });
   const saves = createSaves({ io, db, shared, emitSheet, effects, retro, fx, rooms: { GM_ROOM, CHAT_ROOM, charRoom } });
   const contests = createContests({ io, db, shared, emitSheet, retro, rooms: { GM_ROOM, charRoom } });
   const reactions = createReactions({ io, db, shared, rooms: { GM_ROOM, charRoom } });
@@ -552,6 +552,8 @@ export function registerHandlers(io, socket, db, shared) {
   on('chat:clear', { gmOnly: true }, () => {
     chat.clear();
     effects.store.clear();
+    retro.chains.clear();
+    retro.links.clear();
     io.to(CHAT_ROOM).emit('chat:cleared');
   });
 
@@ -640,9 +642,14 @@ export function registerHandlers(io, socket, db, shared) {
   });
 
   // Takes back what an effect card did (an applied attack, the start of a turn, a crafted spell).
+  // The GM's buttons on a card (server/retro.js): Revert takes back what it did; Change opens its numbers (`effects:edit`, which changes
+  // nothing by itself), shows what Advantage would roll (`effects:preview`) and makes the card again (`effects:change`).
   on('effects:revert', { gmOnly: true }, async ({ messageId }) => {
-    await effects.revert(messageId);
+    await retro.revert(messageId);
   });
+  on('effects:edit', { gmOnly: true }, ({ messageId }) => ({ menu: retro.edit(messageId) }));
+  on('effects:preview', { gmOnly: true }, ({ messageId, levels }) => retro.preview(messageId, levels));
+  on('effects:change', { gmOnly: true }, async ({ messageId, ...p }) => retro.change(messageId, p));
 
   // ---- Scenes, stage, pictures ---------------------------------------------
 

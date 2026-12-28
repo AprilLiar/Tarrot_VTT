@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { attackMenu, change } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -95,7 +96,6 @@ beforeEach(async () => {
     'write',
   );
   server.shared.targets.clear();
-  server.shared.attacks.clear();
   server.shared.combat = null;
   server.shared.chat.clear();
 });
@@ -190,7 +190,7 @@ describe('attacking with a Stance', () => {
     await p.call('battle:target', { characterId: id, tokenId: foeToken });
     return { g, p, id };
   }
-  const seenPending = (g) => new Promise((resolve) => g.once('attack:pending', resolve));
+  const seenPending = (g) => attackMenu(server, g);
   const attack = (p, id, extra = {}) => p.call('attack:roll', { characterId: id, weapon: { kind: 'unarmed' }, enhancements: [], ...extra });
 
   it('needs the Stance to be learned by that character', async () => {
@@ -214,7 +214,7 @@ describe('attacking with a Stance', () => {
     expect(pending.roll.advantage.net).toBe(1);
     expect(pending.roll.terms.some((t) => t.label === 'Charge' && t.value === 2)).toBe(true);
     expect(pending.roll.terms.some((t) => t.label === 'Charge (d4)')).toBe(true);
-    const cards = server.shared.chat.history().filter((m) => m.type === 'roll').map((m) => m.roll.title);
+    const cards = server.shared.chat.history().filter((m) => m.type === 'roll' && m.characterId === id).map((m) => m.roll.title);
     expect(cards).toEqual(['Stance roll', 'Weapon Attack Roll']);
     expect(texts().some((t) => /Mira uses the Charge Stance: rolled -?\d+, band/.test(t))).toBe(true);
     // The Stance roll is d20 + Stances Mastery + Experience Modifier.
@@ -378,7 +378,7 @@ describe('band Effects, the next attack, and Applies Once', () => {
     await hitWith(g, bat, ogreToken);
     expect((await sheetOf(g, ogre)).effects.some((e) => e.name === 'Marked')).toBe(true);
     // The user's attack does, and takes the kept +2 with it.
-    const seen = new Promise((resolve) => g.once('attack:pending', resolve));
+    const seen = attackMenu(server, g);
     expect((await hitWith(p, id, ogreToken)).ok).toBe(true);
     const pending = await seen;
     expect(pending.roll.terms.some((t) => t.label === 'Roar' && t.value === 2)).toBe(true);
@@ -390,12 +390,12 @@ describe('band Effects, the next attack, and Applies Once', () => {
     const { g, p, id, ogre, ogreToken } = await arena();
     const daze = { name: 'Shaken', parts: [{ type: 'roll', scope: 'all', bonus: -1 }] };
     await g.call('stance:save', { id: 'base:aries', stance: { learned: [id], table: sameEverywhere({ inline: [{ to: 'target', def: daze }] }) } });
-    const seen = new Promise((resolve) => g.once('attack:pending', resolve));
+    const seen = attackMenu(server, g);
     await p.call('battle:target', { characterId: id, tokenId: ogreToken, only: true });
     expect((await p.call('attack:roll', { characterId: id, weapon: { kind: 'unarmed' }, enhancements: [], stance: 'base:aries' })).ok).toBe(true);
     const pending = await seen;
     expect(pending.effectGrants.map((x) => x.def.name)).toContain('Shaken');
-    await g.call('attack:apply', { id: pending.id, total: 20, base: pending.base, kind: pending.kind, ap: pending.ap, statuses: [] });
+    await change(g, pending, { total: 20, base: pending.base, kind: pending.kind, ap: pending.ap, statuses: [] });
     expect((await sheetOf(g, ogre)).effects.some((e) => e.name === 'Shaken')).toBe(true);
   });
 });

@@ -9,7 +9,9 @@ import * as D from '../shared/rules-data.js';
 import { randomUUID } from 'node:crypto';
 import { listWounds, openHitWound, woundRows, woundSave, woundDc } from './wounds.js';
 import { bodyDice, PART_LABELS } from '../shared/body.js';
-import { askOnce, under } from './tape.js';
+import { here, under } from './tape.js';
+import { askFor } from './retro.js';
+import { blankTune, rollGm, tuned } from './tune.js';
 import { STATUS_NAMES, autoFailPhysicalBy, isPetrified, isPhysicalSave } from '../shared/status-rules.js';
 
 // Statuses and their Saves. A status that has a Save (shared/statuses.js) only lands when the character it is put on fails
@@ -78,24 +80,29 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
     };
   }
 
-  const roll = async (sheet, req, ap) => {
+  const roll = async (sheet, req, ap, state = null) => {
     const save = saveOf(req);
     // A wound's Save can be fixed by the tests (bodyDice.d20); everything else rolls a real d20.
-    const r = req.kind === 'wound' && bodyDice.d20 ? buildRoll(sheet, { kind: 'save', key: save, advantage: ap }, bodyDice.d20) : buildRoll(sheet, { kind: 'save', key: save, advantage: ap });
+    const made = req.kind === 'wound' && bodyDice.d20 ? buildRoll(sheet, { kind: 'save', key: save, advantage: ap }, bodyDice.d20) : buildRoll(sheet, { kind: 'save', key: save, advantage: ap });
+    if (state) state.roll = made;
+    const r = tuned(state, made);
     r.against = { label: 'DC', targets: [{ name: req.kind === 'wound' ? 'Wound' : statusInfo(req.apply.key).name, value: req.dc }] };
     return { roll: r, pass: r.total >= req.dc, save };
   };
 
   // The label of a Save on the tape (server/tape.js): what it is about, so a redo finds the same dice for it.
   const tapeLabel = (req) => `save:${req.kind}:${req.characterId}:${req.apply?.key ?? req.wound?.part ?? ''}`;
-  // Makes the Save of `req` and applies what follows; every change goes in `journal`. -> { rows, roll }
-  const settle = (req, ap, journal) => under(tapeLabel(req), () => settleNow(req, ap, journal));
-  async function settleNow(req, ap, journal) {
+  // Makes the Save of `req` and applies what follows; every change goes in `journal`. `state`: what the GM changed about it on its card
+  // (server/tune.js). -> { rows, roll }
+  const settle = (req, ap, journal, state = null) => under(tapeLabel(req), () => settleNow(req, ap, journal, state));
+  async function settleNow(req, ap, journal, state) {
     const sheet = await sheets.getSheet(db, req.characterId);
     // Paralyzed, Unconscious, Petrified, Fully Stunned and Stunned 4 or more: a Physical Save fails with no roll (0.2.37, decided).
     const failsBy = isPhysicalSave(saveOf(req)) ? autoFailPhysicalBy(sheet.statuses) : null;
-    const spend = failsBy ? 0 : Math.max(0, Math.min(ap, sheet.ap.current, MAX_AP_LEVELS));
-    const { roll: r, pass, save } = failsBy ? { roll: null, pass: false, save: saveOf(req) } : await roll(sheet, req, spend);
+    const levels = failsBy ? 0 : Math.max(0, Math.min(ap, sheet.ap.current, MAX_AP_LEVELS));
+    const spend = failsBy ? 0 : Math.min(state?.ap ?? levels, sheet.ap.current);
+    if (state) Object.assign(state, { ap: spend, roll: null });
+    const { roll: r, pass, save } = failsBy ? { roll: null, pass: false, save: saveOf(req) } : await roll(sheet, req, levels, state);
     const defs = req.kind === 'wound' && !pass ? await listWounds(db) : null;
     let opened = null;
     const out = await journal.update(db, req.characterId, (s) => {
@@ -141,8 +148,18 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
     return !!autoFailPhysicalBy((await sheets.getSheet(db, req.characterId)).statuses);
   }
 
-  // The row of a Save the player was already asked for when the card was first made.
-  const askedBefore = (req) => ({ key: '{status}: {name} was already asked for this Save.', params: { status: againstMsg(req), name: req.name } });
+  // The row of a Save on the card that asks a player for it: still waiting, or answered before the card was made again.
+  const askedRow = (req, how) => {
+    const save = saveOf(req);
+    const params = { status: againstMsg(req), save: { t: `${D.GROUP_SAVES[save].label} Save`, c: 'num' }, dc: { v: req.dc, c: 'num' }, name: req.name };
+    return how === 'answered' ? { key: '{status}: {save} against DC {dc}, the answer of {name} counts again.', params } : { key: '{status}: {save} against DC {dc}, waiting for {name}.', params };
+  };
+  // The card asking for it was reverted, or does not need it any more.
+  const cancel = (req) => {
+    if (!pending.delete(req.id)) return;
+    io.to(charRoom(req.characterId)).emit('save:resolved', { id: req.id });
+    io.to(GM_ROOM).emit('save:resolved', { id: req.id });
+  };
 
   const postRoll = (req, r, author) => {
     if (req.hidden) return;
@@ -172,18 +189,9 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
         const { rows, roll: r } = await settle(req, 0, journal);
         return { rows, rolls: r ? [{ roll: r, name }] : [] };
       }
-      // A card being redone (a Help Die added afterwards) does not ask the player again.
-      if (!under(tapeLabel(req), askOnce)) return { rows: [askedBefore(req)], rolls: [] };
-      await this.ask(req);
-      return {
-        rows: [
-          {
-            key: '{status}: {save} against DC {dc}, waiting for {name}.',
-            params: { status: statusMsg(apply), save: { t: `${D.GROUP_SAVES[save].label} Save`, c: 'num' }, dc: { v: dc, c: 'num' }, name },
-          },
-        ],
-        rolls: [],
-      };
+      // A card made again (a Help Die added afterwards, a Change) does not ask a player who has answered.
+      const how = await askFor(under(tapeLabel(req), here), req, { apply, dc, source }, { ask: (r) => this.ask(r), cancel });
+      return { rows: [askedRow(req, how)], rolls: [] };
     },
 
     // A player (or the GM for a player who is away) is asked for a Save.
@@ -201,17 +209,21 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
       if (!req) throw new AppError('not_found', 'That Save is no longer waiting.');
       pending.delete(id);
       try {
-        // Made on a tape, so a Help Die added to the Save afterwards redoes it (server/retro.js).
+        // Made on a tape, so a Help Die added to the Save afterwards redoes it (server/retro.js), and the GM can change it.
+        const state = { ...blankTune(), roll: null, ap: null };
         const work = async (journal) => {
-          const { rows, roll: r } = await settle(req, ap, journal);
+          const { rows, roll: r } = await settle(req, ap, journal, state);
           return {
             rolls: r ? [{ roll: r }] : [],
             card: { kind: 'save', title: { key: '{name}: {status}', params: { name: req.name, status: againstMsg(req) } }, blocks: [{ name: req.name, rows, hidden: req.hidden }] },
           };
         };
         const post = (r) => r?.roll && postRoll(req, r.roll, author);
-        if (retro) await retro.make(work, { postRoll: post });
-        else {
+        if (retro) {
+          const made = await retro.make(work, { postRoll: post, gm: rollGm(state, { title: againstMsg(req), name: req.name }), seed: req.seed ?? null });
+          // The Save belongs to the card that asked for it, and is taken back or made again with it.
+          if (req.prompt) Object.assign(req.prompt, { state: 'answered', child: made.chain });
+        } else {
           const journal = createJournal();
           const out = await work(journal);
           post(out.rolls[0]);
@@ -234,18 +246,8 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
         const { rows, roll: r } = await settle(req, 0, journal);
         return { rows, rolls: r ? [{ roll: r, name }] : [] };
       }
-      if (!under(tapeLabel(req), askOnce)) return { rows: [askedBefore(req)], rolls: [] };
-      await this.ask(req);
-      const save = woundSave(kind);
-      return {
-        rows: [
-          {
-            key: '{status}: {save} against DC {dc}, waiting for {name}.',
-            params: { status: againstMsg(req), save: { t: `${D.GROUP_SAVES[save].label} Save`, c: 'num' }, dc: { v: req.dc, c: 'num' }, name },
-          },
-        ],
-        rolls: [],
-      };
+      const how = await askFor(under(tapeLabel(req), here), req, { wound: req.wound, dc: req.dc, source }, { ask: (r) => this.ask(r), cancel });
+      return { rows: [askedRow(req, how)], rolls: [] };
     },
 
     // The Repeated Save of a status at the end of its character's turn: a non-player character rolls now, a player is asked.

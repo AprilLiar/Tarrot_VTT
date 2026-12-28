@@ -59,7 +59,7 @@ export function StatusSetup({ apply, onChange, testId = 'status' }) {
       <DurationPicker value={apply.duration} save={save} onChange={(duration) => onChange({ ...apply, duration })} testId={`${testId}-duration`} />
       {save && (
         <div className="flex items-center gap-2 text-xs">
-          <span className="w-24 shrink-0 opacity-70">{t('{save} Save, DC', { save: { t: `${save === 'mental' ? 'Mental' : 'Physical'} Save` } })}</span>
+          <span className="w-24 shrink-0 opacity-70">{t('{save}, DC', { save: { t: `${save === 'mental' ? 'Mental' : 'Physical'} Save` } })}</span>
           <div className="min-w-0 flex-1">
             <DcPicker value={apply.dc} onChange={(dc) => onChange({ ...apply, dc })} testId={`${testId}-dc`} />
           </div>

@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.59',
-  note: T('The music player and the search window open at their full size again.'),
+  version: '0.2.60',
+  note: T('Actions happen at once and the GM can revert or change them on their chat card; a click on a token lists its effects; worn and held items say what they do.'),
 };

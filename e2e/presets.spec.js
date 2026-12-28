@@ -1,4 +1,5 @@
 /* global document, getComputedStyle */
+import { applyChange, openChange } from './change.js';
 import { test, expect } from '@playwright/test';
 import { addPicturesOnSheet, placeTokenAt } from './helpers.js';
 
@@ -139,10 +140,9 @@ test('the star saves the attack by names; a preset attacks from the sheet, renam
   await expect(row.getByTestId('preset-line')).toContainText('3 AP');
   await row.getByTestId('preset-attack').click();
   await p.getByTestId('called-shot-generic').click(); // one target with a body: the called-shot popup
-  const card = gm.getByTestId('attack-card');
-  await expect(card).toBeVisible();
-  await card.getByTestId('attack-apply').click();
-  await expect(card).toHaveCount(0);
+  const card = await openChange(gm);
+  await expect(card).toContainText('Power Attack x2');
+  await applyChange(gm);
 
   // Rename it.
   await row.getByTestId('preset-edit').click();

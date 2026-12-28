@@ -7,7 +7,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 // now opens a wound) gets fresh ones. Off a tape nothing changes: numbers are drawn as always.
 //
 // A tape: { saved: { label: [n] }, out: { label: [n] }, pos: { label: i }, label, extra: { rollKey: [term] }, rolls: { label: i },
-//           asked: Set (labels of Saves a player was asked for), askedBefore: Set }
+//           chain: the card being made (server/retro.js), or null }
 
 const als = new AsyncLocalStorage();
 
@@ -60,24 +60,21 @@ export function nextRoll() {
   return { key, extra: t.extra[key] ?? [] };
 }
 
-// A player is asked for a Save under the current label: false when the run being redone had already asked (it is not asked again).
-export function askOnce() {
+// Where the code is on the tape: { chain, label }, or null off a tape. For what belongs to a card under a label (the Saves it asks for).
+export function here() {
   const t = current();
-  if (!t) return true;
-  const label = t.label || 'misc';
-  t.asked.add(label);
-  return !t.askedBefore.has(label);
+  return t ? { chain: t.chain, label: t.label || 'misc' } : null;
 }
 
-// Runs `fn` on a tape. `prev` is what an earlier run left ({ saved, extra, asked }) or nothing for a first run.
-// -> { result, tape: { saved, extra, asked } } to keep for the next run.
-export async function onTape(prev, fn) {
-  const t = { saved: prev?.saved ?? {}, out: {}, pos: {}, label: '', extra: prev?.extra ?? {}, rolls: {}, asked: new Set(), askedBefore: new Set(prev?.asked ?? []) };
+// Runs `fn` on a tape. `prev` is what an earlier run left ({ saved, extra }) or nothing for a first run.
+// -> { result, tape: { saved, extra } } to keep for the next run.
+export async function onTape(prev, fn, { chain = null } = {}) {
+  const t = { saved: prev?.saved ?? {}, out: {}, pos: {}, label: '', extra: prev?.extra ?? {}, rolls: {}, chain };
   const result = await als.run(t, fn);
   // Numbers written down earlier but not used this time stay on the tape (a later redo may need them again).
   const saved = { ...t.saved };
   for (const [label, list] of Object.entries(t.out)) saved[label] = [...list, ...(t.saved[label] ?? []).slice(list.length)];
-  return { result, tape: { saved, extra: t.extra, asked: [...new Set([...t.askedBefore, ...t.asked])] } };
+  return { result, tape: { saved, extra: t.extra } };
 }
 
 // Whether code is running on a tape (rolls made then belong to the card being made).

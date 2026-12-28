@@ -8,7 +8,7 @@ import { useT } from '../../i18n.jsx';
 
 // Makes an attack for a character: the Help Dice question, the called-shot popup (one target with a body), `attack:roll`, and the warning when a target is out of range.
 // Shared by the Arcane footer (Done) and the Attack Presets. `run(request, onSent)` takes the body of `attack:roll` (see
-// attackDraft.js); `onSent` is called once the attack has gone to the GM. Render `dialogs` somewhere.
+// attackDraft.js); `onSent` is called once the attack was made. Render `dialogs` somewhere.
 export function useAttackRunner(s) {
   const t = useT();
   const { toast } = useApp();

@@ -7,6 +7,7 @@ import { useScrollHide } from '../lib/useScrollHide.js';
 import { useBackdropClose } from '../lib/outsideClose.js';
 import { socket } from '../socket.js';
 import { call, useApp } from '../AppContext.jsx';
+import { ChangeDialog } from './ChangeCard.jsx';
 import { useT, useParts } from '../i18n.jsx';
 import { formatExpression } from '../../../shared/roll-plan.js';
 import Dialog, { btn, btnDanger, btnPrimary, input } from './Dialog.jsx';
@@ -245,11 +246,12 @@ function Rich({ message }) {
 const KIND_TITLES = { turn: T('Start of turn'), craft: T('Spell crafting'), attack: T('Attack'), spontaneous: T('Improvised Action') };
 
 // What a card did to the characters: one block per character with a line per fact. The GM can Revert it (take its
-// effects away again) or, for an attack, Edit it (revert, then change the damage, statuses or roll and apply again).
+// effects away again) or Change its numbers (it is then made again with the same dice; a reverted card can be applied again that way).
 function EffectsCard({ m }) {
   const t = useT();
   const { identity } = useApp();
   const [busy, setBusy] = useState(false);
+  const [changing, setChanging] = useState(false);
   const gm = identity?.role === 'gm';
   const open = m.status === 'applied';
   async function run(event) {
@@ -284,18 +286,21 @@ function EffectsCard({ m }) {
           </div>
         ))}
       </div>
-      {gm && open && m.reversible && (
+      {gm && m.status !== 'replaced' && (m.editable || (open && m.reversible)) && (
         <div className="mt-2 flex justify-end gap-2">
           {m.editable && (
-            <button className={`${btn} min-h-9 px-3`} data-testid="effects-edit" disabled={busy} onClick={() => run('effects:edit')}>
-              {t('Edit')}
+            <button className={`${btn} min-h-9 px-3`} data-testid="effects-edit" disabled={busy} onClick={() => setChanging(true)}>
+              {t('Change')}
             </button>
           )}
-          <button className={`${btnDanger} min-h-9 px-3`} data-testid="effects-revert" disabled={busy} onClick={() => run('effects:revert')}>
-            {t('Revert')}
-          </button>
+          {open && m.reversible && (
+            <button className={`${btnDanger} min-h-9 px-3`} data-testid="effects-revert" disabled={busy} onClick={() => run('effects:revert')}>
+              {t('Revert')}
+            </button>
+          )}
         </div>
       )}
+      {changing && <ChangeDialog messageId={m.id} onClose={() => setChanging(false)} />}
       {error && <p className="mt-1 text-sm text-red-400">{error}</p>}
     </div>
   );

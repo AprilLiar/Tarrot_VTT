@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { attackMenu } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -62,7 +63,6 @@ beforeEach(async () => {
     'write',
   );
   server.shared.targets.clear();
-  server.shared.attacks.clear();
   server.shared.combat = null;
   server.shared.chat.clear();
 });
@@ -97,7 +97,7 @@ const good = () => ({
   stones: [st('b1', 'virgo'), st('l', 'leo'), st('r', 'aries')],
   arrows: [{ from: 'b1', to: 'l' }, { from: 'l', to: 'r' }],
 });
-const seenPending = (g) => new Promise((resolve) => g.once('attack:pending', resolve));
+const seenPending = (g) => attackMenu(server, g);
 
 describe('locks', () => {
   it('everyone can read them, only the GM flips them, and everyone hears about it', async () => {
@@ -272,7 +272,7 @@ describe('Manifestations', () => {
     expect(pending).toMatchObject({ weaponName: 'Sunbrand', base: 5, kind: 'fire', ap: 2 });
     expect(pending.roll.title).toBe('Manifest attack');
     expect(pending.roll.terms.some((t) => t.label === 'Mastery: Manifest')).toBe(true);
-    await g.call('attack:cancel', { id: pending.id });
+    await g.call('effects:revert', { messageId: pending.card });
 
     const boon = (await add(g, id, { name: 'Boon', effect: { kind: 'enhancement', enhancement: { cost: { ap: 1 }, effect: { damage: 3 } } } })).sheet.manifestations[1];
     seen = seenPending(g);

@@ -7,8 +7,9 @@ import { T } from '../shared/localization.js';
 // "Effect cards": the chat message of everything that changed sheets (an applied attack, an Improvised Action, the start of
 // a turn, a crafted spell). It lists what happened to each character as blocks of rows, and the GM can Revert it.
 //   message = { type: 'effects', kind, title?, blocks: [{ name, rows: [message] }], text, status, reversible, editable }
-// status: 'applied' | 'reverted' (taken back) | 'replaced' (taken back by an Edit, a new card follows).
-// The journal (what to take back) and the attack to reopen stay on the server, in `shared.effects`.
+// `editable`: the GM can Change it (server/retro.js), also after a Revert.
+// status: 'applied' | 'reverted' (taken back) | 'replaced' (taken back by a Change or a Help Die, a new card follows).
+// The journal (what to take back) stays on the server, in `shared.effects`.
 const MAX_STORED = 300;
 
 export function createEffects({ io, db, shared, emitSheet, chatRoom }) {
@@ -16,7 +17,7 @@ export function createEffects({ io, db, shared, emitSheet, chatRoom }) {
 
   // `blocks`: [{ name, rows: [{ key, params }], hidden? }]; hidden ones are not shown (they would give a hidden token away).
   // `secret`: the kinds it is about (Spells, Stances, Manifestations) that the GM can hide from the players, with `secretTitle` shown then.
-  function post({ kind, title = null, blocks, journal, entry = null, clean = null, secret = null, secretTitle = null }) {
+  function post({ kind, title = null, blocks, journal, editable = false, secret = null, secretTitle = null }) {
     const visible = blocks.filter((b) => !b.hidden && b.rows.length);
     if (!visible.length) return null;
     const reversible = !!journal && !journal.empty();
@@ -30,11 +31,11 @@ export function createEffects({ io, db, shared, emitSheet, chatRoom }) {
       text,
       status: 'applied',
       reversible,
-      editable: reversible && kind === 'attack' && !!entry,
+      editable,
       ...(secret?.length ? { secret, secretTitle } : {}),
     });
     if (reversible) {
-      store.set(message.id, { kind, journal: journal.toJSON(), entry: entry ? structuredClone(entry) : null, clean });
+      store.set(message.id, { kind, journal: journal.toJSON() });
       while (store.size > MAX_STORED) store.delete(store.keys().next().value);
     }
     shared.chat.send(message);
@@ -63,13 +64,23 @@ export function createEffects({ io, db, shared, emitSheet, chatRoom }) {
     return fx;
   }
 
-  // Takes a card back to make it again (a redo, server/retro.js): reverted when it changed sheets, otherwise only marked Replaced.
-  async function replace(messageId) {
-    if (store.has(messageId)) return revert(messageId, 'replaced');
-    const updated = shared.chat.update(messageId, { status: 'replaced', reversedAt: Date.now() });
+  // Only what the card shows (its changes were taken back before, or there were none).
+  function mark(messageId, status) {
+    const updated = shared.chat.update(messageId, { status, reversedAt: Date.now() });
     if (updated) shared.chat.send(updated, 'chat:updated');
-    return null;
+  }
+  // Takes a card back (server/retro.js): reverted when it changed sheets, otherwise only marked.
+  async function takeBack(messageId, status) {
+    if (store.has(messageId)) await revert(messageId, status);
+    else mark(messageId, status);
   }
 
-  return { post, revert, replace, store };
+  // A sheet as it would be without what the card did to it (for the GM's Change, before anything is taken back).
+  const without = (messageId, characterId, sheet) => {
+    const delta = store.get(messageId)?.journal[characterId];
+    const message = shared.chat.history().find((m) => m.id === messageId);
+    return delta && message?.status === 'applied' ? revertDelta(sheet, delta) : sheet;
+  };
+
+  return { post, revert, takeBack, mark, without, store };
 }

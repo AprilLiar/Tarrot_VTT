@@ -1,4 +1,5 @@
 /* global document */
+import { applyChange, openChange } from './change.js';
 import { test, expect } from '@playwright/test';
 import { addPicturesOnSheet, placeTokenAt } from './helpers.js';
 
@@ -510,7 +511,7 @@ test('combat: players roll their own Initiative, turns run in order, and movemen
   await gmCtx.close();
 });
 
-test('attacks: the player rolls, the GM confirms a card, and the target and the AP are updated', async ({ browser }) => {
+test('attacks: the player rolls and it is applied at once; the GM changes it on its card, or reverts it', async ({ browser }) => {
   const pc = `Knight-${uid()}`;
   const npc = `Orc-${uid()}`;
   const gmCtx = await desktop(browser);
@@ -552,11 +553,18 @@ test('attacks: the player rolls, the GM confirms a card, and the target and the 
   await p.getByTestId('arcane-done').click();
   await p.getByTestId('called-shot-generic').click(); // one target with a body: the called-shot popup
 
-  // The card pops up on the GM's screen with the target already on it.
-  const card = gm.getByTestId('attack-card');
-  await expect(card).toBeVisible();
+  // It is applied at once (2 AP), nothing pops up on the GM's screen, and the board animates it: a strike from the attacker to the target.
+  await expect(gm.getByTestId('fx-attack')).toHaveCount(1);
+  await expect(gm.getByTestId('fx-streak').first()).toBeAttached();
+  await expect(gm.getByTestId('fx-burst').first()).toBeAttached();
+  await p.getByTestId('view-sheet').click();
+  await expect(p.getByTestId('remote-ap')).toHaveAttribute('data-current', '2');
+  await expect(gm.getByTestId('attack-card')).toHaveCount(0);
+
+  // The GM's Change on the chat card shows the attack with its target.
+  const card = await openChange(gm);
   await expect(card.getByTestId('attack-target')).toHaveAttribute('data-name', npc);
-  // Only these can be changed on the card: Total, Base damage, damage type, AP cost and statuses.
+  // Only these can be changed: Advantage, Total, Base damage, damage type, AP cost, statuses and where it hits.
   await expect(card.getByLabel('Natural roll')).toHaveCount(0);
   await expect(card.getByLabel('Add a target')).toHaveCount(0);
   await expect(card.getByTestId('attack-exposed')).toHaveCount(0);
@@ -568,36 +576,36 @@ test('attacks: the player rolls, the GM confirms a card, and the target and the 
   await expect(card.getByTestId('attack-outcome')).toContainText(/(6|8) damage/);
   await card.getByTestId('attack-apply').click();
   await expect(card).toHaveCount(0);
-  // The board animates it for everyone: a strike from the attacker to the target, bursting on it.
-  await expect(gm.getByTestId('fx-attack')).toHaveCount(1);
-  await expect(gm.getByTestId('fx-streak').first()).toBeAttached();
-  await expect(gm.getByTestId('fx-burst').first()).toBeAttached();
-  // Then the damage figure beside the target: the struck part, the damage type and how hard it hit.
-  await expect(gm.getByTestId('damage-doll')).toHaveAttribute('data-hits', /^\w+:fire:(brutal:6|critical:8)/);
+  // The damage figure beside the target: the struck part, the damage type and how hard it hit.
+  await expect(gm.getByTestId('damage-doll')).toHaveAttribute('data-hits', /\w+:fire:(brutal:6|critical:8)/);
 
-  // The attacker spent 2 AP.
-  await p.getByTestId('view-sheet').click();
+  // The attacker still spent 2 AP.
   await expect(p.getByTestId('remote-ap')).toHaveAttribute('data-current', '2');
 
-  // The result is one card in the chat, with a block per character and coloured keywords. The GM can Edit it:
-  // it is reverted, the confirm card reopens with what was applied, and Advantage can be given to the final roll.
-  await gm.getByTestId('chat-toggle').click();
+  // The result is one card in the chat, with a block per character and coloured keywords; the one before it says Replaced. Only the GM has
+  // the buttons.
+  await expect(gm.getByTestId('effects-card').first()).toHaveAttribute('data-status', 'replaced');
   const result = gm.getByTestId('effects-card').last();
   await expect(result.getByTestId('effects-block').first()).toContainText(npc);
   await expect(result.locator('[data-keyword="damage"]').first()).toBeVisible();
   await expect(result.locator('[data-keyword="hp"]').first()).toBeVisible();
   await expect(result.locator('[data-keyword="hit"], [data-keyword="crit"]').first()).toBeVisible();
   await result.getByTestId('effects-edit').click();
-  await expect(result).toHaveAttribute('data-status', 'replaced');
+  await expect(result).toHaveAttribute('data-status', 'applied'); // nothing changes before Apply
   const again = gm.getByTestId('attack-card');
   await expect(again).toBeVisible();
   await expect(again.getByLabel('Base damage')).toHaveValue('4');
   await expect(again.getByTestId('attack-kind')).toHaveValue('fire');
-  await again.getByLabel('Advantage levels').fill('2');
-  await again.getByTestId('attack-advantage-set').click();
-  // The card takes the new roll (3 dice now, and the levels field is reset) before it is applied.
+  // Precise Attack rolled 2 d20s. Two levels: the d20 that counted and two more; the same levels always give the same dice.
+  await expect(again.getByTestId('attack-dice')).toContainText(/^Dice: \d+, \d+$/);
+  await again.getByTestId('change-levels-up').click();
+  await again.getByTestId('change-levels-up').click();
   await expect(again.getByTestId('attack-dice')).toContainText(/^Dice: \d+, \d+, \d+$/);
-  await expect(again.getByLabel('Advantage levels')).toHaveValue('0');
+  const dice = await again.getByTestId('attack-dice').textContent();
+  await again.getByTestId('change-levels-down').click();
+  await expect(again.getByTestId('change-levels')).toHaveText('+1');
+  await again.getByTestId('change-levels-up').click();
+  await expect(again.getByTestId('attack-dice')).toHaveText(dice);
   await again.getByLabel('Attack total').fill('25');
   await again.getByTestId('attack-apply').click();
   await expect(again).toHaveCount(0);
@@ -607,21 +615,86 @@ test('attacks: the player rolls, the GM confirms a card, and the target and the 
   await second.getByTestId('effects-revert').click();
   await expect(second).toHaveAttribute('data-status', 'reverted');
   await expect(second.getByTestId('effects-revert')).toHaveCount(0);
-  await p.getByTestId('view-sheet').click();
   await expect(p.getByTestId('remote-ap')).toHaveAttribute('data-current', '4');
+  // A reverted attack can be applied again, with the same numbers and dice.
+  await second.getByTestId('effects-edit').click();
+  await expect(gm.getByTestId('attack-apply')).toHaveText('Apply again');
+  await expect(gm.getByTestId('attack-card').getByLabel('Attack total')).toHaveValue('25');
+  await gm.getByTestId('attack-apply').click();
+  await expect(gm.getByTestId('effects-card').last()).toHaveAttribute('data-status', 'applied');
+  await expect(p.getByTestId('remote-ap')).toHaveAttribute('data-current', '2');
   await gm.getByTestId('chat-toggle').click(); // closed again
 
-  // A second attack can be discarded. The chat, being closed on the GM's screen, pops the roll up briefly.
+  // Another attack: the chat, being closed on the GM's screen, pops the roll up briefly.
   await p.getByTestId('attack-open').click();
   await p.getByTestId('arcane-done').click();
   await p.getByTestId('called-shot-generic').click(); // one target with a body: the called-shot popup
   await expect(gm.getByTestId('chat-popup').first()).toContainText('Weapon Attack Roll');
-  await expect(gm.getByTestId('attack-card')).toBeVisible();
-  await gm.getByTestId('attack-discard').click();
-  await expect(gm.getByTestId('attack-card')).toHaveCount(0);
   await p.getByTestId('view-sheet').click();
-  await expect(p.getByTestId('remote-ap')).toHaveAttribute('data-current', '4');
+  await expect(p.getByTestId('remote-ap')).toHaveAttribute('data-current', '1');
 
+  await ctx.close();
+  await gmCtx.close();
+});
+
+test('a click on a token lists what is on it, for everybody and on anybody\'s token; hovering or tapping a square shows its text', async ({ browser }) => {
+  const pc = `Reader-${uid()}`;
+  const npc = `Cursed-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await createCharacter(gm, npc, 'NPC');
+  // The NPC holds a weapon and is Burning.
+  await gm.getByTestId('character-row').filter({ hasText: npc }).click();
+  await gm.getByTestId('add-item').click();
+  await gm.getByRole('dialog').getByLabel('Name').fill('Flamberge');
+  await gm.getByTestId('item-weapon').check();
+  await gm.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+  await gm.getByTestId('item').filter({ hasText: 'Flamberge' }).getByTestId('item-name').click();
+  await gm.getByTestId('item').filter({ hasText: 'Flamberge' }).getByTestId('item-equip-right_hand').click();
+  // The Body says what the held item does.
+  const held = gm.getByTestId('equipped-item').filter({ hasText: 'Flamberge' });
+  await expect(held.getByTestId('item-damage')).toHaveText('1 Slashing');
+  await expect(held).toContainText('Physical Defence');
+  await expect(held).toContainText('1 AP');
+  await gm.getByTestId('add-status').click();
+  await gm.getByPlaceholder('Search').fill('Burning');
+  await gm.getByTestId('status-option').first().click();
+  await gm.getByTestId('status-add-stacks').fill('2');
+  await gm.getByRole('dialog').getByRole('button', { name: 'Add status', exact: true }).click();
+  await expect(gm.getByRole('dialog')).toBeHidden();
+  await battleScene(gm, `Read-${uid()}`);
+  await placeToken(gm, pc);
+  await placeToken(gm, npc);
+
+  // A player reads the enemy's token (they have no menu on it).
+  const ctx = await desktop(browser);
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: pc }).click();
+  await p.getByTestId('nav-scene').click();
+  await token(p, npc).click();
+  const info = p.getByTestId('token-info');
+  await expect(info).toHaveAttribute('data-name', npc);
+  await expect(info.getByTestId('token-info-square')).toHaveCount(1);
+  await info.getByTestId('token-info-square').hover();
+  await expect(p.getByTestId('token-info-text')).toContainText('Burning 2');
+  await expect(p.getByTestId('token-info-text')).toContainText('2 Fire damage at the start of your turn');
+  await p.mouse.move(400, 600);
+  await expect(p.getByTestId('token-info-text')).toHaveCount(0);
+  // A click keeps the text open; it follows the token, and another click elsewhere on the map closes the list.
+  await info.getByTestId('token-info-square').click();
+  await p.mouse.move(400, 600);
+  await expect(p.getByTestId('token-info-text')).toBeVisible();
+  await token(p, pc).click();
+  await expect(info).toHaveAttribute('data-name', pc);
+  await expect(info).toContainText('No effects');
+  // The GM gets it beside the token's menu.
+  await token(gm, npc).click();
+  await expect(gm.getByTestId('token-info').getByTestId('token-info-square')).toHaveCount(1);
+  await expect(gm.getByTestId('menu-settings')).toBeVisible();
+  await gm.mouse.click(300, 700);
+  await expect(gm.getByTestId('token-info')).toHaveCount(0);
   await ctx.close();
   await gmCtx.close();
 });
@@ -673,13 +746,10 @@ test('targets can be selected many at once and deselected; attacks are blocked w
   await p.getByTestId('enhancement').filter({ hasText: 'Power Attack' }).getByTestId('enh-minus').click();
   await p.getByTestId('arcane-done').click();
   await p.getByTestId('called-shot-generic').click(); // one target with a body: the called-shot popup
-  await expect(gm.getByTestId('attack-card')).toBeVisible();
-  await expect(gm.getByTestId('attack-target')).toHaveCount(1);
-  await gm.getByTestId('attack-discard').click();
   await p.getByTestId('view-sheet').click();
 
-  // With 0 AP there is no attack at all.
-  await p.getByTestId('ap-down').click();
+  // It cost the last AP: with 0 AP there is no attack at all.
+  await expect(p.getByTestId('remote-ap')).toHaveAttribute('data-current', '0');
   await expect(p.getByTestId('attack-open')).toBeDisabled();
   await expect(p.getByTestId('attack-blocked')).toContainText('No AP');
 
@@ -1096,12 +1166,10 @@ test('a status with a Save: the player gets a prompt with the DC and their modif
   await gm.getByTestId('spont-status-setup-dc-manual').click();
   await gm.getByTestId('spont-status-setup-dc-value').fill('99');
   await gm.getByRole('dialog').getByRole('button', { name: 'Roll', exact: true }).click();
-  const card = gm.getByTestId('attack-card');
-  await expect(card).toBeVisible();
+  const card = await openChange(gm);
   await expect(card.getByTestId('attack-status')).toHaveAttribute('data-key', 'dazed');
   await card.getByLabel('Attack total').fill('40');
-  await card.getByTestId('attack-apply').click();
-  await expect(card).toHaveCount(0);
+  await applyChange(gm);
 
   // The player is asked: the Save, the DC, the modifiers they already have; 0 AP to start with.
   const prompt = p.getByTestId('save-prompt');
@@ -1279,12 +1347,10 @@ test('arcane: a Weapon item, the range warning, Unique Effects, and Enhancements
   await p.getByTestId('called-shot-generic').click(); // one target with a body: the called-shot popup
   await expect(p.getByTestId('range-warning')).toContainText(npc);
   await p.getByTestId('range-yes').click();
-  const card = gm.getByTestId('attack-card');
-  await expect(card).toBeVisible();
+  const card = await openChange(gm);
   await expect(gm.getByRole('dialog', { name: /attacks with Bow/ })).toBeVisible();
   await expect(card.getByTestId('attack-unique')).toContainText('Pin');
-  await card.getByTestId('attack-apply').click();
-  await expect(card).toHaveCount(0);
+  await applyChange(gm);
 
   await ctx.close();
   await gmCtx.close();
@@ -1512,9 +1578,8 @@ test('called shots and wounds: one target opens the popup, the GM card shows the
   await p.getByTestId('called-shot-strike').click();
   await expect(popup).toHaveCount(0);
 
-  // The GM's card: the hit is on the Head, called; a total far above the Defence is a Brutal Hit and opens a wound.
-  const card = gm.getByTestId('attack-card');
-  await expect(card).toBeVisible();
+  // The GM changes it: the hit is on the Head, called; a total far above the Defence is a Brutal Hit and opens a wound.
+  const card = await openChange(gm);
   await expect(card.getByTestId('attack-hit')).toHaveAttribute('data-part', 'head');
   await expect(card.getByTestId('attack-hit')).toHaveAttribute('data-called', 'true');
   await card.getByLabel('Attack total').fill('40');
@@ -1524,8 +1589,7 @@ test('called shots and wounds: one target opens the popup, the GM card shows the
   await card.getByTestId('attack-called').uncheck();
   await expect(card.getByTestId('attack-hit')).toContainText('Total 42');
   await card.getByTestId('attack-called').check();
-  await card.getByTestId('attack-apply').click();
-  await expect(card).toHaveCount(0);
+  await applyChange(gm);
 
   // On the NPC's sheet the Head carries the wound: its damage bar and its name.
   await gm.goto('/');
@@ -1758,10 +1822,10 @@ test('a status added by hand names who put it on; an Improvised Action against a
   await expect(p.getByTestId('melee-question')).toBeVisible();
   await p.getByTestId('melee-no').click();
   await expect(p.getByTestId('melee-question')).toHaveCount(0);
-  const card = gm.getByTestId('attack-card');
-  await expect(card).toBeVisible();
-  await expect(card).toContainText('Prone');
-  await expect(card).toContainText('Frightened');
+  await gm.getByTestId('chat-toggle').click();
+  const sources = gm.locator('[data-testid="roll-card"]').last().getByTestId('roll-advantage');
+  await expect(sources).toContainText('Prone');
+  await expect(sources).toContainText('Frightened');
   await ctx.close();
   await gmCtx.close();
 });

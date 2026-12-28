@@ -9,7 +9,9 @@ import { putStatus, statusMsg } from './saves.js';
 import { fivesOver } from '../shared/basicActions.js';
 import { totalsOf } from '../shared/statuses.js';
 import { gainTemp } from '../shared/hp.js';
-import { askOnce, under } from './tape.js';
+import { here, under } from './tape.js';
+import { askFor } from './retro.js';
+import { blankTune, rollGm, tuned } from './tune.js';
 import * as D from '../shared/rules-data.js';
 
 // Contested Basic Actions (0.2.47, decided with the user): the user has rolled; each selected target defends with one of the rolls the
@@ -96,18 +98,34 @@ export function createContests({ io, db, shared, emitSheet, retro, rooms }) {
   }
 
   const tapeLabel = (req) => `contest:${req.actionId}:${req.user.id}:${req.characterId}`;
-  const settle = (req, choice, journal) => under(tapeLabel(req), () => settleNow(req, choice, journal));
-  async function settleNow(req, choice, journal) {
+  const settle = (req, choice, journal, state = null) => under(tapeLabel(req), () => settleNow(req, choice, journal, state));
+  async function settleNow(req, choice, journal, state) {
     const sheet = await sheets.getSheet(db, req.characterId);
     const c = req.against[choice] ?? req.against[0];
-    const r = buildRoll(sheet, { kind: c.kind, key: c.key });
-    r.title = `${req.actionName}: ${r.title}`;
+    const made = buildRoll(sheet, { kind: c.kind, key: c.key });
+    made.title = `${req.actionName}: ${made.title}`;
+    if (state) state.roll = made;
+    const r = tuned(state, made);
     const won = req.userTotal > r.total;
     const params = { user: req.user.name, a: { v: req.userTotal, c: 'num' }, name: req.name, roll: { t: choiceLabel(c) }, b: { v: r.total, c: 'num' } };
     // A tie goes to the defender.
     const rows = [won ? { key: '{user} {a} vs {name} ({roll}) {b}: {user} wins.', params } : { key: '{user} {a} vs {name} ({roll}) {b}: {name} holds.', params }];
     const out = await applyOutcome(db, journal, emitSheet, { user: req.user, who: { id: req.characterId, name: req.name }, outcome: req.outcome, over: req.userTotal - r.total, won, sourceName: req.actionName });
     return { rows: [...rows, ...out.rows], own: out.own, roll: r };
+  }
+
+  // The prompt goes to the defender's player and shows the GM what is waiting.
+  async function ask(req) {
+    pending.set(req.id, req);
+    const info = await describe(req);
+    io.to(charRoom(req.characterId)).emit('contest:ask', info);
+    io.to(GM_ROOM).emit('contest:pending', info);
+  }
+  // The card asking for it was reverted, or does not need it any more.
+  function cancel(req) {
+    if (!pending.delete(req.id)) return;
+    io.to(charRoom(req.characterId)).emit('contest:resolved', { id: req.id });
+    io.to(GM_ROOM).emit('contest:resolved', { id: req.id });
   }
 
   return {
@@ -129,12 +147,9 @@ export function createContests({ io, db, shared, emitSheet, retro, rooms }) {
         const out = await settle(full, best, journal);
         return { rows: out.rows, own: out.own, rolls: [{ roll: out.roll, name: req.name, characterId: req.characterId }] };
       }
-      // A card being redone (a Help Die added afterwards) does not ask the player again.
-      if (!under(tapeLabel(full), askOnce)) return { rows: [{ key: '{name} was already asked to contest this.', params: { name: req.name } }], own: [], rolls: [] };
-      pending.set(full.id, full);
-      const info = await describe(full);
-      io.to(charRoom(req.characterId)).emit('contest:ask', info);
-      io.to(GM_ROOM).emit('contest:pending', info);
+      // A card made again (a Help Die added afterwards, a Change) does not ask a player who has answered.
+      const how = await askFor(under(tapeLabel(full), here), full, { userTotal: req.userTotal, outcome: req.outcome }, { ask, cancel });
+      if (how === 'answered') return { rows: [{ key: '{user} {a}: the answer of {name} counts again.', params: { user: req.user.name, a: { v: req.userTotal, c: 'num' }, name: req.name } }], own: [], rolls: [] };
       return { rows: [{ key: '{user} {a}: waiting for {name} to contest.', params: { user: req.user.name, a: { v: req.userTotal, c: 'num' }, name: req.name } }], own: [], rolls: [] };
     },
 
@@ -145,8 +160,9 @@ export function createContests({ io, db, shared, emitSheet, retro, rooms }) {
       if (!Number.isInteger(choice) || choice < 0 || choice >= req.against.length) throw new AppError('bad_value', 'Pick one of the rolls.');
       pending.delete(id);
       try {
+        const state = { ...blankTune(), roll: null, ap: null };
         const work = async (journal) => {
-          const out = await settle(req, choice, journal);
+          const out = await settle(req, choice, journal, state);
           const blocks = [{ name: req.name, rows: out.rows, hidden: req.hidden }];
           if (out.own.length) blocks.unshift({ name: req.user.name, rows: out.own });
           return {
@@ -160,8 +176,10 @@ export function createContests({ io, db, shared, emitSheet, retro, rooms }) {
           shared.chat.send(message);
           return message;
         };
-        if (retro) await retro.make(work, { postRoll: post });
-        else {
+        if (retro) {
+          const made = await retro.make(work, { postRoll: post, gm: rollGm(state, { title: { t: req.actionName }, name: req.name }), seed: req.seed ?? null });
+          if (req.prompt) Object.assign(req.prompt, { state: 'answered', child: made.chain });
+        } else {
           const journal = createJournal();
           const out = await work(journal);
           post(out.rolls[0]);

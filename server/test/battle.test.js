@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { attackMenu } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -502,7 +503,7 @@ describe('the D-pad', () => {
     expect((await p.call('battle:move', { tokenId: id, dc: -1, dr: 0, free: true, reactionId: offer.id })).moved).toBe(false); // still waiting
     // The Ogre answers with an attack: it is marked as an Opportunity Attack, and the step may go on.
     const done = new Promise((resolve) => p.once('reaction:done', resolve));
-    const pending = new Promise((resolve) => g.once('attack:pending', resolve));
+    const pending = attackMenu(server, g);
     await g.call('battle:target', { characterId: ogre, tokenId: id, only: true });
     expect((await g.call('attack:roll', { characterId: ogre, weapon: { kind: 'unarmed' }, enhancements: [], reaction: offer.id })).ok).toBe(true);
     expect((await pending).roll.reactionKind).toBe('opportunity');

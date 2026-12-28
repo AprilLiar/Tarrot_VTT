@@ -13,6 +13,8 @@ import { resolveStat } from '../shared/status-effects.js';
 import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
 import { applyOutcome } from './contests.js';
+import { onTape, under } from './tape.js';
+import { blankTune, rollGm, tuned } from './tune.js';
 
 // Socket events for Basic Actions (shared/basicActions.js).
 //  - basic:list                    the actions (everyone); `basic:actions` is sent again after every change
@@ -97,36 +99,49 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
       targets.push(...(await targetsOf(c.id)));
     }
 
-    // The roll, shown in the chat like any roll; a contest or a DC judges it in the card below.
-    let roll = null;
+    // The roll, shown in the chat like any roll; a contest or a DC judges it in the card below. After a Revert the same action rolls the same
+    // dice again (server/retro.js). `state`: what the GM changes on the card (server/tune.js).
+    const replayKey = `basic:${action.id}`;
+    const seed = retro.useReplay(c.id, replayKey);
+    const state = { ...blankTune(), roll: null, ap: fromStore ? null : apCost };
+    let rollTape = null;
+    let message = null;
+    const showRoll = () => {
+      const m = shared.chat.update(message.id, { roll: tuned(state, state.roll) });
+      if (m) shared.chat.send(m, 'chat:updated');
+    };
     if (action.roll) {
       // A check with targets selected counts against each of them (0.2.37, decided): Frightened, Intimidated and Terrified give
       // Disadvantage against their source; the one who charmed a target has Advantage on Spirit checks against it; an Awareness check
       // against a Partially Concealed target has Disadvantage; a Charmed character cannot use it on its charmer.
       const aimed = targets.length ? targets : await targetsOf(c.id);
       const levels = againstWhom(c, sheet, action, aimed);
-      roll = buildRoll(sheet, { kind: action.roll.kind, key: action.roll.key, levels, ...(action.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) });
+      const made = await onTape({ saved: seed ?? {} }, async () => under('roll', () => buildRoll(sheet, { kind: action.roll.kind, key: action.roll.key, levels, ...(action.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) })));
+      rollTape = made.tape;
+      const roll = (state.roll = made.result);
       roll.title = `${action.name}${option ? ` (${option.name})` : ''}: ${roll.title}`;
       if (fromStore) roll.reactionKind = 'stored';
       else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
       await library.spendRollUses(db, c.id, roll, emitSheet);
-      const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
+      message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
       shared.chat.send(message);
     }
 
     // The rest is made on a tape (server/retro.js): a Help Die added afterwards to a Save it asked for takes the card back and makes it
     // again with the same dice.
     const work = async (journal) => {
+      const roll = tuned(state, state.roll);
+      const cost = state.ap ?? 0;
       const own = { name: c.name, rows: [] };
       const blocks = [own];
       const spent = await journal.update(db, c.id, (s) => {
         const next = structuredClone(s);
-        next.ap.current = Math.max(0, next.ap.current - apCost);
+        next.ap.current = Math.max(0, next.ap.current - cost);
         if (fromStore) next.stored = null;
         return sheets.normalizeSheet(next);
       });
       emitSheet(c.id, spent);
-      if (apCost > 0) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: apCost, c: 'ap' } } });
+      if (cost > 0) own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: cost, c: 'ap' } } });
 
       // The Effects: the library resolves them (global, and the character's own).
       const cat = library.catalog(await library.listGlobal(db), sheet);
@@ -228,7 +243,23 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
       shared.chat.send(message);
       return message;
     };
-    await retro.make(work, { postRoll });
+    const made = await retro.make(work, {
+      postRoll,
+      gm: rollGm(state, { title: { t: action.name }, name: c.name, show: message ? showRoll : null }),
+      who: c.id,
+      key: replayKey,
+      seed,
+      rollTape,
+      spent: { characterId: c.id, stored: fromStore ? sheet.stored : null },
+    });
+    // A Help Die added afterwards to the action's own roll: a contest or a DC is judged again with it.
+    if (message) {
+      retro.link(message.id, async (term) => {
+        state.roll = { ...state.roll, terms: [...state.roll.terms, term], total: state.roll.total + term.value };
+        showRoll();
+        if (judged) await retro.redo(made.chain);
+      });
+    }
     return { ok: true };
   });
 }

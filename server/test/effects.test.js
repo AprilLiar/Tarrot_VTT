@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { attackMenu, change, fixNatural } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -26,7 +27,6 @@ beforeEach(async () => {
     'write',
   );
   server.shared.targets.clear();
-  server.shared.attacks.clear();
   server.shared.combat = null;
   server.shared.chat.clear();
 });
@@ -50,7 +50,7 @@ const player = async (characterId) => {
 };
 const sheetOf = async (s, id) => (await s.call('sheet:get', { characterId: id })).sheet;
 const texts = () => server.shared.chat.history().filter((m) => m.type === 'text' || m.type === 'effects').map((m) => m.text);
-const seenPending = (g) => new Promise((resolve) => g.once('attack:pending', resolve));
+const seenPending = (g) => attackMenu(server, g);
 
 async function fight() {
   const g = await gm();
@@ -86,8 +86,8 @@ async function applyOnFoe(ctx, apply = {}) {
   const seen = seenPending(ctx.g);
   await act(ctx.g, ctx, { ap: 2, roll: 'stances', effects: { damage: { amount: 5, kind: 'fire' }, status: { key: 'burning', stacks: 2, dc: 99 }, temp: { value: 4 } } });
   const pending = await seen;
-  server.shared.attacks.get(pending.id).roll.natural = 10;
-  const r = await ctx.g.call('attack:apply', { id: pending.id, total: 20, base: 5, kind: 'fire', ap: 2, statuses: [{ key: 'burning', stacks: 2, dc: 99 }], ...apply });
+  await fixNatural(server, ctx.g, pending, 10);
+  const r = await change(ctx.g, pending, { total: 20, base: 5, kind: 'fire', ap: 2, statuses: [{ key: 'burning', stacks: 2, dc: 99 }], ...apply });
   expect(r.ok).toBe(true);
   return pending;
 }
@@ -96,7 +96,7 @@ describe('Revert and Edit on effect cards', () => {
   it('an applied attack is one card with a block per character, and the GM can revert it', async () => {
     const ctx = await fight();
     await applyOnFoe(ctx);
-    expect(cards()).toHaveLength(1);
+    expect(cards().filter((m) => m.status === 'applied')).toHaveLength(1);
     const card = lastCard();
     expect(card).toMatchObject({ kind: 'attack', status: 'applied', reversible: true, editable: true });
     expect(card.blocks.map((b) => b.name)).toEqual(['Ogre', 'Mira']);
@@ -127,23 +127,24 @@ describe('Revert and Edit on effect cards', () => {
     expect((await sheetOf(ctx.g, ctx.foe)).hp.current).toBe(17); // 10 plus the 7 the card dealt
   });
 
-  it('Edit reverts, reopens the confirm card with what was applied, and the new result replaces the old card', async () => {
+  it('Change shows what was applied without touching it, and the new result replaces the old card', async () => {
     const ctx = await fight();
     await applyOnFoe(ctx);
     const first = lastCard();
-    const seen = seenPending(ctx.g);
-    const r = await ctx.g.call('effects:edit', { messageId: first.id });
-    expect(r.ok).toBe(true);
-    const pending = await seen;
-    expect(pending).toMatchObject({ base: 5, kind: 'fire', ap: 2, total: 20, statuses: [{ key: 'burning', stacks: 2 }] });
-    expect((await sheetOf(ctx.g, ctx.foe)).hp.current).toBe(20);
-    expect(cards()[0].status).toBe('replaced');
+    const pending = await seenPending(ctx.g);
+    expect(pending).toMatchObject({ card: first.id, applied: true, base: 5, kind: 'fire', ap: 2, roll: { total: 20 }, statuses: [{ key: 'burning', stacks: 2 }] });
+    expect((await sheetOf(ctx.g, ctx.foe)).hp.current).toBe(13);
+    expect(lastCard().status).toBe('applied');
+    // The targets as they would be without the card.
+    expect((await ctx.g.call('attack:targets', { tokenIds: pending.targets, messageId: first.id })).targets[0].hp.current).toBe(20);
+    const count = cards().length;
     // The GM changes the damage and drops the status.
-    expect((await ctx.g.call('attack:apply', { id: pending.id, total: 20, base: 9, kind: 'fire', ap: 2, statuses: [] })).ok).toBe(true);
+    expect((await change(ctx.g, pending, { total: 20, base: 9, kind: 'fire', ap: 2, statuses: [] })).ok).toBe(true);
     const foe = await sheetOf(ctx.g, ctx.foe);
     expect(foe.hp.current).toBe(9); // 9 + 2 = 11 damage
     expect(foe.statuses.burning).toBeUndefined();
-    expect(cards()).toHaveLength(2);
+    expect(cards()).toHaveLength(count + 1);
+    expect(cards().at(-2).status).toBe('replaced');
     expect(lastCard()).toMatchObject({ status: 'applied', editable: true });
   });
 
@@ -153,39 +154,40 @@ describe('Revert and Edit on effect cards', () => {
     const seen = seenPending(ctx.g);
     await act(ctx.g, ctx, { roll: 'stances', effects: { damage: { amount: 5, kind: 'fire' } } });
     const pending = await seen;
-    const entry = server.shared.attacks.get(pending.id);
-    entry.roll.natural = 7;
-    entry.roll.total = 7 + (entry.roll.total - pending.roll.natural);
-    const before = entry.roll.total;
-    const again = seenPending(ctx.g);
-    expect(await ctx.p.call('attack:advantage', { id: pending.id, levels: 2 })).toMatchObject({ ok: false, code: 'forbidden' });
-    expect(await ctx.g.call('attack:advantage', { id: pending.id, levels: 0 })).toMatchObject({ ok: false, code: 'bad_value' });
-    expect((await ctx.g.call('attack:advantage', { id: pending.id, levels: 2 })).ok).toBe(true);
-    const updated = await again;
-    expect(updated.roll.dice).toHaveLength(3);
-    expect(updated.roll.dice).toContain(7);
-    expect(updated.roll.natural).toBe(Math.max(...updated.roll.dice));
-    expect(updated.roll.natural).toBeGreaterThanOrEqual(7);
-    expect(updated.roll.total).toBe(before - 7 + updated.roll.natural);
-    expect(updated.roll.advantage.net).toBe(2);
-    // Disadvantage from there keeps the d20 that counted now and takes the lowest.
-    const kept = updated.roll.natural;
-    const down = seenPending(ctx.g);
-    await ctx.g.call('attack:advantage', { id: pending.id, levels: -1 });
-    const lower = await down;
-    expect(lower.roll.dice).toHaveLength(2);
-    expect(lower.roll.dice).toContain(kept);
-    expect(lower.roll.natural).toBe(Math.min(...lower.roll.dice));
-    expect(server.shared.chat.history().filter((m) => m.type === 'roll' && m.roll.title === 'Attack roll (set by the GM)')).toHaveLength(2);
+    await fixNatural(server, ctx.g, pending, 7);
+    const before = pending.roll.total;
+    expect(await ctx.p.call('effects:preview', { messageId: pending.card, levels: 2 })).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(await ctx.g.call('effects:preview', { messageId: pending.card, levels: 11 })).toMatchObject({ ok: false, code: 'bad_value' });
+    const up = (await ctx.g.call('effects:preview', { messageId: pending.card, levels: 2 })).roll;
+    expect(up.dice).toHaveLength(3);
+    expect(up.dice).toContain(7);
+    expect(up.natural).toBe(Math.max(...up.dice));
+    expect(up.total).toBe(before - 7 + up.natural);
+    expect(up.advantage.net).toBe(2);
+    // Asked for again (or the other way round) the joining d20s are the same ones: no fishing for a better die.
+    expect((await ctx.g.call('effects:preview', { messageId: pending.card, levels: 2 })).roll.dice).toEqual(up.dice);
+    const down = (await ctx.g.call('effects:preview', { messageId: pending.card, levels: -2 })).roll;
+    expect(down.dice).toEqual(up.dice);
+    expect(down.natural).toBe(Math.min(...down.dice));
+    // Nothing changes until it is applied; then the roll card shows it, and 0 levels give the roll back.
+    expect((await seenPending(ctx.g)).roll.total).toBe(before);
+    await change(ctx.g, pending, { levels: 2 });
+    const now = await seenPending(ctx.g);
+    expect(now).toMatchObject({ levels: 2, roll: { dice: up.dice, total: up.total } });
+    expect(server.shared.chat.history().filter((m) => m.type === 'roll' && m.roll.title === 'Stances attack').at(-1).roll.dice).toEqual(up.dice);
+    await change(ctx.g, now, { levels: 0 });
+    expect((await seenPending(ctx.g)).roll).toMatchObject({ total: before, natural: 7 });
   });
 
-  it('an Improvised Action without a roll gets a card too, with Revert but no Edit', async () => {
+  it('an Improvised Action without a roll gets a card too, with Revert, and Change for its AP', async () => {
     const ctx = await fight();
     await act(ctx.g, ctx, { ap: 2, effects: { help: { sides: 8 }, temp: { value: 6 } } });
     const card = lastCard();
-    expect(card).toMatchObject({ kind: 'spontaneous', reversible: true, editable: false });
-    expect(await ctx.g.call('effects:edit', { messageId: card.id })).toMatchObject({ ok: false, code: 'not_found' });
-    await ctx.g.call('effects:revert', { messageId: card.id });
+    expect(card).toMatchObject({ kind: 'spontaneous', reversible: true, editable: true });
+    expect((await ctx.g.call('effects:edit', { messageId: card.id })).menu).toMatchObject({ type: 'roll', roll: null, ap: 2, applied: true });
+    expect((await ctx.g.call('effects:change', { messageId: card.id, ap: 1 })).ok).toBe(true);
+    expect((await sheetOf(ctx.g, ctx.a)).ap.current).toBe(3);
+    await ctx.g.call('effects:revert', { messageId: lastCard().id });
     const sheet = await sheetOf(ctx.g, ctx.a);
     expect(sheet.helpDice).toEqual([]);
     expect(sheet.hp.temp).toBe(0);

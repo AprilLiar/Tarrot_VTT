@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { attackMenu, change } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -172,7 +173,6 @@ beforeEach(async () => {
   );
   await db.execute("INSERT OR IGNORE INTO arcane_locks (key) VALUES ('ether')"); // Stone Balancing starts locked
   server.shared.targets.clear();
-  server.shared.attacks.clear();
   server.shared.combat = null;
   server.shared.chat.clear();
 });
@@ -402,8 +402,8 @@ describe('finished spells', () => {
     await p.call('battle:target', { characterId: id, tokenId: foeToken });
     return { ...ctx, foeToken };
   }
-  const seenPending = (g) => new Promise((resolve) => g.once('attack:pending', resolve));
-  const apply = (g, pending) => g.call('attack:apply', { id: pending.id, total: 20, base: pending.base, kind: pending.kind, ap: pending.ap, statuses: [] });
+  const seenPending = (g) => attackMenu(server, g);
+  const apply = (g, pending) => change(g, pending, { total: 20, base: pending.base, kind: pending.kind, ap: pending.ap, statuses: [] });
 
   it('a spell weapon rolls Magic; when it holds, Stabilization rises by 3', async () => {
     const { g, p, id } = await fight();
@@ -582,7 +582,7 @@ describe('spell items, signatures and Learned Spells', () => {
     expect(await p.call('spell:learn', { characterId: id, id: mine.id })).toMatchObject({ ok: false, code: 'learned' });
 
     // Over 100% in all is refused.
-    await grant(g, id, { name: 'Big', learned: true, coverage: 70 });
+    await grant(g, id, { name: 'Big', learned: true, coverage: 80 });
     const last = (await grant(g, id, { name: 'Small', authorId: id, authorName: 'Mira' })).sheet.spells.find((x) => x.name === 'Small');
     expect(await p.call('spell:learn', { characterId: id, id: last.id })).toMatchObject({ ok: false, code: 'coverage' });
   });

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { attackMenu, change, fixNatural } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -135,7 +136,6 @@ beforeEach(async () => {
     'write',
   );
   server.shared.targets.clear();
-  server.shared.attacks.clear();
   server.shared.combat = null;
   server.shared.chat.clear();
 });
@@ -173,7 +173,7 @@ async function fighter(g, name, type = 'pc') {
 }
 const sheetOf = async (g, id) => (await g.call('sheet:get', { characterId: id })).sheet;
 const texts = () => server.shared.chat.history().filter((m) => m.type === 'text' || m.type === 'effects').map((m) => m.text);
-const nextPending = (g) => new Promise((resolve) => g.once('attack:pending', resolve));
+const nextPending = (g) => attackMenu(server, g);
 
 async function setup() {
   const g = await gm();
@@ -189,7 +189,7 @@ async function setup() {
 const roll = (ctx, extra = {}) => ctx.p.call('attack:roll', { characterId: ctx.a.id, weapon: { kind: 'unarmed' }, enhancements: [], ...extra });
 
 describe('rolling an attack', () => {
-  it('rolls the weapon, shows the number to beat, posts it in the chat and sends a pending attack to the GM', async () => {
+  it('rolls the weapon, shows the number to beat, posts it in the chat and applies it at once', async () => {
     const ctx = await setup();
     const { g, a, o, p } = ctx;
     await p.call('battle:target', { characterId: a.id, tokenId: o.token });
@@ -202,7 +202,8 @@ describe('rolling an attack', () => {
     expect(pending.roll.against).toEqual({ label: 'Physical Defence', targets: [{ name: 'Ogre', value: 12 }] });
     const card = server.shared.chat.history().find((m) => m.type === 'roll');
     expect(card.roll.against.targets[0]).toEqual({ name: 'Ogre', value: 12 });
-    expect((await g.call('attack:list')).attacks).toHaveLength(1);
+    expect(server.shared.chat.history().filter((m) => m.type === 'effects')).toMatchObject([{ kind: 'attack', status: 'applied', editable: true }]);
+    expect((await sheetOf(g, a.id)).ap.current).toBe(3);
   });
 
   it('needs a target, a real weapon, enough AP, and only the owner rolls', async () => {
@@ -217,7 +218,6 @@ describe('rolling an attack', () => {
     await g.call('sheet:set', { characterId: a.id, path: 'ap.current', value: 1 });
     expect(await roll(ctx, { enhancements: [{ id: 'default:power', count: 1 }] })).toMatchObject({ ok: false, code: 'no_ap' });
     expect((await roll(ctx)).ok).toBe(true);
-    expect(await p.call('attack:list')).toMatchObject({ ok: false, code: 'forbidden' });
   });
 
   it('every selected target goes on the attack', async () => {
@@ -236,7 +236,7 @@ describe('rolling an attack', () => {
   });
 });
 
-describe('the confirm card', () => {
+describe('changing an attack on its card', () => {
   async function pendingAttack(ctx, tokenIds = [ctx.o.token]) {
     for (const t of tokenIds) await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: t });
     const seen = nextPending(ctx.g);
@@ -257,32 +257,33 @@ describe('the confirm card', () => {
     const ctx = await setup();
     await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'resistances.fire', value: { flat: 2 } });
     const pending = await pendingAttack(ctx);
-    server.shared.attacks.get(pending.id).roll.natural = 10; // the die is random; keep out of the crit and natural 1 rules
-    const r = await ctx.g.call('attack:apply', card(pending, { statuses: [{ key: 'burning', stacks: 2, dc: 99 }] }));
+    await fixNatural(server, ctx.g, pending, 10); // the die is random; keep out of the crit and natural 1 rules
+    const r = await change(ctx.g, pending, card(pending, { statuses: [{ key: 'burning', stacks: 2, dc: 99 }] }));
     expect(r.ok).toBe(true);
     // 20 vs 12: difference 8, a Heavy Hit: 4 + 1 = 5, fire resistance 2 leaves 3.
     const ogre = await sheetOf(ctx.g, ctx.o.id);
     expect(ogre.hp.current).toBe(27);
     expect(ogre.statuses.burning).toBe(2);
     expect((await sheetOf(ctx.g, ctx.a.id)).ap.current).toBe(3);
-    const line = texts().find((t) => /Aria attacks with/.test(t));
+    const line = texts().filter((t) => /Aria attacks with/.test(t)).at(-1);
     expect(line).toMatch(/Ogre: 20 vs Physical Defence 12: Heavy Hit/);
     expect(line).toMatch(/HP 30 to 27/);
-    expect((await ctx.g.call('attack:list')).attacks).toHaveLength(0);
+    expect(ctx.g && server.shared.chat.history().filter((m) => m.type === 'effects' && m.status === 'applied')).toHaveLength(1);
   });
 
   it('a miss changes nothing but still costs AP; nothing is applied twice', async () => {
     const ctx = await setup();
     const pending = await pendingAttack(ctx);
-    server.shared.attacks.get(pending.id).roll.natural = 10;
+    await fixNatural(server, ctx.g, pending, 10);
     const miss = card(pending, { total: 3, statuses: [{ key: 'burning', stacks: 1 }] });
-    expect((await ctx.g.call('attack:apply', miss)).ok).toBe(true);
+    expect((await change(ctx.g, pending, miss)).ok).toBe(true);
     const ogre = await sheetOf(ctx.g, ctx.o.id);
     expect(ogre.hp.current).toBe(30);
     expect(ogre.statuses.burning).toBeUndefined();
     expect((await sheetOf(ctx.g, ctx.a.id)).ap.current).toBe(3);
     expect(texts().some((t) => /Miss/.test(t))).toBe(true);
-    expect(await ctx.g.call('attack:apply', miss)).toMatchObject({ ok: false, code: 'not_found' });
+    // The card it came from was replaced: only the new one can be changed.
+    expect(await change(ctx.g, pending, miss)).toMatchObject({ ok: false, code: 'not_found' });
   });
 
   it('hits every selected target, a temp NPC uses a fixed Defence, and a natural 1 exposes the attacker', async () => {
@@ -291,8 +292,8 @@ describe('the confirm card', () => {
     await ctx.g.call('picture:add', { tempNpcId: d, data: png() });
     const dummy = (await ctx.g.call('battle:add', { tempNpcId: d })).id;
     const pending = await pendingAttack(ctx, [ctx.o.token, dummy]);
-    server.shared.attacks.get(pending.id).roll.natural = 1;
-    const r = await ctx.g.call('attack:apply', card(pending, { total: 25 }));
+    await fixNatural(server, ctx.g, pending, 1);
+    const r = await change(ctx.g, pending, card(pending, { total: 25 }));
     expect(r.ok).toBe(true);
     expect((await sheetOf(ctx.g, ctx.o.id)).hp.current).toBe(24); // Brutal Hit: 4 + 2 = 6
     expect(texts().some((t) => /Dummy: .*Physical Defence 10.*temporary NPC/.test(t))).toBe(true);
@@ -302,27 +303,62 @@ describe('the confirm card', () => {
   it('is GM only, cannot change targets, and rejects bad numbers', async () => {
     const ctx = await setup();
     const pending = await pendingAttack(ctx);
-    expect(await ctx.p.call('attack:apply', card(pending))).toMatchObject({ ok: false, code: 'forbidden' });
-    expect(await ctx.g.call('attack:apply', card(pending, { kind: 'love' }))).toMatchObject({ ok: false, code: 'bad_value' });
-    expect(await ctx.g.call('attack:apply', card(pending, { base: -1 }))).toMatchObject({ ok: false, code: 'bad_value' });
-    expect(await ctx.g.call('attack:apply', card(pending, { statuses: [{ key: 'nope', stacks: 1 }] }))).toMatchObject({ ok: false, code: 'bad_value' });
+    const before = (await sheetOf(ctx.g, ctx.o.id)).hp.current;
+    expect(await change(ctx.p, pending, card(pending))).toMatchObject({ ok: false, code: 'forbidden' });
+    expect(await change(ctx.g, pending, card(pending, { kind: 'love' }))).toMatchObject({ ok: false, code: 'bad_value' });
+    expect(await change(ctx.g, pending, card(pending, { base: -1 }))).toMatchObject({ ok: false, code: 'bad_value' });
+    expect(await change(ctx.g, pending, card(pending, { statuses: [{ key: 'nope', stacks: 1 }] }))).toMatchObject({ ok: false, code: 'bad_value' });
     // Nothing was consumed by the failures, and a target list in the payload is ignored.
-    expect((await ctx.g.call('attack:list')).attacks).toHaveLength(1);
-    expect((await sheetOf(ctx.g, ctx.o.id)).hp.current).toBe(30);
+    expect(server.shared.chat.history().find((m) => m.id === pending.card).status).toBe('applied');
+    expect((await sheetOf(ctx.g, ctx.o.id)).hp.current).toBe(before);
     const other = await fighter(ctx.g, 'Bystander', 'npc');
     await ctx.g.call('sheet:set', { characterId: other.id, path: 'hp.max', value: 10 });
     await ctx.g.call('sheet:set', { characterId: other.id, path: 'hp.current', value: 10 });
-    await ctx.g.call('attack:apply', card(pending, { targets: [{ tokenId: other.token, defenceKind: 'physical', defence: 0 }] }));
+    await change(ctx.g, pending, card(pending, { targets: [{ tokenId: other.token, defenceKind: 'physical', defence: 0 }] }));
     expect((await sheetOf(ctx.g, other.id)).hp.current).toBe(10);
     expect((await sheetOf(ctx.g, ctx.o.id)).hp.current).toBeLessThan(30);
   });
 
-  it('can be cancelled', async () => {
+  it('a reverted attack can be applied again from its card, with the same dice', async () => {
     const ctx = await setup();
     const pending = await pendingAttack(ctx);
-    expect((await ctx.g.call('attack:cancel', { id: pending.id })).ok).toBe(true);
-    expect((await ctx.g.call('attack:list')).attacks).toHaveLength(0);
-    expect(await ctx.g.call('attack:cancel', { id: pending.id })).toMatchObject({ ok: false, code: 'not_found' });
+    const natural = pending.roll.natural;
+    expect((await ctx.g.call('effects:revert', { messageId: pending.card })).ok).toBe(true);
+    expect((await sheetOf(ctx.g, ctx.a.id)).ap.current).toBe(4);
+    expect(await ctx.g.call('effects:edit', { messageId: pending.card })).toMatchObject({ ok: true, menu: { applied: false } });
+    const r = await change(ctx.g, pending, { base: 3 });
+    expect(r.ok).toBe(true);
+    const again = await nextPending(ctx.g);
+    expect(again).toMatchObject({ card: r.messageId, applied: true, base: 3 });
+    expect(again.roll.natural).toBe(natural);
+    expect((await sheetOf(ctx.g, ctx.a.id)).ap.current).toBe(3);
+  });
+
+  it('the same action made after a Revert rolls the same dice, once; another action in between forgets them', async () => {
+    const ctx = await setup();
+    await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
+    await ctx.g.call('sheet:list', { characterId: ctx.a.id, list: 'helpDice', action: 'add', sides: 8 });
+    const rolls = () => server.shared.chat.history().filter((m) => m.type === 'roll' && m.roll.title === 'Weapon Attack Roll').map((m) => m.roll);
+    // Two d20s (Advantage) and a Help Die, so a lucky match by chance is rare.
+    const go = (extra) => roll(ctx, { advantage: 1, ...extra });
+    const first = await go({ help: [0] });
+    await ctx.g.call('effects:revert', { messageId: first.card });
+    expect((await sheetOf(ctx.g, ctx.a.id)).helpDice).toEqual([8]); // the Help Die came back
+    const part = (m) => m.blocks[0].rows.find((r) => /lands on the/.test(r.key)).params.part.t;
+    const second = await go({ help: [0] });
+    expect(rolls()[1].dice).toEqual(rolls()[0].dice);
+    expect(rolls()[1].total).toBe(rolls()[0].total);
+    const msg = (id) => server.shared.chat.history().find((m) => m.id === id);
+    expect(part(msg(second.card))).toBe(part(msg(first.card)));
+    // Reverted again, but a Basic Action comes first: the next attack rolls fresh dice. Four d20s agree by chance once in 160000.
+    await ctx.g.call('effects:revert', { messageId: second.card });
+    await ctx.g.call('basic:use', { characterId: ctx.a.id, actionId: 'default:dodge' });
+    const third = await go({ advantage: 3 });
+    const before = rolls().at(-1).dice;
+    await ctx.g.call('effects:revert', { messageId: third.card });
+    await ctx.g.call('basic:use', { characterId: ctx.a.id, actionId: 'default:dodge' });
+    await go({ advantage: 3 });
+    expect(rolls().at(-1).dice).not.toEqual(before);
   });
 });
 
@@ -404,8 +440,8 @@ describe('attacking with weapons and Enhancements', () => {
     const pending = await seen;
     expect(pending).toMatchObject({ weaponName: 'Bow', ap: 3, base: 7, kind: 'piercing' });
     expect(pending.roll.terms.some((t) => t.label === 'Bow (d6)' && Math.abs(t.value) >= 1 && Math.abs(t.value) <= 6)).toBe(true);
-    server.shared.attacks.get(pending.id).roll.natural = 10;
-    expect((await g.call('attack:apply', { id: pending.id, total: 20, base: 7, kind: 'piercing', ap: 3, statuses: [] })).ok).toBe(true);
+    await fixNatural(server, g, pending, 10);
+    expect((await change(g, pending, { total: 20, base: 7, kind: 'piercing', ap: 3, statuses: [] })).ok).toBe(true);
     const after = await sheetOf(g, a.id);
     expect(after.ap.current).toBe(1);
     expect(after.items.find((i) => i.id === ammo.id).uses.current).toBe(1);
@@ -421,9 +457,10 @@ describe('attacking with weapons and Enhancements', () => {
     const first = await roll(ctx, { weapon: { kind: 'item', itemId: item.id } });
     expect(first).toMatchObject({ ok: true, needsConfirm: { range: 0 } });
     expect(first.needsConfirm.targets[0]).toMatchObject({ name: 'Ogre', distance: 1 });
-    expect((await g.call('attack:list')).attacks).toHaveLength(0);
+    const attacks = () => server.shared.chat.history().filter((m) => m.type === 'effects');
+    expect(attacks()).toHaveLength(0);
     expect((await roll(ctx, { weapon: { kind: 'item', itemId: item.id }, confirmRange: true })).ok).toBe(true);
-    expect((await g.call('attack:list')).attacks).toHaveLength(1);
+    expect(attacks()).toHaveLength(1);
   });
 
   it('only the GM makes global Enhancements; everyone can read them', async () => {
@@ -444,7 +481,7 @@ describe('Help Dice added afterwards (one of the last 5 rolls)', () => {
   const lastRoll = (name) => [...server.shared.chat.history()].reverse().find((m) => m.type === 'roll' && m.characterName === name);
   const sheetOf = async (ctx, id) => (await ctx.g.call('sheet:get', { characterId: id })).sheet;
 
-  it('raises a waiting attack: the confirm card gets the new total', async () => {
+  it('raises an attack: its card and its roll get the new total', async () => {
     const ctx = await setup();
     await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
     const seen = nextPending(ctx.g);
@@ -470,9 +507,9 @@ describe('Help Dice added afterwards (one of the last 5 rolls)', () => {
     const seen = nextPending(ctx.g);
     await roll(ctx);
     const pending = await seen;
-    server.shared.attacks.get(pending.id).roll.natural = 10; // keep out of the crit and natural 1 rules
+    await fixNatural(server, ctx.g, pending, 10); // keep out of the crit and natural 1 rules
     // The GM sets the total to 11 against a Defence of 12: a miss.
-    expect((await ctx.g.call('attack:apply', { id: pending.id, total: 11, base: 4, kind: 'fire', ap: 1, statuses: [] })).ok).toBe(true);
+    expect((await change(ctx.g, pending, { total: 11, base: 4, kind: 'fire', ap: 1, statuses: [] })).ok).toBe(true);
     const missed = [...server.shared.chat.history()].reverse().find((m) => m.type === 'effects' && m.kind === 'attack');
     expect(missed.text).toMatch(/Miss/);
     expect((await sheetOf(ctx, ctx.o.id)).hp.current).toBe(30);
@@ -499,9 +536,9 @@ describe('Help Dice added afterwards (one of the last 5 rolls)', () => {
     const seen = nextPending(ctx.g);
     await roll(ctx);
     const pending = await seen;
-    server.shared.attacks.get(pending.id).roll.natural = 10;
-    await ctx.g.call('attack:apply', { id: pending.id, total: 12, base: 1, kind: 'fire', ap: 1, statuses: [{ key: 'burning', stacks: 1, dc: 15 }] }); // a plain hit even with a d4 added: no Save against a wound
-    const saves = () => server.shared.chat.history().filter((m) => m.type === 'roll' && m.characterName === 'Ogre');
+    await fixNatural(server, ctx.g, pending, 10);
+    await change(ctx.g, pending, { total: 12, base: 1, kind: 'fire', ap: 1, statuses: [{ key: 'burning', stacks: 1, dc: 15 }] }); // a plain hit even with a d4 added: no Save against a wound
+    const saves = () => server.shared.chat.history().filter((m) => m.type === 'roll' && m.roll.against?.targets[0].name === 'Burning');
     expect(saves()).toHaveLength(1);
     const before = saves()[0].roll;
     await giveDie(ctx, ctx.a.id, 4);
@@ -548,8 +585,8 @@ describe('Exposed on the target', () => {
     expect(pending.roll.dice).toHaveLength(3);
     // A natural 1: the attacker gains one Exposed that lasts for one attack against them.
     await ctx.g.call('sheet:set', { characterId: ctx.o.id, path: 'statuses.exposed', value: 0 });
-    server.shared.attacks.get(pending.id).roll.natural = 1;
-    await ctx.g.call('attack:apply', { id: pending.id, total: 5, base: 1, kind: 'fire', ap: 1, statuses: [] });
+    await fixNatural(server, ctx.g, pending, 1);
+    await change(ctx.g, pending, { total: 5, base: 1, kind: 'fire', ap: 1, statuses: [] });
     let aria = (await ctx.g.call('sheet:get', { characterId: ctx.a.id })).sheet;
     expect(aria.statuses.exposed).toBe(1);
     expect(aria.statusGroups.find((g) => g.key === 'exposed').once).toBe(true);

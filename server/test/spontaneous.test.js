@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
+import { attackMenu, change, fixNatural } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -26,7 +27,6 @@ beforeEach(async () => {
     'write',
   );
   server.shared.targets.clear();
-  server.shared.attacks.clear();
   server.shared.combat = null;
   server.shared.chat.clear();
 });
@@ -50,7 +50,7 @@ const player = async (characterId) => {
 };
 const sheetOf = async (s, id) => (await s.call('sheet:get', { characterId: id })).sheet;
 const texts = () => server.shared.chat.history().filter((m) => m.type === 'text' || m.type === 'effects').map((m) => m.text);
-const seenPending = (g) => new Promise((resolve) => g.once('attack:pending', resolve));
+const seenPending = (g) => attackMenu(server, g);
 
 async function fight() {
   const g = await gm();
@@ -105,7 +105,7 @@ describe('Improvised Action', () => {
     expect(sheet.ap.current).toBe(2);
     expect(texts().some((t) => /Mira uses an Improvised Action \(2 AP\)/.test(t))).toBe(true);
     expect(texts().some((t) => /Help Die: a d8 joins the track/.test(t))).toBe(true);
-    expect((await ctx.g.call('attack:list')).attacks).toHaveLength(0);
+    expect(server.shared.chat.history().some((m) => m.type === 'roll')).toBe(false); // nothing was rolled
     // Temp HP does not stack: a smaller shield changes nothing.
     await act(ctx.g, ctx, { effects: { temp: { value: 2 } } });
     expect((await sheetOf(ctx.g, ctx.a)).hp.temp).toBe(6);
@@ -139,8 +139,8 @@ describe('Improvised Action', () => {
     expect(pending.restores).toEqual([{ kind: 'temp', to: 'target', roll: null, dc: 10, fail: 0, pass: 9, per5: 0 }]);
     expect(pending.roll.title).toBe('Stances attack');
     expect(pending.roll.against.targets).toEqual([{ name: 'Ogre', value: 5 }]);
-    server.shared.attacks.get(pending.id).roll.natural = 10;
-    expect((await ctx.g.call('attack:apply', { id: pending.id, total: 20, base: 5, kind: 'fire', ap: 2, statuses: [{ key: 'burning', stacks: 2, dc: 99 }] })).ok).toBe(true);
+    await fixNatural(server, ctx.g, pending, 10);
+    expect((await change(ctx.g, pending, { total: 20, base: 5, kind: 'fire', ap: 2, statuses: [{ key: 'burning', stacks: 2, dc: 99 }] })).ok).toBe(true);
     const foe = await sheetOf(ctx.g, ctx.foe);
     // 5 + 2 (a Heavy Hit, 15 over) = 7 damage: 3 Temp HP absorb 3, 4 reach HP; then the new Temp HP and Help Die arrive.
     expect(foe.hp.current).toBe(16);

@@ -6,6 +6,7 @@ import { handGear, PARTS, PART_LABELS, armorOn, partContents, equippedItems, par
 import { DamageBar, WoundList } from './Wounds.jsx';
 import { HealDialog } from './HealDialog.jsx';
 import { Glyph } from '../Glyph.jsx';
+import { ItemFacts } from './ItemFacts.jsx';
 
 const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
 
@@ -51,9 +52,9 @@ function PartDetails({ sheet, part, onClose }) {
       <div className="text-[10px] uppercase tracking-wide opacity-50">{label}</div>
       {items.length ? (
         items.map((it) => (
-          <div key={it.id} className="truncate" data-testid="part-item">
-            {it.name}
-            {it.armor && <span className="ml-1 text-xs text-amber-300">{t('P {p} / M {m}', { p: it.armor.physical, m: it.armor.mental })}</span>}
+          <div key={it.id} className="mb-1" data-testid="part-item">
+            <div className="font-medium leading-tight [overflow-wrap:anywhere]">{it.name}</div>
+            <ItemFacts item={it} sheet={sheet} />
           </div>
         ))
       ) : (
@@ -90,9 +91,10 @@ function Equipped({ sheet }) {
     <div className="flex flex-col gap-1" data-testid="equipped-list">
       <div className="text-[10px] uppercase tracking-wide opacity-50">{t('Equipped')}</div>
       {items.map((it) => (
-        <div key={it.id} className="flex items-baseline gap-1">
-          <span className="min-w-0 flex-1 truncate">{it.name}</span>
-          <span className="shrink-0 text-[11px] opacity-60">{it.equipped.parts.map((p) => t(PART_LABELS[p])).join(', ')}</span>
+        <div key={it.id} className="rounded-lg bg-white/5 px-2 py-1" data-testid="equipped-item">
+          <div className="font-medium leading-tight [overflow-wrap:anywhere]">{it.name}</div>
+          <div className="text-[11px] opacity-60">{it.equipped.parts.map((p) => t(PART_LABELS[p])).join(', ')}</div>
+          <ItemFacts item={it} sheet={sheet} />
         </div>
       ))}
     </div>

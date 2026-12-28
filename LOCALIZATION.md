@@ -20,20 +20,50 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Progress: {list} | Прогресс: {list} |
 | {name} is now {n}! | {name}: теперь {n}! |
 | {name} is filled! | {name}: шкала заполнена! |
+| Advantage (+) or Disadvantage (-) | Преимущество (+) или помеха (-) |
+| Less Advantage | Меньше преимущества |
+| More Advantage | Больше преимущества |
+| Dice: {list} | Кубики: {list} |
+| The dice stay as they were rolled. | Кубики остаются такими, как выпали. |
+| Cancel | Отмена |
+| Apply | Применить |
+| Apply again | Применить снова |
+| Change: {what} | Изменить: {what} |
+| natural {n} | на кубике {n} |
+| Total | Итог |
+| AP cost | Стоимость ОД |
+| Change: {name} attacks with {weapon} | Изменить: {name} атакует, {weapon} |
+| Rolled {total} (natural {natural}) against {label} | Выпало {total} (на кубике {natural}) против: {label} |
+| Enhancements: {list} | Усиления: {list} |
+| Also gives every target: {list} | Также даёт каждой цели: {list} |
+| a d{sides} Help Die | кубик помощи d{sides} |
+| {n} Temp HP | {n} врем. ОЗ |
+| Stance {name}: always band {band} | Стойка {name}: всегда полоса {band} |
+| Stance {name}: rolled {total}, band {band} | Стойка «{name}»: выпало {total}, диапазон {band} |
+| Effects: {list} | Эффекты: {list} |
 | on the user | на пользователя |
 | on the targets | на цели |
-| Advantage levels | Уровни преимущества |
-| Total | Итог |
+| Attack total | Итог атаки |
 | Base damage | Базовый урон |
 | Damage type | Тип урона |
 | True (ignores resistances) | Чистый (игнорирует сопротивления) |
-| AP cost | Стоимость ОД |
 | {name} stacks | Число накоплений: {name} |
 | Remove {name} | Убрать: {name} |
 | Add a status | Добавить состояние |
 | Add status... | Добавить состояние... |
+| armor {n} | броня {n} |
+| no sheet | нет листа |
+| Body part | Часть тела |
+| Called shot | Прицельный удар |
+| called -2 | прицельный -2 |
+| generic, no bonus | обычная, без бонуса |
+| Total {n} | Итог {n} |
+| opens a wound | открывает рану |
+| heals {n} | лечит на {n} |
 | {n} damage | урон {n} |
-| Later | Позже |
+| Temp HP absorbs {n}. | Врем. ОЗ поглощают {n}. |
+| HP {from} to {to} | ОЗ {from} → {to} |
+| None of the targets is on the map any more. | Ни одной из целей больше нет на карте. |
 | Less | Меньше |
 | More | Больше |
 | Clear | Очистить |
@@ -45,14 +75,14 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Advantage | Преимущество |
 | Attack | Атака |
 | Improvised Action | Импровизированное действие |
-| Edit | Изменить |
+| Change | Изменить |
 | Close | Закрыть |
-| Cancel | Отмена |
 | Contests waiting: {n} | Ждут состязания: {n} |
 | Contest for {name} | Состязание за {name} |
 | Contest | Состязание |
 | {user} uses {action} on {name}: {total}. | {user} использует {action} против {name}: {total}. |
 | Defend with one of these. {user} must beat your total; a tie is yours. | Защищайтесь одним из этих бросков. {user} должен превзойти ваш итог; ничья — ваша. |
+| Later | Позже |
 | Something went wrong. | Что-то пошло не так. |
 | This page stopped working. Reloading it usually helps; nothing you saved is lost. | Эта страница перестала работать. Обычно помогает перезагрузка; ничего сохранённого не пропадёт. |
 | Reload | Перезагрузить |
@@ -69,6 +99,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | GM only | Только мастер |
 | Move left | Сдвинуть влево |
 | Move right | Сдвинуть вправо |
+| Edit | Изменить |
 | Add a note | Добавить заметку |
 | Edit lane | Изменить колонку |
 | New lane | Новая колонка |
@@ -155,7 +186,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Other | Другой |
 | Your colour | Ваш цвет |
 | Your name in the chat and your target markers on the map, the same for everyone. | Ваше имя в чате и ваши метки целей на карте — одинаковые для всех. |
-| Change | Изменить |
 | These settings are saved on this device only. | Эти настройки сохраняются только на этом устройстве. |
 | Back | Назад |
 | Characters | Персонажи |
@@ -175,7 +205,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | 8 + Experience Modifier + Prime | 8 + модификатор опыта + основная характеристика |
 | Automatic | Автоматически |
 | Manual | Вручную |
-| {save} Save, DC | {save}, Сл |
+| {save}, DC | {save}, Сл |
 | {name}: Tarot Card | {name}: карта Таро |
 | This character has an unknown Tarot Card | У этого персонажа неизвестная карта Таро |
 | This character has no Tarot Card selected. | У этого персонажа не выбрана карта Таро. |
@@ -549,7 +579,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Attack anyway | Всё равно атаковать |
 | Body | Тело |
 | {n} healing to place | {n} лечения распределить |
-| P {p} / M {m} | Ф {p} / М {m} |
 | Physical armor {n} | Физическая броня {n} |
 | Mental armor {n} | Ментальная броня {n} |
 | Worn | Надето |
@@ -561,6 +590,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Pick a part for a called shot (-2 to hit), or make a generic attack: no bonus, it lands on a random part. Armor on a part makes it harder to hit. | Выберите часть тела для прицельного удара (-2 к попаданию) или проведите обычную атаку: без бонуса, она приходится в случайную часть тела. Броня на части тела затрудняет попадание. |
 | Armored | Защищено бронёй |
 | No armor | Без брони |
+| P {p} / M {m} | Ф {p} / М {m} |
 | Tap a part | Нажмите на часть тела |
 | Generic attack | Обычная атака |
 | Strike the {part} | Ударить: {part} |
@@ -591,6 +621,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Max HP -{n} | Макс. ОЗ -{n} |
 | Undo last point | Отменить последний пункт |
 | Place all | Распределить всё |
+| Mental Defence | Ментальная защита |
+| Physical Defence | Физическая защита |
+| Uses {n} / {max} | Использования {n} / {max} |
+| Armor: P {p} / M {m} | Броня: Ф {p} / М {m} |
 | Wounds | Раны |
 | A Heavy Hit or better opens a wound on the part it hits: 1-5 come from the part, 6-10 from the damage type (True damage uses Bludgeoning). A wound lasts until its damage is healed. | Сильное попадание или лучше открывает рану на поражённой части тела: 1-5 зависят от части тела, 6-10 от типа урона (чистый урон считается дробящим). Рана держится, пока её урон не вылечен. |
 | Wound list | Список ран |
@@ -602,6 +636,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | What it does (shown to the table) | Что она делает (видно всем) |
 | Attacks with what this hand holds | Атаки тем, что держит эта рука |
 | Bonus | Бонус |
+| Advantage levels | Уровни преимущества |
 | Drops what it holds; the hand holds nothing until healed | Роняет то, что держит; рука ничего не держит до излечения |
 | Cannot help hold a two-handed item | Не может помогать держать двуручный предмет |
 | Needs twice its damage healed to close | Чтобы закрыться, нужно вылечить вдвое больше её урона |
@@ -687,7 +722,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| The music player and the search window open at their full size again. | Музыкальный проигрыватель и окно поиска снова открываются в полном размере. |
+| Actions happen at once and the GM can revert or change them on their chat card; a click on a token lists its effects; worn and held items say what they do. | Действия происходят сразу, а ГМ может отменить или изменить их на карточке в чате; щелчок по фишке показывает её эффекты; у надетых и взятых в руки предметов видно, что они делают. |
 
 ## Characters and roster (GM)
 
@@ -742,6 +777,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Choose a picture | Выберите картинку |
 | (empty) | (пусто) |
 | Battle | Бой |
+| Save DC {n} at the end of each turn | Спасбросок Сл {n} в конце каждого хода |
 | AP: {current} of {max} | ОД: {current} из {max} |
 | Set AP to {n} | Установить ОД: {n} |
 | You cannot move there. | Туда нельзя переместиться. |
@@ -767,7 +803,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Height (Spaces in the air, shown above the token) | Высота (клеток над землёй, показывается над фишкой) |
 | Combat card | Боевая карточка |
 | No description. | Нет описания. |
-| Save DC {n} at the end of each turn | Спасбросок Сл {n} в конце каждого хода |
 | Full sheet | Полный лист |
 | Current HP | Текущие ОЗ |
 | Temp | Врем. |
@@ -925,8 +960,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Hit Points | Очки здоровья |
 | Max HP | Макс. ОЗ |
 | Temp HP: takes damage before HP. It does not stack. | Врем. ОЗ принимают урон раньше ОЗ и не суммируются. |
-| Physical Defence | Физическая защита |
-| Mental Defence | Ментальная защита |
 | Movement (squares per AP) | Движение (клеток за ОД) |
 | Size (token) | Размер (фишка) |
 | Experience Modifier | Модификатор опыта |
@@ -1001,40 +1034,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Message | Сообщение |
 | Clear chat | Очистить чат |
 | Delete every message for everyone? This cannot be undone. | Удалить все сообщения у всех? Это нельзя отменить. |
-
-## Attacks
-
-| English | Russian |
-| --- | --- |
-| Attacks waiting: {n} | Атак ожидает: {n} |
-| {name} attacks with {weapon} | {name} атакует: {weapon} |
-| Rolled {total} (natural {natural}) against {label} | Выпало {total} (на кубике {natural}) против: {label} |
-| Enhancements: {list} | Усиления: {list} |
-| Also gives every target: {list} | Также даёт каждой цели: {list} |
-| a d{sides} Help Die | кубик помощи d{sides} |
-| {n} Temp HP | {n} врем. ОЗ |
-| Stance {name}: always band {band} | Стойка {name}: всегда полоса {band} |
-| Stance {name}: rolled {total}, band {band} | Стойка «{name}»: выпало {total}, диапазон {band} |
-| Effects: {list} | Эффекты: {list} |
-| Advantage (+) or Disadvantage (-) | Преимущество (+) или помеха (-) |
-| Roll with Disadvantage | Бросить с помехой |
-| Roll with Advantage | Бросить с преимуществом |
-| Dice: {list} | Кубики: {list} |
-| Attack total | Итог атаки |
-| armor {n} | броня {n} |
-| no sheet | нет листа |
-| Body part | Часть тела |
-| Called shot | Прицельный удар |
-| called -2 | прицельный -2 |
-| generic, no bonus | обычная, без бонуса |
-| Total {n} | Итог {n} |
-| opens a wound | открывает рану |
-| heals {n} | лечит на {n} |
-| Temp HP absorbs {n}. | Врем. ОЗ поглощают {n}. |
-| HP {from} to {to} | ОЗ {from} → {to} |
-| None of the targets is on the map any more. | Ни одной из целей больше нет на карте. |
-| Discard | Отклонить |
-| Apply | Применить |
 
 ## Battle map and combat
 
@@ -1218,6 +1217,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Mode | Режим |
 | Show the interface | Показать интерфейс |
 | Hide the interface | Скрыть интерфейс |
+| Effects on {name} | Эффекты: {name} |
+| No effects | Нет эффектов |
+| Effect of an equipped item | Эффект надетого предмета |
 
 ## Music
 
@@ -1580,9 +1582,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Flanked and Deafened | Окружён и оглох |
 | Unheard while flanking | Бесшумен при окружении |
 | Disengage | Отход |
-| Attack roll (set by the GM) | Бросок атаки (задан ГМ) |
 | {name} is Charmed and cannot attack the one who charmed them. | {name} очарован и не может атаковать того, кто его очаровал. |
-| That attack is no longer waiting. | Эта атака больше не ожидает. |
 | Select at least one target first. | Сначала выберите хотя бы одну цель. |
 | That Stance is not learned by this character. | Эта Стойка не изучена этим персонажем. |
 | That Stance is an action on its own, not part of an attack. | Эта Стойка — самостоятельное действие, а не часть атаки. |
@@ -1592,13 +1592,13 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Choose at least one effect. | Выберите хотя бы один эффект. |
 | Choose Physical or Mental Defence. | Выберите физическую или ментальную защиту. |
 | Choose the roll to make. | Выберите бросок. |
-| That card cannot be edited. | Эту карточку нельзя изменить. |
-| {effect} on {name} is not added to the roll: the targets differ. Use Edit on the card if it should count. | Эффект «{effect}» у цели {name} не учтён в броске: у целей он разный. Если он должен учитываться, используйте «Изменить» на карточке. |
+| Attack by {name} | Атака: {name} |
+| {name} attacks with {weapon} | {name} атакует: {weapon} |
+| {name} attacks. | {name} атакует. |
+| {effect} on {name} is not added to the roll: the targets differ. Use Change on the card if it should count. | Эффект «{effect}» у цели {name} не учтён в броске: у целей он разный. Если он должен учитываться, используйте «Изменить» на карточке. |
 | {name} uses the {stance} Stance: always band {band}, no roll. | {name} использует Стойку {stance}: всегда полоса {band}, без броска. |
 | {name} uses the {stance} Stance: rolled {total}, band {band}. | {name} использует Стойку «{stance}»: выпало {total}, диапазон {band}. |
 | {name} uses an Improvised Action ({ap} AP). | {name} использует импровизированное действие ({ap} ОД). |
-| Attack by {name} | Атака: {name} |
-| {name} attacks. | {name} атакует. |
 | Invalid track. | Неверный трек. |
 | That track no longer exists. | Этого трека больше нет. |
 | Invalid playlist. | Неверный плейлист. |
@@ -1671,7 +1671,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Pushed {n} Spaces: move the token. | Отброшен на {n} клет.: передвиньте фишку. |
 | {user} {a} vs {name} ({roll}) {b}: {user} wins. | {user} {a} против {name} ({roll}) {b}: побеждает {user}. |
 | {user} {a} vs {name} ({roll}) {b}: {name} holds. | {user} {a} против {name} ({roll}) {b}: {name} устоял. |
-| {name} was already asked to contest this. | {name} уже попросили защититься в этом состязании. |
+| {user} {a}: the answer of {name} counts again. | {user} {a}: ответ {name} засчитан снова. |
 | {user} {a}: waiting for {name} to contest. | {user} {a}: ждём защиты {name}. |
 | Give the counter a name. | Назовите счётчик. |
 | A counter has from {min} to {max} pips. | У счётчика от {min} до {max} делений. |
@@ -1792,6 +1792,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | An arrow joins two different cards. | Стрелка соединяет две разные карточки. |
 | A board can have at most {n} arrows. | На доске может быть не больше {n} стрелок. |
 | {label}: {total} vs DC {dc}. | {label}: {total} против Сл {dc}. |
+| That card is being changed right now. | Эту карточку сейчас уже изменяют. |
+| That card cannot be changed. | Эту карточку нельзя изменить. |
 | There is nothing to rewind. | Нечего отменять. |
 | Advantage levels must be a whole number from -{max} to {max}. | Уровни преимущества должны быть целым числом от -{max} до {max}. |
 | Names can be at most {max} characters. | Имя может содержать не более {max} символов. |
@@ -1805,12 +1807,13 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {save} against {status}: fails on its own ({by}). | {save} против {status}: автоматический провал ({by}). |
 | {save} against {status}: {total} vs DC {dc}, {result}. | {save} против {status}: {total} против Сл {dc}, {result}. |
 | No wound: the damage stays plain damage on the {part}. | Раны нет: урон остаётся обычным уроном ({part}). |
-| {status}: {name} was already asked for this Save. | {status}: {name} уже спрашивали об этом спасброске. |
-| {name} is Petrified and takes no new statuses ({status}). | {name} окаменел и не получает новых статусов ({status}). |
+| {status}: {save} against DC {dc}, the answer of {name} counts again. | {status}: {save} против Сл {dc}, ответ {name} засчитан снова. |
 | {status}: {save} against DC {dc}, waiting for {name}. | {status}: {save} против Сл {dc}, ждём {name}. |
+| {name} is Petrified and takes no new statuses ({status}). | {name} окаменел и не получает новых статусов ({status}). |
 | {name}: {status} | {name}: {status} |
 | {name} (copy) | {name} (копия) |
 | GM only. | Только для мастера. |
+| That token is not on the map. | Этой фишки нет на карте. |
 | Only a Card can be shown to everyone. | Всем можно показать только заставку. |
 | Only the GM or the Display can change a size. | Менять размер могут только мастер и экран стола. |
 | This character has no Portrait yet. | У этого персонажа ещё нет портрета. |
@@ -1831,7 +1834,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That token is not on the active map. | Этой фишки нет на активной карте. |
 | You cannot move that. | Вы не можете это двигать. |
 | Only a player or the GM can target. | Выбирать цели может только игрок или мастер. |
-| That token is not on the map. | Этой фишки нет на карте. |
 | There is no combat. | Боя нет. |
 | A combat is already running. | Бой уже идёт. |
 | You cannot roll for that. | Вы не можете бросать за него. |
