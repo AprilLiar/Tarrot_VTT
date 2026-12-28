@@ -170,6 +170,8 @@ test('search: the GM finds any character, item or scene and opens it; a player f
 
   // The GM finds the character and opens its sheet.
   await gm.getByTestId('search-open').click();
+  // It covers the whole screen, not only the top bar it is opened from.
+  expect((await gm.getByTestId('search-panel').locator('..').boundingBox()).height).toBe(gm.viewportSize().height);
   await gm.getByTestId('search-input').fill(tag);
   await gm.getByTestId('search-result').filter({ hasText: pc }).click();
   await expect(gm.getByTestId('sheet-name')).toHaveText(pc);

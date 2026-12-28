@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { call, useApp } from '../AppContext.jsx';
 import { useT } from '../i18n.jsx';
@@ -72,7 +73,8 @@ export function SearchBox() {
           <path d="M11.5 11.5L16 16" />
         </svg>
       </button>
-      {open && (
+      {/* Drawn into the page: the top bar's blur would squeeze it to the bar's size. */}
+      {open && createPortal(
         <div className="fixed inset-0 z-50 flex justify-center bg-black/60 p-3 pt-16" onClick={close}>
           <div className="grim-dialog flex h-fit max-h-[80dvh] w-full max-w-lg flex-col rounded-2xl p-3" onClick={(e) => e.stopPropagation()} data-testid="search-panel">
             <input
@@ -98,7 +100,8 @@ export function SearchBox() {
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

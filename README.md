@@ -1554,7 +1554,8 @@ Decided:
   GM's desktop it sits in the top bar; on the Display it sits at the top right (the Display's
   "Switch" button moved to the top left). **The bar is always shown** (decided after the second
   playtest), on the Display too and whether or not a scene is on screen; with nothing playing it just says "Music".
-- **GM:** clicking the bar opens the full player: now playing with a seek slider, Previous,
+- **GM:** clicking the bar opens the full player (a panel as tall as the screen; it is drawn into the page, not into the top bar, whose
+  blur would squeeze it to the bar's height): now playing with a seek slider, Previous,
   Play/Pause, Next, Stop, Repeat (off, one, playlist), Shuffle, volume; and named playlists with
   tracks that can be added, renamed, deleted and moved up or down. Playlists live in the database.
   (decided)
@@ -2702,7 +2703,7 @@ What was built, in order. All of it is live; unit tests are in `server/test/`, e
 | 0.2.4 to 0.2.9 | Body, equipment, armor, called shots, wounds and healing. |
 | 0.2.10 to 0.2.36 | Phone and layout passes, Fine Tuning balance, action Stances, the Action Builder, Help Dice afterwards, the Grimoire look. |
 | 0.2.37 to 0.2.49 | Automated statuses, reactions, stored actions, animations, contests, a faster first load. |
-| 0.2.50 to 0.2.58 | Stone Balancing, the damage figure, the interface pass, Races and Progress, token names, damage type icons. |
+| 0.2.50 to 0.2.59 | Stone Balancing, the damage figure, the interface pass, Races and Progress, token names, damage type icons. |
 
 Not built, by decision: sound effects, a phone app, backups or export of characters. At 0 HP nothing happens on its own (the GM decides),
 and the GM has no "play as" choice (they open any sheet instead).

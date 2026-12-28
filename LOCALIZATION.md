@@ -687,7 +687,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
-| Stat Defences have Progress bars, points can be typed past a full bar, number boxes can be emptied, and crowded token names show more. | У защит характеристик есть шкалы прогресса, очки можно вписать больше размера шкалы, поля с числами можно очистить, а имена стоящих рядом фишек видны полнее. |
+| The music player and the search window open at their full size again. | Музыкальный проигрыватель и окно поиска снова открываются в полном размере. |
 
 ## Characters and roster (GM)
 

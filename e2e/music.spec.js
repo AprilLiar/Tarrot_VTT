@@ -40,6 +40,10 @@ test('the GM builds a playlist and controls playback; the Display follows with a
   await expect(tv.getByTestId('music-title')).toHaveText('Music');
 
   await gm.getByTestId('music-bar').click();
+  // The panel is as tall as the screen, not as the top bar it is opened from.
+  const box = await gm.getByTestId('music-panel').boundingBox();
+  expect(box.height).toBeGreaterThan(gm.viewportSize().height * 0.95);
+  expect(box.width).toBeGreaterThan(400);
   await gm.getByTestId('new-playlist-name').fill(list);
   await gm.getByTestId('new-playlist').click();
   await addTrack(gm, list, 'https://www.youtube.com/watch?v=aaaaaaaaaaa', 'Dragon Fight Music Long Name');

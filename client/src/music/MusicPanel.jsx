@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useBackdropClose } from '../lib/outsideClose.js';
 import { ListSkeleton } from '../components/Skeleton.jsx';
 import { socket } from '../socket.js';
@@ -297,7 +298,8 @@ export function MusicPanel({ onClose }) {
     return () => socket.off('audio:track_unplayable', onBad);
   }, [toast, t]);
 
-  return (
+  // Drawn into the page itself: inside the top bar, whose blur makes it the frame of everything fixed in it, it would be as small as the bar.
+  return createPortal(
     <>
       <div className="fixed inset-0 z-[60] bg-black/40" data-testid="music-backdrop" {...backdrop} />
       <aside
@@ -340,6 +342,7 @@ export function MusicPanel({ onClose }) {
           ))}
         </div>
       </aside>
-    </>
+    </>,
+    document.body,
   );
 }
