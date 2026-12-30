@@ -1,3 +1,4 @@
+import { fakeFight } from './attackKit.js';
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
@@ -305,6 +306,7 @@ describe('Basic Actions', () => {
     await g.call('sheet:set', { characterId: id, path: 'ap.current', value: 4 });
     const p = await client({ role: 'player', characterId: id });
     const dodge = (await p.call('basic:list')).actions.find((a) => a.name === 'Dodge');
+    fakeFight(server, id); // AP is only spent in a fight
     expect((await p.call('basic:use', { characterId: id, actionId: dodge.id })).ok).toBe(true);
     const s = await sheetOf(g, id);
     expect(s.ap.current).toBe(3);
@@ -323,6 +325,7 @@ describe('Basic Actions', () => {
     const list = (await g.call('basic:list')).actions;
     await g.call('sheet:set', { characterId: id, path: 'ap.current', value: 1 });
     const full = list.find((a) => a.name === 'Full Dodge');
+    fakeFight(server, id);
     expect((await g.call('basic:use', { characterId: id, actionId: full.id })).ok).toBe(false);
     const help = list.find((a) => a.name === 'Help');
     const r = await g.call('basic:use', { characterId: id, actionId: help.id });

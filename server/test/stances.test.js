@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { attackMenu, change } from './attackKit.js';
+import { attackMenu, change, beginFight } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -254,6 +254,7 @@ describe('an action Stance (used on its own)', () => {
 
   it('pays its Cost, rolls, and puts the band on the user and the targets; it cannot join an attack', async () => {
     const { g, p, id, foe, foeToken } = await scene();
+    await beginFight(g);
     const band = { statuses: [{ key: 'burning', stacks: 1, dc: 99 }], selfStatuses: [{ key: 'hidden', stacks: 1 }], unique: [{ name: 'Glare', text: 'Everyone looks.' }] };
     await g.call('stance:save', { id: 'base:leo', stance: { name: 'Roar', kind: 'action', learned: [id], cost: { ap: 1 }, table: sameEverywhere(band) } });
     expect((await g.call('stance:list')).stances.find((s) => s.id === 'base:leo').kind).toBe('action');
@@ -277,6 +278,7 @@ describe('an action Stance (used on its own)', () => {
 
   it('a Help Die added afterwards to the Stance roll redoes its card: paid once, the roll raised', async () => {
     const { g, p, id } = await scene();
+    await beginFight(g);
     const band = { selfStatuses: [{ key: 'hidden', stacks: 1 }] };
     await g.call('stance:save', { id: 'base:leo', stance: { name: 'Roar', kind: 'action', learned: [id], cost: { ap: 1 }, table: sameEverywhere(band) } });
     expect((await p.call('stance:act', { characterId: id, stanceId: 'base:leo' })).ok).toBe(true);

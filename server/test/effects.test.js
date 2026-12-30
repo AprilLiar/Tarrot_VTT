@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { attackMenu, change, fixNatural } from './attackKit.js';
+import { attackMenu, change, fixNatural, beginFight } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -181,6 +181,7 @@ describe('Revert and Edit on effect cards', () => {
 
   it('an Improvised Action without a roll gets a card too, with Revert, and Change for its AP', async () => {
     const ctx = await fight();
+    await beginFight(ctx.g);
     await act(ctx.g, ctx, { ap: 2, effects: { help: { sides: 8 }, temp: { value: 6 } } });
     const card = lastCard();
     expect(card).toMatchObject({ kind: 'spontaneous', reversible: true, editable: true });

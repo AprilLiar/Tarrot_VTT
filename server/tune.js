@@ -15,7 +15,8 @@ export function tuned(state, roll) {
     let i = 0;
     out = adjustLevels(roll, state.levels, () => (state.spare[i] ??= randomInt(1, 21)) && state.spare[i++]);
   }
-  if (state.shift) out = { ...out, terms: [...out.terms, { label: T('Set by the GM'), value: state.shift }], total: out.total + state.shift };
+  // `shifted`: a total the GM set counts as it is, also on a natural 1 (shared/damage.js).
+  if (state.shift) out = { ...out, shifted: true, terms: [...out.terms, { label: T('Set by the GM'), value: state.shift }], total: out.total + state.shift };
   return out;
 }
 export const blankTune = () => ({ levels: 0, shift: 0, spare: [] });

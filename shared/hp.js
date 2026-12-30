@@ -8,7 +8,8 @@ export function takeDamage(hp, amount, heal = 0) {
   const absorbed = Math.min(temp, Math.max(0, amount));
   const rest = Math.max(0, amount) - absorbed;
   return {
-    current: Math.min(hp.max, Math.max(0, hp.current - rest + heal)),
+    // Never below 0, unless it was typed below 0 already: a hit never raises HP.
+    current: Math.min(hp.max, Math.max(Math.min(0, hp.current), hp.current - rest + heal)),
     temp: temp - absorbed,
     absorbed,
     rest,

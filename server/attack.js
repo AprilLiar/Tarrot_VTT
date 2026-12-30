@@ -9,6 +9,7 @@ import { effectiveDefence, effectiveResistances, againstMods, combatMods, hpOf, 
 import { HANDS, PARTS, PART_LABELS, bodyDice, partArmor, recordDamage } from '../shared/body.js';
 import { canWound } from './wounds.js';
 import { meleeCritsOn } from '../shared/status-effects.js';
+import { usedUp } from './effectRuntime.js';
 import { healAfterDoom, healEndsBleeding } from '../shared/status-rules.js';
 import { tokenDistance } from '../shared/arcane.js';
 import { castImbalance, backlashDamage, extraOxidization, spellBalance } from '../shared/fineTuning.js';
@@ -98,6 +99,8 @@ export function cleanApply(pending, input, targets, hits = []) {
     kind: i.kind,
     ap: int(i.ap ?? pending.ap, 0, 20, 'AP cost'),
     exposed: natural === 1, // a natural 1 exposes the attacker
+    // and always misses, unless the GM set another total on the card
+    fumble: natural === 1 && !pending.roll.shifted,
     statuses,
     targets: targets.map((t) => {
       const hit = hits.find((h) => h.tokenId === t.tokenId) ?? { part: t.part ?? null, called: false };
@@ -143,7 +146,9 @@ export async function grantBenefits(db, journal, characterId, name, benefits, em
 // Applies an attack. `emitSheet(characterId, sheet, how)` tells the sheets' viewers (`how`: see dollFx in fx.js); `journal` notes every change so the
 // card can be reverted. -> { blocks, rolls }: what happened to each character as blocks of rows (the card shows them
 // in the chat), and the durability rolls to post as roll cards.
-export async function applyAttack(db, pending, clean, { emitSheet, journal, saves, outcome = null }) {
+// `gridOff`: the scene has no squares (distances are straight lines). `pending.spends` = { own: [effect ids], targets: { tokenId: [ids] } }:
+// the Effects with Uses the roll took one from. They, and the targets' Applies Once Effects, count for this attack and are used up with it.
+export async function applyAttack(db, pending, clean, { emitSheet, journal, saves, outcome = null, gridOff = false }) {
   const blocks = [];
   const rolls = []; // [{ roll, name, characterId }]: the rolls to post as roll cards
   const attackerName = pending.characterName;
@@ -169,10 +174,10 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     let autoCrit = false;
     if (isChar && pending.melee && attackerToken) {
       const targetSheet = await sheets.getSheet(db, token.ownerId);
-      autoCrit = meleeCritsOn(targetSheet.statuses) && tokenDistance(attackerToken, token) <= 1;
+      autoCrit = meleeCritsOn(targetSheet.statuses) && tokenDistance(attackerToken, token, gridOff) <= 1;
     }
     const work = (resistance, taken = 0) =>
-      computeTarget({ total, natural: clean.natural, critThreshold: clean.critThreshold, defence: t.defence, base: clean.base, kind: clean.kind, resistance, taken, override: t.override, autoCrit });
+      computeTarget({ total, natural: clean.natural, critThreshold: clean.critThreshold, fumble: clean.fumble, defence: t.defence, base: clean.base, kind: clean.kind, resistance, taken, override: t.override, autoCrit });
 
     if (isChar) {
       const sheet = await journal.update(db, token.ownerId, (s) => {
@@ -202,7 +207,8 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
             }
           }
         }
-        return sheets.normalizeSheet(next);
+        // Its Effects have counted for this attack: uses go, Applies Once ones (and the Exposed of a natural 1) end.
+        return sheets.normalizeSheet(usedUp(next, { uses: pending.spends?.targets?.[t.tokenId], attackerId: pending.characterId ?? null, before: s }));
       });
       emitSheet(token.ownerId, sheet, { kind: clean.kind, hits: [{ part: t.part, kind: clean.kind, severity: result.critical ? 'critical' : result.severity === 'hit' ? 'regular' : result.severity, amount: lost }] });
     } else {
@@ -244,7 +250,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       if (hp) rows.push({ key: '{label} {from} to {to}.', params: { label: { t: 'HP', c: 'hp' }, from: num(hp.before, 'hp'), to: num(hp.after, 'hp') } });
       // The Save against a wound: a non-player character rolls now, a player is asked (see server/saves.js).
       if (wound) {
-        const out = await under(`hit:${t.tokenId}`, () => saves.beginWound(journal, { characterId: token.ownerId, name: token.name, hidden: token.hidden, part: t.part, kind: clean.kind, damage: wound.damage, result: { severity: result.severity, critical: result.critical, hit: true }, source: sourceName }));
+        const out = await under(`hit:${t.tokenId}`, () => saves.beginWound(journal, { characterId: token.ownerId, name: token.name, part: t.part, kind: clean.kind, damage: wound.damage, result: { severity: result.severity, critical: result.critical, hit: true }, source: sourceName }));
         rows.push(...out.rows);
         for (const r of out.rolls) rolls.push({ ...r, characterId: token.ownerId });
       }
@@ -254,13 +260,13 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       if (isChar) {
         for (const st of clean.statuses) {
           const dc = st.dc === 'auto' ? (attackerSheet ? autoDc(attackerSheet) : 10) : st.dc;
-          const out = await under(`hit:${t.tokenId}`, () => saves.begin(journal, { characterId: token.ownerId, name: token.name, hidden: token.hidden, apply: { ...st, ...(t.part ? { part: t.part } : {}), by: pending.characterId ?? null }, dc, source: sourceName }));
+          const out = await under(`hit:${t.tokenId}`, () => saves.begin(journal, { characterId: token.ownerId, name: token.name, apply: { ...st, ...(t.part ? { part: t.part } : {}), by: pending.characterId ?? null }, dc, source: sourceName }));
           rows.push(...out.rows);
           for (const r of out.rolls) rolls.push({ ...r, characterId: token.ownerId });
         }
       }
     }
-    blocks.push({ name: token.name, rows, hidden: token.hidden, tokenId: t.tokenId });
+    blocks.push({ name: token.name, rows, tokenId: t.tokenId });
   }
 
   // The Effects the attack puts on somebody (a weapon's, an Enhancement's, a Stance band's, an Improvised Action's): on the targets or
@@ -309,9 +315,9 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
   }
 
   // The attacker pays: AP, the Enhancements' costs (damage, statuses, item uses), and on a natural 1 gains Exposed.
-  const own = { name: attackerName, rows: [], hidden: false };
+  const own = { name: attackerName, rows: [], tokenId: attackerToken?.id ?? null };
   const costs = pending.costs ?? { damage: [], statuses: [], items: [] };
-  const pays = clean.ap > 0 || clean.exposed || costs.damage.length || costs.statuses.length || costs.items.length;
+  const pays = clean.ap > 0 || clean.exposed || pending.spends?.own?.length || costs.damage.length || costs.statuses.length || costs.items.length;
   if (pending.characterId != null && pays) {
     const sheet = await journal.update(db, pending.characterId, (s) => {
       const next = structuredClone(s);
@@ -342,7 +348,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
         item.uses.current = Math.max(0, item.uses.current - c.uses);
         own.rows.push({ key: '{label} {n} uses of {item}.', params: { label: { t: 'Spends', c: 'item' }, n: num(c.uses, 'item'), item: item.name } });
       }
-      return sheets.normalizeSheet(next);
+      return sheets.normalizeSheet(usedUp(next, { uses: pending.spends?.own }));
     });
     emitSheet(pending.characterId, sheet, { kind: costs.damage.at(-1)?.kind });
     if (clean.ap > 0) own.rows.unshift({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: num(clean.ap, 'ap') } });
@@ -371,7 +377,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
         const dc = sp.stabilization + imbalance;
         const roll = under(`stab:${sp.id}`, () => buildRoll(next, { kind: 'mastery', key: 'magic' }));
         roll.against = { label: 'Stabilization', targets: [{ name: sp.name, value: dc }], secretNames: true };
-        rolls.push({ roll, name: attackerName, characterId: pending.characterId });
+        rolls.push({ roll, name: attackerName, characterId: pending.characterId, secret: ['spells'] });
         if (imbalance) {
           own.rows.push({
             key: 'Imbalance {n}: {spell} rolls against {dc}.',
@@ -425,7 +431,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     if (lost > 0) {
       const out = await under(`lash:${l.spell}`, () => saves.beginWound(journal, { characterId: pending.characterId, name: attackerName, part, kind: l.kind, damage: lost, result: { severity: 'heavy', critical: false, hit: true }, source: l.spell }));
       own.rows.push(...out.rows);
-      for (const r of out.rolls) rolls.push({ ...r, characterId: pending.characterId });
+      for (const r of out.rolls) rolls.push({ ...r, characterId: pending.characterId, secret: ['spells'] });
     }
   }
   // Unique Effects have no automation: they are only told to the table.

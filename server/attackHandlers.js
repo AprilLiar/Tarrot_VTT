@@ -28,6 +28,8 @@ import { isOffTurn } from './reactions.js';
 import { clearStored, releasing } from './stored.js';
 import * as effectRuntime from './effectRuntime.js';
 import * as rewind from './rewind.js';
+import { apCost, oneAtATime } from './fights.js';
+import { nameFor } from './unseen.js';
 import { AppError } from './errors.js';
 import { requireCanAct } from './statusGate.js';
 import { line as chatLine } from './i18n.js';
@@ -40,7 +42,13 @@ import { PARTS, randomPart, armorOn, partArmor, handWoundMods } from '../shared/
 //  - attack:targets  (GM only)   the targets' numbers, for the Change window
 export function registerAttackHandlers(ctx) {
   const { io, db, on, requireControl, emitSheet, effects: cards, saves, retro, authorName, shared, isGm, rooms, fx, reactions } = ctx;
-  const { GM_ROOM, CHAT_ROOM } = rooms;
+  const acting = oneAtATime(shared);
+  const seenName = (name, characterId) => (isGm() ? name : nameFor(shared, name, characterId));
+  // No squares in the open scene: distances are straight lines.
+  const gridIsOff = async () => {
+    const id = await scenes.getActiveSceneId(db);
+    return id != null && !(await scenes.getScene(db, id)).showGrid;
+  };
 
   // What an attack used that the GM can hide from the players' chat (shared/locks.js redactMessage).
   const secretOf = (entry) => [...(entry.spells?.length ? ['spells'] : []), ...(entry.stance ? ['stances'] : []), ...(entry.manifestations?.length ? ['manifestations'] : [])];
@@ -55,9 +63,9 @@ export function registerAttackHandlers(ctx) {
     const m = shared.chat.update(id, patch);
     if (m) shared.chat.send(m, 'chat:updated');
   };
-  // A roll made for the attacker as part of applying (a spell's durability check), as a roll card.
-  const postRoll = ({ roll, name, characterId }) => {
-    const message = shared.chat.add({ type: 'roll', author: { role: 'player', name }, characterId, characterName: name, roll, secret: ['spells'] });
+  // A roll made as part of applying (a target's Save, a spell's durability check), as a roll card.
+  const postRoll = ({ roll, name, characterId, secret = null }) => {
+    const message = shared.chat.add({ type: 'roll', author: { role: 'player', name }, characterId, characterName: name, roll, ...tag(secret) });
     shared.chat.send(message);
     return message;
   };
@@ -107,13 +115,12 @@ export function registerAttackHandlers(ctx) {
       rolled: () => state.roll,
     };
 
-    await rewind.record(db, shared, { key: 'Attack by {name}', params: { name: entry.characterName } });
     // Board animation: one combined strike for the Stance, Spell and Manifestation it used, then each target's outcome.
     const sources = [...(entry.stance ? ['stance'] : []), ...(entry.spells?.length ? ['spell'] : []), ...(entry.manifestations?.length ? ['manifestation'] : [])];
     fx?.send({ kind: 'attack', from: entry.attackerTokenId, to: entry.targets, sources });
     const outcome = (tokenId, result) => fx?.send({ kind: 'outcome', tokenId, outcome: result.critical ? 'crit' : result.hit ? 'hit' : 'miss' });
     const work = async (journal) => {
-      const { blocks, rolls } = await attack.applyAttack(db, entry, await cleaned(state.input), { emitSheet, journal, saves, outcome });
+      const { blocks, rolls } = await attack.applyAttack(db, entry, await cleaned(state.input), { emitSheet, journal, saves, outcome, gridOff: await gridIsOff() });
       return {
         rolls,
         card: {
@@ -125,13 +132,7 @@ export function registerAttackHandlers(ctx) {
         },
       };
     };
-    let made;
-    try {
-      made = await retro.make(work, { postRoll, gm, who: entry.characterId, check: () => cleaned(state.input), ...opts });
-    } catch (err) {
-      rewind.dropLast(shared);
-      throw err;
-    }
+    const made = await retro.make(work, { postRoll, gm, who: entry.characterId, check: () => cleaned(state.input), ...opts });
     async function follow(fields) {
       state.roll = fields.roll;
       if (fields.base != null) state.input.base = Math.max(0, state.input.base + fields.base - entry.base);
@@ -147,18 +148,16 @@ export function registerAttackHandlers(ctx) {
     }
     return { card: made.message?.id ?? null, follow, state };
   }
-  // What the targets' Effects add to the one attack roll (only what every target shares), and the spending of Uses afterwards.
+  // What the targets' Effects add to the one attack roll (only what every target shares).
   const NONE = { levels: [], terms: [], used: [] };
   const againstOf = (infos) => sharedAgainst(infos.map((t) => ({ name: t.name, mods: t.against ?? NONE })));
-  async function spendAfterRoll(attackerId, roll, infos, against) {
-    await effectRuntime.spendRollUses(db, attackerId, roll, emitSheet);
-    for (const [i, ids] of Object.entries(against.used)) {
-      const t = infos[Number(i)];
-      if (t?.ownerKind === 'character') await effectRuntime.spendUses(db, null, t.ownerId, ids, emitSheet);
-    }
-    // Applies Once: the targets' Effects that last for one attack end with this one.
-    for (const t of infos) if (t?.ownerKind === 'character') await effectRuntime.endOnceEffects(db, t.ownerId, attackerId, emitSheet);
-  }
+  // The Effects with Uses the rolls of an attack took one from: used up when it is applied (server/attack.js), so a Revert gives them back.
+  const spendsOf = (rolls, infos, against) => ({
+    own: [...new Set(rolls.flatMap((r) => r?.effectsUsed ?? []))],
+    targets: Object.fromEntries(Object.entries(against.used).map(([i, ids]) => [infos[Number(i)].tokenId, ids])),
+  });
+  // The step of Rewind an attack is: saved before it uses anything up, forgotten when it fails.
+  const attackStep = (c, fn) => rewind.around(db, shared, { key: 'Attack by {name}', params: { name: c.name } }, fn);
   // The Effects an attack puts on somebody, resolved against the library (global and the attacker's own): [{ def, to }].
   async function grantsOf(sheet, refs) {
     const cat = effectRuntime.catalog(await effectRuntime.listGlobal(db), sheet);
@@ -256,7 +255,7 @@ export function registerAttackHandlers(ctx) {
   // Rolls it, posts the roll in the chat and applies it at once (0.2.60, decided: the GM changes or reverts it on its card instead of
   // confirming it). When a target is out of range the first call only answers { needsConfirm } (the range is a suggestion).
   // After a Revert, the same weapon used next by the same character rolls the same dice (`replay`).
-  on('attack:roll', { needsIdentity: true }, async (p) => {
+  on('attack:roll', { needsIdentity: true }, acting(async (p) => {
     const c = await requireControl(p.characterId);
     const sheet = await sheets.getSheet(db, c.id);
     requireCanAct(c.name, sheet);
@@ -273,7 +272,8 @@ export function registerAttackHandlers(ctx) {
     // A player cannot use what the GM has locked (Magic, a Zodiac's Stances, Manifestations).
     const locks = isGm() ? [] : await listLocks(db);
     if ((plan.spellIds.length && magicLocked(locks)) || (plan.manifestationIds.length && manifestationsLocked(locks))) throw lockedError();
-    if (!fromStore && sheet.ap.current < plan.ap) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost: plan.ap, have: sheet.ap.current });
+    const costs = (n) => (fromStore ? 0 : apCost(shared, c.id, n));
+    if (sheet.ap.current < costs(plan.ap)) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost: plan.ap, have: sheet.ap.current });
     const picked = await battle.effectiveTargets(db, shared, c.id, { asGm: isGm() });
     if (!picked.length) throw new AppError('no_target', 'Select at least one target first.');
     // Where it lands: `p.calledShot` ({ part }) is the part picked in the popup (one target only); anything else is a generic attack.
@@ -304,7 +304,7 @@ export function registerAttackHandlers(ctx) {
       const gridOff = !(await scenes.getScene(db, sceneId)).showGrid; // no squares: the straight line between the tokens
       for (const t of infos) {
         const d = tokenDistance(token, await battle.getToken(db, t.tokenId), gridOff);
-        if (d > plan.range) far.push({ name: t.name, distance: d });
+        if (d > plan.range) far.push({ name: seenName(t.name, t.ownerKind === 'character' ? t.ownerId : null), distance: d });
       }
       if (far.length) return { needsConfirm: { range: plan.range, targets: far } };
     }
@@ -362,32 +362,32 @@ export function registerAttackHandlers(ctx) {
     const dice = await onTape(aim.tape, async () => rollParts());
     plan = dice.result.plan;
     const { stanceEntry, stanceRoll, roll } = dice.result;
-    await spendHelp(db, c.id, p.help, emitSheet);
-    if (carry.length) emitSheet(c.id, await sheets.updateSheet(db, c.id, (s) => sheets.normalizeSheet({ ...s, nextAttack: null })));
-    await spendAfterRoll(c.id, roll, infos, against);
-    // The attacker's own Effects: flat damage and the Critical Hit threshold.
-    const mine = combatMods(sheet);
-    // What the attack is, from its plan (worked out again when a Help Die changes the Stance band).
-    const fromPlan = async (made, stEntry, r) => ({
-      weaponName: made.weapon.name,
-      enhancements: made.chosen.map((e) => ({ name: e.name, count: e.count })),
-      ap: fromStore ? 0 : made.ap,
-      spells: made.spellIds,
-      manifestations: made.manifestationIds ?? [],
-      stance: stEntry,
-      base: Math.max(0, made.base + mine.damageDealt),
-      effectGrants: [...(await grantsOf(sheet, made.effectRefs)), ...made.inline.filter((g) => g.def)],
-      kind: made.kind,
-      statuses: made.statuses,
-      unique: made.unique,
-      restores: made.restores ?? [],
-      costs: {
-        damage: made.costs.damage,
-        statuses: made.costs.statuses,
-        items: made.costs.items.map((i) => ({ ...i, name: sheet.items.find((x) => x.id === i.itemId)?.name ?? '' })),
-      },
-      defenceKind: made.defence,
-      roll: r,
+    return attackStep(c, async () => {
+      await spendHelp(db, c.id, p.help, emitSheet);
+      if (carry.length) emitSheet(c.id, await sheets.updateSheet(db, c.id, (s) => sheets.normalizeSheet({ ...s, nextAttack: null })));
+      // The attacker's own Effects: flat damage and the Critical Hit threshold.
+      const mine = combatMods(sheet);
+      // What the attack is, from its plan (worked out again when a Help Die changes the Stance band).
+      const fromPlan = async (made, stEntry, r) => ({
+        weaponName: made.weapon.name,
+        enhancements: made.chosen.map((e) => ({ name: e.name, count: e.count })),
+        ap: costs(made.ap),
+        spells: made.spellIds,
+        manifestations: made.manifestationIds ?? [],
+        stance: stEntry,
+        base: Math.max(0, made.base + mine.damageDealt),
+        effectGrants: [...(await grantsOf(sheet, made.effectRefs)), ...made.inline.filter((g) => g.def)],
+        kind: made.kind,
+        statuses: made.statuses,
+        unique: made.unique,
+        restores: made.restores ?? [],
+        costs: {
+          damage: made.costs.damage,
+          statuses: made.costs.statuses,
+          items: made.costs.items.map((i) => ({ ...i, name: sheet.items.find((x) => x.id === i.itemId)?.name ?? '' })),
+        },
+        defenceKind: made.defence,
+        roll: r,
     });
 
     const attackId = shared.nextAttackId = (shared.nextAttackId ?? 0) + 1;
@@ -403,6 +403,7 @@ export function registerAttackHandlers(ctx) {
       targets: infos.map((t) => t.tokenId),
       hits,
       generic,
+      spends: spendsOf([roll, stanceRoll], infos, against),
     };
     const author = await authorName();
     for (const n of against.notes) say({ key: '{effect} on {name} is not added to the roll: the targets differ. Use Change on the card if it should count.', params: { effect: { t: n.label, c: 'effect' }, name: n.name } });
@@ -440,17 +441,18 @@ export function registerAttackHandlers(ctx) {
     retro.link(message.id, (term) => again(roll.tapeKey, term));
     if (stanceCard) retro.link(stanceCard.id, (term) => again(stanceRoll.tapeKey, term));
     return { attackId, message, card: applied.card };
-  });
+    });
+  }));
 
   // ---- Improvised Action (one time, stored nowhere) ----------------------------------------------
   // p: { characterId, ap: 1|2, roll: 'weapon'|'magic'|'stances'|'manifestation',
   //      defence: 'physical'|'mental', help?: [indices], effects: { damage?: { amount, kind }, help?: { sides },
   //      status?: { key, stacks }, temp?: { value } } }
   // Any combination of the four effects. Damage and Status need a roll (the picked Combat roll against the Defence)
-  // and make an attack's card; a Help Die and Temp HP alone are given at once. Everything goes to the selected
+  // and make an attack's card, so they need a target; a Help Die, Heal, Temp HP and an Effect alone are given at once, to the selected
   // targets, and with none selected to the acting character.
   const IMPROVISED = 'improvised'; // the action, for the dice remembered after a Revert
-  on('spontaneous:do', { needsIdentity: true }, async (p) => {
+  on('spontaneous:do', { needsIdentity: true }, acting(async (p) => {
     const c = await requireControl(p.characterId);
     if (p.ap !== 1 && p.ap !== 2) throw new AppError('bad_value', 'An Improvised Action costs 1 or 2 AP.');
     const fx = p.effects && typeof p.effects === 'object' ? p.effects : {};
@@ -488,11 +490,12 @@ export function registerAttackHandlers(ctx) {
     const sheet = await sheets.getSheet(db, c.id);
     requireCanAct(c.name, sheet);
     const fromStore = releasing(sheet, 'improvised', p); // a stored Improvised Action was paid when stored
-    const apCost = fromStore ? 0 : p.ap;
-    if (sheet.ap.current < apCost) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost: apCost, have: sheet.ap.current });
+    const cost = fromStore ? 0 : apCost(shared, c.id, p.ap);
+    if (sheet.ap.current < cost) throw new AppError('no_ap', 'Not enough AP: this attack costs {cost} and you have {have}.', { cost, have: sheet.ap.current });
 
     // Who it is aimed at.
     const picked = await battle.effectiveTargets(db, shared, c.id, { asGm: isGm() });
+    if (needsRoll && !picked.length) throw new AppError('no_target', 'Select a target first.');
     const sceneId = await scenes.getActiveSceneId(db);
     const ownToken = sceneId == null ? null : await battle.tokenForCharacter(db, sceneId, c.id);
     // An Improvised Action is always a generic attack (no popup): each target is hit on a weighted random part.
@@ -502,8 +505,8 @@ export function registerAttackHandlers(ctx) {
     const aim = await onTape({ saved: replay ?? {} }, () => aimAt(picked.length ? picked : ownToken ? [ownToken.id] : [], null, melee));
     const aimed = aim.result;
     const infos = aimed.infos;
-    if (picked.length && !infos.length) throw new AppError('no_target', 'Select at least one target first.');
-    if (needsRoll && melee == null && picked.length && infos.some((t) => meleeMatters(t.statuses))) return { needsMelee: true };
+    if ((picked.length || needsRoll) && !infos.length) throw new AppError('no_target', 'Select at least one target first.');
+    if (needsRoll && melee == null && infos.some((t) => meleeMatters(t.statuses))) return { needsMelee: true };
 
     const title = T('Improvised Action');
     retro.useReplay(c.id, IMPROVISED);
@@ -514,14 +517,14 @@ export function registerAttackHandlers(ctx) {
       const chars = [];
       for (const t of infos) {
         const token = await battle.getToken(db, t.tokenId);
-        if (token.ownerKind === 'character') chars.push({ id: token.ownerId, name: token.name, hidden: token.hidden, tokenId: t.tokenId });
+        if (token.ownerKind === 'character') chars.push({ id: token.ownerId, name: token.name, tokenId: t.tokenId });
       }
-      const state = { ...blankTune(), roll: null, ap: apCost };
+      const state = { ...blankTune(), roll: null, ap: cost };
       const work = async (journal) => {
         const blocks = [];
         const blockOf = (w) => {
           let b = blocks.find((x) => x.id === w.id);
-          if (!b) blocks.push((b = { id: w.id, name: w.name, hidden: !!w.hidden, rows: [] }));
+          if (!b) blocks.push((b = { id: w.id, name: w.name, tokenId: w.tokenId ?? null, rows: [] }));
           return b;
         };
         if (effects.help) {
@@ -544,66 +547,67 @@ export function registerAttackHandlers(ctx) {
           return sheets.normalizeSheet(next);
         });
         emitSheet(c.id, spent);
-        blockOf({ id: c.id, name: c.name }).rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: state.ap, c: 'ap' } } });
-        return { rolls: restored.rolls, card: { kind: 'spontaneous', title: { key: '{name} uses an Improvised Action ({ap} AP).', params: { name: c.name, ap: p.ap } }, blocks: blocks.map(({ id, ...b }) => b) } };
+        if (state.ap > 0) blockOf({ id: c.id, name: c.name }).rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: state.ap, c: 'ap' } } });
+        return { rolls: restored.rolls, card: { kind: 'spontaneous', title: cost ? { key: '{name} uses an Improvised Action ({ap} AP).', params: { name: c.name, ap: p.ap } } : { key: '{name} uses an Improvised Action.', params: { name: c.name } }, blocks: blocks.map(({ id, ...b }) => b) } };
       };
       await retro.make(work, { postRoll, gm: rollGm(state, { title, name: c.name }), who: c.id, key: IMPROVISED, seed: replay, spent: { characterId: c.id, stored } });
       if (fromStore) await clearStored(db, c.id, emitSheet);
       return { instant: true };
     }
 
-    if (!infos.length) throw new AppError('no_target', 'Select at least one target first.');
     const mastery = p.roll === 'weapon' ? null : p.roll;
     const dice = helpDiceFor(sheet, p.help);
     const against = againstOf(infos);
     const levels = sourcedLevels(c, sheet, infos);
     const { result: roll, tape: rollTape } = await onTape(aim.tape, async () => under('attack', () => buildRoll(sheet, { kind: mastery ? 'mastery' : 'weapon', key: mastery ?? 'prime', attack: mastery === 'stances' ? undefined : (mastery ?? 'weapon'), against, dice, levels })));
-    await spendHelp(db, c.id, p.help, emitSheet);
-    await spendAfterRoll(c.id, roll, infos, against);
-    const mine = combatMods(sheet);
-    roll.title = mastery ? `${D.MASTERY_LABELS[mastery]} attack` : T('Weapon Attack Roll');
-    if (fromStore) roll.reactionKind = 'stored';
-    else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
-    roll.against = {
-      label: `${p.defence === 'physical' ? 'Physical' : 'Mental'} Defence`,
-      targets: infos.map((t) => ({ name: t.name, value: t.defence[p.defence] })),
-    };
-    const attackId = (shared.nextAttackId = (shared.nextAttackId ?? 0) + 1);
-    const entry = {
-      id: attackId,
-      ts: Date.now(),
-      characterId: c.id,
-      characterName: c.name,
-      attackerTokenId: ownToken?.id ?? null,
-      weaponName: title,
-      enhancements: [],
-      ap: apCost,
-      spells: [],
-      base: effects.damage ? Math.max(0, effects.damage.amount + mine.damageDealt) : 0,
-      critThreshold: Math.max(2, 20 + mine.crit),
-      effectGrants: effects.effect ? await grantsOf(sheet, [{ id: effects.effect.id, to: effects.effect.to }]) : [],
-      kind: effects.damage?.kind ?? 'true',
-      statuses: effects.status ? [effects.status] : [],
-      unique: [],
-      costs: { damage: [], statuses: [], items: [] },
-      stance: null,
-      spontaneous: { help: effects.help ?? null, temp: null },
-      restores: effects.restores ?? [],
-      defenceKind: p.defence,
-      roll,
-      targets: infos.map((t) => t.tokenId),
-      hits: aimed.hits,
-      generic: true,
-      melee,
-    };
-    const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
-    shared.chat.send(message);
-    const applied = await applyAtOnce(entry, message, { key: IMPROVISED, seed: replay, rollTape, spent: { characterId: c.id, help: dice.map((d) => d.sides), stored } });
-    // A Help Die added afterwards only raises the total.
-    retro.link(message.id, (term) => applied.follow({ roll: { ...applied.state.roll, terms: [...applied.state.roll.terms, term], total: applied.state.roll.total + term.value } }));
-    if (fromStore) await clearStored(db, c.id, emitSheet);
-    return { attackId, message, card: applied.card };
-  });
+    return attackStep(c, async () => {
+      await spendHelp(db, c.id, p.help, emitSheet);
+      const mine = combatMods(sheet);
+      roll.title = mastery ? `${D.MASTERY_LABELS[mastery]} attack` : T('Weapon Attack Roll');
+      if (fromStore) roll.reactionKind = 'stored';
+      else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
+      roll.against = {
+        label: `${p.defence === 'physical' ? 'Physical' : 'Mental'} Defence`,
+        targets: infos.map((t) => ({ name: t.name, value: t.defence[p.defence] })),
+      };
+      const attackId = (shared.nextAttackId = (shared.nextAttackId ?? 0) + 1);
+      const entry = {
+        id: attackId,
+        ts: Date.now(),
+        characterId: c.id,
+        characterName: c.name,
+        attackerTokenId: ownToken?.id ?? null,
+        weaponName: title,
+        enhancements: [],
+        ap: cost,
+        spells: [],
+        base: effects.damage ? Math.max(0, effects.damage.amount + mine.damageDealt) : 0,
+        critThreshold: Math.max(2, 20 + mine.crit),
+        effectGrants: effects.effect ? await grantsOf(sheet, [{ id: effects.effect.id, to: effects.effect.to }]) : [],
+        kind: effects.damage?.kind ?? 'true',
+        statuses: effects.status ? [effects.status] : [],
+        unique: [],
+        costs: { damage: [], statuses: [], items: [] },
+        stance: null,
+        spontaneous: { help: effects.help ?? null, temp: null },
+        restores: effects.restores ?? [],
+        defenceKind: p.defence,
+        roll,
+        targets: infos.map((t) => t.tokenId),
+        hits: aimed.hits,
+        generic: true,
+        melee,
+        spends: spendsOf([roll], infos, against),
+      };
+      const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
+      shared.chat.send(message);
+      const applied = await applyAtOnce(entry, message, { key: IMPROVISED, seed: replay, rollTape, spent: { characterId: c.id, help: dice.map((d) => d.sides), stored } });
+      // A Help Die added afterwards only raises the total.
+      retro.link(message.id, (term) => applied.follow({ roll: { ...applied.state.roll, terms: [...applied.state.roll.terms, term], total: applied.state.roll.total + term.value } }));
+      if (fromStore) await clearStored(db, c.id, emitSheet);
+      return { attackId, message, card: applied.card };
+    });
+  }));
 
   // Before an attack: is there a called shot to ask about? Only with exactly one target that has a body. -> { aim: null } or
   // { aim: { tokenId, name, armored: [part], armor } }: everyone sees which parts are armored; only the GM gets the numbers.
@@ -616,7 +620,7 @@ export function registerAttackHandlers(ctx) {
     const sheet = await sheets.getSheet(db, token.ownerId);
     const armored = PARTS.filter((part) => armorOn(sheet, part).length > 0);
     const armor = isGm() ? Object.fromEntries(PARTS.map((part) => [part, { physical: partArmor(sheet, part, 'physical'), mental: partArmor(sheet, part, 'mental') }])) : null;
-    return { aim: { tokenId: token.id, name: token.name, armored, armor } };
+    return { aim: { tokenId: token.id, name: seenName(token.name, token.ownerId), armored, armor } };
   });
 
   // The targets' numbers for the Change window. p: { tokenIds, parts?: { [tokenId]: part } (the part each attack lands on, for its armor),

@@ -6,6 +6,8 @@ import { AppError } from './errors.js';
 import { tokenDistance } from '../shared/arcane.js';
 import { incapacitatedBy } from '../shared/status-rules.js';
 import { activeEntry } from './combat.js';
+import { fighting } from './fights.js';
+import { nameFor } from './unseen.js';
 
 // Reactions (0.2.39, decided with the user; see the README, "Reactions"):
 //  - Opportunity Attack: when a character moves on its own turn out of the reach (1 Space) of a character of the other side (PCs
@@ -22,10 +24,16 @@ export function createReactions({ io, db, shared, rooms }) {
   const { GM_ROOM, charRoom } = rooms;
   const offers = (shared.reactions ??= new Map()); // id -> { id, tokenId, targetName, disengage, waiting: Map(characterId -> name), done }
 
-  const view = (o) => ({ id: o.id, tokenId: o.tokenId, targetName: o.targetName, disengage: o.disengage, waiting: [...o.waiting].map(([characterId, name]) => ({ characterId, name })) });
+  const view = (o, gm) => ({
+    id: o.id,
+    tokenId: o.tokenId,
+    targetName: gm ? o.targetName : nameFor(shared, o.targetName, o.targetId),
+    disengage: o.disengage,
+    waiting: [...o.waiting].map(([characterId, name]) => ({ characterId, name: gm ? name : nameFor(shared, name, characterId) })),
+  });
   function send(o) {
-    for (const [characterId] of o.waiting) io.to(charRoom(characterId)).emit('reaction:offer', view(o));
-    io.to(GM_ROOM).emit('reaction:offer', view(o));
+    for (const [characterId] of o.waiting) io.to(charRoom(characterId)).except(GM_ROOM).emit('reaction:offer', view(o, false));
+    io.to(GM_ROOM).emit('reaction:offer', view(o, true));
   }
   function finish(o) {
     o.done = true;
@@ -56,14 +64,14 @@ export function createReactions({ io, db, shared, rooms }) {
         if (!c || c.type === side) continue;
         if (tokenDistance(tk, token, gridOff) > REACH || tokenDistance(tk, dest, gridOff) <= REACH) continue;
         const sheet = await sheets.getSheet(db, c.id);
-        if (incapacitatedBy(sheet.statuses) || sheet.ap.current < 1) continue;
+        if (incapacitatedBy(sheet.statuses) || (fighting(shared, c.id) && sheet.ap.current < 1)) continue;
         waiting.set(c.id, c.name);
       }
       if (!waiting.size) return null;
-      const o = { id: (shared.nextReactionId = (shared.nextReactionId ?? 0) + 1), tokenId: token.id, targetName: token.name, disengage: hasEffect(mover, DISENGAGE), waiting, done: false };
+      const o = { id: (shared.nextReactionId = (shared.nextReactionId ?? 0) + 1), tokenId: token.id, targetId: token.ownerId, targetName: token.name, disengage: hasEffect(mover, DISENGAGE), waiting, done: false };
       offers.set(o.id, o);
       send(o);
-      return { waiting: { id: o.id, names: [...waiting.values()] } };
+      return { waiting: { id: o.id, names: [...waiting.values()], who: [...waiting.keys()] } };
     },
 
     // `characterId` answered offer `id` (an attack was sent, or Pass). The move goes on once everyone has.
@@ -82,9 +90,15 @@ export function createReactions({ io, db, shared, rooms }) {
       return o && !o.done && o.waiting.has(characterId) ? o : null;
     },
 
+    // Every offer is taken away (the combat ended or was rewound): nobody attacks, and the move waiting for them does not go on.
+    clear() {
+      for (const o of offers.values()) if (!o.done) io.emit('reaction:done', { id: o.id, tokenId: o.tokenId, cancelled: true });
+      offers.clear();
+    },
+
     // What is waiting, for a page that (re)connects: the GM sees every offer, a player those of its character.
     list(characterId, gm) {
-      return [...offers.values()].filter((o) => !o.done && (gm || o.waiting.has(characterId))).map(view);
+      return [...offers.values()].filter((o) => !o.done && (gm || o.waiting.has(characterId))).map((o) => view(o, gm));
     },
   };
 }

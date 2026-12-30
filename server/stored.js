@@ -8,6 +8,7 @@ import { line as chatLine } from './i18n.js';
 import { T } from '../shared/localization.js';
 import { planAttack, enhancementCatalog } from '../shared/arcane.js';
 import { blankEffect } from '../shared/stances.js';
+import { apCost, oneAtATime } from './fights.js';
 
 // Stored (readied) actions (0.2.40, decided with the user; see the README, "Stored actions"): on its turn a character prepares an
 // attack, an Improvised Action, a Basic Action or an action Stance with a trigger text, and its AP is paid at once. It is released
@@ -38,18 +39,19 @@ async function costOf(db, sheet, kind, request) {
 }
 
 export function registerStoredHandlers({ db, on, requireControl, emitSheet, shared }) {
+  const acting = oneAtATime(shared);
   const say = (key, params) => {
     const message = shared.chat.add({ type: 'text', author: { role: 'gm', name: T('Stored action') }, ...chatLine({ key, params }) });
     shared.chat.send(message);
   };
 
   // p: { characterId, kind, request, name, trigger }. Pays the AP now and keeps the action on the sheet.
-  on('stored:set', { needsIdentity: true }, async (p) => {
+  on('stored:set', { needsIdentity: true }, acting(async (p) => {
     const c = await requireControl(p.characterId);
     const sheet = await sheets.getSheet(db, c.id);
     requireCanAct(c.name, sheet, { basicId: p.kind === 'basic' ? String(p.request?.actionId ?? '').replace(/^default:/, '') : null });
     if (!p.request || typeof p.request !== 'object') throw new AppError('bad_value', 'Nothing to store.');
-    const ap = await costOf(db, sheet, p.kind, p.request);
+    const ap = apCost(shared, c.id, await costOf(db, sheet, p.kind, p.request));
     if (sheet.ap.current < ap) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: ap, have: sheet.ap.current });
     const request = { ...p.request, characterId: c.id };
     delete request.fromStore;
@@ -62,7 +64,7 @@ export function registerStoredHandlers({ db, on, requireControl, emitSheet, shar
     emitSheet(c.id, saved);
     say(T('{name} stores {action} ({ap} AP): {trigger}'), { name: c.name, action: saved.stored.name, ap, trigger: saved.stored.trigger || '-' });
     return { sheet: saved };
-  });
+  }));
 
   on('stored:cancel', { needsIdentity: true }, async (p) => {
     const c = await requireControl(p.characterId);

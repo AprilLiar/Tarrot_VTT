@@ -12,6 +12,8 @@ import { bodyDice, PART_LABELS } from '../shared/body.js';
 import { here, under } from './tape.js';
 import { askFor } from './retro.js';
 import { blankTune, rollGm, tuned } from './tune.js';
+import { fighting } from './fights.js';
+import { textFor } from './unseen.js';
 import { STATUS_NAMES, autoFailPhysicalBy, isPetrified, isPhysicalSave } from '../shared/status-rules.js';
 
 // Statuses and their Saves. A status that has a Save (shared/statuses.js) only lands when the character it is put on fails
@@ -76,7 +78,8 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
       net: plan.net,
       sources: plan.sources,
       expression: plan.expression,
-      apMax: Math.min(sheet.ap.current, MAX_AP_LEVELS),
+      // AP is only spent in a fight (0.2.61).
+      apMax: fighting(shared, req.characterId) ? Math.min(sheet.ap.current, MAX_AP_LEVELS) : 0,
     };
   }
 
@@ -99,7 +102,9 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
     const sheet = await sheets.getSheet(db, req.characterId);
     // Paralyzed, Unconscious, Petrified, Fully Stunned and Stunned 4 or more: a Physical Save fails with no roll (0.2.37, decided).
     const failsBy = isPhysicalSave(saveOf(req)) ? autoFailPhysicalBy(sheet.statuses) : null;
-    const levels = failsBy ? 0 : Math.max(0, Math.min(ap, sheet.ap.current, MAX_AP_LEVELS));
+    // The levels the player bought stay the same when the card is made again (`state.bought`), whatever AP there is by then.
+    const levels = failsBy ? 0 : (state?.bought ?? (fighting(shared, req.characterId) ? Math.max(0, Math.min(ap, sheet.ap.current, MAX_AP_LEVELS)) : 0));
+    if (state && !failsBy) state.bought = levels;
     const spend = failsBy ? 0 : Math.min(state?.ap ?? levels, sheet.ap.current);
     if (state) Object.assign(state, { ap: spend, roll: null });
     const { roll: r, pass, save } = failsBy ? { roll: null, pass: false, save: saveOf(req) } : await roll(sheet, req, levels, state);
@@ -162,7 +167,6 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
   };
 
   const postRoll = (req, r, author) => {
-    if (req.hidden) return;
     const message = shared.chat.add({ type: 'roll', author, characterId: req.characterId, characterName: req.name, roll: { ...r, title: r.title } });
     shared.chat.send(message);
     return message;
@@ -170,10 +174,11 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
 
   return {
     pending,
+    cancel,
 
     // A status is put on a character. `journal` is the card that does it (an attack card): no Save means it lands now, a
     // non-player character rolls now, and a player is asked. -> { rows, rolls: [{ roll, name }] }
-    async begin(journal, { characterId, name, hidden = false, apply, dc, source }) {
+    async begin(journal, { characterId, name, apply, dc, source }) {
       if (apply.key !== 'petrified' && isPetrified((await sheets.getSheet(db, characterId)).statuses)) {
         return { rows: [{ key: '{name} is Petrified and takes no new statuses ({status}).', params: { name, status: statusMsg(apply) } }], rolls: [] };
       }
@@ -184,7 +189,7 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
         return { rows: [{ key: '{label} {list}.', params: { label: { t: 'Adds', c: 'status' }, list: statusMsg(apply) } }], rolls: [] };
       }
       const character = await roster.getCharacter(db, characterId);
-      const req = { id: (shared.nextSaveId = (shared.nextSaveId ?? 0) + 1), characterId, name, hidden, apply, dc, source, kind: 'apply' };
+      const req = { id: (shared.nextSaveId = (shared.nextSaveId ?? 0) + 1), characterId, name, apply, dc, source, kind: 'apply' };
       if (character?.type === 'npc' || (await failsOnItsOwn(req))) {
         const { rows, roll: r } = await settle(req, 0, journal);
         return { rows, rolls: r ? [{ roll: r, name }] : [] };
@@ -198,7 +203,7 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
     async ask(req) {
       pending.set(req.id, req);
       const info = await describe(req);
-      io.to(charRoom(req.characterId)).emit('save:ask', info);
+      io.to(charRoom(req.characterId)).emit('save:ask', { ...info, source: textFor(shared, info.source) });
       io.to(GM_ROOM).emit('save:pending', info);
       return info;
     },
@@ -215,7 +220,7 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
           const { rows, roll: r } = await settle(req, ap, journal, state);
           return {
             rolls: r ? [{ roll: r }] : [],
-            card: { kind: 'save', title: { key: '{name}: {status}', params: { name: req.name, status: againstMsg(req) } }, blocks: [{ name: req.name, rows, hidden: req.hidden }] },
+            card: { kind: 'save', title: { key: '{name}: {status}', params: { name: req.name, status: againstMsg(req) } }, blocks: [{ name: req.name, rows }] },
           };
         };
         const post = (r) => r?.roll && postRoll(req, r.roll, author);
@@ -239,8 +244,8 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
 
     // A hit that could wound: the target makes a Save (see server/wounds.js) against DC 10 + twice the HP it took. A non-player
     // character rolls now, a player is asked. `wound`: { part, kind, damage, result }. -> { rows, rolls }
-    async beginWound(journal, { characterId, name, hidden = false, part, kind, damage, result, source }) {
-      const req = { id: (shared.nextSaveId = (shared.nextSaveId ?? 0) + 1), characterId, name, hidden, apply: null, wound: { part, kind, damage, result }, dc: woundDc(damage), source, kind: 'wound' };
+    async beginWound(journal, { characterId, name, part, kind, damage, result, source }) {
+      const req = { id: (shared.nextSaveId = (shared.nextSaveId ?? 0) + 1), characterId, name, apply: null, wound: { part, kind, damage, result }, dc: woundDc(damage), source, kind: 'wound' };
       const character = await roster.getCharacter(db, characterId);
       if (character?.type === 'npc' || (await failsOnItsOwn(req))) {
         const { rows, roll: r } = await settle(req, 0, journal);
@@ -252,13 +257,13 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
 
     // The Repeated Save of a status at the end of its character's turn: a non-player character rolls now, a player is asked.
     // -> { rows, rolls } for an immediate result, or null when a player was asked
-    async repeat(journal, { characterId, name, hidden = false, key, dc }) {
+    async repeat(journal, { characterId, name, key, dc }) {
       const info = statusInfo(key);
       const sheet = await sheets.getSheet(db, characterId);
       const group = sheet.statusGroups.find((g) => g.key === key && g.duration === 'repeated');
       if (!group) return null;
       const apply = { key, stacks: group.stacks, duration: 'repeated', dc };
-      const req = { id: (shared.nextSaveId = (shared.nextSaveId ?? 0) + 1), characterId, name, hidden, apply: { ...apply, stacks: info.stackable ? group.stacks : 1 }, dc, source: '', kind: 'repeated' };
+      const req = { id: (shared.nextSaveId = (shared.nextSaveId ?? 0) + 1), characterId, name, apply: { ...apply, stacks: info.stackable ? group.stacks : 1 }, dc, source: '', kind: 'repeated' };
       const character = await roster.getCharacter(db, characterId);
       if (character?.type === 'npc' || (await failsOnItsOwn(req))) {
         const { rows, roll: r } = await settle(req, 0, journal);
@@ -271,6 +276,9 @@ export function createSaves({ io, db, shared, emitSheet, effects, retro = null, 
     list(characterId, isGm) {
       return [...pending.values()].filter((r) => isGm || r.characterId === characterId);
     },
-    describe,
+    describe: async (req, gm) => {
+      const info = await describe(req);
+      return gm ? info : { ...info, source: textFor(shared, info.source) };
+    },
   };
 }

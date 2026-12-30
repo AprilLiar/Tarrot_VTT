@@ -1,4 +1,5 @@
 import * as sheets from './sheet.js';
+import { spendRollUses } from './effectRuntime.js';
 import { buildRoll } from './rolls.js';
 import { under } from './tape.js';
 import { tuned } from './tune.js';
@@ -32,6 +33,7 @@ export async function giveRestores(db, journal, { list, user, targets, emitSheet
       roll.against = { label: 'DC', targets: [{ name: r.kind === 'heal' ? 'Heal' : 'Temp HP', value: dc }] };
       total = roll.total;
       rolls.push({ roll, name: user.name, characterId: user.id });
+      await spendRollUses(db, user.id, roll, emitSheet, journal);
     }
     const amount = restoreAmount(r, total, dc);
     const who = r.to === 'self' || !targets.length ? [user] : targets;

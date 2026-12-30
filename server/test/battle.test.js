@@ -1013,7 +1013,14 @@ describe('GM Rewind', () => {
       return [t.col, t.row];
     };
     expect(await g.call('battle:rewind')).toMatchObject({ ok: false, code: 'nothing_to_rewind' });
-    for (const col of [1, 2, 3, 4, 5, 6]) await g.call('battle:place', { id, col, row: 0 });
+    // One character's moves in a row are one step; another one's move in between makes the next a step of its own.
+    const other = (await stageOf(g)).battle.tokens.find((x) => x.ownerId === b).id;
+    for (const col of [1, 2, 3]) await g.call('battle:place', { id, col, row: 0 });
+    expect((await stageOf(g)).battle.rewind).toHaveLength(1);
+    for (const n of [1, 2, 3]) {
+      await g.call('battle:place', { id: other, col: n, row: 3 });
+      await g.call('battle:place', { id, col: 3 + n, row: 0 });
+    }
     expect((await stageOf(g)).battle.rewind).toHaveLength(5);
     expect((await stageOf(g)).battle.rewind[0]).toEqual({ key: 'Move of {name}', params: { name: 'Aria' } });
     const d = await display();
@@ -1022,8 +1029,8 @@ describe('GM Rewind', () => {
 
     expect((await g.call('battle:rewind')).ok).toBe(true);
     expect(await at()).toEqual([5, 0]);
-    expect((await g.call('battle:rewind')).ok).toBe(true);
-    expect(await at()).toEqual([4, 0]);
+    expect((await g.call('battle:rewind')).ok).toBe(true); // the other one's
+    expect(await at()).toEqual([5, 0]);
     // A refused move saves nothing.
     expect((await g.call('battle:place', { id, col: 99, row: 0 })).ok).toBe(false);
     expect((await stageOf(g)).battle.rewind).toHaveLength(3);

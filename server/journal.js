@@ -3,10 +3,12 @@ import { AppError } from './errors.js';
 import { HELP_SIDES, MAX_HELP } from '../shared/help.js';
 import { STABILIZATION_START } from '../shared/spells.js';
 import { totalsOf } from '../shared/statuses.js';
+import { normalizeBody, planEquip } from '../shared/body.js';
 
 // A journal records what one chat card did to the sheets, as deltas (how much each number moved), so that
 // Revert can take exactly that away again while keeping everything that happened afterwards:
 //   delta = { hp, temp, ap, groups: { id: { key, duration, rounds?, dc?, stacks: n } }, stones: { sign: n }, items: { id: n },
+//             dropped: { id: equipped }, (what a disabled hand let go of)
 //             spells: { id: { stab, uses, destroyed } }, spellsAdded: [id], helpAdded: [sides], helpRemoved: [sides],
 //             fxAdded: [instance], fxRemoved: [instance], fxUses: { id: n },   (running Effects, see shared/effects.js)
 //             body: { damage: { part: n }, woundsAdded: [wound], woundsRemoved: [wound], healed: { id: n }, heldHp: n, heal: n } }
@@ -48,7 +50,8 @@ export function sheetDelta(before, after) {
   const num = (key, d) => d && (delta[key] = d);
   num('hp', after.hp.current - before.hp.current);
   num('temp', (after.hp.temp ?? 0) - (before.hp.temp ?? 0));
-  num('ap', after.ap.current - before.ap.current);
+  // AP spent or refilled: what Stunned or Surprised keep (apHeld) comes back with the status itself.
+  num('ap', after.ap.current + (after.apHeld?.n ?? 0) - before.ap.current - (before.apHeld?.n ?? 0));
   // An action Stance's numbers kept for the next attack: a revert puts back what was there before.
   if (JSON.stringify(after.nextAttack ?? null) !== JSON.stringify(before.nextAttack ?? null)) delta.nextAttack = { was: before.nextAttack ?? null };
   // Statuses are followed as the groups they are kept in (shared/statuses.js), so a revert takes back exactly the stacks of
@@ -68,6 +71,9 @@ export function sheetDelta(before, after) {
     if (was && it.uses && was.uses && it.uses.current !== was.uses.current) items[it.id] = it.uses.current - was.uses.current;
   }
   if (Object.keys(items).length) delta.items = items;
+  // An item a wound knocked out of the hand (its Effects while equipped are among the ones that went).
+  const dropped = Object.fromEntries(before.items.filter((x) => x.equipped && after.items.some((it) => it.id === x.id && !it.equipped)).map((x) => [x.id, x.equipped]));
+  if (Object.keys(dropped).length) delta.dropped = dropped;
   const spells = {};
   for (const sp of after.spells) {
     const was = before.spells.find((x) => x.id === sp.id);
@@ -160,6 +166,7 @@ export function mergeDelta(a = {}, b = {}) {
       out.spells[id] = { stab: o.stab + d.stab, uses: o.uses + d.uses, destroyed: o.destroyed || d.destroyed };
     }
   }
+  if (b.dropped) out.dropped = { ...b.dropped, ...a.dropped };
   for (const k of ['spellsAdded', 'helpAdded', 'helpRemoved']) if (b[k]) out[k] = [...(a[k] ?? []), ...b[k]];
   // Effects: one that came and went inside the same card cancels out; uses add up.
   if (b.fxAdded || b.fxRemoved || a.fxAdded || a.fxRemoved) {
@@ -185,7 +192,8 @@ export function mergeDelta(a = {}, b = {}) {
 // The sheet with a delta taken away. A crafted spell is only removed while it is untouched.
 export function revertDelta(sheet, delta) {
   const next = structuredClone(sheet);
-  if (delta.hp) next.hp.current = Math.max(0, Math.min(next.hp.max, next.hp.current - delta.hp));
+  // Below 0 only where it was typed below 0 already.
+  if (delta.hp) next.hp.current = Math.max(Math.min(0, next.hp.current), Math.min(next.hp.max, next.hp.current - delta.hp));
   if (delta.temp) next.hp.temp = Math.max(0, (next.hp.temp ?? 0) - delta.temp);
   if (delta.ap) next.ap.current = Math.max(0, next.ap.current - delta.ap);
   if (delta.nextAttack) next.nextAttack = delta.nextAttack.was;
@@ -239,6 +247,13 @@ export function revertDelta(sheet, delta) {
     body.heal = Math.max(0, (body.heal ?? 0) - (d.heal ?? 0));
     next.body = body;
   }
+  // What a wound knocked out of the hand is held again, when nothing else is there by now.
+  for (const [id, was] of Object.entries(delta.dropped ?? {})) {
+    const it = next.items.find((x) => x.id === id);
+    if (!it?.equip || it.equipped) continue;
+    next.body = normalizeBody(next.body);
+    if (!planEquip(next, it, was.parts[0]).problem) it.equipped = was;
+  }
   let dice = [...(next.helpDice ?? [])];
   for (const d of delta.helpAdded ?? []) {
     const i = dice.indexOf(d);
@@ -250,7 +265,8 @@ export function revertDelta(sheet, delta) {
 }
 
 // A journal for one card: `update(db, characterId, fn)` works like sheets.updateSheet and notes the change.
-export function createJournal() {
+// `apOver(characterId)`: its AP has been filled since the card was first made, so making the card again takes none (server/fights.js).
+export function createJournal({ apOver = () => false } = {}) {
   const deltas = new Map();
   return {
     deltas,
@@ -258,7 +274,10 @@ export function createJournal() {
       let before;
       const after = await sheets.updateSheet(db, characterId, async (s) => {
         before = s;
-        return fn(s);
+        const out = await fn(s);
+        if (!apOver(characterId)) return out;
+        const all = (x) => x.ap.current + (x.apHeld?.n ?? 0);
+        return sheets.normalizeSheet({ ...out, ap: { ...out.ap, current: out.ap.current + all(before) - all(out) } });
       });
       const d = sheetDelta(before, after);
       if (!isEmpty(d)) deltas.set(characterId, mergeDelta(deltas.get(characterId), d));

@@ -11,7 +11,9 @@ import { helpDiceFor, spendHelp } from './help.js';
 import { createJournal } from './journal.js';
 import { dropRepeated, statusMsg } from './saves.js';
 import { statusInfo, tickGroups, totalsOf } from '../shared/statuses.js';
-import { tickEnd } from '../shared/effects.js';
+import { endShort, tickEnd, tickMaker } from '../shared/effects.js';
+import { fighting, followScene, nextApTurn, saveFights } from './fights.js';
+import { lookAround, nameFor } from './unseen.js';
 import { spendRollUses } from './effectRuntime.js';
 import { storeImage, deleteImageIfUnused } from './images.js';
 import { AppError } from './errors.js';
@@ -50,6 +52,8 @@ export function registerSceneHandlers(ctx) {
 
   async function broadcastStage() {
     await syncCombat();
+    await lookAround(db, shared);
+    saveFights(db, shared);
     const [full, filtered] = await Promise.all([stageFor(true), stageFor(false)]);
     io.to(GM_ROOM).emit('stage:updated', full);
     io.to(VIEW_ROOM).emit('stage:updated', filtered);
@@ -62,7 +66,9 @@ export function registerSceneHandlers(ctx) {
       scenes.tempNpcFolders.list(db),
       scenes.listTempNpcs(db),
     ]);
-    return { sceneFolders, scenes: sceneList, tempNpcFolders: tempFolders, tempNpcs };
+    // `fight`: a combat is going on there, open or waiting (the red C, so it is not forgotten).
+    const fightOf = (id) => (shared.fights.has(id) ? { round: shared.fights.get(id).round, phase: shared.fights.get(id).phase } : null);
+    return { sceneFolders, scenes: sceneList.map((s) => ({ ...s, fight: fightOf(s.id) })), tempNpcFolders: tempFolders, tempNpcs };
   }
 
   async function broadcastLibrary() {
@@ -166,6 +172,7 @@ export function registerSceneHandlers(ctx) {
   });
   gmLibrary('scene:delete', async (p) => {
     await scenes.deleteScene(db, p.id);
+    shared.fights.delete(p.id);
     await broadcastStage();
   });
 
@@ -412,6 +419,9 @@ export function registerSceneHandlers(ctx) {
     await broadcastStage();
   });
 
+  // A move waiting for Opportunity Attacks: a player reads who is asked, without the names of the unseen.
+  const heldFor = ({ waiting: { id, names, who } }) => ({ waiting: { id, names: isGm() ? names : names.map((n, i) => nameFor(shared, n, who[i])) } });
+
   // Dragging is free: it never changes AP or Movement. The GM and the Display can do it.
   on('battle:place', { needsIdentity: true }, async (p) => {
     if (!isGm() && !isDisplay() && !(await ownsToken(p.id))) {
@@ -425,9 +435,9 @@ export function registerSceneHandlers(ctx) {
       await battle.checkStepRules(db, token, await sheets.getSheet(db, token.ownerId), { col: p.col, row: p.row }, !scene.showGrid);
       // Leaving an enemy's reach: they may make an Opportunity Attack first; the move waits (server/reactions.js).
       const held = await reactions?.check(token, { col: p.col, row: p.row }, p.reactionId ?? null);
-      if (held) return held;
+      if (held) return heldFor(held);
     }
-    await rewind.around(db, shared, { key: 'Move of {name}', params: { name: token.name } }, () => battle.placeToken(db, p.id, p.col, p.row));
+    await rewind.around(db, shared, { key: 'Move of {name}', params: { name: token.name } }, () => battle.placeToken(db, p.id, p.col, p.row), { move: token.id });
     await broadcastStage();
   });
 
@@ -464,20 +474,20 @@ export function registerSceneHandlers(ctx) {
       // A step its statuses refuse anyway asks nobody.
       await battle.checkStepRules(db, token, sheet, battle.stepDestination(scene, token, p.dc, p.dr), !scene.showGrid);
       const held = await reactions.check(token, battle.stepDestination(scene, token, p.dc, p.dr), p.reactionId ?? null);
-      if (held) return { moved: false, ...held };
+      if (held) return { moved: false, ...heldFor(held) };
     }
     // Saved for Rewind first; forgotten again when the step does not happen (refused, or waiting for the AP to be confirmed).
-    const result = await rewind.around(db, shared, { key: 'Move of {name}', params: { name: token.name } }, () =>
-      battle.moveStep(db, {
-        token,
-        dc: p.dc,
-        dr: p.dr,
-        freeChecked: p.free === true,
-        confirmAp: p.confirmAp === true,
-        isOwnTurn,
-      }),
+    const result = await rewind.around(
+      db,
+      shared,
+      { key: 'Move of {name}', params: { name: token.name } },
+      async (step) => {
+        const r = await battle.moveStep(db, { token, dc: p.dc, dr: p.dr, freeChecked: p.free === true, confirmAp: p.confirmAp === true, isOwnTurn });
+        if (!r.moved) rewind.drop(shared, step);
+        return r;
+      },
+      { move: token.id },
     );
-    if (!result.moved) rewind.dropLast(shared);
     if (result.moved) {
       if (result.sheetChanged) emitSheet(token.ownerId, await sheets.getSheet(db, token.ownerId));
       await broadcastStage();
@@ -562,10 +572,9 @@ export function registerSceneHandlers(ctx) {
     return run;
   };
 
-  // A chat line from the tracker. Lines about hidden tokens are never sent (they would give them away).
+  // A chat line from the tracker. Lines about the turns of hidden tokens only go to the GM (they would give them away).
   function say(m, token) {
-    if (token?.hidden) return;
-    const message = shared.chat.add({ type: 'text', author: { role: 'gm', name: T('Combat') }, ...chatLine(typeof m === 'string' ? { key: m } : m) });
+    const message = shared.chat.add({ type: 'text', author: { role: 'gm', name: T('Combat') }, ...chatLine(m), ...(token?.hidden ? { gmOnly: true } : {}) });
     shared.chat.send(message);
   }
 
@@ -580,20 +589,41 @@ export function registerSceneHandlers(ctx) {
     if (!entry) return;
     const token = await battle.getToken(db, entry.tokenId);
     say({ key: "Round {round}: {name}'s turn.", params: { round: c.round, name: token.name } }, token);
-    if (!token.hidden) fx?.send({ kind: 'turn', tokenId: token.id, name: token.name });
+    if (!token.hidden) {
+      const banner = { kind: 'turn', tokenId: token.id, name: token.name, script: token.script };
+      if (token.silhouette) fx?.sendEach(banner, { ...banner, name: scenes.SILHOUETTE_NAME });
+      else fx?.send(banner);
+    }
     if (entry.ownerKind !== 'character') return;
     let lines = [];
     let hits = [];
     const journal = createJournal();
+    const makers = c.order.filter((e) => e.ownerKind === 'character').map((e) => e.ownerId);
     const sheet = await journal.update(db, entry.ownerId, (s) => {
-      const out = combat.startOfTurn(s, token.name);
+      const out = combat.startOfTurn(s, token.name, makers);
       ({ lines, hits } = out);
       return out.sheet;
     });
     emitSheet(entry.ownerId, sheet, { hits });
+    const blocks = [{ name: token.name, rows: lines, tokenId: token.id, gmOnly: token.hidden }];
+    // What this one put on others until the start of its next turn ends now (shared/effects.js).
+    for (const tk of await battle.listTokens(db, c.sceneId, { forGm: true })) {
+      if (tk.ownerKind !== 'character' || tk.ownerId === entry.ownerId) continue;
+      if (!tickMaker((await sheets.getSheet(db, tk.ownerId)).effects, entry.ownerId).ended.length) continue;
+      const rows = [];
+      const out = await journal.update(db, tk.ownerId, (s) => {
+        const { effects: kept, ended } = tickMaker(s.effects, entry.ownerId);
+        rows.push(...ended.map(effectEnds));
+        return sheets.normalizeSheet({ ...s, effects: kept });
+      });
+      emitSheet(tk.ownerId, out);
+      blocks.push({ name: tk.name, rows, tokenId: tk.id, gmOnly: tk.hidden });
+    }
     // Bleeding, Burning and AP changes of the turn: one card, with Revert.
-    if (!token.hidden) effects.post({ kind: 'turn', blocks: [{ name: token.name, rows: lines }], journal });
+    effects.post({ kind: 'turn', blocks, journal });
   }
+  const effectEnds = (e) => ({ key: '{effect} ends.', params: { effect: { t: e.name, c: 'effect' } } });
+  const statusEnds = (g) => ({ key: '{status} ends.', params: { status: statusMsg({ key: g.key, stacks: g.stacks, duration: g.duration }) } });
 
   // The active combatant ends a turn: unspent Movement is lost, AP is refilled.
   // The statuses of the character follow: 1 Round ones end, 1 Minute ones lose a round, and each status that is Repeated gets its
@@ -607,26 +637,25 @@ export function registerSceneHandlers(ctx) {
     const out = await journal.update(db, entry.ownerId, (s) => {
       const next = structuredClone(combat.endOfTurn(s));
       const { groups, ended } = tickGroups(next.statusGroups ?? []);
-      for (const g of ended) rows.push({ key: '{status} ends.', params: { status: statusMsg({ key: g.key, stacks: g.stacks, duration: g.duration }) } });
+      rows.push(...ended.map(statusEnds));
       next.statusGroups = groups;
       next.statuses = totalsOf(groups);
       // Effects: "until end of turn" ones end, 1 Minute ones lose a round.
       const fx = tickEnd(next.effects ?? []);
       next.effects = fx.effects;
-      for (const e of fx.ended) rows.push({ key: '{effect} ends.', params: { effect: { t: e.name, c: 'effect' } } });
+      rows.push(...fx.ended.map(effectEnds));
       return sheets.normalizeSheet(next);
     });
     emitSheet(entry.ownerId, out);
     const rolls = [];
     for (const key of [...new Set(out.statusGroups.filter((g) => g.duration === 'repeated').map((g) => g.key))]) {
       const dc = Math.max(...out.statusGroups.filter((g) => g.key === key && g.duration === 'repeated').map((g) => g.dc ?? 10));
-      const done = await saves.repeat(journal, { characterId: entry.ownerId, name: token.name, hidden: token.hidden, key, dc });
+      const done = await saves.repeat(journal, { characterId: entry.ownerId, name: token.name, key, dc });
       if (done) {
         rows.push(...done.rows);
         rolls.push(...done.rolls.map((x) => ({ ...x, key })));
       }
     }
-    if (token.hidden) return;
     for (const r of rolls) {
       const message = shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: entry.ownerId, characterName: r.name, roll: r.roll });
       shared.chat.send(message);
@@ -641,26 +670,80 @@ export function registerSceneHandlers(ctx) {
         const fix = createJournal();
         const out = await fix.update(db, entry.ownerId, (s) => sheets.normalizeSheet(dropRepeated(s, key)));
         emitSheet(entry.ownerId, out);
-        effects.post({ kind: 'turn', title: { key: '{name}: {status}', params: { name: token.name, status: { t: statusInfo(key).name, c: 'status' } } }, blocks: [{ name: token.name, rows: [{ key: 'With the Help Die the Save is made: {status} ends.', params: { status: { t: statusInfo(key).name, c: 'status' } } }] }], journal: fix });
+        effects.post({ kind: 'turn', title: { key: '{name}: {status}', params: { name: token.name, status: { t: statusInfo(key).name, c: 'status' } } }, blocks: [{ name: token.name, tokenId: token.id, rows: [{ key: 'With the Help Die the Save is made: {status} ends.', params: { status: { t: statusInfo(key).name, c: 'status' } } }] }], journal: fix });
         return false;
       });
     }
-    if (rows.length) effects.post({ kind: 'turn', title: { key: 'End of turn', params: {} }, blocks: [{ name: token.name, rows }], journal });
+    // A hidden creature's Saves are shown (without its name); a card that only says what ran out would give it away.
+    if (rows.length) effects.post({ kind: 'turn', title: { key: 'End of turn', params: {} }, blocks: [{ name: token.name, rows, tokenId: token.id, gmOnly: token.hidden && !rolls.length }], journal });
+    // Its AP is full again: the cards of before (this one too) give none back.
+    nextApTurn(shared, entry.ownerId);
+  }
+
+  // Everybody's AP is filled (Begin combat, or joining a fight that runs; 0.2.61, decided).
+  async function fillAp(entry) {
+    if (entry.ownerKind !== 'character') return;
+    const out = await sheets.updateSheet(db, entry.ownerId, (s) => {
+      const next = structuredClone(s);
+      sheets.refillAp(next);
+      return sheets.normalizeSheet(next);
+    });
+    emitSheet(entry.ownerId, out);
+    nextApTurn(shared, entry.ownerId);
+  }
+
+  // Ends a fight (the open scene's or a waiting one's): everything on its characters that counts turns or rounds ends with it, on one card
+  // with Revert (0.2.61, decided); Long and Repeated ones stay.
+  async function endFight(c) {
+    const journal = createJournal();
+    const blocks = [];
+    for (const entry of c.order) {
+      const token = await battle.getToken(db, entry.tokenId).catch(() => null);
+      if (!token) continue;
+      await battle.clearBank(db, entry.tokenId);
+      // Somebody of a waiting fight who is fighting in the open scene now keeps what it has there.
+      if (c.phase !== 'active' || entry.ownerKind !== 'character' || (c !== shared.combat && fighting(shared, entry.ownerId))) continue;
+      const rows = [];
+      const out = await journal.update(db, entry.ownerId, (s) => {
+        const short = (g) => g.duration === 'round' || g.duration === 'minute';
+        const groups = (s.statusGroups ?? []).filter((g) => !short(g));
+        const fxs = endShort(s.effects ?? []);
+        rows.push(...(s.statusGroups ?? []).filter(short).map(statusEnds), ...fxs.ended.map(effectEnds));
+        return rows.length ? sheets.normalizeSheet({ ...s, statusGroups: groups, statuses: totalsOf(groups), effects: fxs.effects }) : s;
+      });
+      if (!rows.length) continue;
+      emitSheet(entry.ownerId, out);
+      blocks.push({ name: token.name, rows, tokenId: token.id, gmOnly: token.hidden });
+    }
+    const line = c.phase === 'active' ? { key: 'Combat ends after {n} round(s).', params: { n: c.round } } : { key: 'Combat cancelled.' };
+    if (blocks.length) effects.post({ kind: 'turn', title: line, blocks, journal });
+    else say(line);
+    shared.fights.delete(c.sceneId);
+    if (c !== shared.combat) return;
+    shared.combat = null;
+    rewind.clear(shared);
+    reactions?.clear();
   }
 
   // Keeps the combat in step with the map before every stage broadcast.
   async function syncCombat() {
+    // Another scene was opened: its own fight goes on, the other one waits (server/fights.js).
+    if (await followScene(db, shared)) reactions?.clear();
     const c = shared.combat;
-    if (!c) return;
-    const sceneId = await scenes.getActiveSceneId(db);
-    if (sceneId !== c.sceneId) {
-      shared.combat = null;
-      return;
+    if (c) {
+      const tokens = await battle.listTokens(db, c.sceneId, { forGm: true });
+      const { activeRemoved } = combat.reconcile(c, tokens);
+      if (!c.order.length) {
+        shared.combat = null;
+        shared.fights.delete(c.sceneId);
+      } else if (activeRemoved && c.phase === 'active') await beginTurn(c);
     }
-    const tokens = await battle.listTokens(db, sceneId, { forGm: true });
-    const { activeRemoved } = combat.reconcile(c, tokens);
-    if (!c.order.length) shared.combat = null;
-    else if (activeRemoved && c.phase === 'active') await beginTurn(c);
+    // The GM's list of scenes marks the ones with a fight.
+    const marks = JSON.stringify([...shared.fights].map(([id, f]) => [id, f.round, f.phase]));
+    if (marks !== (shared.fightMarks ?? '[]')) {
+      shared.fightMarks = marks;
+      await broadcastLibrary();
+    }
   }
 
   // Rolls one combatant's initiative: a character rolls its Speed skill (shown in the chat like any
@@ -673,26 +756,25 @@ export function registerSceneHandlers(ctx) {
       await spendHelp(db, entry.ownerId, help, emitSheet);
       await spendRollUses(db, entry.ownerId, roll, emitSheet);
       combat.setInitiative(c, entry.tokenId, roll.total);
-      if (!token.hidden) {
-        const message = shared.chat.add({
-          type: 'roll',
-          author: isGm() ? { role: 'gm', name: 'GM' } : { role: 'player', name: token.name },
-          characterId: entry.ownerId,
-          characterName: token.name,
-          roll: { ...roll, title: 'Initiative (Speed)' },
-        });
-        shared.chat.send(message);
-        // A Help Die added afterwards raises the Initiative too (the order follows as when the GM sets it).
-        retro?.link(message.id, async (term) => {
-          const now = shared.combat;
-          const mine = now ? (now.order ?? []).find((x) => x.tokenId === entry.tokenId) : null;
-          if (mine && mine.initiative != null) {
-            combat.setInitiative(now, entry.tokenId, Math.min(999, mine.initiative + term.value));
-            await broadcastStage();
-          }
-          return false; // the roll card itself is updated as any roll
-        });
-      }
+      const message = shared.chat.add({
+        type: 'roll',
+        author: isGm() ? { role: 'gm', name: 'GM' } : { role: 'player', name: token.name },
+        characterId: entry.ownerId,
+        characterName: token.name,
+        roll: { ...roll, title: 'Initiative (Speed)' },
+        ...(token.hidden ? { gmOnly: true } : {}),
+      });
+      shared.chat.send(message);
+      // A Help Die added afterwards raises the Initiative too (the order follows as when the GM sets it).
+      retro?.link(message.id, async (term) => {
+        const now = shared.combat;
+        const mine = now ? (now.order ?? []).find((x) => x.tokenId === entry.tokenId) : null;
+        if (mine && mine.initiative != null) {
+          combat.setInitiative(now, entry.tokenId, Math.min(999, mine.initiative + term.value));
+          await broadcastStage();
+        }
+        return false; // the roll card itself is updated as any roll
+      });
     } else {
       const n = rollD20();
       combat.setInitiative(c, entry.tokenId, n);
@@ -749,6 +831,7 @@ export function registerSceneHandlers(ctx) {
   gmCombat('combat:begin', async () => {
     const c = requireCombat();
     combat.begin(c);
+    for (const entry of c.order) await fillAp(entry);
     say({ key: 'Combat begins. Round 1.' });
     await beginTurn(c);
   });
@@ -789,6 +872,7 @@ export function registerSceneHandlers(ctx) {
   gmCombat('combat:add', async (p) => {
     const c = requireCombat();
     combat.addCombatant(c, await battle.getToken(db, p.tokenId));
+    if (c.phase === 'active') await fillAp(combat.findEntry(c, p.tokenId));
   });
 
   gmCombat('combat:remove', async (p) => {
@@ -801,14 +885,12 @@ export function registerSceneHandlers(ctx) {
     else if (wasActive) await beginTurn(c);
   });
 
-  gmCombat('combat:end', async () => {
-    const c = requireCombat();
-    for (const entry of c.order) await battle.clearBank(db, entry.tokenId).catch(() => {});
-    say(c.phase === 'active' ? { key: 'Combat ends after {n} round(s).', params: { n: c.round } } : { key: 'Combat cancelled.' });
-    shared.combat = null;
-    rewind.clear(shared);
+  // `sceneId`: a fight that waits in another scene (its row in the list of scenes); the open one's by default.
+  gmCombat('combat:end', async ({ sceneId = null }) => {
+    const c = sceneId == null ? requireCombat() : shared.fights.get(sceneId);
+    if (!c) throw new AppError('no_combat', 'There is no combat.');
+    await endFight(c);
   });
-
 
   // Drawings, areas, the eraser, Clean and pings: the GM, the Display and the players (who watch the map on a desktop) share these
   // tools. Pings are never stored.
@@ -846,10 +928,9 @@ export function registerSceneHandlers(ctx) {
     const changed = await battle.eraseMarksAt(db, p);
     if (changed) await broadcastStage();
   });
-  on('battle:ping', { needsIdentity: true }, (p) => {
+  on('battle:ping', { needsIdentity: true }, async (p) => {
     if (!mapTools()) throw new AppError('forbidden', 'Only the GM or the Display can ping.');
-    const ok = (v) => typeof v === 'number' && v >= 0 && v <= 1;
-    if (!ok(p.x) || !ok(p.y)) throw new AppError('bad_value', 'Ping the map.');
+    if (!battle.onBoard(battle.boardBounds(await battle.activeBattleScene(db)), p.x, p.y)) throw new AppError('bad_value', 'Ping the map.');
     const payload = { x: p.x, y: p.y, by: isGm() ? 'gm' : isDisplay() ? 'display' : 'player' };
     io.to(GM_ROOM).to(VIEW_ROOM).emit('battle:pinged', payload);
   });

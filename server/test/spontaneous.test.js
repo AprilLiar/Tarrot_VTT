@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { attackMenu, change, fixNatural } from './attackKit.js';
+import { attackMenu, change, fixNatural, beginFight } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -81,6 +81,7 @@ const act = (g, ctx, extra = {}) => g.call('spontaneous:do', { characterId: ctx.
 describe('Improvised Action', () => {
   it('a player makes one for their own character only, and what it is given is checked', async () => {
     const ctx = await fight();
+    await beginFight(ctx.g);
     expect(await act(ctx.p, { a: ctx.ally })).toMatchObject({ ok: false, code: 'forbidden' });
     expect((await act(ctx.p, ctx)).ok).toBe(true);
     // Like the GM's: a Help Die alone is given at once.
@@ -97,6 +98,7 @@ describe('Improvised Action', () => {
 
   it('a Help Die and Temp HP alone are given at once, to the actor when there are no targets', async () => {
     const ctx = await fight();
+    await beginFight(ctx.g);
     const r = await act(ctx.g, ctx, { ap: 2, effects: { help: { sides: 8 }, temp: { value: 6 } } });
     expect(r).toMatchObject({ ok: true, instant: true });
     const sheet = await sheetOf(ctx.g, ctx.a);
@@ -128,6 +130,7 @@ describe('Improvised Action', () => {
 
   it('a combination with Damage or Status is rolled and confirmed on the card, then everything is applied', async () => {
     const ctx = await fight();
+    await beginFight(ctx.g);
     await ctx.g.call('sheet:set', { characterId: ctx.foe, path: 'hp.temp', value: 3 });
     await ctx.g.call('battle:target', { characterId: ctx.a, tokenId: ctx.foeToken });
     const seen = seenPending(ctx.g);
@@ -151,14 +154,14 @@ describe('Improvised Action', () => {
     expect(texts().some((t) => /Temp HP absorbs 3/.test(t))).toBe(true);
   });
 
-  it('with no target selected the actor is the target of a rolled action', async () => {
+  it('Damage or a Status needs a target; the own token can be one', async () => {
     const ctx = await fight();
+    expect(await act(ctx.g, ctx, { effects: { status: { key: 'dazed', stacks: 1 } } })).toMatchObject({ ok: false, code: 'no_target', error: 'Select a target first.' });
+    await ctx.g.call('battle:target', { tokenId: ctx.aToken });
     const seen = seenPending(ctx.g);
     await act(ctx.g, ctx, { effects: { status: { key: 'dazed', stacks: 1 } } });
     const pending = await seen;
-    expect(pending.targets).toEqual([ctx.aToken]);
-    expect(pending.base).toBe(0);
-    expect(pending.kind).toBe('true');
+    expect(pending).toMatchObject({ targets: [ctx.aToken], base: 0, kind: 'true' });
   });
 });
 

@@ -184,22 +184,18 @@ export function distanceSquares(a, b) {
   return straight + diagonals + Math.floor(diagonals / 2);
 }
 
-// Spaces between two tokens ({ col, row, size, height }), measured between their centre squares. At the
-// same height it is what the Ruler shows; at different heights it is the straight line (Pythagoras,
-// 1 height = 1 Space), rounded to the nearest whole Space.
+// Spaces between two tokens ({ col, row, size, height }), measured between their NEAREST squares (0.2.61, decided: standing next to any
+// side of a large creature is 1 Space). At the same height it is what the Ruler shows between those squares; at different heights it is
+// the straight line (Pythagoras, 1 height = 1 Space), rounded to the nearest whole Space.
 export function tokenDistance(a, b, free = false) {
   const up = Math.abs((a.height ?? 0) - (b.height ?? 0));
-  if (free) {
-    // The grid is off: the straight line between the centres of the tokens (and of their heights), rounded to a whole Space.
-    const half = (t) => (t.size ?? 1) / 2;
-    return Math.round(Math.hypot(b.col + half(b) - (a.col + half(a)), b.row + half(b) - (a.row + half(a)), up));
-  }
-  // A token that was left between squares counts as standing on its nearest square.
-  const centre = (t) => {
-    const off = Math.floor(((t.size ?? 1) - 1) / 2);
-    return { col: Math.round(t.col) + off, row: Math.round(t.row) + off };
-  };
-  const flat = distanceSquares(centre(a), centre(b));
+  // From the last square of one to the first square of the other along an axis (0 where they overlap). With the grid on, a token that was
+  // left between squares counts as standing on its nearest square.
+  const at = (v) => (free ? v : Math.round(v));
+  const gap = (k) => Math.max(0, at(b[k]) - (at(a[k]) + (a.size ?? 1) - 1), at(a[k]) - (at(b[k]) + (b.size ?? 1) - 1));
+  // The grid is off: the straight line between the middles of those squares (and of their heights), rounded to a whole Space.
+  if (free) return Math.round(Math.hypot(gap('col'), gap('row'), up));
+  const flat = distanceSquares({ col: 0, row: 0 }, { col: gap('col'), row: gap('row') });
   return up === 0 ? flat : Math.round(Math.hypot(flat, up));
 }
 

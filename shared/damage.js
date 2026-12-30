@@ -9,6 +9,7 @@ import * as D from './rules-data.js';
 //   5 to 9      Heavy Hit    base + 1
 //   10 or more  Brutal Hit   base + 2
 //   Critical Hit (natural roll at or above the threshold, 20 by default): +2 on top.
+//   Natural 1: always a Miss (`fumble`), unless the GM typed another total.
 
 export const DEFAULT_CRIT = 20;
 export const DAMAGE_KINDS = [...D.DAMAGE_TYPES, 'true']; // 'true' ignores resistances
@@ -29,11 +30,12 @@ export function hitLabel(result, t) {
 
 // -> { difference, severity, critical, hit, bonus, label }
 // `autoCrit`: a hit counts as a Critical Hit whatever the die (a melee hit on a Paralyzed or Unconscious target).
-export function hitResult({ total, natural, defence, critThreshold = DEFAULT_CRIT, autoCrit = false }) {
+export function hitResult({ total, natural, defence, critThreshold = DEFAULT_CRIT, autoCrit = false, fumble = natural === 1 }) {
   const difference = total - defence;
+  if (fumble) return { difference, severity: 'miss', critical: false, hit: false, bonus: 0, label: SEVERITY_LABELS.miss };
   const critical = natural >= critThreshold || (autoCrit && difference >= 0);
   let severity = difference >= 10 ? 'brutal' : difference >= 5 ? 'heavy' : difference >= 0 ? 'hit' : 'miss';
-  let severityBonus = severity === 'brutal' ? 2 : severity === 'heavy' ? 1 : 0;
+  const severityBonus = severity === 'brutal' ? 2 : severity === 'heavy' ? 1 : 0;
   // A critical always hits, even below the Defence.
   if (severity === 'miss' && critical) severity = 'hit';
   const bonus = severityBonus + (critical ? 2 : 0);
@@ -69,7 +71,7 @@ export function applyResistance(res, raw) {
 }
 
 // One target of an attack.
-// input: { total, natural, critThreshold?, defence, base, kind, resistance?, taken?, override? }
+// input: { total, natural, critThreshold?, fumble?, defence, base, kind, resistance?, taken?, override? }
 // `override` (a number) replaces the final damage; the rest is still worked out for the record.
 // -> { ...hitResult, raw, damage, heal, steps, overridden }
 export function computeTarget(input) {

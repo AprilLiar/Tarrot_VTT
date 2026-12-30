@@ -24,7 +24,6 @@ import { registerAttackHandlers } from './attackHandlers.js';
 import { registerSpellHandlers } from './spellHandlers.js';
 import { helpDiceFor, spendHelp } from './help.js';
 import { registerStanceHandlers } from './stanceHandlers.js';
-import { createJournal } from './journal.js';
 import { createReactions } from './reactions.js';
 import { registerEffectHandlers } from './effectHandlers.js';
 import { registerBasicHandlers } from './basicHandlers.js';
@@ -49,6 +48,9 @@ import { createEffects } from './effects.js';
 import { createSaves, putStatus } from './saves.js';
 import { createContests } from './contests.js';
 import { createRetro } from './retro.js';
+import { createUndo } from './undo.js';
+import { fighting } from './fights.js';
+import { passItem, usedItem } from './itemUse.js';
 import { normalizeApply } from '../shared/statuses.js';
 import { cleanSetting } from '../shared/settings.js';
 import { registerAudioHandlers, AUDIO_ROOM } from './audioHandlers.js';
@@ -173,6 +175,8 @@ export function registerHandlers(io, socket, db, shared) {
   const saves = createSaves({ io, db, shared, emitSheet, effects, retro, fx, rooms: { GM_ROOM, CHAT_ROOM, charRoom } });
   const contests = createContests({ io, db, shared, emitSheet, retro, rooms: { GM_ROOM, charRoom } });
   const reactions = createReactions({ io, db, shared, rooms: { GM_ROOM, charRoom } });
+  // What a Rewind does to the cards and prompts (server/undo.js).
+  shared.undo = createUndo({ shared, effects, retro, saves, contests, reactions });
 
   // The GM controls every character; a player controls only their own PC.
   async function requireControl(characterId) {
@@ -203,6 +207,7 @@ export function registerHandlers(io, socket, db, shared) {
         if (needsIdentity && !identity()) {
           return reply({ ok: false, code: 'forbidden', error: say('Choose who you are first.') });
         }
+        await shared.ready;
         const result = (await fn(payload ?? {})) ?? {};
         if (result.sheet && isPlayer()) result.sheet = redactSheet(result.sheet, await lockStore.listLocks(db), identity().characterId);
         if (broadcast) await broadcastRoster();
@@ -336,6 +341,11 @@ export function registerHandlers(io, socket, db, shared) {
     // With Stone Balancing locked a player pours no Ether; what a draft already holds stays where it was.
     const keepsEther = list === 'spellDrafts' && etherLocked(locked);
     if (keepsEther && action === 'add' && rest.draft?.scheme) rest.draft.scheme = withoutEther(normalizeScheme(rest.draft.scheme));
+    // Using an item is one card with Revert (server/itemUse.js).
+    if (list === 'items' && action === 'use') {
+      const sheet = await usedItem({ db, effects, emitSheet }, c, rest.id);
+      return { sheet };
+    }
     // Equipping (or changing an equipped item's Effects) puts on its Effects while equipped.
     const equipping = list === 'items' && (action === 'equip' || (action === 'update' && rest.equipEffects !== undefined));
     const globals = equipping ? await fxRuntime.listGlobal(db) : null;
@@ -358,20 +368,6 @@ export function registerHandlers(io, socket, db, shared) {
       return next;
     });
     emitSheet(c.id, sheet);
-    // Using an item puts the Effects it carries on its user, as one card with Revert.
-    if (list === 'items' && action === 'use') {
-      const refs = sheet.items.find((i) => i.id === rest.id)?.effects ?? [];
-      if (refs.length) {
-        const cat = fxRuntime.catalog(await fxRuntime.listGlobal(db), sheet);
-        const journal = createJournal();
-        const rows = [];
-        for (const r of refs) {
-          const def = cat.find((e) => e.id === r.id);
-          if (def) rows.push(...(await fxRuntime.giveEffect(db, journal, c.id, def, sheet.items.find((i) => i.id === rest.id).name, emitSheet)).rows);
-        }
-        effects.post({ kind: 'effect', blocks: [{ name: c.name, rows }], journal });
-      }
-    }
     return { sheet };
   });
 
@@ -383,13 +379,12 @@ export function registerHandlers(io, socket, db, shared) {
     return sheets.withLock(first, () =>
       sheets.withLock(second, async () => {
         const [fromSheet, toSheet] = await Promise.all([sheets.getSheet(db, fromId), sheets.getSheet(db, toId)]);
-        const taken = sheets.takeItem(fromSheet, itemId);
-        const given = sheets.giveItem(toSheet, taken.item);
-        await sheets.saveSheet(db, toId, given);
-        await sheets.saveSheet(db, fromId, taken.sheet);
-        emitSheet(fromId, taken.sheet);
-        emitSheet(toId, given);
-        return taken.item;
+        const passed = passItem(fromSheet, toSheet, itemId);
+        await sheets.saveSheet(db, toId, passed.to);
+        await sheets.saveSheet(db, fromId, passed.from);
+        emitSheet(fromId, passed.from);
+        emitSheet(toId, passed.to);
+        return passed.item;
       }),
     );
   }
@@ -421,6 +416,11 @@ export function registerHandlers(io, socket, db, shared) {
     });
     return { offerId: offer.id };
   });
+
+  // The offers waiting for this player, for a page that (re)loads.
+  on('trade:list', { needsIdentity: true }, () => ({
+    offers: isPlayer() ? [...offers.values()].filter((o) => o.toId === identity().characterId).map((o) => ({ offerId: o.id, fromName: o.fromName, itemName: o.itemName, toId: o.toId })) : [],
+  }));
 
   on('trade:respond', { needsIdentity: true }, async ({ offerId, accept }) => {
     const offer = offers.get(offerId);
@@ -465,13 +465,13 @@ export function registerHandlers(io, socket, db, shared) {
 
   on('chat:get', { needsIdentity: true }, () => {
     requireChatSeat();
-    return { messages: isGm() ? chat.history() : chat.history().map(chat.forPlayers) };
+    return { messages: isGm() ? chat.history() : chat.history().map(chat.forPlayers).filter(Boolean) };
   });
 
   // ---- Help Dice added afterwards (see the README, "Help Dice afterwards") --------------------------------------------------------
   // The rolls a Help Die can still go on: the last 5 d20 rolls in the chat.
   const RETRO_ROLLS = 5;
-  const recentRolls = () => chat.history().filter((m) => m.type === 'roll').slice(-RETRO_ROLLS);
+  const recentRolls = () => chat.history().filter((m) => m.type === 'roll' && (isGm() || !m.gmOnly)).slice(-RETRO_ROLLS);
   // Who can give one: a player their own character; the GM any character that holds Help Dice. -> { holders: [{ characterId, name, dice }] }
   on('help:holders', { needsIdentity: true }, async () => {
     requireChatSeat();
@@ -631,13 +631,13 @@ export function registerHandlers(io, socket, db, shared) {
   });
   on('contest:list', { needsIdentity: true }, async () => {
     const mine = contests.list(identity().characterId, isGm());
-    const described = await Promise.all(mine.map((r) => contests.describe(r).catch(() => null)));
+    const described = await Promise.all(mine.map((r) => contests.describe(r, isGm()).catch(() => null)));
     return { contests: described.filter(Boolean) };
   });
   on('save:list', { needsIdentity: true }, async () => {
     const mine = saves.list(identity().characterId, isGm());
     // A Save whose character has gone since is left out.
-    const described = await Promise.all(mine.map((r) => saves.describe(r).catch(() => null)));
+    const described = await Promise.all(mine.map((r) => saves.describe(r, isGm()).catch(() => null)));
     return { saves: described.filter(Boolean) };
   });
 
@@ -678,7 +678,7 @@ export function registerHandlers(io, socket, db, shared) {
   on('ox:bleed', { needsIdentity: true }, async ({ characterId, rest = false }) => {
     const byRest = rest === true; // an Elf pays with a Rest Point (shared/races.js)
     const c = await requireControl(characterId);
-    const inCombat = !!shared.combat?.order.some((e) => e.ownerKind === 'character' && e.ownerId === c.id);
+    const inCombat = fighting(shared, c.id);
     const sheet = await sheets.updateSheet(db, c.id, (s) => {
       const problem = bleedProblem(s, { inCombat, rest: byRest });
       if (problem === 'not_elf') throw new AppError('forbidden', 'Only an Elf can pay with Rest Points.');

@@ -23,6 +23,7 @@ import { autoDc } from '../shared/statuses.js';
 import { applyResistance } from '../shared/damage.js';
 import { takeDamage } from '../shared/hp.js';
 import { effectiveResistances, hpOf } from '../shared/effects.js';
+import { apCost, oneAtATime } from './fights.js';
 
 // Socket events for Stances (see the Stances tab in the README).
 //  - stance:list   { signs (the GM's vibe texts), stances }  the GM gets everything, a player only the Stances
@@ -35,6 +36,7 @@ import { effectiveResistances, hpOf } from '../shared/effects.js';
 // After every change all clients get `stances:changed` and ask again.
 export function registerStanceHandlers(ctx) {
   const { io, db, on, isGm, identity, requireControl, emitSheet, saves, retro, authorName, shared, rooms } = ctx;
+  const acting = oneAtATime(shared);
   const changed = () => io.emit('stances:changed');
 
   on('stance:list', { needsIdentity: true }, async () => {
@@ -59,7 +61,7 @@ export function registerStanceHandlers(ctx) {
     changed();
   });
 
-  on('stance:act', { needsIdentity: true }, async (p) => {
+  on('stance:act', { needsIdentity: true }, acting(async (p) => {
     const { characterId, stanceId } = p;
     const c = await requireControl(characterId);
     const stance = await stances.getStance(db, stanceId);
@@ -72,8 +74,8 @@ export function registerStanceHandlers(ctx) {
     const cost = stance.cost;
     // The release of a stored action Stance (server/stored.js): its AP was paid when it was stored (its other costs are paid now).
     const fromStore = releasing(sheet, 'stance', { ...p, fromStore: p.fromStore === true && sheet.stored?.request?.stanceId === stanceId });
-    const apCost = fromStore ? 0 : cost.ap;
-    if (sheet.ap.current < apCost) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: apCost, have: sheet.ap.current });
+    const price = fromStore ? 0 : apCost(shared, c.id, cost.ap);
+    if (sheet.ap.current < price) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: price, have: sheet.ap.current });
 
     // Targets are needed only when some band puts something on them.
     const rows = stance.table.filter((r) => !r.same).map((r) => r.effect);
@@ -94,7 +96,7 @@ export function registerStanceHandlers(ctx) {
 
     const author = await authorName();
     // What the GM changes on the card (server/tune.js); after a Revert the same Stance rolls the same dice again.
-    const state = { ...blankTune(), roll: null, ap: fromStore ? null : apCost };
+    const state = { ...blankTune(), roll: null, ap: fromStore ? null : price };
     const replayKey = `stance:${stance.id}`;
     const seed = retro.useReplay(c.id, replayKey);
     // The whole use is made on a tape (server/retro.js): a Help Die added afterwards to its Stance roll (or to a Save it asked for)
@@ -105,9 +107,11 @@ export function registerStanceHandlers(ctx) {
       const blocks = [own];
       const blockOf = (tk) => {
         let b = blocks.find((x) => x.tokenId === tk.id);
-        if (!b) blocks.push((b = { name: tk.name, hidden: tk.hidden, rows: [], tokenId: tk.id }));
+        if (!b) blocks.push((b = { name: tk.name, rows: [], tokenId: tk.id }));
         return b;
       };
+      // Nothing can be done to a temporary NPC here: the table judges it.
+      for (const tk of targets) if (tk.ownerKind !== 'character') blockOf(tk).rows.push({ key: '(temporary NPC: no sheet, judge by hand)' });
       // The Cost: AP, damage taken (through the user's resistances), statuses gained.
       const paid = await journal.update(db, c.id, (s) => {
         const next = structuredClone(s);
@@ -155,6 +159,7 @@ export function registerStanceHandlers(ctx) {
         else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
         posts.push({ roll, post: () => shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, secret: ['stances'] }) });
         total = roll.total;
+        await library.spendRollUses(db, c.id, rolled, emitSheet, journal);
       }
       const hit = resolveBand(stance.table, total);
       const band = hit.effect;
@@ -194,13 +199,13 @@ export function registerStanceHandlers(ctx) {
       const rolls = [];
       const put = async (apply, who, block) => {
         const dc = apply.dc === 'auto' ? autoDc(sheet) : apply.dc;
-        const out = await saves.begin(journal, { characterId: who.id, name: who.name, hidden: who.hidden, apply: { ...apply, by: c.id }, dc, source: stance.name });
+        const out = await saves.begin(journal, { characterId: who.id, name: who.name, apply: { ...apply, by: c.id }, dc, source: stance.name });
         block.rows.push(...out.rows);
         for (const r of out.rolls) rolls.push({ ...r, characterId: who.id });
       };
-      for (const st of band.selfStatuses) await put(st, { id: c.id, name: c.name, hidden: false }, own);
+      for (const st of band.selfStatuses) await put(st, { id: c.id, name: c.name }, own);
       for (const st of band.statuses) {
-        for (const tk of targets) if (tk.ownerKind === 'character') await put(st, { id: tk.ownerId, name: tk.name, hidden: tk.hidden }, blockOf(tk));
+        for (const tk of targets) if (tk.ownerKind === 'character') await put(st, { id: tk.ownerId, name: tk.name }, blockOf(tk));
       }
       for (const r of rolls) posts.push({ roll: r.roll, post: () => shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: r.characterId, characterName: r.name, roll: r.roll }) });
       // Heal and Temp HP (shared/restore.js): on the targets or the user.
@@ -227,5 +232,5 @@ export function registerStanceHandlers(ctx) {
     };
     const made = await retro.make(work, { postRoll, gm: rollGm(state, { title: { v: stance.name }, name: c.name }), who: c.id, key: replayKey, seed, spent: { characterId: c.id, stored: fromStore ? sheet.stored : null } });
     return { ok: true, band: made.result.band, total: made.result.total };
-  });
+  }));
 }

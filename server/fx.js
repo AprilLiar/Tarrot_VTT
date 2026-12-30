@@ -8,13 +8,18 @@ import { effectiveMaxHp } from '../shared/effects.js';
 //   hp      { characterId, loss, tempLoss, heal }                                                 from a sheet's change
 //   status  { characterId, key, delta }                                                            a status gained (+) or lost (-)
 //   save    { characterId, passed }                                                                a Save made against a status
-//   turn    { tokenId, name }                                                                      a turn begins
+//   turn    { tokenId, name, script }                                                                      a turn begins
 //   doll    { characterId, hits: [{ part, kind, severity, amount, wound }], states }               the damage figure (see dollFx)
 
 export function createFx(io, rooms) {
   const send = (fx) => io.to(rooms.GM_ROOM).to(rooms.VIEW_ROOM).emit('battle:fx', fx);
   const sendGm = (fx) => io.to(rooms.GM_ROOM).emit('battle:fx', fx);
-  return { send, sendGm };
+  // Two versions of the same event: the GM's, and everybody else's.
+  const sendEach = (gm, others) => {
+    sendGm(gm);
+    io.to(rooms.VIEW_ROOM).except(rooms.GM_ROOM).emit('battle:fx', others);
+  };
+  return { send, sendGm, sendEach };
 }
 
 // What is remembered of a sheet to compare the next one with.

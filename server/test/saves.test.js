@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { attackMenu, change, fixNatural } from './attackKit.js';
+import { attackMenu, change, fixNatural, beginFight } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -208,6 +208,7 @@ describe('a status with a Save put on a non-player character', () => {
 describe('a status with a Save put on a player character', () => {
   it('the player is asked (with the Save, the DC and their modifiers), pays AP for Advantage, and the result lands after the answer', async () => {
     const ctx = await fight();
+    await beginFight(ctx.g);
     const bram = await player(ctx.ally);
     await ctx.g.call('status:add', { characterId: ctx.ally, key: 'weakened', stacks: 1, duration: 'long' }); // Disadvantage 1 on physical saves
     // The hit is a Brutal Hit, so a Save against a wound is asked too; this test follows the status's.
@@ -258,6 +259,7 @@ describe('the Saves an attack asked for follow it (Revert and Change)', () => {
 
   it('an answered Save is taken back with the attack, and the same answer counts again when it is made again', async () => {
     const ctx = await fight();
+    await beginFight(ctx.g);
     const bram = await player(ctx.ally);
     await hitBram(ctx);
     const ask = (await bram.call('save:list')).saves.find((x) => x.kind === 'apply');

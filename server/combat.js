@@ -1,6 +1,6 @@
 import { activeStatuses, healAfterDoom, healEndsBleeding } from '../shared/status-rules.js';
 import * as D from '../shared/rules-data.js';
-import { apMax, normalizeSheet } from './sheet.js';
+import { apMax, normalizeSheet, refillAp } from './sheet.js';
 import { applyResistance } from '../shared/damage.js';
 import { takeDamage } from '../shared/hp.js';
 import { effectiveResistances, hpOf, tickEnd, tickStart } from '../shared/effects.js';
@@ -8,9 +8,9 @@ import { joinMsgs } from '../shared/localization.js';
 import { recordDamage, randomPart } from '../shared/body.js';
 import { AppError } from './errors.js';
 
-// The combat tracker. The state lives in server memory (`shared.combat`) and is tied to the
-// active scene: it is dropped when another scene is activated. Pure functions only, so the rules
-// can be tested without a database; the socket handlers do the saving and the chat lines.
+// The combat tracker. The fight of the open scene is `shared.combat`; each scene keeps its own, also over a
+// restart (server/fights.js). Pure functions only, so the rules can be tested without a database; the socket
+// handlers do the saving and the chat lines.
 //
 //   combat = { sceneId, phase: 'rolling' | 'active', round, activeIndex,
 //              order: [{ tokenId, ownerKind, ownerId, initiative: number | null }] }
@@ -116,15 +116,16 @@ export { applyResistance };
 // ---- Turn start and turn end on a sheet ----------------------------------------------
 
 // Start of a character's turn: Bleeding (true damage) and Burning (fire, through the resistance
-// table) hurt, and Stunned X and Surprised lower the AP they start with.
+// table) hurt; a line tells what Stunned X and Surprised keep of its AP.
 // -> { sheet, lines, hits }  (`lines` are chat messages { key, params }, with the numbers and where they came from; `hits` the body
 // parts it hurt, for the damage figure, see fx.js)
-export function startOfTurn(sheet, name) {
+// `makers`: the characters in the fight (an Effect one of them put on lasts until the start of that one's turn, shared/effects.js).
+export function startOfTurn(sheet, name, makers = []) {
   const next = structuredClone(sheet);
   const lines = [];
   const hits = [];
   // Effects that last "until the start of the next turn" end now.
-  const started = tickStart(next.effects ?? []);
+  const started = tickStart(next.effects ?? [], makers);
   next.effects = started.effects;
   for (const e of started.ended) lines.push({ key: '{effect} ends.', params: { effect: { t: e.name, c: 'effect' } } });
   // Bleeding and Burning hurt the part of the latest hit that gave them (a weighted random part when none did).
@@ -174,8 +175,8 @@ export function startOfTurn(sheet, name) {
   const stunned = live.stunned ?? 0;
   const surprised = live.surprised ? 2 : 0;
   if (stunned + surprised > 0) {
-    const max = apMax(next);
-    next.ap.current = Math.max(0, max - stunned - surprised);
+    // They took their AP when they came, and lower the maximum (server/sheet.js).
+    const max = apMax(next) + stunned + surprised;
     const reasons = [];
     if (stunned) reasons.push({ t: `Stunned ${stunned}`, c: 'status' });
     if (surprised) reasons.push({ t: 'Surprised 2', c: 'status' });
@@ -190,8 +191,8 @@ export function startOfTurn(sheet, name) {
 // End of a character's turn: AP refilled, Surprised wears off, and an action Stance's numbers kept for the next attack are gone unused.
 export function endOfTurn(sheet) {
   const next = structuredClone(sheet);
-  next.ap.current = apMax(next);
   if (next.statuses) delete next.statuses.surprised;
+  refillAp(next);
   next.nextAttack = null;
   return normalizeSheet(next);
 }
@@ -207,7 +208,7 @@ export function combatView(combat, tokens) {
     .filter((e) => byId.has(e.tokenId))
     .map((e) => {
       const t = byId.get(e.tokenId);
-      return { tokenId: e.tokenId, ownerKind: e.ownerKind, ownerId: e.ownerId, name: t.name, imageId: t.portraitImageId ?? t.imageId, crop: t.portraitImageId ? t.portraitCrop : null, portrait: !!t.portraitImageId, kind: t.kind, initiative: e.initiative };
+      return { tokenId: e.tokenId, ownerKind: e.ownerKind, ownerId: e.ownerId, name: t.name, script: t.script, imageId: t.portraitImageId ?? t.imageId, crop: t.portraitImageId ? t.portraitCrop : null, portrait: !!t.portraitImageId, kind: t.kind, initiative: e.initiative };
     });
   const active = activeEntry(combat);
   return {

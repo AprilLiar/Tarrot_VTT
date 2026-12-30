@@ -51,14 +51,12 @@ describe('turn start and end on a sheet', () => {
     expect(C.startOfTurn(s, 'Aria').sheet.hp.current).toBe(0);
   });
 
-  it('Stunned X and Surprised lower the AP a turn starts with', () => {
-    const s = base();
-    s.statuses = { stunned: 1, surprised: 1 };
+  it('Stunned X and Surprised take their AP when they come, and a turn says so', () => {
+    const s = normalizeSheet({ ...base(), statuses: { stunned: 1, surprised: 1 } });
     const out = C.startOfTurn(s, 'Aria');
     expect(out.sheet.ap.current).toBe(1); // 4 - 1 - 2
     expect(english(out.lines[0])).toMatch(/1 AP instead of 4 \(Stunned 1, Surprised 2\)/);
-    s.statuses = { stunned: 9 };
-    expect(C.startOfTurn(s, 'Aria').sheet.ap.current).toBe(0);
+    expect(C.startOfTurn(normalizeSheet({ ...base(), statuses: { stunned: 9 } }), 'Aria').sheet.ap.current).toBe(0);
   });
 
   it('no statuses means no change and no lines', () => {

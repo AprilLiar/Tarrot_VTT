@@ -27,3 +27,13 @@ export async function fixNatural(server, g, menu, natural) {
   await change(g, menu, {});
   return Object.assign(menu, await attackMenu(server, g));
 }
+
+// AP is only spent in a fight: Start combat and Begin with everyone on the map (everybody's AP is filled, nobody rolls).
+export async function beginFight(g) {
+  await g.call('combat:start');
+  await g.call('combat:begin');
+}
+// The same for one character without a map: enough for the next action.
+export const fakeFight = (server, characterId) => {
+  server.shared.combat = { sceneId: null, phase: 'active', round: 1, activeIndex: 0, order: [{ tokenId: -1, ownerKind: 'character', ownerId: characterId, initiative: 1 }] };
+};

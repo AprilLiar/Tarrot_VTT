@@ -92,7 +92,7 @@ export function planRoll(sheet, request) {
 
   // The running Effects of the roller change this roll, and so do the Effects of the attack's targets (`request.against`: what all
   // targets share, worked out by the caller).
-  const em = rollMods(sheet, request);
+  const em = rollMods(sheet, { ...request, stat: resolveStat(sheet, kind, key) });
   for (const m of em.terms) terms.push(m);
   for (const m of request.against?.terms ?? []) terms.push(m);
   const bonusDice = [...(Array.isArray(request.dice) ? request.dice : []), ...em.dice];

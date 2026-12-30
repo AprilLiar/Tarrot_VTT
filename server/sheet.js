@@ -12,7 +12,8 @@ import { normalizeEquip, normalizeEquipped, normalizeArmor, normalizeEquipEffect
 import { restMax } from '../shared/rest.js';
 import { RACES } from '../shared/races.js';
 import { reconcileGroups, DURATIONS, MINUTE_ROUNDS, statusInfo } from '../shared/statuses.js';
-import { normalizeInstances, normalizeDefinition, statMods, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
+import { normalizeInstances, normalizeDefinition, effectiveMaxAp, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
+import { apPenalty, doomedOf } from '../shared/status-rules.js';
 import { SIGNS, MAX_STONE_COUNT, MAX_SPELLS, normalizeDraft, normalizeSpell } from '../shared/spells.js';
 import { MAX_PRESETS, MAX_PRESET_NAME, normalizePreset, normalizePresets, presetKey } from '../shared/presets.js';
 
@@ -27,8 +28,46 @@ const MAX_STATES = 20;
 
 const bad = (message, code = 'bad_value', params) => new AppError(code, message, params);
 
-// Maximum AP: 4 (2 for a Minion), changed by the running Effects.
-export const apMax = (sheet) => Math.max(0, (sheet.ap.minion ? D.AP_MAX_MINION : D.AP_MAX) + statMods(sheet).maxAp);
+// Maximum AP: 4 (2 for a Minion), changed by the running Effects, less Stunned and Surprised.
+export const apMax = effectiveMaxAp;
+
+// Stunned X and Surprised take their AP off at once and give back what they took when they end (0.2.61, decided). `apHeld` = { n: the AP
+// taken so far, penalty: what the statuses took when it was last looked at }. Changes the sheet in place, once its statuses are known.
+function settleAp(sheet, raw) {
+  const max = apMax(sheet);
+  const penalty = apPenalty(sheet.statuses);
+  let current = isInt(raw.ap?.current) ? Math.max(0, raw.ap.current) : null;
+  let held = clampInt(raw.apHeld?.n, 0, 99, 0);
+  const was = isInt(raw.apHeld?.penalty) ? raw.apHeld.penalty : null;
+  if (current == null) {
+    current = max;
+    held = penalty;
+  } else if (was == null) held = Math.min(penalty, Math.max(0, current - max)); // a sheet from before this rule
+  else if (penalty > was) {
+    const take = Math.min(current, penalty - was);
+    current -= take;
+    held += take;
+  } else if (penalty < was) {
+    const give = Math.max(0, held - penalty);
+    current += give;
+    held -= give;
+  }
+  sheet.ap.current = Math.min(current, max);
+  sheet.apHeld = { n: Math.min(held, penalty), penalty };
+}
+// All of a character's AP back (Begin combat, the end of its turn): Stunned and Surprised keep theirs. Changes the sheet in place.
+export function refillAp(sheet) {
+  sheet.ap.current = apMax(sheet);
+  sheet.apHeld = { n: apPenalty(sheet.statuses), penalty: apPenalty(sheet.statuses) };
+}
+// Doomed X takes X off the current HP too, once, as its stacks come; the HP stays lost when it ends (0.2.61, decided). `doomTaken`: the
+// stacks that have taken theirs.
+function settleDoom(sheet, raw) {
+  const doom = doomedOf(sheet.statuses);
+  const more = doom - (isInt(raw.doomTaken) ? raw.doomTaken : doom);
+  if (more > 0) sheet.hp.current = Math.max(Math.min(0, sheet.hp.current), sheet.hp.current - more);
+  sheet.doomTaken = doom;
+}
 
 const isInt = (v) => Number.isInteger(v);
 const clampInt = (v, min, max, fallback) =>
@@ -210,7 +249,6 @@ export function normalizeSheet(raw) {
     attackPresets: normalizePresets(r.attackPresets, randomUUID),
   };
   for (const sign of SIGNS) sheet.stones[sign] = clampInt(r.stones?.[sign], 0, MAX_STONE_COUNT, 0);
-  sheet.ap.current = clampInt(r.ap?.current, 0, apMax(sheet), apMax(sheet));
   for (const s of D.STATS) sheet.stats[s] = clampInt(r.stats?.[s], D.STAT_MIN, D.STAT_MAX, 0);
   // Rest Points (shared/rest.js): up to the Strength score, at least 1; full at first.
   sheet.rest = { current: clampInt(r.rest?.current, 0, restMax(sheet), restMax(sheet)) };
@@ -256,6 +294,8 @@ export function normalizeSheet(raw) {
     (e) => !e.wound && (!e.item || sheet.items.some((it) => it.id === e.item.id && it.equipped && it.equipEffects.some((x) => x.id === e.defId && x.trigger === e.item.trigger))),
   );
   sheet.effects.push(...sheet.body.wounds.map(woundEffect));
+  settleAp(sheet, r);
+  settleDoom(sheet, r);
   return sheet;
 }
 
@@ -351,6 +391,8 @@ export function applySet(sheet, path, value, character) {
     case 'stats':
       unknownKey(D.STATS);
       next.stats[b] = intIn(value, D.STAT_MIN, D.STAT_MAX, T('Stat'));
+      // A higher Strength brings its Rest Points along (0.2.61, decided).
+      if (b === 'strength') next.rest.current += Math.max(0, restMax(next) - restMax(sheet));
       break;
     case 'xDefence':
       unknownKey(D.SAVE_STATS);
@@ -655,21 +697,23 @@ export function withLock(id, fn) {
   return run;
 }
 
-export async function getSheet(db, id) {
-  const r = await db.execute({ sql: 'SELECT sheet FROM characters WHERE id = ?', args: [id] });
+const SHEET = 'SELECT sheet FROM characters WHERE id = ?';
+async function readSheet(db, id) {
+  const r = await db.execute({ sql: SHEET, args: [id] });
   if (!r.rows.length) throw new AppError('not_found', 'That character no longer exists.');
+  const json = r.rows[0].sheet ?? '{}';
   let raw = {};
   try {
-    raw = JSON.parse(r.rows[0].sheet ?? '{}');
+    raw = JSON.parse(json);
   } catch {}
-  return normalizeSheet(raw);
+  return { json, sheet: normalizeSheet(raw) };
 }
+export const getSheet = async (db, id) => (await readSheet(db, id)).sheet;
 
 export async function saveSheet(db, id, sheet) {
-  await db.execute({
-    sql: 'UPDATE characters SET sheet = ? WHERE id = ?',
-    args: [JSON.stringify(sheet), id],
-  });
+  const json = JSON.stringify(sheet);
+  const { rowsAffected } = await db.execute({ sql: 'UPDATE characters SET sheet = ? WHERE id = ?', args: [json, id] });
+  if (rowsAffected) db.remember?.({ sql: SHEET, args: [id] }, [{ sheet: json }]);
 }
 
 // Told the sheet as it was before each change (the board animations compare against it, see server/fx.js).
@@ -681,12 +725,12 @@ export function watchSheetChanges(fn) {
 // Read, change, save: returns the saved sheet.
 export function updateSheet(db, id, fn) {
   return withLock(id, async () => {
-    const prev = await getSheet(db, id);
+    const { json, sheet: prev } = await readSheet(db, id);
     beforeChange?.(id, prev);
     // Healing joins the points to place on the body; an HP loss the change did not put on a body part itself lands on a random one
     // (shared/body.js).
     const next = recordUnplaced(prev, settleHealing(prev, await fn(prev)));
-    await saveSheet(db, id, next);
+    if (JSON.stringify(next) !== json) await saveSheet(db, id, next); // nothing changed: nothing to write
     return next;
   });
 }

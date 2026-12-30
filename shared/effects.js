@@ -1,5 +1,6 @@
 import * as D from './rules-data.js';
 import { targetStatusMods } from './status-effects.js';
+import { apPenalty } from './status-rules.js';
 import { T } from './localization.js';
 
 // Effects: named bundles of modifiers a character can have for a while (a Dodge, a blessing, a curse). They are like
@@ -10,7 +11,8 @@ import { T } from './localization.js';
 //     { id, name, description, icon, duration, uses, parts: [part] }
 //   instance (on a sheet, `sheet.effects`): the definition's data copied when it was put on, so later edits of the
 //     library never change what is already running:
-//     { id, defId, name, description, icon, duration, rounds?, uses: { current, max } | null, parts, source }
+//     { id, defId, name, description, icon, duration, rounds?, uses: { current, max } | null, parts, source, by? }
+//     `by`: the character who put it on somebody else
 //
 // Parts (the levers):
 //   roll     { scope, adv, bonus, dice }   Advantage levels, a flat bonus and Dice Roll Bonuses on the rolls of a scope
@@ -32,7 +34,8 @@ export const DICE_SIDES = [4, 6, 8, 10, 12, 20];
 
 // How long an Effect lasts (chosen in the library, default Long):
 //   turn_end   until the end of the bearer's turn
-//   next_turn  until the start of the bearer's next turn (a Dodge)
+//   next_turn  until the start of the next turn of whoever put it on: the bearer itself (a Dodge), or the one who put it on somebody
+//              else (Feinted; 0.2.61, decided)
 //   minute     5 rounds, counted at the end of each of the bearer's turns
 //   long       until it is removed by hand
 export const DURATIONS = ['turn_end', 'next_turn', 'minute', 'long'];
@@ -89,7 +92,8 @@ export function scopeMatches(scope, req) {
   if (scope.startsWith('attack:')) return attack === scope.slice(7);
   const [kind, key] = scope.split(':');
   if (kind === 'stat') return req.kind === 'attribute' && req.key === key;
-  if (kind === 'save') return req.kind === 'save' && req.key === key;
+  // One stat's Save counts on a Physical or Mental Save made with that stat too (`req.stat`; 0.2.61, decided).
+  if (kind === 'save') return req.kind === 'save' && (req.key === key || (['physical', 'mental'].includes(req.key) && req.stat === key));
   if (kind === 'skill') return req.kind === 'skill' && req.key === key;
   if (kind === 'mastery') return req.kind === 'mastery' && !attack && req.key === key;
   return false;
@@ -209,6 +213,7 @@ export function normalizeInstance(raw, id) {
     once: normalizeOnce(r.once),
     parts: def.parts,
     source: text(r.source, D.NAME_MAX),
+    ...(isInt(r.by) ? { by: r.by } : {}),
     // An Effect that is on because an item is equipped (shared/body.js): { id: the item, trigger }. It lasts while the item is
     // equipped (Long, no ticking), and only a 'constant' one counts all the time; the others count only on attacks (see attackList).
     // A wound's Effect (shared/body.js): made from the wound on every read, Long, never ticks.
@@ -238,6 +243,7 @@ export function instantiate(def, source, newId, by = null) {
     once: d.once ? { by: Number.isInteger(by) ? by : null } : null,
     parts: d.parts,
     source: text(source, D.NAME_MAX),
+    ...(Number.isInteger(by) ? { by } : {}),
   };
 }
 
@@ -273,10 +279,21 @@ export function tickEnd(effects) {
   return { effects: out, ended };
 }
 
-// Start of the bearer's turn: "until start of next turn" ones end. -> { effects, ended }
-export function tickStart(effects) {
-  const ended = effects.filter((e) => e.duration === 'next_turn');
-  return { effects: effects.filter((e) => e.duration !== 'next_turn'), ended };
+// Start of the bearer's turn: "until start of next turn" ones end, except those of somebody else who is in the fight (`makers`: their
+// character ids): these wait for the start of that one's turn. -> { effects, ended }
+export function tickStart(effects, makers = []) {
+  const ends = (e) => e.duration === 'next_turn' && !(e.by != null && makers.includes(e.by));
+  return { effects: effects.filter((e) => !ends(e)), ended: effects.filter(ends) };
+}
+// Start of the turn of `maker`: what it put on somebody else until then ends. -> { effects, ended }
+export function tickMaker(effects, maker) {
+  const ends = (e) => e.duration === 'next_turn' && e.by === maker;
+  return { effects: effects.filter((e) => !ends(e)), ended: effects.filter(ends) };
+}
+// The end of a combat: everything that counts turns or rounds ends (0.2.61, decided). -> { effects, ended }
+export function endShort(effects) {
+  const ends = (e) => !e.item && !e.wound && e.duration !== 'long';
+  return { effects: effects.filter((e) => !ends(e)), ended: effects.filter(ends) };
 }
 
 // ---- What the running Effects do ------------------------------------------------------------------------------------------
@@ -357,6 +374,11 @@ export function sharedAgainst(perTarget) {
   };
   const levels = share(sum);
   const terms = share(bonus);
+  // One target: each of its Statuses and Effects by its own name, also when they cancel out.
+  if (perTarget.length === 1) {
+    const { levels, terms, used } = perTarget[0].mods;
+    return { levels: levels.map((l) => ({ label: l.label, levels: l.levels })), terms: terms.map((x) => ({ ...x })), notes: [], used: used.length ? { 0: used } : {} };
+  }
   const names = (t) => t.mods.levels.map((l) => l.label).concat(t.mods.terms.map((x) => x.label));
   if (levels) out.levels.push({ label: [...new Set(perTarget.flatMap(names))].join(', '), levels });
   if (terms) out.terms.push({ label: [...new Set(perTarget.flatMap(names))].join(', '), value: terms });
@@ -366,12 +388,10 @@ export function sharedAgainst(perTarget) {
       out.notes.push({ name: t.name, label: [...new Set(names(t))].join(', ') });
     }
   }
-  // Uses are only spent where the shared Effect really touched the roll.
-  if (out.levels.length || out.terms.length) {
-    perTarget.forEach((t, i) => {
-      if (t.mods.used.length) out.used[i] = t.mods.used;
-    });
-  }
+  // Uses are spent where the Effect took part in the roll: it gave its share, or it was cancelled out on its own target.
+  perTarget.forEach((t, i) => {
+    if (t.mods.used.length && (out.levels.length || out.terms.length || (!sum(t.mods) && !bonus(t.mods)))) out.used[i] = t.mods.used;
+  });
   return out;
 }
 
@@ -395,6 +415,8 @@ export function statMods(sheet) {
 
 // Exhaustion X takes X off (shared/status-rules.js).
 export const effectiveMovement = (sheet) => Math.max(0, sheet.movement + statMods(sheet).movement - (sheet.statuses?.exhaustion ?? 0));
+// The most AP it can hold: 4 (2 for a Minion), changed by its Effects, less Stunned and Surprised.
+export const effectiveMaxAp = (sheet) => Math.max(0, (sheet.ap.minion ? D.AP_MAX_MINION : D.AP_MAX) + statMods(sheet).maxAp - apPenalty(sheet.statuses));
 // Doomed X takes X off the maximum (shared/status-rules.js).
 export const effectiveMaxHp = (sheet) => Math.max(0, sheet.hp.max + statMods(sheet).maxHp - (sheet.statuses?.doomed ?? 0));
 // The hp object with the maximum the Effects make of it, for shared/hp.js.

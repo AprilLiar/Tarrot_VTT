@@ -13,10 +13,14 @@ import { here, under } from './tape.js';
 import { askFor } from './retro.js';
 import { blankTune, rollGm, tuned } from './tune.js';
 import * as D from '../shared/rules-data.js';
+import { STATUS_NAMES, autoFailPhysicalBy, isPhysicalRoll } from '../shared/status-rules.js';
+import { nameFor } from './unseen.js';
 
 // Contested Basic Actions (0.2.47, decided with the user): the user has rolled; each selected target defends with one of the rolls the
 // action allows (shared/basicActions.js `contest.against`). A player is asked which (a prompt like a Save's; the GM can roll for them),
 // the GM's characters (NPCs) take the one with the best modifier at once. The user must BEAT the defender (a tie goes to the defender).
+// Somebody whose Physical Saves fail on their own (Unconscious, Paralyzed...) cannot defend with a roll of the body: when the action allows
+// nothing else it loses at once, with no roll and no prompt (0.2.61, decided).
 // On a win the action's statuses land with no Save (the contest took its place), its Effects go on, and so on (see applyOutcome).
 //   events: contest:ask (to the defender's player), contest:pending (to the GM), contest:resolved, contest:list, contest:answer
 
@@ -32,18 +36,26 @@ const modOf = (sheet, c) => {
 };
 
 // What a success brings (a contest won, or a DC met), `over` being by how much: the statuses (no Save), the Effects, a status taken
-// off, Temp HP per 5 over, a pushed target and a number of steps. `who`: { id, name } of the one it is aimed at (a target, or the user
+// off, Temp HP per 5 over, a pushed target, a number of steps, and the user freed of a status somebody put on it (`frees`: { key, by }). `who`: { id, name } of the one it is aimed at (a target, or the user
 // for an action with none). Every change goes in `journal`. -> rows for that one's block, and rows for the user's own block.
 export async function applyOutcome(db, journal, emitSheet, { user, who, outcome, over, won, sourceName }) {
   const rows = [];
   const own = [];
   const fives = fivesOver(over);
-  const { statuses = [], effects = [], success = null, push = false } = outcome;
+  const { statuses = [], effects = [], success = null, push = false, frees = null } = outcome;
   if (success?.steps) {
     const n = won ? success.steps.success + fives * success.steps.perFive : success.steps.fail;
     own.push({ key: success.steps.text, params: { n: { v: n, c: 'num' } } });
   }
   if (!won) return { rows, own };
+  if (frees) {
+    const out = await journal.update(db, user.id, (s) => {
+      const statusGroups = (s.statusGroups ?? []).filter((g) => !(g.key === frees.key && g.by === frees.by));
+      return sheets.normalizeSheet({ ...s, statusGroups, statuses: totalsOf(statusGroups) });
+    });
+    emitSheet(user.id, out);
+    own.push({ key: '{label} {list}.', params: { label: { t: 'Ends', c: 'status' }, list: { t: STATUS_NAMES[frees.key], c: 'status' } } });
+  }
   if (push) rows.push({ key: 'Pushed {n} Spaces: move the token.', params: { n: { v: 1 + fives, c: 'num' } } });
   for (const st of statuses) {
     const { to, ...apply } = st;
@@ -88,7 +100,8 @@ export function createContests({ io, db, shared, emitSheet, retro, rooms }) {
       characterId: req.characterId,
       name: req.name,
       actionName: req.actionName,
-      userName: req.user.name,
+      userName: nameFor(shared, req.user.name, req.user.id),
+      userRealName: req.user.name, // for the GM only (see `send`)
       userTotal: req.userTotal,
       choices: req.against.map((c) => {
         const p = planRoll(sheet, { kind: c.kind, key: c.key });
@@ -105,6 +118,7 @@ export function createContests({ io, db, shared, emitSheet, retro, rooms }) {
     const made = buildRoll(sheet, { kind: c.kind, key: c.key });
     made.title = `${req.actionName}: ${made.title}`;
     if (state) state.roll = made;
+    await library.spendRollUses(db, req.characterId, made, emitSheet, journal);
     const r = tuned(state, made);
     const won = req.userTotal > r.total;
     const params = { user: req.user.name, a: { v: req.userTotal, c: 'num' }, name: req.name, roll: { t: choiceLabel(c) }, b: { v: r.total, c: 'num' } };
@@ -114,12 +128,22 @@ export function createContests({ io, db, shared, emitSheet, retro, rooms }) {
     return { rows: [...rows, ...out.rows], own: out.own, roll: r };
   }
 
+  // Lost with no roll: the defender cannot use its body, and the action allows nothing else.
+  async function loseNow(req, by, journal) {
+    const row = { key: '{name} is {status}: {user} wins with no roll.', params: { name: req.name, status: { t: STATUS_NAMES[by], c: 'status' }, user: req.user.name } };
+    const out = await applyOutcome(db, journal, emitSheet, { user: req.user, who: { id: req.characterId, name: req.name }, outcome: req.outcome, over: 0, won: true, sourceName: req.actionName });
+    return { rows: [row, ...out.rows], own: out.own, rolls: [] };
+  }
+
+  // What the GM and the player get of a prompt: only the GM reads the name of an unseen user.
+  const forGm = ({ userRealName, ...info }) => ({ ...info, userName: userRealName });
+  const forPlayer = ({ userRealName, ...info }) => info;
   // The prompt goes to the defender's player and shows the GM what is waiting.
   async function ask(req) {
     pending.set(req.id, req);
     const info = await describe(req);
-    io.to(charRoom(req.characterId)).emit('contest:ask', info);
-    io.to(GM_ROOM).emit('contest:pending', info);
+    io.to(charRoom(req.characterId)).emit('contest:ask', forPlayer(info));
+    io.to(GM_ROOM).emit('contest:pending', forGm(info));
   }
   // The card asking for it was reverted, or does not need it any more.
   function cancel(req) {
@@ -130,19 +154,24 @@ export function createContests({ io, db, shared, emitSheet, retro, rooms }) {
 
   return {
     pending,
-    describe,
+    describe: async (req, gm) => (gm ? forGm : forPlayer)(await describe(req)),
+    ask,
+    cancel,
 
-    // A target contests. `req`: { characterId, name, hidden, actionId, actionName, user: { id, name }, userTotal, against, outcome }.
+    // A target contests. `req`: { characterId, name, actionId, actionName, user: { id, name }, userTotal, against, outcome }.
     // -> { rows, own, rolls } (rows for the target's block, own for the user's)
     async begin(journal, req) {
-      const full = { ...req, id: (shared.nextContestId = (shared.nextContestId ?? 0) + 1) };
+      const helpless = autoFailPhysicalBy((await sheets.getSheet(db, req.characterId)).statuses);
+      const against = helpless ? req.against.filter((c) => !isPhysicalRoll(c)) : req.against;
+      if (!against.length) return loseNow(req, helpless, journal);
+      const full = { ...req, against, id: (shared.nextContestId = (shared.nextContestId ?? 0) + 1) };
       const character = await roster.getCharacter(db, req.characterId);
       if (character?.type !== 'pc') {
         // The GM's characters defend with their best roll at once.
         const sheet = await sheets.getSheet(db, req.characterId);
         let best = 0;
-        req.against.forEach((c, i) => {
-          if (modOf(sheet, c) > modOf(sheet, req.against[best])) best = i;
+        against.forEach((c, i) => {
+          if (modOf(sheet, c) > modOf(sheet, against[best])) best = i;
         });
         const out = await settle(full, best, journal);
         return { rows: out.rows, own: out.own, rolls: [{ roll: out.roll, name: req.name, characterId: req.characterId }] };
@@ -163,7 +192,7 @@ export function createContests({ io, db, shared, emitSheet, retro, rooms }) {
         const state = { ...blankTune(), roll: null, ap: null };
         const work = async (journal) => {
           const out = await settle(req, choice, journal, state);
-          const blocks = [{ name: req.name, rows: out.rows, hidden: req.hidden }];
+          const blocks = [{ name: req.name, rows: out.rows }];
           if (out.own.length) blocks.unshift({ name: req.user.name, rows: out.own });
           return {
             rolls: [{ roll: out.roll, name: req.name, characterId: req.characterId }],
@@ -171,7 +200,7 @@ export function createContests({ io, db, shared, emitSheet, retro, rooms }) {
           };
         };
         const post = (r) => {
-          if (!r?.roll || req.hidden) return;
+          if (!r?.roll) return;
           const message = shared.chat.add({ type: 'roll', author, characterId: r.characterId, characterName: r.name, roll: r.roll });
           shared.chat.send(message);
           return message;

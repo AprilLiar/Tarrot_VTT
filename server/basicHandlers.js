@@ -13,6 +13,8 @@ import { resolveStat } from '../shared/status-effects.js';
 import { T } from '../shared/localization.js';
 import { autoDc } from '../shared/statuses.js';
 import { applyOutcome } from './contests.js';
+import { apCost, oneAtATime } from './fights.js';
+import { STATUS_NAMES } from '../shared/status-rules.js';
 import { onTape, under } from './tape.js';
 import { blankTune, rollGm, tuned } from './tune.js';
 
@@ -21,7 +23,9 @@ import { blankTune, rollGm, tuned } from './tune.js';
 //  - basic:save / basic:delete     the GM edits the list
 //  - basic:use { characterId, actionId }   spends the AP, makes the action's roll, puts its Effects on the user or the selected targets
 //                                  and gives its Help Die: at once, as one chat card with Revert. The GM or the player of the character.
+//  - status:escape { characterId } a Grappled character tries to get free: 1 AP, its Body Movement against the grappler's Weight Manipulation
 export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSheet, saves, contests, retro, authorName, shared, rooms }) {
+  const acting = oneAtATime(shared);
   const send = async () => io.emit('basic:actions', { actions: await actions.listActions(db) });
 
   on('basic:list', { needsIdentity: true }, async () => ({ actions: await actions.listActions(db) }));
@@ -62,7 +66,7 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
     return levels;
   }
 
-  on('basic:use', { needsIdentity: true }, async (p) => {
+  on('basic:use', { needsIdentity: true }, acting(async (p) => {
     const { characterId, actionId } = p;
     const c = await requireControl(characterId);
     const action = (await actions.listActions(db)).find((a) => a.id === actionId);
@@ -71,8 +75,8 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
     requireCanAct(c.name, sheet, { basicId: action.id.replace(/^default:/, '') });
     // The release of a stored Basic Action (server/stored.js): its AP was paid when it was stored.
     const fromStore = releasing(sheet, 'basic', { ...p, fromStore: p.fromStore === true && sheet.stored?.request?.actionId === actionId });
-    const apCost = fromStore ? 0 : action.ap;
-    if (sheet.ap.current < apCost) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: apCost, have: sheet.ap.current });
+    const price = fromStore ? 0 : apCost(shared, c.id, action.ap);
+    if (sheet.ap.current < price) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: price, have: sheet.ap.current });
 
     // An action with options (Shove: push, or knock Prone) is used with one of them (`p.option`, its index).
     const option = action.options.length ? (action.options[p.option] ?? null) : null;
@@ -103,7 +107,7 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
     // dice again (server/retro.js). `state`: what the GM changes on the card (server/tune.js).
     const replayKey = `basic:${action.id}`;
     const seed = retro.useReplay(c.id, replayKey);
-    const state = { ...blankTune(), roll: null, ap: fromStore ? null : apCost };
+    const state = { ...blankTune(), roll: null, ap: fromStore ? null : price };
     let rollTape = null;
     let message = null;
     const showRoll = () => {
@@ -122,7 +126,6 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
       roll.title = `${action.name}${option ? ` (${option.name})` : ''}: ${roll.title}`;
       if (fromStore) roll.reactionKind = 'stored';
       else if (isOffTurn(shared, c.id)) roll.reactionKind = 'reaction';
-      await library.spendRollUses(db, c.id, roll, emitSheet);
       message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll });
       shared.chat.send(message);
     }
@@ -134,6 +137,7 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
       const cost = state.ap ?? 0;
       const own = { name: c.name, rows: [] };
       const blocks = [own];
+      await library.spendRollUses(db, c.id, state.roll, emitSheet, journal);
       const spent = await journal.update(db, c.id, (s) => {
         const next = structuredClone(s);
         next.ap.current = Math.max(0, next.ap.current - cost);
@@ -148,14 +152,16 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
       const rolls = [];
       const blockOf = (w) => {
         let block = w.tokenId == null ? own : blocks.find((b) => b.tokenId === w.tokenId);
-        if (!block) blocks.push((block = { name: w.name, hidden: w.hidden, rows: [], tokenId: w.tokenId }));
+        if (!block) blocks.push((block = { name: w.name, rows: [], tokenId: w.tokenId }));
         return block;
       };
+      // Nothing can be done to a temporary NPC here: the table judges it.
+      for (const t of needsTargets ? targets : []) if (t.ownerKind !== 'character') blockOf(t).rows.push({ key: '(temporary NPC: no sheet, judge by hand)' });
       const characterTargets = async () => {
         const out = [];
         for (const t of targets) {
           const token = await battle.getToken(db, t.tokenId);
-          if (token.ownerKind === 'character') out.push({ id: token.ownerId, name: token.name, hidden: token.hidden, tokenId: t.tokenId });
+          if (token.ownerKind === 'character') out.push({ id: token.ownerId, name: token.name, tokenId: t.tokenId });
         }
         return out;
       };
@@ -170,7 +176,7 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
         const user = { id: c.id, name: c.name };
         if (contested) {
           for (const w of await characterTargets()) {
-            const out = await contests.begin(journal, { characterId: w.id, name: w.name, hidden: w.hidden, actionId: action.id, actionName: action.name, user, userTotal: roll.total, against: action.contest.against, outcome });
+            const out = await contests.begin(journal, { characterId: w.id, name: w.name, actionId: action.id, actionName: action.name, user, userTotal: roll.total, against: action.contest.against, outcome });
             blockOf(w).rows.push(...out.rows);
             own.rows.push(...out.own);
             rolls.push(...out.rolls);
@@ -184,7 +190,7 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
             const st = action.success.steps;
             own.rows.push({ key: st.text, params: { n: { v: won ? st.success + Math.max(0, Math.floor(over / 5)) * st.perFive : st.fail, c: 'num' } } });
           }
-          const whos = targets.length ? await characterTargets() : [{ id: c.id, name: c.name, hidden: false, tokenId: null }];
+          const whos = targets.length ? await characterTargets() : [{ id: c.id, name: c.name, tokenId: null }];
           for (const w of whos) {
             const out = await applyOutcome(db, journal, emitSheet, { user, who: w, outcome, over, won, sourceName: action.name });
             blockOf(w).rows.push(...out.rows);
@@ -202,27 +208,23 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
         for (const t of targets) {
           const token = await battle.getToken(db, t.tokenId);
           if (token.ownerKind !== 'character') continue;
-          let block = blocks.find((b) => b.tokenId === t.tokenId);
-          if (!block) blocks.push((block = { name: token.name, hidden: token.hidden, rows: [], tokenId: t.tokenId }));
-          block.rows.push(...(await library.giveEffect(db, journal, token.ownerId, def, action.name, emitSheet, c.id)).rows);
+          blockOf({ name: token.name, tokenId: t.tokenId }).rows.push(...(await library.giveEffect(db, journal, token.ownerId, def, action.name, emitSheet, c.id)).rows);
         }
       }
       // The statuses (conditions): each lands at once, or after the Save its status asks for.
       for (const st of judged ? [] : action.statuses) {
         const { to: toWho, ...apply } = st;
-        const who = toWho === 'self' ? [{ id: c.id, name: c.name, hidden: false, tokenId: null }] : [];
+        const who = toWho === 'self' ? [{ id: c.id, name: c.name, tokenId: null }] : [];
         if (toWho !== 'self') {
           for (const t of targets) {
             const token = await battle.getToken(db, t.tokenId);
-            if (token.ownerKind === 'character') who.push({ id: token.ownerId, name: token.name, hidden: token.hidden, tokenId: t.tokenId });
+            if (token.ownerKind === 'character') who.push({ id: token.ownerId, name: token.name, tokenId: t.tokenId });
           }
         }
         for (const w of who) {
           const dc = apply.dc === 'auto' ? autoDc(sheet) : apply.dc;
-          const out = await saves.begin(journal, { characterId: w.id, name: w.name, hidden: w.hidden, apply: { ...apply, by: c.id }, dc, source: action.name });
-          let block = w.tokenId == null ? own : blocks.find((b) => b.tokenId === w.tokenId);
-          if (!block) blocks.push((block = { name: w.name, hidden: w.hidden, rows: [], tokenId: w.tokenId }));
-          block.rows.push(...out.rows);
+          const out = await saves.begin(journal, { characterId: w.id, name: w.name, apply: { ...apply, by: c.id }, dc, source: action.name });
+          blockOf(w).rows.push(...out.rows);
           for (const r of out.rolls) rolls.push({ ...r, characterId: w.id });
         }
       }
@@ -230,9 +232,7 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
         for (const t of targets) {
           const token = await battle.getToken(db, t.tokenId);
           if (token.ownerKind !== 'character') continue;
-          let block = blocks.find((b) => b.tokenId === t.tokenId);
-          if (!block) blocks.push((block = { name: token.name, hidden: token.hidden, rows: [], tokenId: t.tokenId }));
-          block.rows.push(...(await attack.grantBenefits(db, journal, token.ownerId, token.name, { help: { sides: action.help.sides } }, emitSheet)));
+          blockOf({ name: token.name, tokenId: t.tokenId }).rows.push(...(await attack.grantBenefits(db, journal, token.ownerId, token.name, { help: { sides: action.help.sides } }, emitSheet)));
         }
       }
       const name = (await roster.getCharacter(db, c.id)).name;
@@ -261,5 +261,68 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
       });
     }
     return { ok: true };
-  });
+  }));
+
+  // Getting free of a grapple (0.2.61, decided; the Escape button on the Grappled row): 1 AP, Body Movement against the Weight Manipulation of
+  // the one grappling, like any contest. On a win that one's Grappled ends.
+  const ESCAPE_AP = 1;
+  on('status:escape', { needsIdentity: true }, acting(async (p) => {
+    const c = await requireControl(p.characterId);
+    const sheet = await sheets.getSheet(db, c.id);
+    if (!sheet.statuses?.grappled) throw new AppError('bad_value', 'This character is not Grappled.');
+    requireCanAct(c.name, sheet);
+    const by = (sheet.statusGroups ?? []).find((g) => g.key === 'grappled' && Number.isInteger(g.by))?.by;
+    const grappler = by == null ? null : await roster.getCharacter(db, by);
+    if (!grappler) throw new AppError('no_grappler', 'Nobody is set as the one grappling: take Grappled off by hand.');
+    const price = apCost(shared, c.id, ESCAPE_AP);
+    if (sheet.ap.current < price) throw new AppError('no_ap', 'Not enough AP: this action costs {cost} and you have {have}.', { cost: price, have: sheet.ap.current });
+
+    const title = T('Escape');
+    const replayKey = 'escape';
+    const seed = retro.useReplay(c.id, replayKey);
+    const state = { ...blankTune(), roll: null, ap: price };
+    const made = await onTape({ saved: seed ?? {} }, async () => under('roll', () => buildRoll(sheet, { kind: 'skill', key: 'body_movement' })));
+    state.roll = made.result;
+    if (isOffTurn(shared, c.id)) state.roll.reactionKind = 'reaction';
+    const message = shared.chat.add({ type: 'roll', author: await authorName(), characterId: c.id, characterName: c.name, roll: state.roll });
+    shared.chat.send(message);
+    const show = () => {
+      const m = shared.chat.update(message.id, { roll: tuned(state, state.roll) });
+      if (m) shared.chat.send(m, 'chat:updated');
+    };
+    const work = async (journal) => {
+      const own = { name: c.name, rows: [] };
+      await library.spendRollUses(db, c.id, state.roll, emitSheet, journal);
+      if (state.ap > 0) {
+        emitSheet(c.id, await journal.update(db, c.id, (s) => sheets.normalizeSheet({ ...s, ap: { ...s.ap, current: Math.max(0, s.ap.current - state.ap) } })));
+        own.rows.push({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: { v: state.ap, c: 'ap' } } });
+      }
+      const out = await contests.begin(journal, {
+        characterId: grappler.id,
+        name: grappler.name,
+        actionId: 'escape',
+        actionName: title,
+        user: { id: c.id, name: c.name },
+        userTotal: tuned(state, state.roll).total,
+        against: [{ kind: 'skill', key: 'weight_manipulation' }],
+        outcome: { frees: { key: 'grappled', by: grappler.id } },
+      });
+      own.rows.push(...out.own);
+      return {
+        rolls: out.rolls,
+        card: { kind: 'action', title: { key: '{name} tries to escape the {status}.', params: { name: c.name, status: { t: STATUS_NAMES.grappled, c: 'status' } } }, blocks: [own, { name: grappler.name, rows: out.rows }] },
+      };
+    };
+    const postRoll = (r) => {
+      const m = shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: r.characterId, characterName: r.name, roll: r.roll });
+      shared.chat.send(m);
+      return m;
+    };
+    const card = await retro.make(work, { postRoll, gm: rollGm(state, { title: { t: title }, name: c.name, show }), who: c.id, key: replayKey, seed, rollTape: made.tape, spent: { characterId: c.id } });
+    retro.link(message.id, async (term) => {
+      state.roll = { ...state.roll, terms: [...state.roll.terms, term], total: state.roll.total + term.value };
+      show();
+      await retro.redo(card.chain);
+    });
+  }));
 }

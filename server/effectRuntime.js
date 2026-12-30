@@ -114,48 +114,30 @@ export async function giveEffect(db, journal, characterId, def, source, emitShee
   return { rows };
 }
 
-// Spends one use of each Effect in `ids` on a character (an Effect with no uses left ends). With a `journal` the change can be
-// reverted. -> { rows } (one per Effect that ended)
-export async function spendUses(db, journal, characterId, ids, emitSheet) {
-  const rows = [];
-  if (!ids?.length) return { rows };
-  const update = journal ? (fn) => journal.update(db, characterId, fn) : (fn) => sheets.updateSheet(db, characterId, fn);
-  const out = await update((s) => {
-    const next = structuredClone(s);
-    for (const id of ids) {
-      const e = next.effects.find((x) => x.id === id);
-      if (!e?.uses) continue;
-      e.uses.current -= 1;
-      if (e.uses.current <= 0) {
-        next.effects = next.effects.filter((x) => x.id !== id);
-        rows.push({ key: '{effect} ends (no uses left).', params: { effect: keyword(e.name) } });
-      }
-    }
-    return sheets.normalizeSheet(next);
-  });
-  emitSheet(characterId, out);
-  return { rows };
+// A sheet whose Effects have counted for a roll (a pure function, changes `next`): one use of each Effect in `uses` goes (with none left it
+// ends). With `attackerId` it was an attack against the character: its Applies Once Effects that this attack ends go (shared/effects.js
+// endOnce), and the status stacks that last for one attack (the Exposed of a natural 1). `before`: the sheet the attack was rolled against,
+// so what the attack itself has just put on stays.
+export function usedUp(next, { uses = [], attackerId, before = next }) {
+  for (const id of uses ?? []) {
+    const e = (next.effects ?? []).find((x) => x.id === id);
+    if (e?.uses && (e.uses.current -= 1) <= 0) next.effects = next.effects.filter((x) => x.id !== id);
+  }
+  if (attackerId === undefined) return next;
+  const ended = new Set(endOnce(before.effects ?? [], attackerId).ended.map((e) => e.id));
+  next.effects = (next.effects ?? []).filter((e) => !ended.has(e.id));
+  const gone = new Set((before.statusGroups ?? []).filter((g) => g.once).map((g) => g.id));
+  if (!gone.size) return next;
+  const statuses = { ...next.statuses };
+  for (const g of next.statusGroups ?? []) if (gone.has(g.id)) statuses[g.key] = Math.max(0, (statuses[g.key] ?? 0) - g.stacks);
+  return { ...next, statuses, statusGroups: next.statusGroups.filter((g) => !gone.has(g.id)) };
 }
 
-// Spends the uses of the Effects a roll took (roll.effectsUsed, see server/rolls.js), without a card.
-export const spendRollUses = (db, characterId, roll, emitSheet) => spendUses(db, null, characterId, roll.effectsUsed, emitSheet);
+// Uses up what a roll of a character took (roll.effectsUsed, see server/rolls.js). With a `journal` it can be reverted.
+export async function spendRollUses(db, characterId, roll, emitSheet, journal = null) {
+  if (!roll?.effectsUsed?.length) return;
+  const fn = (s) => sheets.normalizeSheet(usedUp(structuredClone(s), { uses: roll.effectsUsed }));
+  emitSheet(characterId, journal ? await journal.update(db, characterId, fn) : await sheets.updateSheet(db, characterId, fn));
+}
 
 export const effectKeyword = keyword;
-
-// An attack by `attackerId` was rolled against a character: their Applies Once Effects that it ends are taken off (like spent uses,
-// without a card). -> { rows }
-export async function endOnceEffects(db, characterId, attackerId, emitSheet) {
-  const rows = [];
-  const out = await sheets.updateSheet(db, characterId, (s) => {
-    const { effects, ended } = endOnce(s.effects ?? [], attackerId);
-    // Status stacks that last for one attack against the character (the Exposed of a natural 1) end too.
-    const gone = (s.statusGroups ?? []).filter((g) => g.once);
-    if (!ended.length && !gone.length) return s;
-    for (const e of ended) rows.push({ key: '{effect} ends (applied once).', params: { effect: keyword(e.name) } });
-    const statuses = { ...s.statuses };
-    for (const g of gone) statuses[g.key] = Math.max(0, (statuses[g.key] ?? 0) - g.stacks);
-    return sheets.normalizeSheet({ ...s, effects, statuses, statusGroups: (s.statusGroups ?? []).filter((g) => !g.once) });
-  });
-  if (rows.length) emitSheet(characterId, out);
-  return { rows };
-}

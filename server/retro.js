@@ -3,6 +3,7 @@ import { onTape } from './tape.js';
 import { AppError } from './errors.js';
 import * as sheets from './sheet.js';
 import { MAX_HELP } from '../shared/help.js';
+import { apTurn } from './fights.js';
 
 // Cards that can be made again (see the README, "Help Dice afterwards" and "Revert and Change"). A chain is one action and its card:
 //  - make(work, opts) runs `work(journal)` on a tape (server/tape.js) and posts the card it returns;
@@ -16,7 +17,7 @@ const MAX_CHAINS = 400;
 
 export function createRetro({ shared, cards, db = null, emitSheet = () => {} }) {
   const links = (shared.retroLinks ??= new Map()); // roll message id -> { onHelp(term) }
-  // chain id -> { id, messageId, tape, work, postRoll, posted, gm, prompts, key, who, spent, rollTape, seed, check }
+  // chain id -> { id, messageId, tape, work, postRoll, posted, gm, prompts, key, who, spent, rollTape, seed, check, turns }
   const chains = (shared.retroChains ??= new Map());
   const replays = (shared.replays ??= new Map()); // character id -> { key, saved }: the dice of its last reverted action
 
@@ -27,7 +28,7 @@ export function createRetro({ shared, cards, db = null, emitSheet = () => {} }) 
   // `check()`: throws when the card could not be made again. -> { chain, message, result }
   async function make(work, { postRoll, gm = null, who = null, key = null, seed = null, rollTape = null, spent = null, check = null } = {}) {
     const id = `c${(shared.nextChain = (shared.nextChain ?? 0) + 1)}`;
-    const c = { id, messageId: null, tape: seed ? { saved: seed, extra: {} } : null, work, postRoll, posted: {}, gm, prompts: new Map(), who, key, seed, rollTape, spent, check };
+    const c = { id, messageId: null, tape: seed ? { saved: seed, extra: {} } : null, work, postRoll, posted: {}, gm, prompts: new Map(), who, key, seed, rollTape, spent, check, turns: new Map(shared.apTurns ?? []) };
     const out = await run(c);
     chains.set(id, c);
     while (chains.size > MAX_CHAINS) chains.delete(chains.keys().next().value);
@@ -35,7 +36,8 @@ export function createRetro({ shared, cards, db = null, emitSheet = () => {} }) 
   }
 
   async function run(c) {
-    const journal = createJournal();
+    // Made again after somebody's AP was filled: it takes none of theirs (server/fights.js).
+    const journal = createJournal({ apOver: (id) => (c.turns.get(id) ?? 0) !== apTurn(shared, id) });
     const { result, tape } = await onTape(c.tape, () => c.work(journal), { chain: c });
     c.tape = tape;
     for (const r of result.rolls ?? []) {
@@ -52,6 +54,7 @@ export function createRetro({ shared, cards, db = null, emitSheet = () => {} }) 
         links.set(m.id, { onHelp: (term) => redo(c.id, key, term) });
       }
     }
+    shared.actions = (shared.actions ?? 0) + 1;
     const message = result.card ? cards.post({ ...result.card, journal, editable: !!c.gm }) : null;
     c.messageId = message?.id ?? null;
     return { message, result };

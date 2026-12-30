@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { attackMenu, change } from './attackKit.js';
+import { attackMenu, change, beginFight } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -520,6 +520,7 @@ describe('finished spells', () => {
 
   it('an Enhancement spell adds its effect to a weapon attack', async () => {
     const { g, p, id } = await fight();
+    await beginFight(g);
     const spell = (await grant(g, id, { effect: { kind: 'enhancement', enhancement: { name: 'ignored', cost: { ap: 1 }, effect: { damage: 3 } } } })).sheet.spells[0];
     const seen = seenPending(g);
     await p.call('attack:roll', { characterId: id, weapon: { kind: 'unarmed' }, enhancements: [{ id: `spell:${spell.id}`, count: 1 }] });

@@ -96,7 +96,7 @@ export function addToGroups(groups, apply, dc, newId) {
   const by = Number.isInteger(apply.by) ? apply.by : null;
   // A new tether replaces the old one (one tether at a time).
   if (apply.tether) for (let i = next.length - 1; i >= 0; i--) if (next[i].key === 'tethered') next.splice(i, 1);
-  const same = apply.duration === 'minute' ? null : next.find((g) => g.key === apply.key && g.duration === apply.duration && (g.by ?? null) === by);
+  const same = apply.duration === 'minute' ? null : next.find((g) => g.key === apply.key && g.duration === apply.duration && (g.by ?? null) === by && !g.once);
   if (same) {
     same.stacks = info.stackable ? Math.min(99, same.stacks + apply.stacks) : 1;
     if (apply.duration === 'repeated') same.dc = Math.max(same.dc ?? 0, dc);

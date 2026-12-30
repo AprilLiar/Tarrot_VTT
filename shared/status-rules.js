@@ -22,6 +22,10 @@ export function autoFailPhysicalBy(statuses) {
   return (s.stunned ?? 0) >= 4 ? 'stunned' : null;
 }
 export const isPhysicalSave = (save) => save === 'physical' || save === 'strength' || save === 'dexterity';
+// The rolls of a contest that are made with the body: Strength and Dexterity, their Saves and the skills that scale from them. Somebody whose
+// Physical Saves fail on their own cannot defend with them (0.2.61, decided).
+const PHYSICAL_SKILLS = ['weight_manipulation', 'stamina', 'body_movement', 'speed', 'fine_motor_skills'];
+export const isPhysicalRoll = ({ kind, key }) => (kind === 'save' ? isPhysicalSave(key) : kind === 'attribute' ? ['strength', 'dexterity'].includes(key) : PHYSICAL_SKILLS.includes(key));
 
 // The status that keeps a character in place (on its own turn), or null.
 const ROOTED = ['immobilized', 'grappled', 'restrained'];
@@ -61,7 +65,14 @@ export const STAND_COST = 2;
 export const exhaustionOf = (statuses) => statuses?.exhaustion ?? 0;
 export const EXHAUSTION_DEATH = 6;
 
-// Doomed X: current and maximum HP -X, and each healing received is X less.
+// Stunned X and Surprised (2) lower the AP a character has and its maximum while they last (0.2.61, decided; server/sheet.js updateSheet
+// takes it off and gives it back).
+export const apPenalty = (statuses) => {
+  const s = activeStatuses(statuses);
+  return (s.stunned ?? 0) + (s.surprised ? 2 : 0);
+};
+
+// Doomed X: current and maximum HP -X (the current HP is lost for good, 0.2.61), and each healing received is X less.
 export const doomedOf = (statuses) => statuses?.doomed ?? 0;
 
 // Petrified: Bludgeoning hurts double, every other type half; it takes no new statuses; its other statuses do nothing while it lasts.

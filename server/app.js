@@ -13,6 +13,8 @@ import { listLocks } from './locks.js';
 import { draw } from './tape.js';
 import { bodyDice } from '../shared/body.js';
 import { redactMessage } from '../shared/locks.js';
+import { loadFights } from './fights.js';
+import { lookAround, masksFor, unnamed } from './unseen.js';
 import { getImage } from './images.js';
 import { createPlayer } from './audio.js';
 import { createSceneMusic } from './sceneMusic.js';
@@ -99,13 +101,28 @@ export function createServer({ db, fetchTitle } = {}) {
   listLocks(db)
     .then((l) => (shared.locks = l))
     .catch(() => {});
-  shared.chat.forPlayers = (m) => redactMessage(m, shared.locks);
+  // Names of unseen creatures are changed, and what only the GM may see is left out (`gmOnly`; null for a whole message).
+  shared.chat.forPlayers = (m) => {
+    if (m.gmOnly) return null;
+    const shown = m.blocks?.some((b) => b.gmOnly) ? { ...m, text: '', blocks: m.blocks.filter((b) => !b.gmOnly) } : m;
+    return redactMessage(unnamed(shown), shared.locks);
+  };
+  const { add } = shared.chat;
+  shared.chat.add = (m) => {
+    const masks = masksFor(shared, m);
+    return add(masks ? { ...m, masks } : m);
+  };
   shared.chat.send = (message, event = 'chat:message') => {
     const players = shared.chat.forPlayers(message);
+    if (!players) return io.to(GM_ROOM).emit(event, message);
     if (players === message) return io.to(CHAT_ROOM).emit(event, message);
     io.to(GM_ROOM).emit(event, message);
     io.to(CHAT_ROOM).except(GM_ROOM).emit(event, players);
   };
+  // The fights and targets of before a restart. Nothing is answered until they are read.
+  shared.ready = loadFights(db, shared)
+    .then(() => lookAround(db, shared))
+    .catch((err) => console.error('Reading the saved fights failed:', err));
   io.on('connection', (socket) => registerHandlers(io, socket, db, shared));
 
   return { app, httpServer, io, shared };

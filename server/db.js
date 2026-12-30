@@ -1,4 +1,5 @@
 import { createClient } from '@libsql/client';
+import { withCache } from './dbCache.js';
 import { ROSTER_SCHEMA } from './roster.js';
 import { IMAGE_SCHEMA } from './images.js';
 import { SCENE_SCHEMA } from './scenes.js';
@@ -16,14 +17,17 @@ import { COUNTER_SCHEMA } from './counters.js';
 import { PROGRESS_SCHEMA } from './progress.js';
 import { EVENTS_SCHEMA } from './eventsBoard.js';
 import { RELATIONSHIP_SCHEMA } from './relationships.js';
+import { FIGHT_SCHEMA } from './fights.js';
 
 // Turso in production (TURSO_DATABASE_URL + TURSO_AUTH_TOKEN); a local libSQL
-// file otherwise. Same client and same SQL either way.
+// file otherwise. Same client and same SQL either way. Repeated reads are answered from memory (server/dbCache.js).
 export function createDb({ url, authToken } = {}) {
-  return createClient({
-    url: url || process.env.TURSO_DATABASE_URL || 'file:local.db',
-    authToken: authToken || process.env.TURSO_AUTH_TOKEN,
-  });
+  return withCache(
+    createClient({
+      url: url || process.env.TURSO_DATABASE_URL || 'file:local.db',
+      authToken: authToken || process.env.TURSO_AUTH_TOKEN,
+    }),
+  );
 }
 
 // Schema additions must always use CREATE TABLE IF NOT EXISTS: the server
@@ -50,6 +54,7 @@ const SCHEMA = [
   ...PROGRESS_SCHEMA,
   ...EVENTS_SCHEMA,
   ...RELATIONSHIP_SCHEMA,
+  ...FIGHT_SCHEMA,
 ];
 
 // New columns on existing tables cannot use IF NOT EXISTS, so each one is

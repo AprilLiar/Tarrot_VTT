@@ -77,7 +77,9 @@ export function registerSpellHandlers(ctx) {
       }
       const uses = usesFor(draft.scheme);
       const id = randomUUID();
-      spell = { ...normalizeSpell({ name: draft.name, description: draft.description, uses: { current: uses, max: uses }, stabilization: STABILIZATION_START, circles: draft.scheme.circles, draftId: draft.id, scheme: draft.scheme, runes: draft.runes, ether: etherRows(draft.scheme), authorId: c.id, authorName: c.name }, id), id };
+      // Crafted again, it looks and does what the newest one held from this draft does (0.2.61, decided).
+      const last = next.spells.filter((sp) => sp.draftId === draft.id).at(-1);
+      spell = { ...normalizeSpell({ ...(last ? { icon: last.icon, effect: structuredClone(last.effect) } : {}), name: draft.name, description: draft.description, uses: { current: uses, max: uses }, stabilization: STABILIZATION_START, circles: draft.scheme.circles, draftId: draft.id, scheme: draft.scheme, runes: draft.runes, ether: etherRows(draft.scheme), authorId: c.id, authorName: c.name }, id), id };
       next.spells.push(spell);
       return sheets.normalizeSheet(next);
     });

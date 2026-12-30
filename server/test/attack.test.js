@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { attackMenu, change, fixNatural } from './attackKit.js';
+import { attackMenu, change, fixNatural, beginFight } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -27,8 +27,9 @@ describe('hit severity', () => {
     expect(at(30, 12, 19)).toMatchObject({ critical: false });
   });
 
-  it('a natural 1 does not miss by itself', () => {
-    expect(at(15, 12, 1).hit).toBe(true);
+  it('a natural 1 always misses, unless the GM set the total', () => {
+    expect(at(25, 12, 1).hit).toBe(false);
+    expect(hitResult({ total: 25, natural: 1, defence: 12, fumble: false }).severity).toBe('brutal');
   });
 });
 
@@ -191,6 +192,7 @@ const roll = (ctx, extra = {}) => ctx.p.call('attack:roll', { characterId: ctx.a
 describe('rolling an attack', () => {
   it('rolls the weapon, shows the number to beat, posts it in the chat and applies it at once', async () => {
     const ctx = await setup();
+    await beginFight(ctx.g);
     const { g, a, o, p } = ctx;
     await p.call('battle:target', { characterId: a.id, tokenId: o.token });
     const seen = nextPending(g);
@@ -208,6 +210,7 @@ describe('rolling an attack', () => {
 
   it('needs a target, a real weapon, enough AP, and only the owner rolls', async () => {
     const ctx = await setup();
+    await beginFight(ctx.g);
     const { g, a, o, p } = ctx;
     expect(await roll(ctx)).toMatchObject({ ok: false, code: 'no_target' });
     await p.call('battle:target', { characterId: a.id, tokenId: o.token });
@@ -321,6 +324,7 @@ describe('changing an attack on its card', () => {
 
   it('a reverted attack can be applied again from its card, with the same dice', async () => {
     const ctx = await setup();
+    await beginFight(ctx.g);
     const pending = await pendingAttack(ctx);
     const natural = pending.roll.natural;
     expect((await ctx.g.call('effects:revert', { messageId: pending.card })).ok).toBe(true);
@@ -429,6 +433,7 @@ describe('attacking with weapons and Enhancements', () => {
 
   it('rolls a weapon with its Dice Roll Bonus, and applies its Unique Effect and item cost', async () => {
     const ctx = await setup();
+    await beginFight(ctx.g);
     const { g, a, o, p } = ctx;
     const item = (await addBow(g, a.id, { dice: [{ sides: 6, sign: 1 }], unique: [{ name: 'Pin', text: 'It cannot move.' }] })).sheet.items[0];
     const ammo = (await g.call('sheet:list', { characterId: a.id, list: 'items', action: 'add', name: 'Arrows', usesMax: 5 })).sheet.items[1];
@@ -678,6 +683,7 @@ describe('statuses on attacks', () => {
 
   it('a stored attack pays its AP when stored and none when released (at whoever is targeted then); Cancel keeps the AP spent', async () => {
     const ctx = await setup();
+    await beginFight(ctx.g);
     const before = (await sheetOf(ctx.g, ctx.a.id)).ap.current;
     const r = await ctx.p.call('stored:set', { characterId: ctx.a.id, kind: 'attack', request: { weapon: { kind: 'unarmed' }, enhancements: [] }, name: 'Unarmed Attack', trigger: 'When it opens the door' });
     expect(r.ok).toBe(true);
@@ -815,6 +821,7 @@ describe('contested and DC Basic Actions (0.2.47)', () => {
 
   it('every shipped Basic Action can be used on a target: none fails, and each costs its AP', async () => {
     const ctx = await setup();
+    await beginFight(ctx.g);
     await ctx.p.call('battle:target', { characterId: ctx.a.id, tokenId: ctx.o.token });
     const list = (await ctx.p.call('basic:list')).actions.filter((x) => x.id.startsWith('default:'));
     expect(list).toHaveLength(27);

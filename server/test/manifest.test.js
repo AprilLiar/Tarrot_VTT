@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from 'vitest';
-import { attackMenu } from './attackKit.js';
+import { attackMenu, beginFight } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
@@ -265,6 +265,7 @@ describe('Manifestations', () => {
 
   it('a Manifestation weapon rolls the Manifest Mastery; an Enhancement one joins the attack', async () => {
     const { g, p, id } = await fight();
+    await beginFight(g);
     const weapon = (await add(g, id)).sheet.manifestations[0];
     let seen = seenPending(g);
     expect((await p.call('attack:roll', { characterId: id, weapon: { kind: 'manifestation', manifestationId: weapon.id }, enhancements: [] })).ok).toBe(true);

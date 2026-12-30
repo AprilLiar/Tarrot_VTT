@@ -99,7 +99,8 @@ const TOKEN_SQL = `SELECT t.id, t.scene_id, t.character_id, t.temp_npc_id, t.pic
                             (SELECT sp.image_id FROM stage_summons s JOIN pictures sp ON sp.id = s.picture_id WHERE s.scene_id = t.scene_id AND ${OWNS('s')} LIMIT 1),
                             (SELECT fp.image_id FROM pictures fp WHERE ${OWNS('fp')} ORDER BY fp.position, fp.id LIMIT 1)
                           ) AS image_id,
-                          (SELECT s.script FROM stage_summons s WHERE s.scene_id = t.scene_id AND ${OWNS('s')} LIMIT 1) AS script
+                          (SELECT s.script FROM stage_summons s WHERE s.scene_id = t.scene_id AND ${OWNS('s')} LIMIT 1) AS script,
+                          (SELECT s.silhouette FROM stage_summons s WHERE s.scene_id = t.scene_id AND ${OWNS('s')} LIMIT 1) AS silhouette
                    FROM battle_tokens t
                    LEFT JOIN characters c ON c.id = t.character_id
                    LEFT JOIN temp_npcs tn ON tn.id = t.temp_npc_id`;
@@ -116,6 +117,8 @@ function toToken(r, targets) {
     name: (isChar ? r.cname : r.tname) ?? '?',
     // The race script of the character's figure on this scene's stage (shared/scripts.js): its token's name is shown in it too.
     script: normalizeScript(r.script),
+    // Its figure is a silhouette: nobody but the GM gets its name (listTokens).
+    silhouette: Number(r.silhouette ?? 0) === 1,
     size: isChar ? sheetSize(r.csheet) : clampSize(Number(r.tsize)),
     col: Number(r.col),
     row: Number(r.row),
@@ -153,7 +156,8 @@ function toToken(r, targets) {
 
 export async function listTokens(db, sceneId, { forGm, targets } = {}) {
   const r = await db.execute({ sql: `${TOKEN_SQL} WHERE t.scene_id = ? ORDER BY t.id`, args: [sceneId] });
-  return r.rows.map((row) => toToken(row, targets)).filter((t) => forGm || !t.hidden);
+  const tokens = r.rows.map((row) => toToken(row, targets));
+  return forGm ? tokens : tokens.filter((t) => !t.hidden).map((t) => (t.silhouette ? { ...t, name: scenes.SILHOUETTE_NAME } : t));
 }
 
 export async function getToken(db, id) {
@@ -168,7 +172,7 @@ export async function tokenForCharacter(db, sceneId, characterId) {
   return r.rows.length ? toToken(r.rows[0]) : null;
 }
 
-async function activeBattleScene(db) {
+export async function activeBattleScene(db) {
   const id = await scenes.getActiveSceneId(db);
   if (id == null) throw new AppError('no_scene', 'There is no active scene.');
   const scene = await scenes.getScene(db, id);
@@ -451,7 +455,18 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 const SHAPES = ['circle', 'cone', 'arc', 'line', 'square'];
 const bad = (m) => new AppError('bad_mark', m);
 
-export function cleanMark(kind, data) {
+// Where a drawing or a ping may lie, in shares of the picture: the grid and the ring of MAP_MARGIN squares around it.
+export function boardBounds(scene) {
+  const { cols, rows } = scenes.gridSize(scene);
+  const { cell, ox, oy } = scene.grid;
+  const cellH = cell * scene.battleAspect;
+  return { x0: Math.min(0, ox - MAP_MARGIN * cell), x1: Math.max(1, ox + (cols + MAP_MARGIN) * cell), y0: Math.min(0, oy - MAP_MARGIN * cellH), y1: Math.max(1, oy + (rows + MAP_MARGIN) * cellH) };
+}
+const onPicture = { x0: 0, x1: 1, y0: 0, y1: 1 };
+export const onBoard = (b, x, y) => [x, y].every((v) => typeof v === 'number' && Number.isFinite(v)) && x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
+
+// `bounds`: see boardBounds; `free`: the grid is off, so an area stays exactly where it was put (otherwise on whole or half squares).
+export function cleanMark(kind, data, { bounds = onPicture, free = false } = {}) {
   if (!data || typeof data !== 'object') throw bad('Invalid mark.');
   if (kind === 'draw') {
     const { color, width, points } = data;
@@ -459,7 +474,7 @@ export function cleanMark(kind, data) {
     if (!(typeof width === 'number' && width >= 1 && width <= 16)) throw bad('Invalid line width.');
     if (!Array.isArray(points) || points.length < 2 || points.length > 500) throw bad('A line needs 2 to 500 points.');
     const pts = points.map((p) => {
-      if (!Array.isArray(p) || p.length !== 2 || !p.every((v) => typeof v === 'number' && v >= 0 && v <= 1)) throw bad('Points must lie on the map.');
+      if (!Array.isArray(p) || p.length !== 2 || !onBoard(bounds, p[0], p[1])) throw bad('Points must lie on the map.');
       return [Math.round(p[0] * 10000) / 10000, Math.round(p[1] * 10000) / 10000];
     });
     return { color, width, points: pts };
@@ -471,12 +486,13 @@ export function cleanMark(kind, data) {
     if (!SHAPES.includes(shape)) throw bad('Unknown shape.');
     if (!HEX.test(color ?? '')) throw bad('Invalid colour.');
     if (!(Number.isInteger(size) && size >= 1 && size <= 60)) throw bad('Size must be 1 to 60 squares.');
-    if (![x, y].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= -1 && v <= 500)) throw bad('Invalid position.');
+    if (![x, y].every((v) => typeof v === 'number' && Number.isFinite(v) && v >= -MAP_MARGIN - 1 && v <= 500)) throw bad('Invalid position.');
     if (!(typeof angle === 'number' && Number.isFinite(angle))) throw bad('Invalid direction.');
+    const place = free ? roundFree : (v) => Math.round(v * 2) / 2;
     return {
       shape,
-      x: Math.round(x * 2) / 2,
-      y: Math.round(y * 2) / 2,
+      x: place(x),
+      y: place(y),
       size,
       angle: ((Math.round(angle) % 360) + 360) % 360,
       color,
@@ -508,7 +524,7 @@ export async function listMarks(db, sceneId) {
 
 export async function addMark(db, kind, data) {
   const scene = await activeBattleScene(db);
-  const clean = cleanMark(kind, data);
+  const clean = cleanMark(kind, data, { bounds: boardBounds(scene), free: !scene.showGrid });
   if (kind === 'template') clean.n = nextNumber(await listMarks(db, scene.id), clean.shape);
   const count = Number((await db.execute({ sql: 'SELECT COUNT(*) AS n FROM battle_marks WHERE scene_id = ?', args: [scene.id] })).rows[0].n);
   if (count >= MAX_MARKS) throw new AppError('limit', 'At most {max} drawings and templates. Clear some first.', { max: MAX_MARKS });
@@ -520,10 +536,11 @@ export async function addMark(db, kind, data) {
 // name (shape and number) never does.
 export async function updateTemplate(db, id, patch) {
   if (!Number.isInteger(id)) throw new AppError('bad_id', 'Invalid mark.');
-  const r = await db.execute({ sql: 'SELECT id, kind, data FROM battle_marks WHERE id = ?', args: [id] });
+  const r = await db.execute({ sql: 'SELECT id, scene_id, kind, data FROM battle_marks WHERE id = ?', args: [id] });
   if (!r.rows.length || r.rows[0].kind !== 'template') throw new AppError('not_found', 'That area is not on the map.');
   const data = JSON.parse(r.rows[0].data);
-  const next = cleanMark('template', { ...data, ...patch });
+  const { showGrid } = await scenes.getScene(db, Number(r.rows[0].scene_id));
+  const next = cleanMark('template', { ...data, ...patch }, { free: !showGrid });
   await db.execute({ sql: 'UPDATE battle_marks SET data = ? WHERE id = ?', args: [JSON.stringify({ ...next, n: data.n }), id] });
 }
 
@@ -537,8 +554,8 @@ export async function removeMark(db, id) {
 // -> true when something was erased
 export async function eraseMarksAt(db, { x, y, r }) {
   const ok = (v, lo, hi) => typeof v === 'number' && Number.isFinite(v) && v >= lo && v <= hi;
-  if (!ok(x, 0, 1) || !ok(y, 0, 1) || !ok(r, 0.001, 0.2)) throw new AppError('bad_value', 'Erase on the map.');
   const scene = await activeBattleScene(db);
+  if (!onBoard(boardBounds(scene), x, y) || !ok(r, 0.001, 0.2)) throw new AppError('bad_value', 'Erase on the map.');
   const marks = (await listMarks(db, scene.id)).filter((m) => m.kind === 'draw');
   const aspect = scene.battleAspect;
   // Distances are measured in picture widths, so the eraser is round.
