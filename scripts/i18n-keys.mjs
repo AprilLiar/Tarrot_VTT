@@ -28,6 +28,13 @@ const PATTERNS = [
   new RegExp(String.raw`new (?:AppError|RosterError)\(\s*'[^']*'\s*,\s*${STR}`, 'g'),
   new RegExp(String.raw`[{,]\s*t:\s*${STR}`, 'g'),
 ];
+// The same, choosing between two texts: t(open ? 'Close' : 'Open'),  { key: called ? 'A {x}' : 'B {x}' }.
+const EITHER = String.raw`[^\n,;{}]*?\?\s*${STR}\s*:\s*${STR}`;
+const CHOICES = [
+  new RegExp(String.raw`(?<![\w.$])(?:t|T|msg|bad|fail)\(${EITHER}`, 'g'),
+  new RegExp(String.raw`new (?:AppError|RosterError)\(\s*'[^']*'\s*,${EITHER}`, 'g'),
+  new RegExp(String.raw`[{,]\s*(?:t|key):${EITHER}`, 'g'),
+];
 // Chat lines and other messages built as data on the server: { key: 'English {x}', params }.
 const KEY_PATTERN = new RegExp(String.raw`\{\s*key:\s*${STR}`, 'g');
 // Helpers that build an error from a text: bad('...') in the server and fail('...') in the roll rules.
@@ -52,6 +59,11 @@ export function collectKeys(root = ROOT) {
       const patterns = dir === 'client/src' ? PATTERNS : [...PATTERNS, ...(rel === 'shared/rules-data.js' ? [] : [KEY_PATTERN, HELPER_PATTERN])];
       for (const re of patterns) {
         for (const m of src.matchAll(re)) note(unescape(m[1] ?? m[2] ?? m[3]), rel);
+      }
+      if (rel !== 'shared/rules-data.js') {
+        for (const re of CHOICES) {
+          for (const m of src.matchAll(re)) for (const text of [m[1] ?? m[2] ?? m[3], m[4] ?? m[5] ?? m[6]]) note(unescape(text), rel);
+        }
       }
       for (const m of src.matchAll(DYNAMIC)) {
         const line = src.slice(0, m.index).split('\n').length;

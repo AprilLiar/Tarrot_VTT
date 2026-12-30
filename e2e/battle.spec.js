@@ -2145,7 +2145,7 @@ test('an attack on a hidden creature: the players read "Someone unseen", the GM 
   await gm.getByTestId('chat-toggle').click();
   const card = gm.getByTestId('effects-card').filter({ hasText: pc });
   await expect(card.getByTestId('effects-block').first()).toHaveAttribute('data-name', npc);
-  await expect(card.getByTestId('effects-revert')).toBeVisible();
+  await expect(card.getByTestId('effects-edit')).toBeVisible();
   await ctx.close();
   await gmCtx.close();
 });

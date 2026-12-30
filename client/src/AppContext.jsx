@@ -44,6 +44,7 @@ export function AppProvider({ children }) {
   const [ready, setReady] = useState(false);
   const [connected, setConnected] = useState(socket.connected);
   const [pcs, setPcs] = useState([]);
+  const [pcsLoaded, setPcsLoaded] = useState(false);
   const [roster, setRoster] = useState(null);
   const [stage, setStage] = useState({ scene: null, summons: [] });
   const [library, setLibrary] = useState(null);
@@ -104,7 +105,9 @@ export function AppProvider({ children }) {
   const loadPcs = useCallback(async () => {
     try {
       const res = await fetch('/api/pcs');
-      if (res.ok) setPcs(await res.json());
+      if (!res.ok) return;
+      setPcs(await res.json());
+      setPcsLoaded(true);
     } catch {}
   }, []);
 
@@ -275,6 +278,7 @@ export function AppProvider({ children }) {
     ready,
     connected,
     pcs,
+    pcsLoaded,
     roster,
     stage,
     library,

@@ -733,7 +733,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | failure | неудача |
 | Failed | Провал |
 | {n} more | ещё {n} |
-| Actions happen at once and the GM can revert or change them on their chat card; a click on a token lists its effects; worn and held items say what they do. | Действия происходят сразу, а ГМ может отменить или изменить их на карточке в чате; щелчок по фишке показывает её эффекты; у надетых и взятых в руки предметов видно, что они делают. |
+| A sweep of the whole system: actions cost AP only in a fight, fights wait with their scene and survive a restart, hidden creatures stay unnamed, attacks answer much faster, and many small fixes. | Большая проверка всей системы: действия тратят ОД только в бою, бой ждёт вместе со своей сценой и переживает перезапуск, скрытые существа остаются без имени, атаки срабатывают намного быстрее, и много мелких исправлений. |
 
 ## Characters and roster (GM)
 
@@ -1601,6 +1601,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {spell} falters: Stabilization resets to {n} and it loses a use ({left} left). | {spell} даёт сбой: Стабилизация сбрасывается до {n}, теряется одно использование (осталось {left}). |
 | {spell} lashes back: {n} {kind} damage to the {part}. | {spell} бьёт отдачей: {n} урона ({kind}) по части «{part}». |
 | {source}: {name}. {text} | {source}: {name}. {text} |
+| Called shot to the {part}. | Прицельный удар: {part}. |
+| Generic attack: lands on the {part}. | Обычная атака, попадание: {part}. |
 | Flanked and Deafened | Окружён и оглох |
 | Unheard while flanking | Бесшумен при окружении |
 | Disengage | Отход |
@@ -1692,6 +1694,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {name} takes no damage from {source} ({detail}). | {name} не получает урона от источника: {source} ({detail}). |
 | {name}'s stored action ({action}) goes unused. | Отложенное действие {name} ({action}) пропадает. |
 | {name} starts with {ap} AP instead of {max} ({reasons}). | {name} начинает ход с {ap} ОД вместо {max} ({reasons}). |
+| That token is left out of combat. | Этот жетон не участвует в бою. |
+| Props cannot fight. | Объекты не могут сражаться. |
 | That contest is no longer waiting. | Это состязание больше не ждёт. |
 | Pick one of the rolls. | Выберите один из бросков. |
 | Ends | Заканчивается |
@@ -2361,7 +2365,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Spell tattoo (no uses; durability is a Strength Save) | Татуировка-заклинание (без использований; прочность — спасбросок Силы) |
 | {spell} bites {name}: Blood Oxidization {n}. | {spell} жжёт {name}: Окисление крови {n}. |
 | The blood becomes much more acidic (from a failed Strength Save against a Spell tattoo). Not automated. | Кровь становится гораздо более кислотной (из-за проваленного спасброска Силы против татуировки-заклинания). Не автоматизировано. |
-| Props cannot fight. | Объекты не могут сражаться. |
 | This scene has no battle map yet. Open Scenes, choose the scene and add a Battle map. | У этой сцены пока нет боевой карты. Откройте «Сцены», выберите сцену и добавьте боевую карту. |
 | Reset spot | Сбросить место |
 | No pictures yet. Add one with the Pictures button. | Картинок пока нет. Добавьте одну кнопкой «Картинки». |

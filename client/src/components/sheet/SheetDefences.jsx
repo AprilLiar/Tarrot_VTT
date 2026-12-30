@@ -383,7 +383,7 @@ export function Statuses({ s }) {
                 <div className="mt-1 flex flex-wrap gap-1" data-testid="status-groups">
                   {groups.map((g) => (
                     <span key={g.id} data-testid="status-group" data-duration={g.duration} className="rounded-full bg-white/10 px-2 py-0.5 text-xs">
-                      {st.stackable ? `${g.stacks} ` : ''}
+                      {st.stackable ? `${g.stacks}x ` : ''}
                       {t(DURATION_LABELS[g.duration])}
                       {g.duration === 'minute' ? ` (${t('{n} rounds left', { n: g.rounds })})` : ''}
                       {g.duration === 'repeated' ? ` (${t('DC {n}', { n: g.dc })})` : ''}

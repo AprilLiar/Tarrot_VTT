@@ -27,7 +27,7 @@ const card =
 
 export default function Picker({ onSettings }) {
   const t = useT();
-  const { pcs, notice, dismissNotice, choose } = useApp();
+  const { pcs, pcsLoaded, notice, dismissNotice, choose } = useApp();
 
   return (
     <main className="mx-auto flex min-h-full max-w-md flex-col gap-3 p-4">
@@ -77,7 +77,7 @@ export default function Picker({ onSettings }) {
       </button>
 
       <h2 className="grim-h mt-2 text-sm uppercase tracking-wide">{t('Player characters')}</h2>
-      {pcs.length === 0 && <p className="text-sm opacity-60">{t('No characters yet. Ask the GM to create one.')}</p>}
+      {pcs.length === 0 && <p className="text-sm opacity-60">{pcsLoaded ? t('No characters yet. Ask the GM to create one.') : t('Loading...')}</p>}
       {pcs.map((pc) => (
         <button
           key={pc.id}
