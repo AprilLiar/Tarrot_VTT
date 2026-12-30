@@ -19,6 +19,7 @@ import { canUseStance, isIarch } from '../../../../shared/races.js';
 import { STONES, stoneInfo } from '../../../../shared/spells.js';
 import * as D from '../../../../shared/rules-data.js';
 import { useT } from '../../i18n.jsx';
+import { useOnce } from '../../lib/useOnce.js';
 import { useIsPhone } from '../../lib/useMedia.js';
 import { useStore } from './Stored.jsx';
 import { Segmented } from '../Segmented.jsx';
@@ -198,6 +199,7 @@ function layout(all) {
 
 function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
   const t = useT();
+  const once = useOnce(); // a double click acts once
   const { toast } = useApp();
   const [picked, setPicked] = useState(`base:${sign}`);
   const [dialog, setDialog] = useState(null); // { edit } | { add: parent } | { remove } | { vibe: true }
@@ -288,10 +290,12 @@ function Tree({ sign, all, vibes, s, draft, setDraft, gm, onBack }) {
                 <button
                   className={`${btn} grim-btn-main`}
                   data-testid="stance-act"
-                  onClick={async () => {
-                    const r = await call('stance:act', { characterId, stanceId: current.id });
-                    if (!r.ok) toast(r.error);
-                  }}
+                  onClick={() =>
+                    once(async () => {
+                      const r = await call('stance:act', { characterId, stanceId: current.id });
+                      if (!r.ok) toast(r.error);
+                    })
+                  }
                 >
                   {costParts(current.cost, t).length ? t('Use ({cost})', { cost: costParts(current.cost, t).join(', ') }) : t('Use')}
                 </button>

@@ -3,6 +3,7 @@ import { socket } from '../socket.js';
 import { call, useApp } from '../AppContext.jsx';
 import { useT } from '../i18n.jsx';
 import Dialog, { btn, btnDanger, btnPrimary, input } from './Dialog.jsx';
+import { useConfirm } from './Confirm.jsx';
 import { Glyph } from './Glyph.jsx';
 
 // The Events board (see the README, "Events board"): lanes of sticky notes side by side. The GM makes the lanes (for Everyone or the GM
@@ -232,6 +233,7 @@ function LaneDialog({ lane, onClose }) {
 function NoteDialog({ note, laneId, editable, onClose }) {
   const t = useT();
   const { toast } = useApp();
+  const confirm = useConfirm();
   const [text, setText] = useState(note?.text ?? '');
   const [color, setColor] = useState(note?.color ?? 'yellow');
   async function save() {
@@ -256,6 +258,7 @@ function NoteDialog({ note, laneId, editable, onClose }) {
   }
   return (
     <Dialog title={note ? t('Edit note') : t('New note')} onClose={onClose}>
+      {confirm.dialog}
       <div className="flex flex-col gap-3" data-testid="event-note-dialog">
         <textarea className={`${input} ${NOTE_COLORS[color]}`} rows={4} maxLength={NOTE_MAX} value={text} data-testid="event-note-input" onChange={(e) => setText(e.target.value)} />
         <div className="flex items-center gap-2">
@@ -271,11 +274,17 @@ function NoteDialog({ note, laneId, editable, onClose }) {
             <button
               className={btnDanger}
               data-testid="event-note-delete"
-              onClick={async () => {
-                const r = await call('event_note:delete', { id: note.id });
-                if (!r.ok) return toast(r.error);
-                onClose();
-              }}
+              onClick={() =>
+                confirm.ask({
+                  title: t('Delete note'),
+                  text: t('Delete this note? This cannot be undone.'),
+                  run: async () => {
+                    const r = await call('event_note:delete', { id: note.id });
+                    if (r.ok) onClose();
+                    return r;
+                  },
+                })
+              }
             >
               {t('Delete')}
             </button>

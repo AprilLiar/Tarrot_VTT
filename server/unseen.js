@@ -1,11 +1,10 @@
 import * as scenes from './scenes.js';
 import * as battle from './battle.js';
-import { T } from '../shared/localization.js';
+import { UNSEEN } from '../shared/names.js';
 
 // Names the players must not read (0.2.61, decided). A creature the GM hid is "Someone unseen" to them, and one shown as a silhouette or
 // with its name in a race's script is "???": in the chat, on the prompts and in every other text from the server. The GM always sees the
 // real name. A player's own kind of character (a PC) is never renamed in the chat.
-export const UNSEEN = T('Someone unseen');
 
 // Who is unseen now: `shared.unseen` = { list: [{ name, as, characterId, tokenIds }], open: Set of names somebody visible has too }.
 // Worked out again with every change of the stage.

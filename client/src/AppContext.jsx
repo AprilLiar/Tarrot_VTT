@@ -108,6 +108,12 @@ export function AppProvider({ children }) {
     } catch {}
   }, []);
 
+  // Items offered to this player that wait for an answer (also after a reload).
+  const loadOffers = useCallback(async () => {
+    const r = await call('trade:list');
+    if (r.ok) setOffers(r.offers);
+  }, []);
+
   const loadChat = useCallback(async () => {
     const r = await call('chat:get');
     if (r.ok) setMessages(r.messages);
@@ -129,6 +135,7 @@ export function AppProvider({ children }) {
             await Promise.all([loadRoster(), loadLibrary()]);
           }
           if (saved.role !== 'display') await loadChat();
+          if (saved.role === 'player') await loadOffers();
           await loadStage();
         }
       }
@@ -155,7 +162,7 @@ export function AppProvider({ children }) {
       setMessages([]);
       setUnread(0);
     };
-    const onOffered = (o) => setOffers((list) => [...list, o]);
+    const onOffered = (o) => setOffers((list) => [...list.filter((x) => x.offerId !== o.offerId), o]);
     const onResolved = (o) => {
       setOffers((list) => list.filter((x) => x.offerId !== o.offerId));
       const me = identityRef.current;
@@ -213,7 +220,7 @@ export function AppProvider({ children }) {
       socket.off('trade:offered', onOffered);
       socket.off('trade:resolved', onResolved);
     };
-  }, [loadPcs, loadRoster, loadLibrary, loadStage, loadChat, updateIdentity, toast]);
+  }, [loadPcs, loadRoster, loadLibrary, loadStage, loadChat, loadOffers, updateIdentity, toast]);
 
   const choose = useCallback(
     async (next) => {
@@ -223,13 +230,14 @@ export function AppProvider({ children }) {
         updateIdentity(next);
         if (next.role === 'gm') await Promise.all([loadRoster(), loadLibrary()]);
         if (next.role !== 'display') await loadChat();
+        if (next.role === 'player') await loadOffers();
         await loadStage();
       } else {
         setNotice(tRef.current('That character is not available any more.'));
       }
       return r;
     },
-    [loadRoster, loadLibrary, loadStage, loadChat, updateIdentity],
+    [loadRoster, loadLibrary, loadStage, loadChat, loadOffers, updateIdentity],
   );
 
   const switchIdentity = useCallback(async () => {

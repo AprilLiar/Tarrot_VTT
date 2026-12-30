@@ -3,6 +3,7 @@ import { ListSkeleton } from '../Skeleton.jsx';
 import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnPrimary, input } from '../Dialog.jsx';
+import { useConfirm } from '../Confirm.jsx';
 import { imageUrl, prepareImage } from '../../lib/image.js';
 import { useT } from '../../i18n.jsx';
 
@@ -57,6 +58,7 @@ export function PicturesManager({ owner, portrait }) {
   const fileRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [renaming, setRenaming] = useState(null);
+  const confirm = useConfirm();
 
   async function onFile(e) {
     const files = [...e.target.files];
@@ -85,10 +87,7 @@ export function PicturesManager({ owner, portrait }) {
             <button
               className="min-h-8 rounded bg-white/10 text-xs active:bg-white/20"
               aria-label={t('Delete {name}', { name: p.name || t('picture') })}
-              onClick={async () => {
-                const r = await call('picture:delete', { id: p.id });
-                if (!r.ok) toast(r.error);
-              }}
+              onClick={() => confirm.ask({ title: t('Delete picture'), text: t('Delete {name}? This cannot be undone.', { name: p.name || t('picture') }), run: () => call('picture:delete', { id: p.id }) })}
             >
               {t('Delete')}
             </button>
@@ -114,6 +113,7 @@ export function PicturesManager({ owner, portrait }) {
           </button>
         )}
       </div>
+      {confirm.dialog}
       {renaming && <RenamePicture picture={renaming} onClose={() => setRenaming(null)} />}
     </div>
   );

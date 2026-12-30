@@ -4,6 +4,9 @@ import { btn } from '../Dialog.jsx';
 import { areaName } from '../../lib/areaName.js';
 import { membersOf } from '../../../../shared/templates.js';
 import { useT } from '../../i18n.jsx';
+import { ScriptName } from '../names/ScriptName.jsx';
+import { usePlainName } from '../../lib/names.js';
+import { isFighting } from '../../lib/useFighting.js';
 
 // The characters on the Battle map a character can target. Tapping one selects it, tapping it again
 // deselects it, so any number can be selected. Shown on the sheet's Battle remote and, mirrored, in the
@@ -28,7 +31,10 @@ export function useTargets(characterId) {
     battle,
     key,
     targets: battle.tokens.filter((tk) => tk.targetedBy.includes(key)),
-    others: battle.tokens.filter((tk) => tk !== token),
+    // Everyone on the map, this character last: it can be its own target (0.2.61, decided).
+    choices: [...battle.tokens.filter((tk) => tk !== token), ...(token ? [token] : [])],
+    // Turns are running and it is in the order: only then its actions cost AP (0.2.61, decided; server/fights.js).
+    fighting: isFighting(battle.combat, characterId),
   };
 }
 
@@ -68,7 +74,8 @@ export function TargetPicker({ characterId, info }) {
   const t = useT();
   const { toast } = useApp();
   const way = useMode();
-  const { targets, others, battle } = info;
+  const plainName = usePlainName();
+  const { token, targets, choices, battle } = info;
   const areas = battle.marks.filter((m) => m.kind === 'template');
 
   async function aim(tokenId) {
@@ -90,8 +97,8 @@ export function TargetPicker({ characterId, info }) {
         <>
           <div className="text-sm opacity-70">{t('Targets (tap again to deselect)')}</div>
           <div className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(min(100%,9rem),1fr))] gap-1" data-testid="target-list">
-            {others.length === 0 && <p className="col-span-full text-sm opacity-60">{t('Nobody else is on the map.')}</p>}
-            {others.map((tk) => (
+            {choices.every((tk) => tk === token) && <p className="col-span-full text-sm opacity-60">{t('Nobody else is on the map.')}</p>}
+            {choices.map((tk) => (
               <button
                 key={tk.id}
                 data-testid="target-option"
@@ -99,8 +106,10 @@ export function TargetPicker({ characterId, info }) {
                 className={`${btn} flex items-center justify-between gap-2 ${targets.some((x) => x.id === tk.id) ? 'ring-2 ring-amber-400' : ''}`}
                 onClick={() => aim(tk.id)}
               >
-                <span className="min-w-0 text-left [overflow-wrap:anywhere]">{tk.name}</span>
-                <span className="shrink-0 text-xs opacity-60">{tk.kind === 'pc' ? t('PC') : t('NPC')}</span>
+                <span className="min-w-0 text-left [overflow-wrap:anywhere]">
+                  <ScriptName name={tk.name} script={tk.script} />
+                </span>
+                <span className="shrink-0 text-xs opacity-60">{tk === token ? t('Self') : tk.kind === 'pc' ? t('PC') : tk.kind === 'prop' ? t('PROP') : t('NPC')}</span>
               </button>
             ))}
           </div>
@@ -116,7 +125,7 @@ export function TargetPicker({ characterId, info }) {
                 <button key={m.id} data-testid="area-option" data-name={areaName(m, (x) => x)} className={`${btn} flex flex-col items-start gap-0.5 text-left`} onClick={() => aimArea(m.id)}>
                   <span className="font-semibold">{areaName(m, t)}</span>
                   <span className="text-xs opacity-70" data-testid="area-members">
-                    {who.length ? who.map((tk) => tk.name).join(', ') : t('Nobody inside')}
+                    {who.length ? who.map(plainName).join(', ') : t('Nobody inside')}
                   </span>
                 </button>
               );

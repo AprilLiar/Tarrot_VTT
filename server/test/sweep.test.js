@@ -474,7 +474,7 @@ describe('items, trades and spells', () => {
     const { id } = sheet.items[0];
     await p.ok('sheet:list', { characterId: ada.id, list: 'items', action: 'use', id });
     const card = cards('effect').at(-1);
-    expect(card.text).toMatch(/Ada uses Potion\.[\s\S]*2 left/);
+    expect(card.text).toMatch(/Ada uses Potion \(2 left\)/);
     await g.ok('effects:revert', { messageId: card.id });
     expect((await sheetOf(g, ada.id)).items[0].uses.current).toBe(3);
   });

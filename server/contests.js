@@ -36,7 +36,7 @@ const modOf = (sheet, c) => {
 };
 
 // What a success brings (a contest won, or a DC met), `over` being by how much: the statuses (no Save), the Effects, a status taken
-// off, Temp HP per 5 over, a pushed target, a number of steps, and the user freed of a status somebody put on it (`frees`: { key, by }). `who`: { id, name } of the one it is aimed at (a target, or the user
+// off, Temp HP per 5 over, a pushed target, a number of steps, and the user freed of a status somebody put on it (`frees`: { status, by }). `who`: { id, name } of the one it is aimed at (a target, or the user
 // for an action with none). Every change goes in `journal`. -> rows for that one's block, and rows for the user's own block.
 export async function applyOutcome(db, journal, emitSheet, { user, who, outcome, over, won, sourceName }) {
   const rows = [];
@@ -50,11 +50,11 @@ export async function applyOutcome(db, journal, emitSheet, { user, who, outcome,
   if (!won) return { rows, own };
   if (frees) {
     const out = await journal.update(db, user.id, (s) => {
-      const statusGroups = (s.statusGroups ?? []).filter((g) => !(g.key === frees.key && g.by === frees.by));
+      const statusGroups = (s.statusGroups ?? []).filter((g) => !(g.key === frees.status && g.by === frees.by));
       return sheets.normalizeSheet({ ...s, statusGroups, statuses: totalsOf(statusGroups) });
     });
     emitSheet(user.id, out);
-    own.push({ key: '{label} {list}.', params: { label: { t: 'Ends', c: 'status' }, list: { t: STATUS_NAMES[frees.key], c: 'status' } } });
+    own.push({ key: '{label} {list}.', params: { label: { t: 'Ends', c: 'status' }, list: { t: STATUS_NAMES[frees.status], c: 'status' } } });
   }
   if (push) rows.push({ key: 'Pushed {n} Spaces: move the token.', params: { n: { v: 1 + fives, c: 'num' } } });
   for (const st of statuses) {

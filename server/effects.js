@@ -20,9 +20,9 @@ export function createEffects({ io, db, shared, emitSheet, chatRoom }) {
   // `blocks`: [{ name, rows: [{ key, params }], tokenId?, gmOnly? }]; `gmOnly` ones, or a whole card, only the GM gets. The names of hidden
   // creatures are changed for the players when the message is sent (server/unseen.js).
   // `secret`: the kinds it is about (Spells, Stances, Manifestations) that the GM can hide from the players, with `secretTitle` shown then.
-  function post({ kind, title = null, blocks, journal, editable = false, secret = null, secretTitle = null, gmOnly = false }) {
+  function post({ kind, title = null, blocks, journal, editable = false, secret = null, secretTitle = null, gmOnly = false, alone = false }) {
     const visible = blocks.filter((b) => b.rows.length);
-    if (!visible.length) return null;
+    if (!visible.length && !alone) return null; // `alone`: the title says it all
     const reversible = !!journal && !journal.empty();
     const text = [title ? english(title) : null, ...visible.map((b) => `${b.name}: ${b.rows.map((r) => english(r)).join(' ')}`)].filter(Boolean).join('\n');
     const message = shared.chat.add({
@@ -36,7 +36,7 @@ export function createEffects({ io, db, shared, emitSheet, chatRoom }) {
       reversible,
       editable,
       ...(secret?.length ? { secret, secretTitle } : {}),
-      ...(gmOnly || visible.every((b) => b.gmOnly) ? { gmOnly: true } : {}),
+      ...(gmOnly || (visible.length && visible.every((b) => b.gmOnly)) ? { gmOnly: true } : {}),
     });
     shared.actions = (shared.actions ?? 0) + 1; // something happened: the next move is a Rewind step of its own
     if (reversible) {

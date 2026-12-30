@@ -8,6 +8,7 @@ import { imageUrl } from '../../lib/image.js';
 import { btn, btnPrimary } from '../Dialog.jsx';
 import { useT } from '../../i18n.jsx';
 import { Glyph } from '../Glyph.jsx';
+import { ScriptName } from '../names/ScriptName.jsx';
 
 const RING = { pc: '#34d399', npc: '#f87171' };
 const small = 'min-h-8 rounded-lg border border-white/20 bg-black/40 px-2 text-xs active:bg-white/20';
@@ -104,7 +105,9 @@ export function CombatBar({ battle }) {
               <span className="relative h-9 w-9 shrink-0 overflow-hidden rounded-full border-2 bg-black/40" style={{ borderColor: RING[e.kind] ?? '#94a3b8' }}>
                 {e.imageId && (e.portrait ? <CroppedImage imageId={e.imageId} kind="portrait" crop={e.crop} /> : <img src={imageUrl(e.imageId)} alt="" className="h-full w-full object-cover" draggable={false} />)}
               </span>
-              <span className="line-clamp-2 min-w-0 flex-1 leading-tight [overflow-wrap:anywhere]">{e.name}</span>
+              <span className="line-clamp-2 min-w-0 flex-1 leading-tight [overflow-wrap:anywhere]">
+                <ScriptName name={e.name} script={e.script} />
+              </span>
               {isGm && editing === e.tokenId ? (
                 <input
                   autoFocus

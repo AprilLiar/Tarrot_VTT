@@ -13,6 +13,7 @@ import { enhancementCatalog, planAttack } from '../../../../shared/arcane.js';
 import { blankEffect } from '../../../../shared/stances.js';
 import { MAX_PRESET_NAME, presetFromDraft, presetKey, resolvePreset } from '../../../../shared/presets.js';
 import { useT } from '../../i18n.jsx';
+import { useOnce } from '../../lib/useOnce.js';
 import ActionBuilder from './ActionBuilder.jsx';
 import Spontaneous from './Spontaneous.jsx';
 import { costParts } from './summaries.js';
@@ -120,6 +121,8 @@ export function AttackPresets({ s, onLoad, compact = false, builder = false, imp
   useEffect(checkMore, [rows.length]);
 
   const targets = info?.targets ?? [];
+  const hasAp = (n) => !info?.fighting || sheet.ap.current >= n; // AP is only spent in a fight
+  const once = useOnce();
 
   return (
     <section aria-label={t('Attack Presets')} data-testid="presets">
@@ -149,17 +152,18 @@ export function AttackPresets({ s, onLoad, compact = false, builder = false, imp
           <div ref={listRef} onScroll={checkMore} className={`preset-list overflow-y-auto ${compact ? 'compact grid grid-cols-2 gap-1' : 'flex flex-col gap-1.5'}`} data-testid="preset-list">
             {rows.map(({ preset, draft, missing, request, plan, valid, stance }) => {
               const isStance = preset.weapon.kind === 'stance';
-              const canAttack = isStance ? valid && sheet.ap.current >= (stance.cost?.ap ?? 0) : valid && !!info && targets.length > 0 && sheet.ap.current >= plan.ap && !runner.busy && Number.isFinite(request.modifier);
+              const canAttack = isStance ? valid && hasAp(stance.cost?.ap ?? 0) : valid && !!info && targets.length > 0 && hasAp(plan.ap) && !runner.busy && Number.isFinite(request.modifier);
               const line = !valid
                 ? t('Missing: {list}', { list: missing.map((m) => m.name || t('Weapon')).join(', ') || t('Weapon') })
                 : isStance
                   ? [t('Stance'), ...costParts(stance.cost, t, sheet.items)].join(', ')
                   : t('{base} {kind}, {ap} AP', { base: plan.base, kind: { t: cap(plan.kind) }, ap: plan.ap });
               const use = isStance
-                ? async () => {
-                    const r = await call('stance:act', { characterId, stanceId: stance.id });
-                    if (!r.ok) toast(r.error);
-                  }
+                ? () =>
+                    once(async () => {
+                      const r = await call('stance:act', { characterId, stanceId: stance.id });
+                      if (!r.ok) toast(r.error);
+                    })
                 : () => runner.run(request);
               return (
                 <div

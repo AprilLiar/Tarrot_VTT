@@ -6,6 +6,7 @@ import { EquipFields, equipToForm, equipValid, formToEquip } from '../body/Equip
 import { SpellItemInfo } from './SpellItemInfo.jsx';
 import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
+import { useConfirm } from '../Confirm.jsx';
 import { NumField } from './fields.jsx';
 import * as D from '../../../../shared/rules-data.js';
 import { WeaponFields, weaponToForm, weaponValid, formToWeapon } from '../arcane/editors.jsx';
@@ -85,6 +86,7 @@ function FeatureDialog({ s, feature, onClose }) {
   const t = useT();
   const [name, setName] = useState(feature?.name ?? '');
   const [description, setDescription] = useState(feature?.description ?? '');
+  const confirm = useConfirm();
   return (
     <FormDialog
       title={feature ? t('Edit feature') : t('New feature')}
@@ -102,14 +104,22 @@ function FeatureDialog({ s, feature, onClose }) {
         <button
           type="button"
           className={btnDanger}
-          onClick={async () => {
-            await s.list('features', 'remove', { id: feature.id });
-            onClose();
-          }}
+          onClick={() =>
+            confirm.ask({
+              title: t('Delete feature'),
+              text: t('Delete {name}? This cannot be undone.', { name: feature.name }),
+              run: async () => {
+                const r = await s.list('features', 'remove', { id: feature.id });
+                if (r?.ok !== false) onClose();
+                return r;
+              },
+            })
+          }
         >
           {t('Delete feature')}
         </button>
       )}
+      {confirm.dialog}
     </FormDialog>
   );
 }

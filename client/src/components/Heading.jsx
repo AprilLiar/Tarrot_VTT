@@ -1,3 +1,4 @@
+import { useEscape } from '../lib/useEscape.js';
 import { Glyph } from './Glyph.jsx';
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -43,13 +44,13 @@ export function InfoTip({ text }) {
   const [hover, setHover] = useState(false);
   const [place, setPlace] = useState(null);
   const open = pinned || hover;
+  useEscape(() => setPinned(false), pinned);
   useEffect(() => {
     if (!open) return undefined;
     setPlace(tipPlace(btnRef.current));
     const away = (e) => {
       if (!btnRef.current?.contains(e.target) && !tipRef.current?.contains(e.target)) setPinned(false);
     };
-    const esc = (e) => e.key === 'Escape' && setPinned(false);
     // On a scroll it follows its (i); once the (i) has left the screen it closes.
     const follow = () => {
       const r = btnRef.current?.getBoundingClientRect();
@@ -59,12 +60,10 @@ export function InfoTip({ text }) {
       } else setPlace(tipPlace(btnRef.current));
     };
     document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', esc);
     window.addEventListener('scroll', follow, { passive: true, capture: true });
     window.addEventListener('resize', follow);
     return () => {
       document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', esc);
       window.removeEventListener('scroll', follow, { capture: true });
       window.removeEventListener('resize', follow);
     };

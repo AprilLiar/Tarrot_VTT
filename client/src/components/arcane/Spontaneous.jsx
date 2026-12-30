@@ -49,7 +49,7 @@ export default function Spontaneous({ s, onClose }) {
   const [duration, setDuration] = useState('long');
   const [dc, setDc] = useState('auto');
   const [temp, setTemp] = useState(() => blankRestore('temp'));
-  const [roll, setRoll] = useState('magic');
+  const [roll, setRoll] = useState('weapon');
   const [defence, setDefence] = useState('physical');
   const { ask, dialog } = useHelpPrompt(s.sheet.helpDice);
   const meleePrompt = useMeleePrompt();
@@ -57,8 +57,10 @@ export default function Spontaneous({ s, onClose }) {
   const [trigger, setTrigger] = useState('');
   const status = D.STATUSES.find((x) => x.key === statusKey);
   const rolled = on.damage || on.status;
+  const noTarget = rolled && selected === 0; // Damage and a Status need one; the rest is given to the acting character
+  const noAp = !!info?.fighting && s.sheet.ap.current < ap; // AP is only spent in a fight
   const any = Object.values(on).some(Boolean);
-  const valid = any && (!on.effect || library.length > 0) && (!on.damage || isNum(damage, 0, 999)) && (!on.heal || restoreValid(heal)) && (!on.temp || restoreValid(temp)) && (!on.status || statusesValid([{ stacks: status?.stackable ? stacks : 1, dc: statusSave(statusKey) ? dc : 'auto' }])) && s.sheet.ap.current >= ap;
+  const valid = any && (!on.effect || library.length > 0) && (!on.damage || isNum(damage, 0, 999)) && (!on.heal || restoreValid(heal)) && (!on.temp || restoreValid(temp)) && (!on.status || statusesValid([{ stacks: status?.stackable ? stacks : 1, dc: statusSave(statusKey) ? dc : 'auto' }])) && !noAp && !(noTarget && !storing);
   const flag = (k) => (e) => setOn({ ...on, [k]: e.target.checked });
 
   async function run() {
@@ -96,8 +98,8 @@ export default function Spontaneous({ s, onClose }) {
           ))}
         </div>
 
-        <p className="text-xs opacity-60" data-testid="spont-targets-note">
-          {selected > 0 ? t('Goes to the {n} selected targets.', { n: selected }) : t('Nobody is selected: it is for the acting character.')}
+        <p className={`text-xs ${noTarget ? 'text-amber-300' : 'opacity-60'}`} data-testid="spont-targets-note">
+          {selected === 1 ? t('Goes to the selected target.') : selected > 1 ? t('Goes to the {n} selected targets.', { n: selected }) : noTarget ? t('Select a target first.') : t('Nobody is selected: it is for the acting character.')}
         </p>
 
         <div className={box}>
@@ -227,7 +229,7 @@ export default function Spontaneous({ s, onClose }) {
           </label>
           {storing && <input className={input} data-testid="spont-store-trigger" maxLength={300} value={trigger} placeholder={t('When an enemy comes through the door')} aria-label={t('When? (the trigger)')} onChange={(e) => setTrigger(e.target.value)} />}
         </div>
-        {s.sheet.ap.current < ap && <p className="text-xs text-amber-300">{t('Not enough AP: this attack costs {cost} and you have {have}.', { cost: ap, have: s.sheet.ap.current })}</p>}
+        {noAp && <p className="text-xs text-amber-300">{t('Not enough AP: this attack costs {cost} and you have {have}.', { cost: ap, have: s.sheet.ap.current })}</p>}
       </FormDialog>
       {dialog}
       {meleePrompt.dialog}

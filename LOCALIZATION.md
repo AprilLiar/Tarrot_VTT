@@ -43,6 +43,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Effects: {list} | Эффекты: {list} |
 | on the user | на пользователя |
 | on the targets | на цели |
+| A natural 1 misses, unless you set another total. | Натуральная 1 — промах, если вы не зададите другую сумму. |
 | Attack total | Итог атаки |
 | Base damage | Базовый урон |
 | Damage type | Тип урона |
@@ -77,6 +78,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Improvised Action | Импровизированное действие |
 | Change | Изменить |
 | Close | Закрыть |
+| Delete | Удалить |
 | Contests waiting: {n} | Ждут состязания: {n} |
 | Contest for {name} | Состязание за {name} |
 | Contest | Состязание |
@@ -107,11 +109,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Who sees it | Кто видит |
 | Everyone | Для всех |
 | Delete the lane and its notes | Удалить колонку и её заметки |
-| Delete | Удалить |
 | Note | Заметка |
 | Written by {name}. Only its author or the GM can change it. | Автор: {name}. Изменить её может только автор или мастер. |
 | Edit note | Изменить заметку |
 | New note | Новая заметка |
+| Delete note | Удалить заметку |
+| Delete this note? This cannot be undone. | Удалить эту заметку? Это нельзя отменить. |
 | Use Help Dice? | Использовать кубики помощи? |
 | Tap a die to add it to this roll, tap it again to put it back. A die you use is gone afterwards. | Коснитесь кубика, чтобы добавить его к этому броску, и коснитесь ещё раз, чтобы вернуть. Использованный кубик исчезает. |
 | Proceed with {n} | Продолжить ({n}) |
@@ -449,7 +452,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Less Ether in {name} | Меньше эфира в камне {name} |
 | Cancelled. | Отменено. |
 | Give | Передать |
+| Goes to the selected target. | Достанется выбранной цели. |
 | Goes to the {n} selected targets. | Достаётся всем выбранным целям: {n}. |
+| Select a target first. | Сначала выберите цель. |
 | Nobody is selected: it is for the acting character. | Никто не выбран: действие для самого персонажа. |
 | Damage value | Значение урона |
 | Help Die | Кубик помощи |
@@ -722,6 +727,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
+| {name} wins | побеждает {name} |
+| {name} holds | {name} устоял |
+| success | успех |
+| failure | неудача |
+| Failed | Провал |
+| {n} more | ещё {n} |
 | Actions happen at once and the GM can revert or change them on their chat card; a click on a token lists its effects; worn and held items say what they do. | Действия происходят сразу, а ГМ может отменить или изменить их на карточке в чате; щелчок по фишке показывает её эффекты; у надетых и взятых в руки предметов видно, что они делают. |
 
 ## Characters and roster (GM)
@@ -775,6 +786,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Uploading... | Загрузка... |
 | Copy | Копировать |
 | Choose a picture | Выберите картинку |
+| PROP | ОБЪЕКТ |
 | (empty) | (пусто) |
 | Battle | Бой |
 | Save DC {n} at the end of each turn | Спасбросок Сл {n} в конце каждого хода |
@@ -874,7 +886,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Person | Человек |
 | A made-up person | Выдуманный человек |
 | Remove from the board | Убрать с доски |
+| Remove {name} and its arrows from the board? This cannot be undone. | Убрать карточку «{name}» и её стрелки с доски? Это нельзя отменить. |
 | e.g. trusts, owes, hunts | например: доверяет, должен, охотится |
+| Delete arrow | Удалить стрелку |
+| Delete this arrow? This cannot be undone. | Удалить эту стрелку? Это нельзя отменить. |
 | Rest Points | Очки отдыха |
 | Rest | Отдых |
 | No resting in combat. | В бою отдыхать нельзя. |
@@ -914,6 +929,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | DC of the Repeated Save | Сл повторяющегося спасброска |
 | A status added by hand needs no Save. | Статус, добавленный вручную, не требует спасброска. |
 | No matching statuses. | Подходящих состояний нет. |
+| Escape ({n} AP) | Вырваться ({n} ОД) |
+| Escape | Вырваться |
 | Stand up | Встать |
 | Spend {n} AP to stand up | Потратить {n} ОД, чтобы встать |
 | Guided (no difficult terrain) | С проводником (без труднопроходимой местности) |
@@ -993,6 +1010,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Individual | По одному |
 | Targets (tap again to deselect) | Цели (нажмите ещё раз, чтобы снять выбор) |
 | Nobody else is on the map. | На карте больше никого нет. |
+| Self | Сам |
 | Areas (pressing one selects everyone inside it now; press again to update) | Области (нажатие выбирает всех, кто внутри сейчас; нажмите ещё раз, чтобы обновить) |
 | There are no areas on the map. Draw one with the Area tool. | На карте нет областей. Нарисуйте её инструментом «Область». |
 | Nobody inside | Внутри никого |
@@ -1022,6 +1040,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Start of turn | Начало хода |
 | Spell crafting | Создание заклинания |
 | Replaced | Заменено |
+| Rewound | Отмотано |
 | Reverted | Отменено |
 | Revert | Отменить |
 | Open the picture | Открыть картинку |
@@ -1134,6 +1153,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Untitled | Без названия |
 | Delete {name} | Удалить: {name} |
 | picture | картинку |
+| Delete picture | Удалить картинку |
 | Add pictures | Добавить картинки |
 | Copy from Portrait | Копировать из портрета |
 | Rename picture | Переименовать картинку |
@@ -1157,6 +1177,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | After uploading, switch to Battle and use Set grid to line the squares up with the map. | После загрузки переключитесь на «Бой» и настройте сетку, чтобы клетки совпали с картой. |
 | Scenes | Сцены |
 | No scenes yet. | Сцен пока нет. |
+| A combat is going on here (round {n}). | Здесь идёт бой (раунд {n}). |
+| A combat is being set up here. | Здесь готовится бой. |
+| Combat | Бой |
+| C | С |
 | Active | Активна |
 | Deactivate | Выключить |
 | Activate | Включить |
@@ -1193,7 +1217,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | No characters. | Персонажей нет. |
 | Temp NPCs | Временные НПС |
 | No temp NPCs yet. | Временных НПС пока нет. |
-| PROP | ОБЪЕКТ |
 | TEMP | ВРЕМ. |
 | Token size of {name} | Размер фишки: {name} |
 | Delete temp NPC | Удалить временного НПС |
@@ -1578,7 +1601,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {spell} falters: Stabilization resets to {n} and it loses a use ({left} left). | {spell} даёт сбой: Стабилизация сбрасывается до {n}, теряется одно использование (осталось {left}). |
 | {spell} lashes back: {n} {kind} damage to the {part}. | {spell} бьёт отдачей: {n} урона ({kind}) по части «{part}». |
 | {source}: {name}. {text} | {source}: {name}. {text} |
-| Combat | Бой |
 | Flanked and Deafened | Окружён и оглох |
 | Unheard while flanking | Бесшумен при окружении |
 | Disengage | Отход |
@@ -1592,13 +1614,14 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Choose at least one effect. | Выберите хотя бы один эффект. |
 | Choose Physical or Mental Defence. | Выберите физическую или ментальную защиту. |
 | Choose the roll to make. | Выберите бросок. |
-| Attack by {name} | Атака: {name} |
 | {name} attacks with {weapon} | {name} атакует: {weapon} |
 | {name} attacks. | {name} атакует. |
+| Attack by {name} | Атака: {name} |
 | {effect} on {name} is not added to the roll: the targets differ. Use Change on the card if it should count. | Эффект «{effect}» у цели {name} не учтён в броске: у целей он разный. Если он должен учитываться, используйте «Изменить» на карточке. |
 | {name} uses the {stance} Stance: always band {band}, no roll. | {name} использует Стойку {stance}: всегда полоса {band}, без броска. |
 | {name} uses the {stance} Stance: rolled {total}, band {band}. | {name} использует Стойку «{stance}»: выпало {total}, диапазон {band}. |
 | {name} uses an Improvised Action ({ap} AP). | {name} использует импровизированное действие ({ap} ОД). |
+| {name} uses an Improvised Action. | {name} использует импровизированное действие. |
 | Invalid track. | Неверный трек. |
 | That track no longer exists. | Этого трека больше нет. |
 | Invalid playlist. | Неверный плейлист. |
@@ -1616,7 +1639,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That Basic Action no longer exists. | Этого базового действия больше нет. |
 | Not enough AP: this action costs {cost} and you have {have}. | Недостаточно ОД: это действие стоит {cost}, а у вас {have}. |
 | Choose how to use {action} first. | Сначала выберите, как использовать {action}. |
+| This character is not Grappled. | Этот персонаж не схвачен. |
+| Nobody is set as the one grappling: take Grappled off by hand. | Не указано, кто удерживает: снимите состояние «Схвачен» вручную. |
+| (temporary NPC: no sheet, judge by hand) | (временный НПС: листа нет, решите вручную) |
 | {name} uses {action}. | {name} использует: {action}. |
+| {name} tries to escape the {status}. | {name} пытается вырваться ({status}). |
 | Invalid token. | Неверная фишка. |
 | That token is no longer on the map. | Этой фишки больше нет на карте. |
 | There is no active scene. | Нет активной сцены. |
@@ -1671,6 +1698,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Pushed {n} Spaces: move the token. | Отброшен на {n} клет.: передвиньте фишку. |
 | {user} {a} vs {name} ({roll}) {b}: {user} wins. | {user} {a} против {name} ({roll}) {b}: побеждает {user}. |
 | {user} {a} vs {name} ({roll}) {b}: {name} holds. | {user} {a} против {name} ({roll}) {b}: {name} устоял. |
+| {name} is {status}: {user} wins with no roll. | {name}: {status}. {user} побеждает без броска. |
 | {user} {a}: the answer of {name} counts again. | {user} {a}: ответ {name} засчитан снова. |
 | {user} {a}: waiting for {name} to contest. | {user} {a}: ждём защиты {name}. |
 | Give the counter a name. | Назовите счётчик. |
@@ -1686,8 +1714,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Refreshes | Обновляет |
 | {label} {effect} (started again). | {label} {effect} (начат заново). |
 | {label} {effect}. | {label} {effect}. |
-| {effect} ends (no uses left). | Эффект «{effect}» заканчивается (использования закончились). |
-| {effect} ends (applied once). | {effect} заканчивается (сработал один раз). |
 | That card can no longer be reverted. | Эту карточку больше нельзя отменить. |
 | That card has already been reverted. | Эта карточка уже отменена. |
 | Give the lane a name. | Назовите колонку. |
@@ -1762,6 +1788,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | No image was sent. | Изображение не было отправлено. |
 | Images can be at most {mb} MB after resizing. | После уменьшения изображение может занимать не более {mb} МБ. |
 | Only PNG, JPEG and WebP images are accepted. | Принимаются только изображения PNG, JPEG и WebP. |
+| {name} uses {item} ({left} left). | {name} использует: {item} (осталось {left}). |
 | The spell {name} has been used since it was crafted, so crafting cannot be reverted. | Заклинание {name} уже применялось после создания, поэтому создание нельзя отменить. |
 | Unknown lock. | Неизвестная блокировка. |
 | That part of the Arcane tab is locked. | Эта часть вкладки Аркана заблокирована. |
@@ -1801,7 +1828,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Type must be PC or NPC. | Тип должен быть «Игрок» или «НПС». |
 | Type the exact name to confirm deletion. | Введите точное имя для подтверждения удаления. |
 | Resisted | Устоял |
-| Failed | Провал |
 | {status} ({duration}) | {status} ({duration}) |
 | a wound on the {part} | рана ({part}) |
 | {save} against {status}: fails on its own ({by}). | {save} против {status}: автоматический провал ({by}). |
@@ -1851,11 +1877,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {status} ends. | {status} заканчивается. |
 | With the Help Die the Save is made: {status} ends. | С кубиком помощи спасбросок пройден: {status} заканчивается. |
 | End of turn | Конец хода |
+| Combat ends after {n} round(s). | Бой окончен (раундов: {n}). |
+| Combat cancelled. | Бой отменён. |
 | {name} rolls Initiative: {n}. | {name} бросает инициативу: {n}. |
 | Combat begins. Roll for Initiative. | Бой начинается. Бросайте инициативу. |
 | Combat begins. Round 1. | Бой начинается. Раунд 1. |
-| Combat ends after {n} round(s). | Бой окончен (раундов: {n}). |
-| Combat cancelled. | Бой отменён. |
 | A note is a Note or a Card. | Заметка бывает заметкой или заставкой. |
 | A Card needs a title. | Заставке нужен заголовок. |
 | A scene can have at most {n} notes. | У сцены может быть не больше {n} заметок. |
@@ -2064,6 +2090,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Best Fit | Целиком |
 | Fill | Заполнить |
 | Stretch | Растянуть |
+| Someone unseen | Кто-то невидимый |
 | Human [race] | Человек |
 | Elf | Эльф |
 | Dwarf | Дварф |

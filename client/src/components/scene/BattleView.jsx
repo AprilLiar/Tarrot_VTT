@@ -20,6 +20,7 @@ import { setPlacing, usePlacing } from '../../lib/placing.js';
 import { CombatBar } from './CombatBar.jsx';
 import { useT } from '../../i18n.jsx';
 import { useSetting } from '../../lib/settings.js';
+import { useEscape } from '../../lib/useEscape.js';
 import { StatusIcon, TokenStatuses } from './StatusIcon.jsx';
 import { TokenInfo } from './TokenInfo.jsx';
 import { TarotStar } from '../TarotStar.jsx';
@@ -29,6 +30,7 @@ import { BattleFx } from './BattleFx.jsx';
 import { DamageDolls } from './DamageDolls.jsx';
 import { NAME_FONT, TIGHT_PAD, nameLimits } from '../../lib/tokenNames.js';
 import { PopOutButton } from './PopOut.jsx';
+import { personName } from '../../lib/outcome.js';
 import { mayOpenCard, openCombatCard } from '../sheet/CombatCard.jsx';
 import { Glyph } from '../Glyph.jsx';
 
@@ -311,12 +313,7 @@ export default function BattleView() {
   const [mapDialog, setMapDialog] = useState(false); // the GM sets the battle map of a scene that has none
   const placing = usePlacing(); // a token waiting for the GM to tap its square (armed in the Cast list)
   // Esc, leaving Battle mode or the page give up the placing.
-  useEffect(() => {
-    if (!placing) return undefined;
-    const onKey = (e) => e.key === 'Escape' && setPlacing(null);
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [placing]);
+  useEscape(() => setPlacing(null), !!placing);
   useEffect(() => () => setPlacing(null), []);
   const erasing = useRef({ busy: false, pending: null, last: null });
 
@@ -642,12 +639,14 @@ export default function BattleView() {
       let r = await call('battle:place', { id: tk.id, ...cell });
       // Leaving an enemy's reach: it waits for their Opportunity Attacks, then the same drop is sent again (server/reactions.js).
       if (r.ok && r.waiting) {
-        toast(t('Waiting for Opportunity Attacks: {names}', { names: r.waiting.names.join(', ') }));
+        toast(t('Waiting for Opportunity Attacks: {names}', { names: r.waiting.names.map((n) => personName(n, t)).join(', ') }));
         const id = r.waiting.id;
-        await new Promise((resolve) => {
-          const done = (e) => e.id === id && (socket.off('reaction:done', done), resolve());
+        const gone = await new Promise((resolve) => {
+          const done = (e) => e.id === id && (socket.off('reaction:done', done), resolve(e.cancelled));
           socket.on('reaction:done', done);
         });
+        // The combat ended or was rewound meanwhile: the move does not go on.
+        if (gone) return setPlaced((p) => (p?.id === tk.id ? null : p));
         r = await call('battle:place', { id: tk.id, ...cell, reactionId: id });
       }
       if (!r.ok) {

@@ -6,7 +6,7 @@ import { useApp } from '../../AppContext.jsx';
 import { useT } from '../../i18n.jsx';
 import * as D from '../../../../shared/rules-data.js';
 import { DURATION_LABELS } from '../../../../shared/statuses.js';
-import { effectiveDefence, effectiveMaxHp, effectiveMovement, statMods } from '../../../../shared/effects.js';
+import { effectiveDefence, effectiveMaxAp, effectiveMaxHp, effectiveMovement } from '../../../../shared/effects.js';
 import { useSheet } from './useSheet.js';
 import { NumField, RollButton, Ratio } from './fields.jsx';
 import ApCubes from './ApCubes.jsx';
@@ -23,6 +23,7 @@ import { BasicActions } from '../effects/BasicActions.jsx';
 import Dialog, { btn, useGrowOnly } from '../Dialog.jsx';
 import { effectSummary } from '../effects/effectText.js';
 import { Glyph } from '../Glyph.jsx';
+import { useEscape } from '../../lib/useEscape.js';
 
 // The combat card (see the README, "Combat card"): a double-click on a character's battle token or its row in the combat order opens a
 // small window with everything about it that matters in a fight, editable as on the full sheet: AP, HP and Temp HP, Rest Points, Blood
@@ -69,6 +70,7 @@ function CombatCard({ characterId, onClose }) {
   const [adding, setAdding] = useState(false);
   const [actions, setActions] = useState(false); // the Basic Actions side panel
   const cardBox = useGrowOnly(); // keeps its largest size, so a shorter view does not move the buttons
+  useEscape(onClose);
   const pressedOutside = useRef(false); // the press that ends in a click began on the backdrop
   const gm = identity?.role === 'gm';
   const s = data ? { sheet: data.sheet, character: data.character, set, list, roll, characterId } : null;
@@ -132,7 +134,7 @@ function CombatCard({ characterId, onClose }) {
 function CardBody({ s, gm, onClose, onAddStatus }) {
   const t = useT();
   const { sheet, character, set, list, roll } = s;
-  const apMax = Math.max(0, (sheet.ap.minion ? D.AP_MAX_MINION : D.AP_MAX) + statMods(sheet).maxAp);
+  const apMax = effectiveMaxAp(sheet);
   const maxHp = effectiveMaxHp(sheet);
   const fill = maxHp > 0 ? Math.max(0, Math.min(1, sheet.hp.current / maxHp)) : 0;
   const def = effectiveDefence(sheet);

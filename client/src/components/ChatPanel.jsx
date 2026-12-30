@@ -14,6 +14,7 @@ import Dialog, { btn, btnDanger, btnPrimary, input } from './Dialog.jsx';
 import { T } from '../../../shared/localization.js';
 import { imageUrl, prepareImage } from '../lib/image.js';
 import { Glyph } from './Glyph.jsx';
+import { outcomeOf, personName } from '../lib/outcome.js';
 
 const TRAY_SIDES = [4, 6, 8, 10, 12, 20];
 const TRAY_MAX = 20;
@@ -136,7 +137,7 @@ function RollCard({ m, canHelp = false }) {
       <div className="flex items-center justify-between gap-2 text-xs opacity-70">
         <span className="truncate">
           <AuthorName m={m} />
-          {m.characterName !== m.author.name ? ` (${m.characterName})` : ''}
+          {m.characterName !== m.author.name ? ` (${personName(m.characterName, t)})` : ''}
         </span>
         {canHelp && seat && (
           <button type="button" className="flex h-7 shrink-0 items-center gap-1 rounded-md bg-indigo-500/25 px-2 text-xs font-medium text-indigo-100 opacity-100 active:bg-indigo-500/40" data-testid="roll-help" title={t('Add a Help Die')} onClick={() => setHelping(true)}>
@@ -169,12 +170,12 @@ function RollCard({ m, canHelp = false }) {
             <div className="text-xs uppercase tracking-wide opacity-60" data-testid="roll-against-label">
               {t('Target Value')} ({t(roll.against.label)})
             </div>
-            {roll.against.targets.map((t, i) => (
+            {roll.against.targets.map((x, i) => (
               <div key={i} className="flex items-baseline gap-2">
                 <span className={`${roll.against.targets.length > 1 ? 'text-3xl' : 'text-5xl'} font-bold leading-tight`} data-testid="roll-target-value">
-                  {t.value}
+                  {x.value}
                 </span>
-                {roll.against.targets.length > 1 && <span className="truncate text-xs opacity-70">{t.name}</span>}
+                {roll.against.targets.length > 1 && <span className="truncate text-xs opacity-70">{personName(x.name, t)}</span>}
               </div>
             ))}
           </div>
@@ -269,14 +270,14 @@ function EffectsCard({ m }) {
         </div>
         {!open && (
           <span className="rounded-full bg-white/15 px-2 py-0.5 text-xs uppercase tracking-wide" data-testid="effects-status">
-            {m.status === 'replaced' ? t('Replaced') : t('Reverted')}
+            {m.status === 'replaced' ? t('Replaced') : m.status === 'rewound' ? t('Rewound') : t('Reverted')}
           </span>
         )}
       </div>
       <div className="mt-2 flex flex-col gap-2">
         {m.blocks.map((b, i) => (
           <div key={i} className="rounded-lg bg-black/25 p-2 text-sm" data-testid="effects-block" data-name={b.name}>
-            <div className="font-semibold">{b.name}</div>
+            <div className="font-semibold">{personName(b.name, t)}</div>
             {b.rows.map((r, j) => (
               <div key={j} className="leading-snug" data-testid="effects-row">
                 <Rich message={r} />
@@ -286,7 +287,7 @@ function EffectsCard({ m }) {
           </div>
         ))}
       </div>
-      {gm && m.status !== 'replaced' && (m.editable || (open && m.reversible)) && (
+      {gm && m.status !== 'replaced' && m.status !== 'rewound' && (m.editable || (open && m.reversible)) && (
         <div className="mt-2 flex justify-end gap-2">
           {m.editable && (
             <button className={`${btn} min-h-9 px-3`} data-testid="effects-edit" disabled={busy} onClick={() => setChanging(true)}>
@@ -346,7 +347,7 @@ function AuthorName({ m }) {
   const color = m.author.user ? colors[m.author.user] : null;
   return (
     <span data-testid="chat-author" data-user={m.author.user ?? ''} className={!color && m.author.role === 'gm' ? 'text-violet-300' : ''} style={color ? { color } : undefined}>
-      {m.author.role === 'gm' ? t(m.author.name) : m.author.name}
+      {m.author.role === 'gm' ? t(m.author.name) : personName(m.author.name, t)}
     </span>
   );
 }
@@ -373,15 +374,19 @@ function PictureMessage({ m }) {
   );
 }
 
-// One line for the popup that shows a new message while the chat is closed.
+// One line for the popup that shows a new message while the chat is closed; a card says what came of it (lib/outcome.js).
 function popupText(m, t) {
   if (m.type === 'dice') return `${authorLabel(m, t)}: ${diceExpression(m)} = ${m.total}`;
   if (m.type === 'picture') return `${authorLabel(m, t)}: ${m.text || t('a picture')}`;
   if (m.type === 'roll') {
     const vs = m.roll.against ? ` ${t('vs')} ${m.roll.against.targets.map((x) => x.value).join(', ')}` : '';
-    return `${m.characterName}: ${m.redacted ? '' : `${t(m.roll.title)} `}${m.roll.total}${vs}`;
+    return `${personName(m.characterName, t)}: ${m.redacted ? '' : `${t(m.roll.title)} `}${m.roll.total}${vs}`;
   }
-  if (m.type === 'effects') return m.title ? t(m.title.key, m.title.params) : `${m.blocks[0].name}: ${t(KIND_TITLES[m.kind] ?? m.kind)}`;
+  if (m.type === 'effects') {
+    const title = m.title ? t(m.title.key, m.title.params) : `${personName(m.blocks[0].name, t)}: ${t(KIND_TITLES[m.kind] ?? m.kind)}`;
+    const outcome = outcomeOf(m, t);
+    return outcome ? `${title.replace(/\.$/, '')} - ${outcome}` : title;
+  }
   return `${m.author.role === 'gm' ? t(m.author.name) : m.author.name}: ${m.redacted ? t('Hidden by the GM') : messageText(m, t)}`;
 }
 

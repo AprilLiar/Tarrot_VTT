@@ -1,15 +1,17 @@
-import { effectiveMovement, statMods } from '../../../../shared/effects.js';
+import { effectiveMaxAp, effectiveMovement } from '../../../../shared/effects.js';
 import { Swords } from 'lucide-react';
 import { SectionHeading } from '../Heading.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { socket } from '../../socket.js';
 import { TargetPicker, useTargets } from './TargetPicker.jsx';
 import ApCubes from './ApCubes.jsx';
+import { usePlainName } from '../../lib/names.js';
 import { useHelpPrompt } from '../HelpDice.jsx';
 import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnPrimary } from '../Dialog.jsx';
 import { HeightControl } from '../scene/HeightControl.jsx';
 import { useT } from '../../i18n.jsx';
+import { personName } from '../../lib/outcome.js';
 import { StoredBox } from '../arcane/Stored.jsx';
 
 const card = 'group-card p-3';
@@ -42,21 +44,24 @@ export function BattleRemote({ s, onAttack }) {
   // Everyone answered: the same step is sent again and goes through.
   useEffect(() => {
     if (!waiting) return undefined;
-    const done = ({ id }) => {
+    const done = ({ id, cancelled }) => {
       if (id !== waiting.id) return;
       setWaiting(null);
+      if (cancelled) return; // the combat ended or was rewound meanwhile
       stepRef.current?.(waiting.dc, waiting.dr, waiting.confirmAp, waiting.id);
     };
     socket.on('reaction:done', done);
     return () => socket.off('reaction:done', done);
   }, [waiting]);
+  const plainName = usePlainName();
   const info = useTargets(s.characterId);
   const helpPrompt = useHelpPrompt(s.sheet.helpDice);
   if (stage.mode !== 'battle' || !battle?.imageId) return null;
 
   const token = battle.tokens.find((tk) => tk.ownerKind === 'character' && tk.ownerId === s.characterId);
   const targets = info?.targets ?? [];
-  const apMax = Math.max(0, (s.sheet.ap.minion ? 2 : 4) + statMods(s.sheet).maxAp);
+  const apMax = effectiveMaxAp(s.sheet);
+  const noAp = info?.fighting && s.sheet.ap.current < 1; // AP is only spent in a fight
   const combat = battle.combat;
   const mine = combat?.order.find((e) => e.ownerKind === 'character' && e.ownerId === s.characterId);
   const myTurn = !!mine && combat.activeTokenId === mine.tokenId;
@@ -108,7 +113,7 @@ export function BattleRemote({ s, onAttack }) {
             ) : (
               <>
                 <div data-testid="remote-turn" data-my-turn={myTurn}>
-                  {myTurn ? t('Your turn') : t("{name}'s turn", { name: active?.name ?? t('Someone') })}{' '}
+                  {myTurn ? t('Your turn') : t("{name}'s turn", { name: active ? plainName(active) : t('Someone') })}{' '}
                   {place
                     ? t('(round {round}, you are {place} of {total})', { round: combat.round, place, total: combat.order.length })
                     : t('(round {round})', { round: combat.round })}
@@ -165,7 +170,7 @@ export function BattleRemote({ s, onAttack }) {
             </div>
             {waiting && (
               <p className="mt-2 text-center text-sm text-amber-300" data-testid="reaction-waiting">
-                {t('Waiting for Opportunity Attacks: {names}', { names: waiting.names.join(', ') })}
+                {t('Waiting for Opportunity Attacks: {names}', { names: waiting.names.map((n) => personName(n, t)).join(', ') })}
               </p>
             )}
             <label className="mt-3 flex min-h-10 items-center justify-center gap-3 text-sm">
@@ -178,12 +183,12 @@ export function BattleRemote({ s, onAttack }) {
         <button
           className={`${btnPrimary} mt-3 w-full`}
           data-testid="attack-open"
-          disabled={s.sheet.ap.current < 1 || targets.length === 0}
+          disabled={noAp || targets.length === 0}
           onClick={onAttack}
         >
           {t('Attack')}
         </button>
-        {s.sheet.ap.current < 1 && (
+        {noAp && (
           <p className="mt-1 text-center text-xs opacity-60" data-testid="attack-blocked">
             {t('No AP left to attack.')}
           </p>

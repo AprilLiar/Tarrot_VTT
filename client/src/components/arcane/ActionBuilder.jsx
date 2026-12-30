@@ -21,6 +21,9 @@ import { castImbalance, extraOxidization } from '../../../../shared/fineTuning.j
 import { MAX_MANUAL_LEVELS } from '../../../../shared/roll-plan.js';
 import { presetFromDraft, presetKey, normalizePreset } from '../../../../shared/presets.js';
 import { useT } from '../../i18n.jsx';
+import { useOnce } from '../../lib/useOnce.js';
+import { useEscape } from '../../lib/useEscape.js';
+import { usePlainName } from '../../lib/names.js';
 import { useEffectLibrary } from '../effects/useEffectLibrary.js';
 import { Glyph } from '../Glyph.jsx';
 
@@ -196,6 +199,8 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
   const [open, setOpen] = useState({ actions: true, enhancements: false });
   const [aiming, setAiming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const once = useOnce(); // a double click acts once
+  useEscape(onClose);
 
   const usable = (st) => ctx.canUse(st);
   // The name of an Effect a Stance band puts on: from the global library or the character's own (as in the Stances tab).
@@ -238,10 +243,11 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
   const weaponSpell = action?.startsWith('spell:') ? sheet.spells.find((x) => x.id === action.slice('spell:'.length)) : null;
   const totalOx = !action || actionStance ? 0 : spellOx(weaponSpell) + Object.entries(counts).filter(([id, n]) => n > 0 && id.startsWith('spell:')).reduce((n, [id]) => n + spellOx(sheet.spells.find((x) => `spell:${x.id}` === id)), 0);
 
+  const fighting = !!info?.fighting; // AP is only spent in a fight
   let blocked = null;
   if (!action) blocked = t('Choose an Action.');
   else if (actionStance) {
-    if (sheet.ap.current < (actionStance.cost?.ap ?? 0)) blocked = t('Not enough AP: this costs {cost} and you have {have}.', { cost: actionStance.cost.ap, have: sheet.ap.current });
+    if (fighting && sheet.ap.current < (actionStance.cost?.ap ?? 0)) blocked = t('Not enough AP: this costs {cost} and you have {have}.', { cost: actionStance.cost.ap, have: sheet.ap.current });
   } else blocked = planned.blocked;
   const note = actionStance || !action ? blocked : planned.note;
 
@@ -272,15 +278,18 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
   }
   async function go() {
     if (actionStance) {
-      setBusy(true);
-      const r = await call('stance:act', { characterId, stanceId: actionStance.id });
-      setBusy(false);
-      if (!r.ok) return toast(r.error);
-      return onClose();
+      return once(async () => {
+        setBusy(true);
+        const r = await call('stance:act', { characterId, stanceId: actionStance.id });
+        setBusy(false);
+        if (!r.ok) return toast(r.error);
+        return onClose();
+      });
     }
     runner.run(reaction != null ? { ...planned.request, reaction } : planned.request, onClose);
   }
 
+  const plainName = usePlainName();
   const aimColor = (info && colors?.[info.key]) || '#f59e0b';
   const targets = info?.targets ?? [];
   const actionName = !action ? null : actionStance ? actionStance.name : planned.plan.ok ? planned.plan.weapon.name : (weapons.find((w) => w.id === action)?.name ?? weaponSpells.find((x) => `spell:${x.id}` === action)?.name ?? weaponManifests.find((m) => `manifest:${m.id}` === action)?.name ?? null);
@@ -387,7 +396,7 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
             <button type="button" className="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm" aria-expanded={aiming} data-testid="builder-targets-toggle" onClick={() => setAiming(!aiming)}>
               <Crosshair className="h-4 w-4 shrink-0" style={{ color: aimColor }} aria-hidden="true" />
               <span className="shrink-0 font-medium" style={{ color: aimColor }}>{t('Targets')}</span>
-              <span className="min-w-0 flex-1 truncate" data-testid="builder-targets">{targets.length ? targets.map((tk) => tk.name).join(', ') : t('None')}</span>
+              <span className="min-w-0 flex-1 truncate" data-testid="builder-targets">{targets.length ? targets.map(plainName).join(', ') : t('None')}</span>
             </button>
             {aiming && (
               <div className="max-h-[35vh] overflow-y-auto border-t px-3 pb-3 pt-2" style={{ borderColor: `${aimColor}33` }}>

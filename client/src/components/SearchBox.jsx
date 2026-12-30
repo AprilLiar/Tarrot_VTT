@@ -85,7 +85,10 @@ export function SearchBox() {
               data-testid="search-input"
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => {
-                if (e.key === 'Escape') close();
+                if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  close();
+                }
                 if (e.key === 'Enter' && results[0]) go(results[0]);
               }}
             />

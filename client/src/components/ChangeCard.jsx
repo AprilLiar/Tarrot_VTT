@@ -183,6 +183,8 @@ function AttackChange({ menu: attack, messageId, onClose }) {
 
   const valid = num(total) != null && num(base) != null && num(ap) != null && info.length > 0 && statusesValid(statuses);
 
+  // A natural 1 misses until the GM sets another total (shared/damage.js).
+  const fumble = roll.natural === 1 && !roll.shifted && num(total) === roll.total;
   const results = useMemo(
     () =>
       info.map((tg) => {
@@ -191,6 +193,7 @@ function AttackChange({ menu: attack, messageId, onClose }) {
           total: num(total) + shiftOf(tg.tokenId),
           natural: roll.natural,
           critThreshold: attack.critThreshold ?? DEFAULT_CRIT,
+          fumble,
           defence: tg.defence[attack.defenceKind],
           base: num(base),
           kind,
@@ -239,6 +242,7 @@ function AttackChange({ menu: attack, messageId, onClose }) {
         ))}
 
         <AdvantageField tune={tune} />
+        {roll.natural === 1 && <p className="text-xs text-amber-300" data-testid="change-fumble">{t('A natural 1 misses, unless you set another total.')}</p>}
 
         <div className="grid grid-cols-2 gap-2">
           <label className={field}>

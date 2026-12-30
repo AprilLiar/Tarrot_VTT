@@ -1,7 +1,7 @@
 /* global document */
 import { applyChange, openChange } from './change.js';
 import { test, expect } from '@playwright/test';
-import { addPicturesOnSheet, placeTokenAt } from './helpers.js';
+import { addPicturesOnSheet, beginCombat, placeTokenAt } from './helpers.js';
 
 // On a phone the map tool bar is folded into one button: unfold it first when it is folded.
 async function openTools(page) {
@@ -528,6 +528,7 @@ test('attacks: the player rolls and it is applied at once; the GM changes it on 
   await battleScene(gm, `Duel-${uid()}`);
   await placeToken(gm, pc);
   await placeToken(gm, npc);
+  await beginCombat(gm);
   const ctx = await phone(browser);
   const p = await ctx.newPage();
   await p.goto('/');
@@ -712,6 +713,7 @@ test('targets can be selected many at once and deselected; attacks are blocked w
   await placeToken(gm, pc);
   await placeToken(gm, wolf);
   await placeToken(gm, bear);
+  await beginCombat(gm);
   const ctx = await phone(browser);
   const p = await ctx.newPage();
   await p.goto('/');
@@ -1149,16 +1151,20 @@ test('a status with a Save: the player gets a prompt with the DC and their modif
   await createCharacter(gm, pc, 'PC');
   await battleScene(gm, `Saves-${uid()}`);
   await placeToken(gm, pc);
+  await beginCombat(gm);
   const ctx = await phone(browser);
   const p = await ctx.newPage();
   await p.goto('/');
   await p.getByTestId('pick-pc').filter({ hasText: pc }).click();
   await expect(p.getByTestId('ap-current')).toHaveAttribute('data-current', '4');
 
-  // The GM gives the character Dazed (a Mental Save) with a hard manual DC; nobody is selected, so it is for the actor.
+  // The GM gives the character Dazed (a Mental Save) with a hard manual DC, itself the target (a Status needs one).
   await gm.getByTestId('nav-characters').click();
   await gm.getByTestId('character-row').filter({ hasText: pc }).click();
   await gm.getByTestId('view-arcane').click();
+  await gm.getByTestId('footer-targets-toggle').click();
+  await gm.getByTestId('target-option').filter({ hasText: pc }).click();
+  await gm.getByTestId('footer-targets-toggle').click();
   await gm.getByTestId('spontaneous-open').click();
   await gm.getByTestId('spont-status').check();
   await gm.getByTestId('spont-status-key').selectOption('dazed');
@@ -1488,7 +1494,7 @@ test('a double-click on a token or a combat row opens the combat card: the GM an
   await expect(gm.getByTestId('card-reading')).toContainText('Cannot see');
   await gm.getByTestId('card-reading-close').click();
   await expect(gm.getByTestId('card-reading')).toHaveCount(0);
-  // The card has the Attack Presets (Attack only) and, on its edge, the Basic Actions panel: Use spends AP.
+  // The card has the Attack Presets (Attack only) and, on its edge, the Basic Actions panel (outside a fight Use costs no AP).
   await expect(card.getByTestId('presets')).toBeVisible();
   await expect(card.getByTestId('preset-edit')).toHaveCount(0);
   // Above the presets: Improvised Action and the Action Builder, which opens over the card.
@@ -1510,7 +1516,8 @@ test('a double-click on a token or a combat row opens the combat card: the GM an
   await expect(panel.getByTestId('action-picked')).toHaveAttribute('data-name', 'Full Dodge');
   await panel.getByTestId('action-use').click();
   await expect(panel.getByTestId('action-picked')).toHaveCount(0);
-  await expect(card.getByTestId('card-ap')).not.toHaveAttribute('data-current', '4');
+  await expect(card.getByTestId('card-effect').filter({ hasText: 'Full Dodge' })).toBeVisible();
+  await expect(card.getByTestId('card-ap')).toHaveAttribute('data-current', '4');
   await gm.getByTestId('card-actions-close').click();
   await expect(panel).toHaveCount(0);
   await card.getByTestId('combat-card-close').click();
@@ -2004,6 +2011,141 @@ test('contested Basic Actions: Shove asks push or Prone and the NPC defends at o
   await expect(prompt).toHaveCount(0);
   await gm.getByTestId('chat-toggle').click();
   await expect(gm.getByTestId('effects-card').last()).toContainText(/(wins|holds)/);
+  await ctx.close();
+  await gmCtx.close();
+});
+
+// ---- 0.2.61 (the sweep) --------------------------------------------------------------------------------------------------------------
+
+test('a double click on Done makes one attack, the pop-up says what came of it, and Escape closes the topmost window', async ({ browser }) => {
+  const pc = `Twice-${uid()}`;
+  const npc = `Dummy-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await createCharacter(gm, npc, 'NPC');
+  await battleScene(gm, `Twice-${uid()}`);
+  await placeToken(gm, pc);
+  await placeToken(gm, npc);
+  await beginCombat(gm);
+  const ctx = await desktop(browser);
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: pc }).click();
+  // Its own token is in the list too, last, as Self.
+  await expect(p.getByTestId('target-option').last()).toContainText('Self');
+  await p.getByTestId('target-option').filter({ hasText: npc }).click();
+  await p.getByTestId('attack-open').click();
+  await p.getByTestId('arcane-done').dblclick();
+  await p.getByTestId('called-shot-generic').dblclick();
+  await expect(gm.getByTestId('chat-popup').filter({ hasText: 'attacks with' })).toContainText(new RegExp(`${npc}: .*(Hit|Miss)`));
+  await p.waitForTimeout(700);
+  await p.getByTestId('chat-toggle').click();
+  await expect(p.locator('[data-testid="effects-card"][data-kind="attack"]').filter({ hasText: pc })).toHaveCount(1); // the chat is shared by all tests
+  await p.getByTestId('chat-panel').getByRole('button', { name: 'Close' }).click();
+  await p.getByTestId('view-sheet').click();
+  await expect(p.getByTestId('remote-ap')).toHaveAttribute('data-current', '3');
+
+  // Escape: first the Action Builder over the card, then the card.
+  await token(gm, pc).dblclick();
+  await gm.getByTestId('combat-card').getByTestId('open-builder').click();
+  await expect(gm.getByTestId('action-builder')).toBeVisible();
+  await gm.keyboard.press('Escape');
+  await expect(gm.getByTestId('action-builder')).toHaveCount(0);
+  await expect(gm.getByTestId('combat-card')).toBeVisible();
+  // In a field it only puts the old value back.
+  await gm.getByTestId('card-temp').fill('7');
+  await gm.keyboard.press('Escape');
+  await expect(gm.getByTestId('card-temp')).toHaveValue('0');
+  await expect(gm.getByTestId('combat-card')).toBeVisible();
+  await gm.keyboard.press('Escape');
+  await expect(gm.getByTestId('combat-card')).toHaveCount(0);
+  await ctx.close();
+  await gmCtx.close();
+});
+
+test('a fight waits with its scene, marked with a red C, and can be ended from the list; Grappled has Escape', async ({ browser }) => {
+  const pc = `Held-${uid()}`;
+  const npc = `Holder-${uid()}`;
+  const arena = `Arena-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await createCharacter(gm, npc, 'NPC');
+  await battleScene(gm, arena);
+  await placeToken(gm, pc);
+  await placeToken(gm, npc);
+  await beginCombat(gm);
+
+  // Grappled by the NPC, put on by hand; the row's Escape rolls the contest (1 AP).
+  await token(gm, pc).dblclick();
+  const card = gm.getByTestId('combat-card');
+  await card.getByTestId('card-add-status').click();
+  await gm.locator('[data-testid="status-option"][data-key="grappled"]').click();
+  await gm.getByTestId('status-add-by').selectOption({ label: npc });
+  await gm.getByRole('dialog').getByRole('button', { name: 'Add status', exact: true }).click();
+  await card.getByTestId('card-status-info').first().click();
+  await gm.getByTestId('status-escape').click();
+  await gm.keyboard.press('Escape');
+  await expect(card.getByTestId('card-ap')).toHaveAttribute('data-current', '3');
+  await card.getByTestId('combat-card-close').click();
+  await gm.getByTestId('chat-toggle').click();
+  await expect(gm.getByTestId('effects-card').last()).toContainText('tries to escape');
+  await gm.getByTestId('chat-panel').getByRole('button', { name: 'Close' }).click();
+
+  // No scene open: the fight is still there, marked, and ends from the scene's row.
+  await gm.getByTestId('open-scenes').click();
+  const row = gm.getByTestId('scene-row').filter({ hasText: arena });
+  await expect(row.getByTestId('scene-fight')).toHaveText('C');
+  await row.getByRole('button').first().click();
+  await row.getByTestId('deactivate-scene').click();
+  await expect(row.getByTestId('activate-scene')).toBeVisible();
+  await expect(row.getByTestId('scene-fight')).toBeVisible();
+  await row.getByTestId('activate-scene').click();
+  await gm.getByTestId('scenes-drawer').getByRole('button', { name: 'Close' }).click();
+  await expect(gm.getByTestId('combat-round')).toHaveText('Round 1');
+  await gm.getByTestId('open-scenes').click();
+  await row.getByRole('button').first().click();
+  await row.getByTestId('scene-end-combat').click();
+  await expect(row.getByTestId('scene-fight')).toHaveCount(0);
+  await gm.keyboard.press('Escape');
+  await expect(gm.getByTestId('scenes-drawer')).toHaveCount(0);
+  await expect(gm.getByTestId('combat-start')).toBeVisible();
+  await gmCtx.close();
+});
+
+test('an attack on a hidden creature: the players read "Someone unseen", the GM its name', async ({ browser }) => {
+  const pc = `Seer-${uid()}`;
+  const npc = `Lurker-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await createCharacter(gm, npc, 'NPC');
+  await battleScene(gm, `Dark-${uid()}`);
+  await placeToken(gm, pc);
+  await placeToken(gm, npc);
+  await token(gm, npc).click();
+  await gm.getByTestId('menu-hide').click();
+  await expect(token(gm, npc)).toHaveAttribute('data-hidden', 'true');
+  const ctx = await phone(browser);
+  const p = await ctx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: pc }).click();
+  // The GM makes the PC attack it, from the card.
+  await token(gm, pc).dblclick();
+  await gm.getByTestId('combat-card').getByTestId('target-option').filter({ hasText: npc }).click();
+  await gm.getByTestId('combat-card').getByTestId('open-builder').click();
+  await gm.getByTestId('builder-action').filter({ hasText: 'Unarmed Attack' }).click();
+  await gm.getByTestId('builder-go').click();
+  await gm.getByTestId('called-shot-generic').click();
+  await p.getByTestId('chat-toggle').click();
+  await expect(p.getByTestId('effects-card').filter({ hasText: pc }).getByTestId('effects-block').first()).toHaveAttribute('data-name', 'Someone unseen');
+  await expect(p.getByTestId('chat-panel')).not.toContainText(npc);
+  await gm.getByTestId('combat-card-close').click();
+  await gm.getByTestId('chat-toggle').click();
+  const card = gm.getByTestId('effects-card').filter({ hasText: pc });
+  await expect(card.getByTestId('effects-block').first()).toHaveAttribute('data-name', npc);
+  await expect(card.getByTestId('effects-revert')).toBeVisible();
   await ctx.close();
   await gmCtx.close();
 });

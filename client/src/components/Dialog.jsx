@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackdropClose } from '../lib/outsideClose.js';
+import { useEscape } from '../lib/useEscape.js';
 
 // A window keeps the largest size it has had while it is open (0.2.34, decided): picking a tab or a choice with less in it does not
 // shrink it, so the buttons stay where they were and a tap does not land on something else. It can still grow; a change of the
@@ -37,11 +38,12 @@ export function useGrowOnly() {
 }
 
 // Bottom sheet on phones, centered card on larger screens. Drawn on top of everything (outside the page's own layers), and closed by a
-// clean tap on the space around it (see lib/outsideClose.js).
+// clean tap on the space around it (see lib/outsideClose.js) or with Escape (lib/useEscape.js).
 // `wide`: nearly the whole screen (a spell shown large).
 export default function Dialog({ title, children, wide = false, onClose }) {
   const backdrop = useBackdropClose(onClose);
   const box = useGrowOnly();
+  useEscape(onClose);
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/60 sm:items-center" data-testid="dialog-backdrop" {...backdrop}>
       {/* The Grimoire frame (grimoire.css): a gilded edge with a flourish in each corner, which stays put while the inside scrolls. */}

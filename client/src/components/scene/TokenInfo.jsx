@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { call } from '../../AppContext.jsx';
 import { useT } from '../../i18n.jsx';
+import { usePlainName } from '../../lib/names.js';
 import { EffectIcon, StatusIcon } from './StatusIcon.jsx';
 import { statusInfo, DURATION_LABELS } from '../../../../shared/statuses.js';
 import { effectSummary } from '../effects/effectText.js';
@@ -13,6 +14,7 @@ const RIM = { status: 'border-amber-400/70', effect: 'border-lime-400/70', item:
 // `shift`: the turn order stands at the right edge, so the column goes beside it. `low`: under the GM's buttons of that corner.
 export function TokenInfo({ token, shift, low }) {
   const t = useT();
+  const plainName = usePlainName();
   const [info, setInfo] = useState(null);
   const [hover, setHover] = useState(null); // the square under the mouse
   const [pinned, setPinned] = useState(null); // the square tapped or clicked
@@ -41,7 +43,7 @@ export function TokenInfo({ token, shift, low }) {
     <div className={`pointer-events-none absolute z-[45] flex items-start gap-2 ${shift ? 'right-[17rem]' : 'right-2'} ${low ? 'top-28' : 'top-16'}`} data-testid="token-info" data-name={token.name} data-no-pan>
       {shown && <InfoText item={shown} />}
       <div className="pointer-events-auto flex max-h-[60dvh] w-14 flex-col items-center gap-1 overflow-y-auto rounded-xl bg-black/60 p-1.5 backdrop-blur [scrollbar-width:thin]" role="group" aria-label={t('Effects on {name}', { name: token.name })}>
-        <span className="line-clamp-2 w-full text-center text-[10px] leading-tight opacity-80 [overflow-wrap:anywhere]">{token.name}</span>
+        <span className="line-clamp-2 w-full text-center text-[10px] leading-tight opacity-80 [overflow-wrap:anywhere]">{plainName(token)}</span>
         {items.map((x) => (
           <button
             key={x.key}

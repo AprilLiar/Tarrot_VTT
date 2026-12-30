@@ -11,7 +11,7 @@ import { NumField, RollButton, Ratio } from './fields.jsx';
 import { Features, Inventory } from './SheetLists.jsx';
 import { Resistances, Statuses } from './SheetDefences.jsx';
 import { ActiveEffects } from '../effects/ActiveEffects.jsx';
-import { effectiveDefence, effectiveMaxHp, effectiveMovement, statMods } from '../../../../shared/effects.js';
+import { effectiveDefence, effectiveMaxAp, effectiveMaxHp, effectiveMovement } from '../../../../shared/effects.js';
 import { PicturesSection, PortraitSection, StageSection, TokenSection } from './SheetStage.jsx';
 import { BattleRemote, SheetHeight } from './BattleRemote.jsx';
 import ApCubes from './ApCubes.jsx';
@@ -77,7 +77,7 @@ export default function SheetPage({ characterId }) {
 
   const { character, sheet } = data;
   const s = { sheet, character, set, list, roll, characterId };
-  const apMax = Math.max(0, (sheet.ap.minion ? D.AP_MAX_MINION : D.AP_MAX) + statMods(sheet).maxAp);
+  const apMax = effectiveMaxAp(sheet);
   const maxHp = effectiveMaxHp(sheet);
   const hpFill = maxHp > 0 ? Math.max(0, Math.min(1, sheet.hp.current / maxHp)) : 0;
   // What the running Effects make of the numbers the sheet holds (shown under them when they differ).

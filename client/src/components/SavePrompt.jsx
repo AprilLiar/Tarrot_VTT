@@ -7,6 +7,7 @@ import * as D from '../../../shared/rules-data.js';
 import { useT } from '../i18n.jsx';
 import { PART_LABELS } from '../../../shared/body.js';
 import { Glyph } from './Glyph.jsx';
+import { UNSEEN } from '../../../shared/names.js';
 
 // What a Save is against, as text: a status, or a wound on a body part (see the README, "The Save against a wound").
 const againstText = (x, t) => (x.kind === 'wound' ? t('A wound on the {part}', { part: t(PART_LABELS[x.wound.part]) }) : t(D.STATUSES.find((s) => s.key === x.apply.key).name));
@@ -93,7 +94,7 @@ function SaveDialog({ ask, gm, others, onPick, onClose, toast }) {
               {info.stackable ? ` ${ask.apply.stacks}` : ''} ({t(DURATION_LABELS[ask.apply.duration])})
             </>
           )}
-          {ask.source ? <span className="opacity-70"> - {ask.source}</span> : null}
+          {ask.source ? <span className="opacity-70"> - {ask.source.replace(UNSEEN, t(UNSEEN))}</span> : null}
         </div>
         {wound && <p className="text-xs opacity-70">{t('Fail it and the hit opens a wound; pass it and the damage stays plain damage.')}</p>}
         <div className="flex items-baseline gap-3">
@@ -126,7 +127,7 @@ function SaveDialog({ ask, gm, others, onPick, onClose, toast }) {
             <div className="text-xs opacity-60">{t('No Advantage or Disadvantage yet.')}</div>
           )}
         </div>
-        {!gm && (
+        {!gm && ask.apMax > 0 && (
           <div className="flex flex-col gap-1 text-sm">
             {t('AP to spend for Advantage (1 AP = 1 level)')}
             <div className="flex items-center gap-3">

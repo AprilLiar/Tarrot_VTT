@@ -50,6 +50,7 @@ export function NumField({ value, onCommit, min, max, disabled, className = '', 
         onKeyDown={(e) => {
           if (e.key === 'Enter') e.currentTarget.blur();
           if (e.key === 'Escape') {
+            e.stopPropagation(); // only this field, not the window it is in
             setDraft(String(value));
             e.currentTarget.blur();
           }

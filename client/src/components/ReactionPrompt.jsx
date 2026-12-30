@@ -5,6 +5,7 @@ import Dialog, { btn, btnPrimary } from './Dialog.jsx';
 import ActionBuilder from './arcane/ActionBuilder.jsx';
 import { useSheet } from './sheet/useSheet.js';
 import { useT } from '../i18n.jsx';
+import { personName } from '../lib/outcome.js';
 
 // Opportunity Attacks (server/reactions.js): when a character leaves the reach of a character of the other side on its own turn, each
 // one who may react is asked. A player sees the prompt of their own character, the GM every prompt (they answer for the NPCs and can
@@ -55,7 +56,7 @@ export function ReactionInbox() {
             {rows.map((row) => (
               <div key={`${row.offer.id}:${row.characterId}`} className="group-card p-3" data-testid="reaction-row" data-character={row.characterId}>
                 <p className="text-sm">
-                  {t('{target} leaves the reach of {name}. Make an Opportunity Attack?', { target: row.offer.targetName, name: row.name })}
+                  {t('{target} leaves the reach of {name}. Make an Opportunity Attack?', { target: personName(row.offer.targetName, t), name: row.name })}
                 </p>
                 {row.offer.disengage && <p className="mt-1 text-xs opacity-70">{t('It Disengaged: the attack has Disadvantage.')}</p>}
                 <div className="mt-2 flex justify-end gap-2">

@@ -5,6 +5,7 @@ import { cleanName } from './roster.js';
 import { makeFolders } from './folders.js';
 import { deleteImageIfUnused } from './images.js';
 import { hasSelectedCard } from '../shared/manifest.js';
+import { SILHOUETTE_NAME } from '../shared/names.js';
 
 // Scenes, the stage (who is summoned onto the active scene), temp NPCs and
 // character pictures. Pictures are one collection per character or temp NPC,
@@ -12,7 +13,7 @@ import { hasSelectedCard } from '../shared/manifest.js';
 
 export const MAX_PICTURES = 20;
 // What a silhouetted figure is called on every screen but the GM's (the GM's list and menus keep the real name).
-export const SILHOUETTE_NAME = '???';
+export { SILHOUETTE_NAME };
 export const SCALE_MIN = 0.3;
 export const SCALE_MAX = 2;
 

@@ -3,6 +3,7 @@ import { socket } from '../../socket.js';
 import { call, useApp } from '../../AppContext.jsx';
 import { useT } from '../../i18n.jsx';
 import Dialog, { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
+import { useConfirm } from '../Confirm.jsx';
 import { Avatar } from '../Avatar.jsx';
 
 // The Relationships board of a PC (see the README, "Relationships board"), seen by its player and the GM only. Cards can be dragged
@@ -256,6 +257,7 @@ function AddCardDialog({ choices, onAdd, onClose }) {
 function CardDialog({ card, onClose }) {
   const t = useT();
   const { toast } = useApp();
+  const confirm = useConfirm();
   const [name, setName] = useState(card.name);
   const [note, setNote] = useState(card.note);
   async function save() {
@@ -265,6 +267,7 @@ function CardDialog({ card, onClose }) {
   }
   return (
     <Dialog title={card.name} onClose={onClose}>
+      {confirm.dialog}
       <div className="flex flex-col gap-3" data-testid="rel-card-dialog">
         {card.kind === 'person' && (
           <label className="flex flex-col gap-1 text-sm">
@@ -281,11 +284,18 @@ function CardDialog({ card, onClose }) {
             <button
               className={btnDanger}
               data-testid="rel-card-delete"
-              onClick={async () => {
-                const r = await call('rel:card_delete', { id: card.id });
-                if (!r.ok) return toast(r.error);
-                onClose();
-              }}
+              onClick={() =>
+                confirm.ask({
+                  title: t('Remove from the board'),
+                  text: t('Remove {name} and its arrows from the board? This cannot be undone.', { name: card.name }),
+                  label: t('Remove'),
+                  run: async () => {
+                    const r = await call('rel:card_delete', { id: card.id });
+                    if (r.ok) onClose();
+                    return r;
+                  },
+                })
+              }
             >
               {t('Remove from the board')}
             </button>
@@ -306,6 +316,7 @@ function CardDialog({ card, onClose }) {
 function ArrowDialog({ pcId, arrow, from, to, onClose }) {
   const t = useT();
   const { toast } = useApp();
+  const confirm = useConfirm();
   const [label, setLabel] = useState(arrow?.label ?? '');
   const [color, setColor] = useState(arrow?.color ?? 'slate');
   const [note, setNote] = useState(arrow?.note ?? '');
@@ -316,6 +327,7 @@ function ArrowDialog({ pcId, arrow, from, to, onClose }) {
   }
   return (
     <Dialog title={`${from?.name ?? '?'} -> ${to?.name ?? '?'}`} onClose={onClose}>
+      {confirm.dialog}
       <div className="flex flex-col gap-3" data-testid="rel-arrow-dialog">
         <label className="flex flex-col gap-1 text-sm">
           {t('Name')}
@@ -335,11 +347,17 @@ function ArrowDialog({ pcId, arrow, from, to, onClose }) {
             <button
               className={btnDanger}
               data-testid="rel-arrow-delete"
-              onClick={async () => {
-                const r = await call('rel:arrow_delete', { id: arrow.id });
-                if (!r.ok) return toast(r.error);
-                onClose();
-              }}
+              onClick={() =>
+                confirm.ask({
+                  title: t('Delete arrow'),
+                  text: t('Delete this arrow? This cannot be undone.'),
+                  run: async () => {
+                    const r = await call('rel:arrow_delete', { id: arrow.id });
+                    if (r.ok) onClose();
+                    return r;
+                  },
+                })
+              }
             >
               {t('Delete')}
             </button>

@@ -3,6 +3,7 @@ import { socket } from '../../socket.js';
 import { StatusIcon } from './StatusIcon.jsx';
 import { useT } from '../../i18n.jsx';
 import { useSetting } from '../../lib/settings.js';
+import { ScriptName } from '../names/ScriptName.jsx';
 
 // Board animations (see the README): what the server tells every screen ('battle:fx', server/fx.js) drawn over the map for a moment.
 //  - An attack is ONE combined animation, whatever it used: the attacker charges up (0.6 s) with a layer for each source, all at once and
@@ -171,7 +172,7 @@ export function BattleFx({ tokens, boxOf, width, height }) {
         .slice(-1)
         .map((item) => (
           <div key={item.id} className="fx-banner absolute left-1/2 top-3 rounded-full bg-black/70 px-4 py-1 text-lg font-semibold text-amber-200" data-testid="fx-turn-banner">
-            {item.name}
+            <ScriptName name={item.name} script={item.script} />
           </div>
         ))}
     </div>

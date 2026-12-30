@@ -3,6 +3,7 @@ import { socket } from '../socket.js';
 import { call, useApp } from '../AppContext.jsx';
 import Dialog, { btn, btnPrimary } from './Dialog.jsx';
 import { useT } from '../i18n.jsx';
+import { personName } from '../lib/outcome.js';
 
 // Contested Basic Actions (server/contests.js, 0.2.47): the player of a character someone uses a contested action on (Shove, Grapple,
 // Taunt...) is asked which roll to defend with; the user's total is shown, and the user must beat the defence (a tie goes to the
@@ -58,9 +59,9 @@ export function ContestInbox() {
         <Dialog title={gm ? t('Contest for {name}', { name: current.name }) : t('Contest')} onClose={() => setOpen(null)}>
           <div className="flex flex-col gap-3" data-testid="contest-prompt">
             <p className="text-sm">
-              {t('{user} uses {action} on {name}: {total}.', { user: current.userName, action: current.actionName, name: current.name, total: current.userTotal })}
+              {t('{user} uses {action} on {name}: {total}.', { user: personName(current.userName, t), action: current.actionName, name: current.name, total: current.userTotal })}
             </p>
-            <p className="text-xs opacity-70">{t('Defend with one of these. {user} must beat your total; a tie is yours.', { user: current.userName })}</p>
+            <p className="text-xs opacity-70">{t('Defend with one of these. {user} must beat your total; a tie is yours.', { user: personName(current.userName, t) })}</p>
             <div className="flex flex-col gap-2">
               {current.choices.map((c, i) => (
                 <button key={`${c.kind}:${c.key}`} className={`${btnPrimary} flex items-center justify-between gap-3`} data-testid="contest-choice" onClick={() => answer(i)}>

@@ -281,6 +281,9 @@ test('an item is only sent after the other player accepts', async ({ browser }) 
 
   await expect(pb.page.getByTestId('trade-offer')).toContainText('Ruby');
   await expect(pb.page.getByTestId('item')).toHaveCount(0); // nothing moves before accepting
+  // The offer waits through a reload of the page.
+  await pb.page.reload();
+  await expect(pb.page.getByTestId('trade-offer')).toContainText('Ruby');
   await pb.page.getByTestId('trade-accept').click();
 
   await expect(pb.page.getByTestId('item')).toContainText('Ruby');
@@ -487,4 +490,26 @@ test('the section rail: a finger sliding on it moves the oval smoothly without j
   }
   expect(jumps).toEqual([]);
   await ctx.close();
+});
+
+test('deleting a feature asks first', async ({ browser }) => {
+  const name = `Careful-${uid()}`;
+  const gm = await gmPage(browser);
+  await createPc(gm.page, name);
+  const p = await playerPage(browser, name);
+  await p.page.getByTestId('add-feature').click();
+  await p.page.getByLabel('Name', { exact: true }).fill('Brave');
+  await p.page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+  const feature = p.page.getByTestId('feature');
+  await feature.click();
+  await p.page.getByRole('button', { name: 'Delete feature' }).click();
+  await expect(p.page.getByTestId('confirm-text')).toContainText('Delete Brave?');
+  await p.page.getByTestId('confirm-no').click();
+  await expect(feature).toHaveCount(1);
+  await p.page.getByRole('button', { name: 'Delete feature' }).click();
+  await p.page.getByTestId('confirm-yes').click();
+  await expect(feature).toHaveCount(0);
+  await expect(p.page.getByRole('dialog')).toHaveCount(0);
+  await p.context.close();
+  await gm.context.close();
 });

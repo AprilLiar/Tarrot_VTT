@@ -14,6 +14,8 @@ import { useT } from '../../i18n.jsx';
 import { T } from '../../../../shared/localization.js';
 import { BATTLE_FITS, DEFAULT_FIT, FIT_LABELS, SCENE_FITS } from '../../../../shared/fits.js';
 import { Glyph } from '../Glyph.jsx';
+import { useConfirm } from '../Confirm.jsx';
+import { useEscape } from '../../lib/useEscape.js';
 
 // GM-only side panels over the scene: Scenes (right) and Cast (left).
 
@@ -22,6 +24,7 @@ import { Glyph } from '../Glyph.jsx';
 function Drawer({ title, side, onClose, children, testId, modal = true }) {
   const t = useT();
   const backdrop = useBackdropClose(onClose);
+  useEscape(onClose);
   return (
     <>
       {modal && <div className="absolute inset-0 z-40 bg-black/30" data-no-pan data-testid="drawer-backdrop" {...backdrop} />}
@@ -244,6 +247,8 @@ function ConfirmDialog({ title, text, label, run, onClose }) {
   );
 }
 
+// A scene with a combat, open or waiting, has a small red C by its name and an End combat button (0.2.61, decided), so a forgotten one
+// gets closed.
 export function ScenesDrawer({ onClose }) {
   const t = useT();
   const { library, stage, toast } = useApp();
@@ -269,7 +274,13 @@ export function ScenesDrawer({ onClose }) {
         renderItem={(scene, { open, toggle }) => (
           <div data-testid="scene-row">
             <button className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left active:bg-white/10" onClick={toggle}>
-              <span className="flex-1 truncate">{scene.name}</span>
+              <span className="min-w-0 truncate">{scene.name}</span>
+              {scene.fight && (
+                <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-red-700 text-xs font-bold" data-testid="scene-fight" title={scene.fight.phase === 'active' ? t('A combat is going on here (round {n}).', { n: scene.fight.round }) : t('A combat is being set up here.')} aria-label={t('Combat')}>
+                  {t('C')}
+                </span>
+              )}
+              <span className="flex-1" />
               {scene.id === activeId && <span className="rounded bg-emerald-800 px-1.5 py-0.5 text-xs">{t('Active')}</span>}
             </button>
             {open && (
@@ -281,6 +292,18 @@ export function ScenesDrawer({ onClose }) {
                 ) : (
                   <button className={btnPrimary} data-testid="activate-scene" onClick={() => call('scene:activate', { id: scene.id })}>
                     {t('Activate')}
+                  </button>
+                )}
+                {scene.fight && (
+                  <button
+                    className={btnDanger}
+                    data-testid="scene-end-combat"
+                    onClick={async () => {
+                      const r = await call('combat:end', { sceneId: scene.id });
+                      if (!r.ok) toast(r.error);
+                    }}
+                  >
+                    {scene.fight.phase === 'active' ? t('End combat') : t('Cancel combat')}
                   </button>
                 )}
                 <button className={btn} onClick={() => setDialog({ kind: 'rename', scene })}>
@@ -492,6 +515,7 @@ function SummonDialog({ owner, name, onClose }) {
   const key = temp ? { tempNpcId: owner.id } : { characterId: owner.id };
   const pictures = usePictures(key);
   const [silhouette, setSilhouette] = useState(false);
+  const confirm = useConfirm();
   // The script the name is shown in (shared/scripts.js): Regular every time the dialog opens, like the Silhouette switch.
   const [script, setScript] = useState('regular');
   const [busy, setBusy] = useState(false);
@@ -557,10 +581,7 @@ function SummonDialog({ owner, name, onClose }) {
                     data-testid="summon-delete-picture"
                     aria-label={t('Delete {name}', { name: p.name || t('picture') })}
                     className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-sm active:bg-red-800"
-                    onClick={async () => {
-                      const r = await call('picture:delete', { id: p.id });
-                      if (!r.ok) toast(r.error);
-                    }}
+                    onClick={() => confirm.ask({ title: t('Delete picture'), text: t('Delete {name}? This cannot be undone.', { name: p.name || t('picture') }), run: () => call('picture:delete', { id: p.id }) })}
                   >
                     <Glyph name="x" />
                   </button>
@@ -577,6 +598,7 @@ function SummonDialog({ owner, name, onClose }) {
             </button>
           </>
         )}
+        {confirm.dialog}
         <div className="flex justify-end">
           <button className={btn} data-testid="summon-cancel" onClick={onClose}>
             {t('Close')}

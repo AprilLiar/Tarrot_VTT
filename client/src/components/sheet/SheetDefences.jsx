@@ -13,6 +13,9 @@ import { DURATION_LABELS, statusSave } from '../../../../shared/statuses.js';
 import { useT } from '../../i18n.jsx';
 import { Glyph } from '../Glyph.jsx';
 import { DamageIcon } from '../arcane/DamageIcon.jsx';
+import { useFighting } from '../../lib/useFighting.js';
+import { useOnce } from '../../lib/useOnce.js';
+import { usePlainName } from '../../lib/names.js';
 
 const card = 'group-card p-3';
 const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
@@ -158,12 +161,13 @@ export function AddStatusDialog({ s, onClose }) {
   const [tetherTo, setTetherTo] = useState('here'); // Tethered: 'here' or a token id
   const [tetherDistance, setTetherDistance] = useState(3);
   const { stage } = useApp();
+  const plainName = usePlainName();
   // Those who can be the source: the characters with a token in the scene (once each), not this one.
   const sources = [];
   // A tether can be any other token on the map.
-  const tokens = (stage?.battle?.tokens ?? []).filter((tk) => !(tk.ownerKind === 'character' && tk.ownerId === s.characterId)).map((tk) => ({ tokenId: tk.id, name: tk.name }));
+  const tokens = (stage?.battle?.tokens ?? []).filter((tk) => !(tk.ownerKind === 'character' && tk.ownerId === s.characterId)).map((tk) => ({ tokenId: tk.id, name: plainName(tk) }));
   for (const tk of stage?.battle?.tokens ?? []) {
-    if (tk.ownerKind === 'character' && tk.ownerId !== s.characterId && !sources.some((x) => x.id === tk.ownerId)) sources.push({ id: tk.ownerId, name: tk.name });
+    if (tk.ownerKind === 'character' && tk.ownerId !== s.characterId && !sources.some((x) => x.id === tk.ownerId)) sources.push({ id: tk.ownerId, name: plainName(tk) });
   }
   const matches = D.STATUSES.filter(
     (st) => !s.sheet.statuses[st.key] && t(st.name).toLowerCase().includes(query.trim().toLowerCase()),
@@ -274,16 +278,37 @@ export function AddStatusDialog({ s, onClose }) {
   );
 }
 
-// What a status lets you do from its row (0.2.37): Prone has Stand up (2 Movement on your turn, paid like a step); the GM marks a Blinded
+// What a status lets you do from its row (0.2.37): Grappled has Escape (0.2.61: a contest with the one grappling); Prone has Stand up (2 Movement on your turn, paid like a step); the GM marks a Blinded
 // character as guided (no difficult terrain); Exhaustion 6 says the character is dead.
 export function StatusControls({ s, statusKey, stacks, groups }) {
   const t = useT();
   const { identity, toast } = useApp();
   const [ask, setAsk] = useState(null); // { aps } when standing needs AP
+  const fighting = useFighting(s.characterId);
+  const once = useOnce();
   async function stand(confirmAp) {
     const r = await call('status:stand', { characterId: s.characterId, confirmAp });
     if (!r.ok) return toast(r.error);
     setAsk(r.needsConfirm ? { aps: r.needsConfirm.aps } : null);
+  }
+  if (statusKey === 'grappled') {
+    return (
+      <div className="mt-1">
+        <button
+          className={`${btn} min-h-9 px-3`}
+          data-testid="status-escape"
+          disabled={fighting && s.sheet.ap.current < 1}
+          onClick={() =>
+            once(async () => {
+              const r = await call('status:escape', { characterId: s.characterId });
+              if (!r.ok) toast(r.error);
+            })
+          }
+        >
+          {fighting ? t('Escape ({n} AP)', { n: 1 }) : t('Escape')}
+        </button>
+      </div>
+    );
   }
   if (statusKey === 'prone') {
     return (

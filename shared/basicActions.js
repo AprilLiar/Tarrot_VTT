@@ -24,6 +24,8 @@ export const ACTION_ICON_KEYS = [
   'sword', 'wingfoot', 'explosion', 'paralysis', 'combat', 'cowled', 'dice-target', 'chest', 'ice-aura', 'eye', 'terror', 'grappled', 'thrust', 'falling',
   'acid', 'lever', 'book', 'pawprint', 'light', 'item-bag', 'village', 'cave', 'regen', 'door-exit', 'upgrade', 'shield', 'clockwork',
 ];
+// These only tell how the thing is done (from the Arcane tab, the D-pad): there is nothing to use (0.2.61).
+export const TOLD_ONLY = ['default:attack', 'default:move', 'default:spell'];
 export const DEFAULT_ACTION_PREFIX = 'default:';
 
 const isInt = Number.isInteger;

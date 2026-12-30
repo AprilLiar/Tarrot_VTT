@@ -50,3 +50,10 @@ export async function placeTokenAt(page, row, { size = 1, col: wantCol = null, r
   await page.mouse.click(box.x + u * box.width, box.y + v * box.height);
   await expect(page.getByTestId('place-banner')).toHaveCount(0);
 }
+
+// AP is only spent in a fight: the GM, on the map, starts and begins a combat (nobody rolls; the first token placed is up first).
+export async function beginCombat(gm) {
+  await gm.getByTestId('combat-start').click();
+  await gm.getByTestId('combat-begin').click();
+  await expect(gm.getByTestId('combat-next')).toBeVisible();
+}

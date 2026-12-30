@@ -34,6 +34,7 @@ import { WoundLibrary } from '../body/WoundLibrary.jsx';
 import { BasicActions } from '../effects/BasicActions.jsx';
 import { OwnEffectsContext } from '../effects/ownEffects.js';
 import { useT } from '../../i18n.jsx';
+import { usePlainName } from '../../lib/names.js';
 import { Glyph } from '../Glyph.jsx';
 
 // The Arcane tab: everything a character attacks with. This part has the General sub-tab (weapons and
@@ -380,6 +381,7 @@ function AttackFooter({ s, draft, setDraft }) {
   };
   const footerRef = useFooterHeight();
   const { colors } = useApp();
+  const plainName = usePlainName();
   const aimColor = (info && colors?.[info.key]) || '#f59e0b';
   const runner = useAttackRunner(s);
   const storer = useStore(s.characterId);
@@ -405,7 +407,7 @@ function AttackFooter({ s, draft, setDraft }) {
               <Crosshair className="h-5 w-5 shrink-0" style={{ color: aimColor }} aria-hidden="true" />
               <span className="shrink-0 font-medium" style={{ color: aimColor }}>{t('Targets')}</span>
               <span className="min-w-0 flex-1 truncate" data-testid="footer-targets">
-                {targets.length ? targets.map((tk) => tk.name).join(', ') : t('None')}
+                {targets.length ? targets.map(plainName).join(', ') : t('None')}
               </span>
               <ChevronUp className={`h-4 w-4 shrink-0 opacity-70 transition-transform ${aiming ? '' : 'rotate-180'}`} aria-hidden="true" />
             </button>

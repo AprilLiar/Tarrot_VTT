@@ -26,7 +26,7 @@ export function draftPlan({ sheet, draft, ctx, info, t }) {
   if (!plan.ok) blocked = t(plan.error, plan.params);
   else if (!info) blocked = t('Attacks need a Battle map.');
   else if (targets.length === 0) blocked = t('Select a target first (Targets, above Done).');
-  else if (sheet.ap.current < plan.ap) blocked = t('Not enough AP: this attack costs {cost} and you have {have}.', { cost: plan.ap, have: sheet.ap.current });
+  else if (info.fighting && sheet.ap.current < plan.ap) blocked = t('Not enough AP: this attack costs {cost} and you have {have}.', { cost: plan.ap, have: sheet.ap.current });
   else if (!modifierOk) blocked = t('The custom modifier must be a whole number from -99 to 99.');
   // What is said under the footer: every reason but "no Battle map" (Done is greyed then, and the line told nothing new).
   const note = blocked && !(plan.ok && !info) ? blocked : null;

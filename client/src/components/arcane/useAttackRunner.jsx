@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { useOnce } from '../../lib/useOnce.js';
 import { call, useApp } from '../../AppContext.jsx';
 import Dialog, { btn, btnPrimary } from '../Dialog.jsx';
 import { useHelpPrompt } from '../HelpDice.jsx';
@@ -15,15 +16,15 @@ export function useAttackRunner(s) {
   const helpPrompt = useHelpPrompt(s.sheet.helpDice);
   const calledShot = useCalledShot();
   const meleePrompt = useMeleePrompt();
+  const once = useOnce(); // a double click makes one attack
+  const onceMore = useOnce(); // and one on "Attack anyway" too
   const [busy, setBusy] = useState(false);
   const [far, setFar] = useState(null); // { range, targets: [{ name, distance }] }
   const held = useRef(null); // { request, help, onSent }, kept while a range warning is answered
 
   async function send(confirmRange) {
     const { request, help, onSent } = held.current;
-    setBusy(true);
     const r = await call('attack:roll', { characterId: s.characterId, ...request, help, confirmRange });
-    setBusy(false);
     if (!r.ok) return toast(r.error);
     if (r.needsMelee) {
       // No weapon Range and a Prone, Paralyzed or Unconscious target: melee or ranged?
@@ -38,7 +39,16 @@ export function useAttackRunner(s) {
     onSent?.();
   }
 
-  async function run(request, onSent) {
+  const run = (request, onSent) =>
+    once(async () => {
+      setBusy(true);
+      try {
+        await prepare(request, onSent);
+      } finally {
+        setBusy(false);
+      }
+    });
+  async function prepare(request, onSent) {
     const help = await helpPrompt.ask();
     if (help === null) return; // cancelled: no attack
     // One target with a body: where to strike it (a called shot) or a generic attack.
@@ -69,7 +79,7 @@ export function useAttackRunner(s) {
             <button className={btn} onClick={() => setFar(null)}>
               {t('No')}
             </button>
-            <button className={btnPrimary} data-testid="range-yes" onClick={() => send(true)}>
+            <button className={btnPrimary} data-testid="range-yes" onClick={() => onceMore(() => send(true))}>
               {t('Attack anyway')}
             </button>
           </div>

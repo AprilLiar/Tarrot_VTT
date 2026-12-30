@@ -305,7 +305,7 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
         user: { id: c.id, name: c.name },
         userTotal: tuned(state, state.roll).total,
         against: [{ kind: 'skill', key: 'weight_manipulation' }],
-        outcome: { frees: { key: 'grappled', by: grappler.id } },
+        outcome: { frees: { status: 'grappled', by: grappler.id } },
       });
       own.rows.push(...out.own);
       return {

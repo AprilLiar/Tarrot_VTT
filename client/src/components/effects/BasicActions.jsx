@@ -12,10 +12,12 @@ import { useEffectLibrary } from './useEffectLibrary.js';
 import * as D from '../../../../shared/rules-data.js';
 import { HELP_SIDES } from '../../../../shared/help.js';
 import { MAX_AP_COST } from '../../../../shared/arcane.js';
-import { ACTION_ICON_KEYS, DEFAULT_ACTION_PREFIX } from '../../../../shared/basicActions.js';
+import { ACTION_ICON_KEYS, DEFAULT_ACTION_PREFIX, TOLD_ONLY } from '../../../../shared/basicActions.js';
 import { ActionIcon } from './ActionIcon.jsx';
 import { useT } from '../../i18n.jsx';
 import { useStore } from '../arcane/Stored.jsx';
+import { useOnce } from '../../lib/useOnce.js';
+import { useFighting } from '../../lib/useFighting.js';
 
 
 // The Basic Actions the GM keeps for everyone; kept up to date while the GM edits them.
@@ -190,6 +192,9 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
   const globals = useEffectLibrary();
   const [opened, setOpen] = useState(false);
   const storer = useStore(s?.characterId ?? null);
+  const once = useOnce();
+  const fighting = useFighting(s?.characterId ?? null);
+  const noAp = (a) => fighting && s.sheet.ap.current < a.ap; // AP is only spent in a fight
   const outside = shownFromOutside !== undefined;
   const open = panel || (outside ? shownFromOutside : opened);
   const [shown, setShown] = useState(null); // the action whose text is open
@@ -201,9 +206,11 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
   const [choosing, setChoosing] = useState(null); // { action, mode: 'use' | 'store' }
   async function run(a, mode, option) {
     if (mode === 'store') return storer.store('basic', { actionId: a.id, ...(option != null ? { option } : {}) }, a.name);
-    const r = await call('basic:use', { characterId: s.characterId, actionId: a.id, ...(option != null ? { option } : {}) });
-    if (!r.ok) toast(r.error);
-    return r.ok;
+    return once(async () => {
+      const r = await call('basic:use', { characterId: s.characterId, actionId: a.id, ...(option != null ? { option } : {}) });
+      if (!r.ok) toast(r.error);
+      return r.ok;
+    });
   }
   const start = (a, mode = 'use') => {
     if (a.options?.length) return setChoosing({ action: a, mode });
@@ -225,7 +232,7 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
           </span>
         </button>
       )}
-      {panel && s && <ActionTiles s={s} actions={actions} gives={gives} use={use} store={(a) => start(a, 'store')} />}
+      {panel && s && <ActionTiles actions={actions} noAp={noAp} gives={gives} use={use} store={(a) => start(a, 'store')} />}
       {choosing && (
         <Dialog title={t('{action}: how?', { action: choosing.action.id.startsWith(DEFAULT_ACTION_PREFIX) ? t(choosing.action.name) : choosing.action.name })} onClose={() => setChoosing(null)}>
           <div className="flex flex-col gap-2" data-testid="action-options">
@@ -265,13 +272,15 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
                   {s && (
                     <>
                       {a.ap > 0 && (
-                        <button className={`${btn} min-h-9 px-3`} data-testid="action-store" disabled={s.sheet.ap.current < a.ap} onClick={() => start(a, 'store')}>
+                        <button className={`${btn} min-h-9 px-3`} data-testid="action-store" disabled={noAp(a)} onClick={() => start(a, 'store')}>
                           {t('Store')}
                         </button>
                       )}
-                      <button className={`${btnPrimary} min-h-9 px-3`} data-testid="action-use" disabled={s.sheet.ap.current < a.ap} onClick={() => use(a)}>
-                        {t('Use')}
-                      </button>
+                      {!TOLD_ONLY.includes(a.id) && (
+                        <button className={`${btnPrimary} min-h-9 px-3`} data-testid="action-use" disabled={noAp(a)} onClick={() => use(a)}>
+                          {t('Use')}
+                        </button>
+                      )}
                     </>
                   )}
                   {!s && gm && (
@@ -318,12 +327,11 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
 // The combat card's panel (0.2.46, decided): all the Basic Actions at once as small tiles, three to a row (icon, name, AP), so the
 // panel never scrolls. Tapping a tile picks it: its text, Store and Use show in a strip over the bottom of the panel; tapping it again
 // (or Close) lets it go.
-function ActionTiles({ s, actions, gives, use, store }) {
+function ActionTiles({ actions, noAp, gives, use, store }) {
   const t = useT();
   const [picked, setPicked] = useState(null);
   const a = actions.find((x) => x.id === picked) ?? null;
   const label = (x) => (x.id.startsWith(DEFAULT_ACTION_PREFIX) ? t(x.name) : x.name);
-  const short = s.sheet.ap.current;
   return (
     <>
       <div className="grid grid-cols-3 gap-1.5" data-testid="basic-actions">
@@ -331,7 +339,7 @@ function ActionTiles({ s, actions, gives, use, store }) {
           <button
             key={x.id}
             type="button"
-            className={`group-card flex min-h-[3.6rem] flex-col items-center justify-center gap-0.5 px-1 py-1 text-center ${picked === x.id ? 'ring-2 ring-[var(--orn)]' : ''} ${short < x.ap ? 'opacity-50' : ''}`}
+            className={`group-card flex min-h-[3.6rem] flex-col items-center justify-center gap-0.5 px-1 py-1 text-center ${picked === x.id ? 'ring-2 ring-[var(--orn)]' : ''} ${noAp(x) ? 'opacity-50' : ''}`}
             data-testid="basic-action"
             data-name={x.name}
             aria-pressed={picked === x.id}
@@ -359,19 +367,21 @@ function ActionTiles({ s, actions, gives, use, store }) {
               {t('Close')}
             </button>
             {a.ap > 0 && (
-              <button className={`${btn} min-h-9 px-3`} data-testid="action-store" disabled={short < a.ap} onClick={() => {
+              <button className={`${btn} min-h-9 px-3`} data-testid="action-store" disabled={noAp(a)} onClick={() => {
                   setPicked(null);
                   store(a);
                 }}>
                 {t('Store')}
               </button>
             )}
-            <button className={`${btnPrimary} min-h-9 px-3`} data-testid="action-use" disabled={short < a.ap} onClick={() => {
-                setPicked(null);
-                use(a);
-              }}>
-              {t('Use')}
-            </button>
+            {!TOLD_ONLY.includes(a.id) && (
+              <button className={`${btnPrimary} min-h-9 px-3`} data-testid="action-use" disabled={noAp(a)} onClick={() => {
+                  setPicked(null);
+                  use(a);
+                }}>
+                {t('Use')}
+              </button>
+            )}
           </div>
         </div>
       )}

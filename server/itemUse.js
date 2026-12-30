@@ -10,14 +10,14 @@ export async function usedItem({ db, effects, emitSheet }, c, itemId) {
   let sheet = await journal.update(db, c.id, (s) => sheets.applyList(s, 'items', 'use', { id: itemId }));
   emitSheet(c.id, sheet);
   const item = sheet.items.find((i) => i.id === itemId);
-  const rows = [{ key: '{label} {item} ({left} left).', params: { label: { t: 'Uses', c: 'item' }, item: { v: item.name, c: 'item' }, left: item.uses.current } }];
+  const rows = [];
   const cat = item.effects.length ? library.catalog(await library.listGlobal(db), sheet) : [];
   for (const ref of item.effects) {
     const def = cat.find((e) => e.id === ref.id);
     if (def) rows.push(...(await library.giveEffect(db, journal, c.id, def, item.name, emitSheet)).rows);
   }
   if (item.effects.length) sheet = await sheets.getSheet(db, c.id);
-  effects.post({ kind: 'effect', title: { key: '{name} uses {item}.', params: { name: c.name, item: { v: item.name, c: 'item' } } }, blocks: [{ name: c.name, rows }], journal });
+  effects.post({ kind: 'effect', title: { key: '{name} uses {item} ({left} left).', params: { name: c.name, item: { v: item.name, c: 'item' }, left: item.uses.current } }, alone: true, blocks: [{ name: c.name, rows }], journal });
   return sheet;
 }
 
