@@ -146,7 +146,7 @@ export const DEFAULT_ACTIONS = [
   a('full_dodge', T('Full Dodge'), T('Spend 2 AP: all attacks made against you until the start of your next turn have Disadvantage.'), 2, { effects: eff('full_dodge') }),
   a('disengage', T('Disengage'), T('Spend 1 AP: Opportunity Attacks against you have Disadvantage until the start of your next turn.'), 1, { effects: eff('disengage') }),
   a('full_disengage', T('Full Disengage'), T('Spend 2 AP: you are immune to Opportunity Attacks until the start of your next turn.'), 2, { effects: eff('full_disengage') }),
-  a('hide', T('Hide'), T('Spend 1 AP to hide from creatures that cannot see you. Roll against their Awareness; on a success you become Hidden (add the status).'), 1, { roll: skill('body_movement') }),
+  a('hide', T('Hide'), T('Spend 1 AP to hide from creatures that cannot see you. Roll against their Awareness; on a success you become Hidden (add the status).'), 1, { roll: skill('concealment') }),
   a('help', T('Help'), T('Spend 1 AP to give another creature a d8 Help Die until the start of your next turn. Select the creature first.'), 1, { help: { sides: 8 } }),
   a('object', T('Object'), T('Spend 1 AP to drink or give a potion, work a lock or a mechanism, or hand an item to another creature.'), 1, { roll: skill('fine_motor_skills') }),
   a('feint', T('Feint'), T('Spend 1 AP and roll against the target\'s Awareness. On a success the next attack against the target before the start of your next turn has Advantage and +1 damage.'), 1, { roll: skill('fine_motor_skills'), contest: vs('awareness'), effects: [{ id: `${DEFAULT_ACTION_PREFIX}feinted`, to: 'target' }] }),

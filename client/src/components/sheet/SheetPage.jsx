@@ -452,7 +452,7 @@ function Skills({ s }) {
               <div className="min-w-0 flex-1">
                 <div className="leading-tight">{t(skill.label)}</div>
                 <div className="truncate text-xs opacity-60">
-                  {t(st.label)} ({st.value}) {tier > 0 ? t('+ Mastery {tier}', { tier }) : ''}
+                  {t(st.label)} ({st.value}) {tier > 0 ? t('+ Mastery {tier}', { tier }) : tier < 0 ? t('- Mastery {tier}', { tier: -tier }) : ''}
                 </div>
               </div>
               <div className="w-10 text-lg">
@@ -460,7 +460,7 @@ function Skills({ s }) {
                   label={t('{name} Mastery tier', { name: { t: skill.label } })}
                   testId={`tier-${skill.key}`}
                   value={tier}
-                  min={0}
+                  min={D.SKILL_TIER_MIN}
                   max={D.SKILL_TIER_MAX}
                   onCommit={(n) => set(`skills.${skill.key}`, n)}
                 />

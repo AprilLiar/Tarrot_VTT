@@ -147,8 +147,8 @@ describe('races of NPCs', () => {
 });
 
 describe('Progress', () => {
-  it('has 23 bars; a full one raises the number, keeps the rest and grows by its step; it stops at the maximum', () => {
-    expect(BARS).toHaveLength(23);
+  it('has 25 bars; a full one raises the number, keeps the rest and grows by its step; it stops at the maximum', () => {
+    expect(BARS).toHaveLength(25);
     const bar = { points: 4, size: 5, step: 0 };
     expect(fillBar(bar, 1, 7, 3)).toEqual({ bar: { points: 2, size: 5, step: 0 }, raised: 1 });
     expect(fillBar({ points: 0, size: 10, step: 5 }, 0, 10, 27)).toEqual({ bar: { points: 2, size: 20, step: 5 }, raised: 2 }); // 10, then 15
@@ -159,7 +159,7 @@ describe('Progress', () => {
     const p = normalizeProgress({ bars: { 'stats.luck': { points: 3, size: 10, step: 5 }, 'stats.spirit': { points: 0, size: 20 } }, custom: [{ id: 'a', name: 'Oath', size: 4, points: 0 }, { id: 'b', name: 'Bond', size: 4, points: 4 }] });
     expect(progressView(p, { gm: false })).toMatchObject({ bars: [{ key: 'stats.luck', points: 3, size: 10 }], custom: [{ id: 'b' }] });
     expect(progressView(p, { gm: false }).bars[0].step).toBeUndefined();
-    expect(progressView(p, { gm: true }).bars).toHaveLength(23);
+    expect(progressView(p, { gm: true }).bars).toHaveLength(25);
   });
 
   it('a grant fills several bars at once, raises the sheet and tells the player and the GM; the player cannot grant', async () => {

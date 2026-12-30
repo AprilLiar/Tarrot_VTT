@@ -230,7 +230,8 @@ Three pseudo-stats, range 1-10, used for Combat rolls made from the Arcane tab:
 
 ### Skills
 Each skill scales off a stat. Mastery has 10 tiers, +1 per tier, cumulative (Astrology at Mastery 3
-with Intelligence 2 rolls d20 + 2 + 3). Any skill can hold any tier. (decided)
+with Intelligence 2 rolls d20 + 2 + 3). Any skill can hold any tier. (decided) **A Mastery can be negative (0.2.62, decided):** from -10 to
+10; below 0 it is taken off the roll (at -3: d20 + 2 - 3), and a full Progress bar raises it like any other number.
 
 | Skill | Scaling stat |
 |---|---|
@@ -240,13 +241,17 @@ with Intelligence 2 rolls d20 + 2 + 3). Any skill can hold any tier. (decided)
 | Body Movement | Max of Strength or Dexterity |
 | Speed | Dexterity |
 | Fine Motor Skills | Dexterity |
+| Concealment | Max of Dexterity or Spirit |
 | Soul Control | Spirit |
+| Emotional Stability | Spirit |
 | Likability | Max of Spirit or Intelligence |
 | Astrology | Intelligence |
 | Symbolism | Intelligence |
 
-The order is the sheet's order (decided): Body Movement sits between Stamina and Speed (between its two stats' skills) and Likability
-under Soul Control. **Mental Resolve was removed** as a skill (a tier a sheet held in it is dropped).
+The order is the sheet's order (decided): Body Movement sits between Stamina and Speed (between its two stats' skills), Concealment under
+Fine Motor Skills, and Emotional Stability and then Likability under Soul Control. **Concealment and Emotional Stability** came in 0.2.62
+(decided): the Basic Action Hide rolls Concealment; no shipped action rolls Emotional Stability or lets a target defend with it (Taunt and
+Intimidate still ask for a Mental Save), the GM can choose it in an action's editor. **Mental Resolve was removed** as a skill (a tier a sheet held in it is dropped).
 
 ### Hit severity and damage
 Damage is not rolled. It is calculated from the Hit Severity: attack total minus the target's
@@ -311,7 +316,7 @@ Only **NPCs** have a race, picked by the GM on the NPC's sheet beside its name; 
 Points a **player character** collects toward raising a number of its sheet, on the sheet's **Progress** tab (Sheet | Arcane | Relations |
 Progress; PCs only). (`shared/progress.js`, `server/progress.js`, `server/progressHandlers.js`, `Progress.jsx`; table `progress`.)
 - **Bars:** the 5 Stats, the 4 Stat Defences (Strength Defence and so on; since 0.2.58, up to 20), 10 Skills, 3 Combat Masteries and the
-  Experience Modifier (23), each with its points, its **size** (10 until the GM
+  Experience Modifier (25), each with its points, its **size** (10 until the GM
   changes it) and its **growth** (0 until changed), set per character by the GM.
 - **Full bar:** the number goes up by 1, the size grows by the growth, and points left over carry on (a big grant can raise it more than
   once). At the number's maximum the bar takes no points and what was left over is dropped.
@@ -445,7 +450,7 @@ Agility is Dexterity, Charisma is Spirit. (decided) They are **automated** (deci
   Improvised Action, Basic Action, Stance and move of that character, **for everyone, the GM included** (`incapacitated`).
   **Terrified:** only the Basic Actions Move and Dodge (`terrified`), and moves must end **farther** from its source.
 - **Physical contests are lost on their own (0.2.61, decided):** the same helpless characters (next line) cannot defend with a physical roll
-  (Body Movement, Weight Manipulation, Fine Motor Skills, Physical Saves): a contest that allows nothing else is lost with no roll and no
+  (Body Movement, Weight Manipulation, Fine Motor Skills, Concealment and the other Strength and Dexterity skills, Physical Saves): a contest that allows nothing else is lost with no roll and no
   prompt, by a margin of 0 (a Shove pushes 1 Space); a mental defence it allows is still rolled.
 - **Physical Saves fail on their own** (Physical, Strength or Dexterity) under Paralyzed, Unconscious, Petrified, Fully Stunned and
   Stunned 4+: **no roll** and no prompt; the card says "fails on its own (Paralyzed)". This covers Saves against statuses, wounds and
@@ -656,7 +661,8 @@ Die to the selected targets), Object, Feint, Taunt, Intimidate, Grapple, Shove, 
 Animal, Combat Insight, Conceal, Investigate, Search, Medicine, Pass Through and Extend Jump. Not included: the weapon styles,
 Martial Enhancements, the MP/SP converters, Opportunity Attack, Spell Duel and Sustained Action. Attack, Move and Spell have no Use
 button (their text says where to go). An action has a name, text, an
-**AP cost**, an optional **roll** (a Tarrot roll: Athletics became Weight Manipulation, Acrobatics and Stealth Body Movement,
+**AP cost**, an optional **roll** (a Tarrot roll: Athletics became Weight Manipulation, Acrobatics Body Movement, Stealth Concealment (Body
+Movement until 0.2.62; a Hide that still had that roll was changed once),
 Insight and Awareness Awareness, Trickery Fine Motor Skills, Influence and Intimidation Likability, Knowledge and Medicine
 Symbolism; the GM can change each), **Effects** and **statuses (conditions)** it puts on the user or the selected targets, and an optional **Help Die**. A status goes through the same rule as an attack's statuses (see Status Saves and Durations): one with a Save is only put on after that Save fails, with its Duration and DC (Automatic DC is the user's).
 **Using an action** (the GM, or the player of the character) is **instant**: it spends the AP (in a fight only), posts
@@ -2190,7 +2196,7 @@ sender's permission is checked. Images nothing points to any more (no scene, Pic
   It is added to existing databases at boot (`initSchema` checks `PRAGMA table_info`).
 - **Sheet JSON** (`server/sheet.js`): `ap {current, minion}`, `hp {current, max, temp}`,
   `defence {physical, mental}`, `experience`, `stats`, `xDefence` (four stats, no Luck),
-  `masteries` (magic, stances, manifestation), `skills` (tier 0-10 per skill), `features`,
+  `masteries` (magic, stances, manifestation), `skills` (tier -10 to 10 per skill), `features`,
   `items` (`id, name, description, uses {current, max}, states[], state, weapon`; `weapon` is `null` or
   `{ base, kind, defence, ap, range, statuses, dice, unique }`), `unarmed` (a weapon: 0 Bludgeoning),
   `enhancements` (the character's own, see Arcane tab), `attackPresets` (`id, name, weapon { kind: 'unarmed' | 'item' | 'spell' | 'manifestation', name }, enhancements [{ name, origin, count }], stance { name, sign } | null, advantage, modifier`: names only, see Attack Presets), `helpDice` (list of sides, up to 5), `stones` (count per sign), `spellDrafts`
@@ -2788,6 +2794,7 @@ What was built, in order. All of it is live; unit tests are in `server/test/`, e
 | 0.2.37 to 0.2.49 | Automated statuses, reactions, stored actions, animations, contests, a faster first load. |
 | 0.2.50 to 0.2.60 | Stone Balancing, the damage figure, the interface pass, Races and Progress, token names, damage type icons, actions applied at once with Revert and Change, reading a token. |
 | 0.2.61 | A sweep of the whole system: AP only in fights, fights that wait with their scene and survive a restart, distance from the nearest squares, "Someone unseen", Escape from a grapple, Rewind of the fight only, faster actions, and 18 fixes. |
+| 0.2.62 | The skills Concealment and Emotional Stability; negative Mastery in skills. |
 
 Not built, by decision: sound effects, a phone app, backups or export of characters. At 0 HP nothing happens on its own (the GM decides),
 and the GM has no "play as" choice (they open any sheet instead).

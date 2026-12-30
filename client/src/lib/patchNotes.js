@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.61',
-  note: T('A sweep of the whole system: actions cost AP only in a fight, fights wait with their scene and survive a restart, hidden creatures stay unnamed, attacks answer much faster, and many small fixes.'),
+  version: '0.2.62',
+  note: T('Two new skills, Concealment and Emotional Stability, Hide rolls Concealment, and a Mastery in a skill can be negative.'),
 };

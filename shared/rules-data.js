@@ -32,18 +32,23 @@ export const EXPERIENCE_MAX = 10;
 
 // scaling: { prime: true } = highest of all stats; { stats: [...] } = highest of the listed stats.
 export const SKILLS = [
-  // Each mixed-stat skill sits beside the skills of its colour: Body Movement between Stamina and Speed, Likability under Soul Control.
+  // Each mixed-stat skill sits beside the skills of its colour: Body Movement between Stamina and Speed, Concealment under Fine Motor
+  // Skills, Emotional Stability and Likability under Soul Control.
   { key: 'awareness', label: 'Awareness', scaling: { prime: true } },
   { key: 'weight_manipulation', label: 'Weight Manipulation', scaling: { stats: ['strength'] } },
   { key: 'stamina', label: 'Stamina', scaling: { stats: ['strength'] } },
   { key: 'body_movement', label: 'Body Movement', scaling: { stats: ['strength', 'dexterity'] } },
   { key: 'speed', label: 'Speed', scaling: { stats: ['dexterity'] } },
   { key: 'fine_motor_skills', label: 'Fine Motor Skills', scaling: { stats: ['dexterity'] } },
+  { key: 'concealment', label: 'Concealment', scaling: { stats: ['dexterity', 'spirit'] } },
   { key: 'soul_control', label: 'Soul Control', scaling: { stats: ['spirit'] } },
+  { key: 'emotional_stability', label: 'Emotional Stability', scaling: { stats: ['spirit'] } },
   { key: 'likability', label: 'Likability', scaling: { stats: ['spirit', 'intelligence'] } },
   { key: 'astrology', label: 'Astrology', scaling: { stats: ['intelligence'] } },
   { key: 'symbolism', label: 'Symbolism', scaling: { stats: ['intelligence'] } },
 ];
+// A Mastery below 0 is a penalty (0.2.62, decided).
+export const SKILL_TIER_MIN = -10;
 export const SKILL_TIER_MAX = 10;
 
 // The stat a skill scales from, given a stats map. Ties keep the first listed stat.

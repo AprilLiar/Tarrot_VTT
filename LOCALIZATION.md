@@ -733,7 +733,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | failure | неудача |
 | Failed | Провал |
 | {n} more | ещё {n} |
-| A sweep of the whole system: actions cost AP only in a fight, fights wait with their scene and survive a restart, hidden creatures stay unnamed, attacks answer much faster, and many small fixes. | Большая проверка всей системы: действия тратят ОД только в бою, бой ждёт вместе со своей сценой и переживает перезапуск, скрытые существа остаются без имени, атаки срабатывают намного быстрее, и много мелких исправлений. |
+| Two new skills, Concealment and Emotional Stability, Hide rolls Concealment, and a Mastery in a skill can be negative. | Два новых навыка, Скрытность и Эмоциональная устойчивость, действие «Скрыть» использует Скрытность, а мастерство навыка может быть отрицательным. |
 
 ## Characters and roster (GM)
 
@@ -985,6 +985,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Defence | Защита |
 | Tap a name to roll: d20 + the Mastery + your Experience Modifier. | Нажмите на название, чтобы бросить: d20 + мастерство + ваш модификатор опыта. |
 | + Mastery {tier} | + мастерство {tier} |
+| - Mastery {tier} | - мастерство {tier} |
 | {name} Mastery tier | Уровень мастерства: {name} |
 | Pictures | Картинки |
 | Portrait | Портрет |
@@ -1358,9 +1359,15 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Fine Motor Skills | Мелкая моторика |
 | Mastery: Fine Motor Skills | Мастерство: Мелкая моторика |
 | Fine Motor Skills (Skill Roll) | Мелкая моторика (проверка навыка) |
+| Concealment | Скрытность |
+| Mastery: Concealment | Мастерство: Скрытность |
+| Concealment (Skill Roll) | Скрытность (проверка навыка) |
 | Soul Control | Контроль души |
 | Mastery: Soul Control | Мастерство: Контроль души |
 | Soul Control (Skill Roll) | Контроль души (проверка навыка) |
+| Emotional Stability | Эмоциональная устойчивость |
+| Mastery: Emotional Stability | Мастерство: Эмоциональная устойчивость |
+| Emotional Stability (Skill Roll) | Эмоциональная устойчивость (проверка навыка) |
 | Likability | Обаяние |
 | Mastery: Likability | Мастерство: Обаяние |
 | Likability (Skill Roll) | Обаяние (проверка навыка) |

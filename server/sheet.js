@@ -256,7 +256,7 @@ export function normalizeSheet(raw) {
   for (const m of D.MASTERIES) {
     sheet.masteries[m] = clampInt(r.masteries?.[m], D.MASTERY_MIN, D.MASTERY_MAX, D.MASTERY_MIN);
   }
-  for (const sk of D.SKILLS) sheet.skills[sk.key] = clampInt(r.skills?.[sk.key], 0, D.SKILL_TIER_MAX, 0);
+  for (const sk of D.SKILLS) sheet.skills[sk.key] = clampInt(r.skills?.[sk.key], D.SKILL_TIER_MIN, D.SKILL_TIER_MAX, 0);
   for (const t of D.DAMAGE_TYPES) {
     const res = normalizeResistance(r.resistances?.[t]);
     if (!isDefaultResistance(res)) sheet.resistances[t] = res;
@@ -404,7 +404,7 @@ export function applySet(sheet, path, value, character) {
       break;
     case 'skills':
       unknownKey(D.SKILLS.map((s) => s.key));
-      next.skills[b] = intIn(value, 0, D.SKILL_TIER_MAX, T('Mastery tier'));
+      next.skills[b] = intIn(value, D.SKILL_TIER_MIN, D.SKILL_TIER_MAX, T('Mastery tier'));
       break;
     case 'resistances': {
       unknownKey(D.DAMAGE_TYPES);

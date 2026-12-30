@@ -24,7 +24,7 @@ export function autoFailPhysicalBy(statuses) {
 export const isPhysicalSave = (save) => save === 'physical' || save === 'strength' || save === 'dexterity';
 // The rolls of a contest that are made with the body: Strength and Dexterity, their Saves and the skills that scale from them. Somebody whose
 // Physical Saves fail on their own cannot defend with them (0.2.61, decided).
-const PHYSICAL_SKILLS = ['weight_manipulation', 'stamina', 'body_movement', 'speed', 'fine_motor_skills'];
+const PHYSICAL_SKILLS = ['weight_manipulation', 'stamina', 'body_movement', 'speed', 'fine_motor_skills', 'concealment'];
 export const isPhysicalRoll = ({ kind, key }) => (kind === 'save' ? isPhysicalSave(key) : kind === 'attribute' ? ['strength', 'dexterity'].includes(key) : PHYSICAL_SKILLS.includes(key));
 
 // The status that keeps a character in place (on its own turn), or null.

@@ -62,6 +62,10 @@ test('a player edits their sheet and rolls into the chat with a full breakdown',
   await expect(card.getByTestId('roll-expression')).toHaveText(
     '1d20 + 3(Dexterity) + 1(Mastery: Fine Motor Skills)',
   );
+  // A Mastery can be negative.
+  await setNumber(p.page, 'tier-concealment', -4);
+  await expect(p.page.getByTestId('skill-concealment')).toContainText('- Mastery 4');
+
   const total = Number(await card.getByTestId('roll-total').innerText());
   expect(total).toBeGreaterThanOrEqual(5);
   expect(total).toBeLessThanOrEqual(24);

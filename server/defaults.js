@@ -16,6 +16,7 @@ export async function ensureDefaults(db) {
     await db.batch(statements, 'write');
   }
   await addContests(db);
+  await hideWithConcealment(db);
   done.add(db);
 }
 
@@ -43,5 +44,24 @@ async function addContests(db) {
     statements.push({ sql: 'UPDATE basic_actions SET data = ? WHERE id = ?', args: [JSON.stringify(next), row.id] });
   }
   statements.push({ sql: 'INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)', args: [KEY2, '1'] });
+  await db.batch(statements, 'write');
+}
+
+// 0.2.62: the shipped Hide rolls the new Concealment skill. A database from before gets it once, when its Hide still has the old roll.
+const KEY3 = 'defaults_hide_v3';
+async function hideWithConcealment(db) {
+  const have = await db.execute({ sql: 'SELECT value FROM meta WHERE key = ?', args: [KEY3] });
+  if (have.rows.length) return;
+  const statements = [];
+  const row = (await db.execute("SELECT data FROM basic_actions WHERE id = 'default:hide'")).rows[0];
+  let data = null;
+  try {
+    data = JSON.parse(row?.data ?? 'null');
+  } catch {}
+  if (data?.roll?.kind === 'skill' && data.roll.key === 'body_movement') {
+    data.roll = { ...data.roll, key: 'concealment' };
+    statements.push({ sql: "UPDATE basic_actions SET data = ? WHERE id = 'default:hide'", args: [JSON.stringify(data)] });
+  }
+  statements.push({ sql: 'INSERT OR IGNORE INTO meta (key, value) VALUES (?, ?)', args: [KEY3, '1'] });
   await db.batch(statements, 'write');
 }

@@ -96,6 +96,20 @@ describe('skill rolls', () => {
     const r = buildRoll(sheet, { kind: 'skill', key: 'likability' }, fixed(10));
     expect(r.expression).toBe('1d20 + 2(Intelligence)');
   });
+
+  it('Concealment uses the higher of Dexterity and Spirit, Emotional Stability uses Spirit', () => {
+    const sheet = sheetWith({ 'stats.dexterity': 1, 'stats.spirit': 3, 'skills.concealment': 2 });
+    expect(buildRoll(sheet, { kind: 'skill', key: 'concealment' }, fixed(10)).expression).toBe('1d20 + 3(Spirit) + 2(Mastery: Concealment)');
+    expect(buildRoll(sheet, { kind: 'skill', key: 'emotional_stability' }, fixed(10)).expression).toBe('1d20 + 3(Spirit)');
+  });
+
+  it('a negative Mastery is taken off the roll, down to -10', () => {
+    const sheet = normalizeSheet(sheetWith({ 'stats.intelligence': 2, 'skills.astrology': -3 }));
+    const r = buildRoll(sheet, { kind: 'skill', key: 'astrology' }, fixed(10));
+    expect(r).toMatchObject({ total: 9, expression: '1d20 + 2(Intelligence) - 3(Mastery: Astrology)' });
+    expect(applySet(sheet, 'skills.astrology', -10).skills.astrology).toBe(-10);
+    expect(() => applySet(sheet, 'skills.astrology', -11)).toThrow();
+  });
 });
 
 describe('modes, modifiers and naturals', () => {

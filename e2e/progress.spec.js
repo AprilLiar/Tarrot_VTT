@@ -29,7 +29,7 @@ test('Progress: the GM grants points from the Scene page; the player sees only b
   // The GM sets a size and adds a custom bar on the character's own tab.
   await gm.getByTestId('character-row').filter({ hasText: name }).click();
   await gm.getByTestId('view-progress').click();
-  await expect(gm.getByTestId('progress-bar')).toHaveCount(23);
+  await expect(gm.getByTestId('progress-bar')).toHaveCount(25);
   const bar = gm.locator('[data-key="skills.awareness"]');
   await bar.getByTestId('progress-size').fill('3');
   await bar.getByTestId('progress-size').press('Enter');
