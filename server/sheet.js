@@ -651,9 +651,9 @@ export function applyList(sheet, list, action, p = {}) {
       const i = find(arr, p.id);
       name(p.draft?.name);
       arr[i] = { ...normalizeDraft(p.draft, p.id), id: p.id };
-      // A crafted spell always shows the rows of the draft it came from, for the Circles the spell has, as long as they still read and
-      // name a Spell Stone (see shared/fineTuning.js): a draft edited into a broken row leaves its spells as they were.
-      // Its Ether follows the same way, as long as the draft's Circles are balanced (shared/ether.js).
+      // A crafted spell always shows the rows of the draft it came from, for the Circles the spell has, as long as they are empty or
+      // read and name a Spell Stone (see shared/fineTuning.js): a draft edited into a broken row leaves its spells as they were. Its Ether
+      // follows too (shared/ether.js).
       for (const sp of next.spells) if (sp.draftId === p.id) followDraft(sp, arr[i]);
     } else if (action === 'remove') {
       arr.splice(find(arr, p.id), 1);

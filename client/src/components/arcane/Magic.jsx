@@ -14,7 +14,7 @@ import * as D from '../../../../shared/rules-data.js';
 import { LockIcon, Lockable, useLocks } from './Locks.jsx';
 import { RuneEditor, RuneRowList, RuneRows, SpellBalance, swapRows } from './Runes.jsx';
 import { BACKLASH_FROM, castImbalance, extraOxidization, spellBalance } from '../../../../shared/fineTuning.js';
-import { draftEther, etherLeft, etherMissing } from '../../../../shared/ether.js';
+import { draftEther, etherLeft, hasEther } from '../../../../shared/ether.js';
 import { EtherLeft, EtherOrb, EtherStream, useEtherPour } from './Ether.jsx';
 import { SpellZoom } from './SpellZoom.jsx';
 import { useStoneTip } from './StoneTip.jsx';
@@ -334,12 +334,14 @@ function Editor({ s, work, setWork }) {
         {/* (While pouring, the bar says what is left, as it changes.) */}
         {ethered && !pour && (
           <div className="mt-1 text-sm" data-testid="ether-status">
-            {etherMissing(scheme) ? (
-              Array.from({ length: circles }, (_, i) => etherLeft(scheme, i + 1)).map((n, i) => n > 0 && <p key={i} className="text-amber-200">{circles > 1 ? t('Circle {n}: {left}% of its Ether is still in the orb.', { n: i + 1, left: n }) : t('{left}% of the Ether is still in the orb.', { left: n })}</p>)
+            {!hasEther(scheme) ? (
+              <p className="text-xs opacity-60">{t('Optional: a spell can be crafted without Ether.')}</p>
+            ) : Array.from({ length: circles }, (_, i) => etherLeft(scheme, i + 1)).some((n) => n > 0) ? (
+              Array.from({ length: circles }, (_, i) => etherLeft(scheme, i + 1)).map((n, i) => n > 0 && <p key={i} className="opacity-70">{circles > 1 ? t('Circle {n}: {left}% of its Ether is still in the orb.', { n: i + 1, left: n }) : t('{left}% of the Ether is still in the orb.', { left: n })}</p>)
             ) : (
               <p className="text-green-400">{t('All Ether is placed.')}</p>
             )}
-            {etherLock && <p className="text-xs opacity-60">{t('Stone Balancing is locked for the players: a spell can be crafted without it.')}</p>}
+            {etherLock && <p className="text-xs opacity-60">{t('Stone Balancing is locked for the players.')}</p>}
           </div>
         )}
       </div>
@@ -351,7 +353,7 @@ function Editor({ s, work, setWork }) {
         {circles > 1 && <p className="mb-1 text-xs">{t('Typing the runes of Circle {n}', { n: active })}</p>}
         <RuneEditor key={`${active}:${swaps}`} ether={ether[active - 1]} runes={rows[active - 1]} onChange={(next) => setWork({ ...work, runes: rows.map((r, i) => (i === active - 1 ? next : r)) })} />
         <div className="mt-3 border-t border-white/10 pt-2">
-          <SpellBalance rows={rows} ether={ether} />
+          {rows.some((r) => r.length) ? <SpellBalance rows={rows} ether={ether} /> : <p className="text-xs opacity-60" data-testid="tuning-optional">{t('Optional: a spell can be crafted without runes.')}</p>}
         </div>
       </section>
       </Lockable>
@@ -502,15 +504,15 @@ function CraftDialog({ s, draft, onClose, onCraft }) {
   const t = useT();
   const need = stonesNeeded(draft.scheme);
   const legal = validateScheme(draft.scheme).ok;
-  const tuned = spellBalance(normalizeRows(draft.runes, draft.scheme.circles)).ok;
   const { has } = useLocks();
-  const missing = has('ether') ? null : etherMissing(draft.scheme); // Ether still in an orb
+  // Runes are optional; typed ones must read, unless Fine Tuning is locked for the players (then nobody has to mend them; the server has
+  // the same rule).
+  const tuned = ['tab:magic', 'combinations', 'fine_tuning'].some(has) || spellBalance(normalizeRows(draft.runes, draft.scheme.circles)).ok;
   const enough = Object.entries(need).every(([sign, n]) => s.sheet.stones[sign] >= n);
   const notes = draft.scheme.stones.filter((x) => x.note.trim());
   return (
-    <FormDialog title={t('Craft {name}', { name: draft.name })} submitLabel={t('Craft')} onClose={onClose} canSubmit={legal && enough && tuned && !missing} run={onCraft}>
+    <FormDialog title={t('Craft {name}', { name: draft.name })} submitLabel={t('Craft')} onClose={onClose} canSubmit={legal && enough && tuned} run={onCraft}>
       {!legal && <p className="text-sm text-red-400">{t('This scheme is illegal, so it cannot be crafted.')}</p>}
-      {missing && <p className="text-sm font-medium text-red-400" data-testid="craft-ether">{t('Circle {n} cannot be crafted: {left}% of its Ether is still in the orb.', { n: missing.circle, left: missing.left })}</p>}
       <SpellBalance rows={normalizeRows(draft.runes, draft.scheme.circles)} ether={draftEther(draft)} testId="craft-balance" />
       <ul className="flex flex-col gap-1 text-sm" data-testid="craft-needs">
         {Object.entries(need).map(([sign, n]) => (

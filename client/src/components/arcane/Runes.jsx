@@ -347,7 +347,7 @@ export function RuneRowList({ rows, ether = [], active, onActive, onSwap, testId
 }
 export const swapRows = (rows, a, b) => rows.map((r, i) => (i === a ? rows[b] : i === b ? rows[a] : r));
 
-// One Circle's balance: its value and Imbalance, or why it cannot be crafted.
+// One Circle's balance: its value and Imbalance, or why it cannot be crafted (nothing for a row without runes).
 export function BalanceMeter({ row, compact = false, ether = null }) {
   const t = useT();
   const b = circleBalance(row, ether);
@@ -359,7 +359,7 @@ export function BalanceMeter({ row, compact = false, ether = null }) {
       </p>
     );
   }
-  if (hidden) return null;
+  if (hidden || b.empty) return null;
   const tone = b.imbalance === 0 ? 'text-emerald-300' : b.imbalance >= BACKLASH_FROM ? 'text-red-400' : 'text-amber-200';
   return (
     <p className={`${compact ? 'text-xs' : 'text-sm'} tabular-nums`} data-testid="balance-meter" data-ok="true" data-imbalance={b.imbalance}>
@@ -383,7 +383,7 @@ export function SpellBalance({ rows, ether = [], testId = 'spell-balance' }) {
       </p>
     );
   }
-  if (hidden) return null;
+  if (hidden || b.circles.every((c) => c.empty)) return null;
   const n = b.imbalance;
   return (
     <div className="text-sm" data-testid={testId} data-ok="true" data-imbalance={n}>

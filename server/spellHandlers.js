@@ -4,8 +4,8 @@ import * as sheets from './sheet.js';
 import { buildRoll } from './rolls.js';
 import { AppError } from './errors.js';
 import { listLocks, lockedError } from './locks.js';
-import { magicLocked, stonesLocked, combinationsLocked, etherLocked } from '../shared/locks.js';
-import { etherMissing, etherRows } from '../shared/ether.js';
+import { magicLocked, stonesLocked, combinationsLocked, fineTuningLocked } from '../shared/locks.js';
+import { etherRows } from '../shared/ether.js';
 import { createJournal } from './journal.js';
 import { T } from '../shared/localization.js';
 import { normalizeRows, validateScheme, stonesNeeded, usesFor, stoneInfo, normalizeSpell, normalizeEffect, MAX_SPELLS, STABILIZATION_START, learnProblem, coverageFor, totalCoverage, COVERAGE_MAX } from '../shared/spells.js';
@@ -36,8 +36,9 @@ export function registerSpellHandlers(ctx) {
   const { io, db, on, requireControl, emitSheet, effects, authorName, shared, isGm, rooms } = ctx;
   const { CHAT_ROOM } = rooms;
 
-  // Every Circle's Fine Tuning must read and name a Spell Stone (see shared/fineTuning.js).
-  const checkRows = (rows, balance = spellBalance(rows)) => {
+  // Fine Tuning is optional, but a row that has runes must read and name a Spell Stone (see shared/fineTuning.js).
+  const checkRows = (rows) => {
+    const balance = spellBalance(rows);
     const broken = balance.circles.findIndex((x) => !x.ok);
     if (broken >= 0) throw new AppError('unbalanced', 'Circle {n} cannot be crafted: {reason}', { n: broken + 1, reason: balance.circles[broken].error });
   };
@@ -58,11 +59,8 @@ export function registerSpellHandlers(ctx) {
     const draft = before.spellDrafts.find((d) => d.id === p.draftId);
     if (!draft) throw new AppError('not_found', 'That draft no longer exists.');
     if (!validateScheme(draft.scheme).ok) throw new AppError('illegal', 'This scheme is illegal, so it cannot be crafted.');
-    const balance = spellBalance(normalizeRows(draft.runes, draft.scheme.circles));
-    checkRows(normalizeRows(draft.runes, draft.scheme.circles), balance);
-    // Every Circle must hold all of its Ether, unless Stone Balancing is locked: then nobody needs it.
-    const missing = etherLocked(locks) ? null : etherMissing(draft.scheme);
-    if (missing) throw new AppError('unbalanced', 'Circle {n} cannot be crafted: {left}% of its Ether is still in the orb.', { n: missing.circle, left: missing.left });
+    // While Fine Tuning is locked the players can neither see nor mend a broken row, so it does not stop anybody. Ether is never needed.
+    if (!fineTuningLocked(locks)) checkRows(normalizeRows(draft.runes, draft.scheme.circles));
     if (before.spells.length >= MAX_SPELLS) throw new AppError('limit', 'Too many spells.');
 
     let spell;

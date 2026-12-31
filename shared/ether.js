@@ -1,5 +1,5 @@
 // Stone Balancing (see the README, "Stone Balancing (Ether)"): every Circle of a spell has a pool of 100% Ether, spread over its stones
-// in whole percents (`stone.ether`, kept by normalizeScheme). A Circle must hold exactly 100% to be crafted. In that Circle's Fine Tuning
+// in whole percents (`stone.ether`, kept by normalizeScheme). It is optional (0.2.64): a spell is crafted with whatever was poured. In that Circle's Fine Tuning
 // row the rune of a stone moves 1 away from zero for every full 20% on the stones of its sign (shared/fineTuning.js); Libra stays 0.
 import { circleOf, circlesOf, normalizeRows } from './spells.js';
 import { spellBalance } from './fineTuning.js';
@@ -22,15 +22,6 @@ export function etherRows(scheme) {
   });
 }
 
-// The first Circle (of the first `circles`) whose orb is not empty: { circle, left }, or null when all are balanced.
-export function etherMissing(scheme, circles = circlesOf(scheme)) {
-  for (let circle = 1; circle <= circles; circle++) {
-    const left = etherLeft(scheme, circle);
-    if (left > 0) return { circle, left };
-  }
-  return null;
-}
-
 export const withoutEther = (scheme) => ({ ...scheme, stones: scheme.stones.map(({ ether: _, ...s }) => s) });
 
 // `to` with the Ether its stones have in `from` (stones are matched by id).
@@ -43,13 +34,12 @@ export function keepEther(from, to) {
 // without its Ether (it still counts).
 export const draftEther = (draft) => draft.etherKept ?? etherRows(draft.scheme);
 
-// A crafted spell follows the draft it came from, for the Circles the spell has: its rows of runes as long as they read and name a Spell
-// Stone, its Ether as long as every one of those Circles is balanced. A draft edited into less leaves the spell as it was. Changes `spell`.
+// A crafted spell follows the draft it came from, for the Circles the spell has: its rows of runes (none too) as long as every
+// typed row reads and names a Spell Stone, and its Ether. A draft with fewer Circles than the spell leaves it as it was. Changes `spell`.
 export function followDraft(spell, draft) {
+  if (circlesOf(draft.scheme) < spell.circles) return;
   const rows = normalizeRows(draft.runes, spell.circles);
   if (spellBalance(rows).ok) spell.runes = rows;
-  if (draft.scheme.circles >= spell.circles && !etherMissing(draft.scheme, spell.circles)) {
-    spell.ether = etherRows(draft.scheme).slice(0, spell.circles);
-    if (spell.scheme) spell.scheme = keepEther(draft.scheme, spell.scheme);
-  }
+  spell.ether = etherRows(draft.scheme).slice(0, spell.circles);
+  if (spell.scheme) spell.scheme = keepEther(draft.scheme, spell.scheme);
 }

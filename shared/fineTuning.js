@@ -6,8 +6,8 @@
 //  - Modifier runes change the next unit (a run of plain runes or a group); Recognition is a unit of its own; Separation splits the row
 //    into parts balanced on their own.
 // A Circle's Imbalance is its distance from 0 (a row with Separations: the sum of its parts' distances); a spell's is the sum over its
-// Circles. Imbalance only costs (penalties below); 0 gives nothing. A row that does not read, or that names no Spell Stone, cannot be
-// crafted.
+// Circles. Imbalance only costs (penalties below); 0 gives nothing. Fine Tuning is optional (0.2.64): a row without runes is fine and has no
+// Imbalance. A row with runes that does not read, or that names no Spell Stone, cannot be crafted.
 
 import { T } from './localization.js';
 import { runeInfo } from './runes.js';
@@ -79,8 +79,7 @@ export const FT_ERRORS = {
   noPrevious: T('Recognition needs a unit before it to repeat.'),
   emptyPart: T('An empty part between Separations.'),
   separationInside: T('Separation cannot be inside [ ].'),
-  noStone: T('Every Circle must name a Spell Stone.'),
-  empty: T('No runes yet.'),
+  noStone: T('A row of runes must name a Spell Stone.'),
 };
 class Unreadable extends Error {
   constructor(code, at, rune = null) {
@@ -253,7 +252,7 @@ export function circleBalance(row, ether = null) {
   const ann = {};
   const acts = {};
   const unread = (code, at, rune) => ({ ok: false, code, error: { key: FT_ERRORS[code], params: rune ? { rune: { t: nameOf(rune) } } : {} }, at, ann, acts });
-  if (!row.length) return unread('empty', null, null);
+  if (!row.length) return { ok: true, empty: true, value: 0, imbalance: 0, ann, acts, parts: 0 };
   const parts = [];
   let depth = 0;
   let start = 0;

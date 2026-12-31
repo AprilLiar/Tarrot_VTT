@@ -1,5 +1,4 @@
 import { takeRest, restSpendMax } from '../shared/rest.js';
-import { spellBalance } from '../shared/fineTuning.js';
 import { placeAllHeal, placeHeal, PARTS } from '../shared/body.js';
 import { SOURCED_STATUSES } from '../shared/status-effects.js';
 import { EXHAUSTION_DEATH, healEndsBleeding } from '../shared/status-rules.js';
@@ -378,13 +377,17 @@ export function registerHandlers(io, socket, db, shared) {
         const after = next.spellDrafts.find((d) => d.id === rest.id);
         if (before && after) {
           after.runes = normalizeRows(before.runes, after.scheme.circles);
-          for (const sp of next.spells) if (sp.draftId === after.id && spellBalance(normalizeRows(before.runes, sp.circles)).ok) sp.runes = normalizeRows(before.runes, sp.circles);
+          // (The player's copy came without the runes: its spells keep theirs too.)
+          for (const sp of next.spells) if (sp.draftId === after.id) sp.runes = s.spells.find((x) => x.id === sp.id).runes;
         }
       }
       if (keepsEther && action === 'update') {
         const before = s.spellDrafts.find((d) => d.id === rest.id);
         const after = next.spellDrafts.find((d) => d.id === rest.id);
-        if (before && after) after.scheme = normalizeScheme(keepEther(before.scheme, after.scheme));
+        if (before && after) {
+          after.scheme = normalizeScheme(keepEther(before.scheme, after.scheme));
+          for (const sp of next.spells) if (sp.draftId === after.id) Object.assign(sp, { ether: s.spells.find((x) => x.id === sp.id).ether, scheme: s.spells.find((x) => x.id === sp.id).scheme });
+        }
       }
       return next;
     });

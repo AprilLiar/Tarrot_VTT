@@ -52,9 +52,13 @@ describe('Fine Tuning balance', () => {
     expect(sep).toMatchObject({ ok: true, imbalance: 8, parts: 2 }); // |4| + |-4|
   });
 
-  it('a row that does not read, or names no Spell Stone, cannot be crafted', () => {
+  it('a Circle without runes is fine and has no Imbalance', () => {
+    expect(circleBalance([])).toMatchObject({ ok: true, empty: true, imbalance: 0 });
+    expect(spellBalance([row('stone_leo fire'), []])).toMatchObject({ ok: true, imbalance: 4 });
+  });
+
+  it('a row with runes that does not read, or names no Spell Stone, cannot be crafted', () => {
     expect(why('fire water')).toBe('noStone');
-    expect(circleBalance([]).code).toBe('empty');
     expect(why('stone_leo open_bracket fire')).toBe('noClose');
     expect(why('stone_leo close_bracket')).toBe('noOpen');
     expect(why('stone_leo fire and')).toBe('needAfter');

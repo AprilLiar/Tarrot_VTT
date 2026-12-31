@@ -4,7 +4,7 @@ import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
 import { lockEtherOnce, listLocks } from '../locks.js';
-import { etherLeft, etherMissing, etherRows } from '../../shared/ether.js';
+import { etherLeft, etherRows } from '../../shared/ether.js';
 import { circleBalance, castImbalance } from '../../shared/fineTuning.js';
 import { validateScheme, stonesNeeded, usesFor, layoutScheme, normalizeScheme, normalizeRows, MAX_CIRCLES, STONES, KINDS, KIND_LABELS } from '../../shared/spells.js';
 import { runeSentence } from '../../shared/runes.js';
@@ -509,13 +509,31 @@ describe('finished spells', () => {
     const { g, p, id } = await setup();
     for (const [sign, n] of Object.entries({ virgo: 3, libra: 1, taurus: 1, aries: 1 })) await g.call('sheet:set', { characterId: id, path: `stones.${sign}`, value: n });
     const add = async (runes) => (await p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'add', draft: { name: `D${runes.length}`, scheme: good(), runes } })).sheet.spellDrafts.at(-1);
-    for (const runes of [[], ['fire'], ['stone_aries', 'open_bracket', 'fire'], ['stone_aries', 'then', 'fire']]) {
+    for (const runes of [['fire'], ['stone_aries', 'open_bracket', 'fire'], ['stone_aries', 'then', 'fire']]) {
       const d = await add(runes);
       expect(await p.call('spell:craft', { characterId: id, draftId: d.id })).toMatchObject({ ok: false, code: 'unbalanced' });
     }
     expect((await sheetOf(g, id)).stones.virgo).toBe(3); // nothing spent
     const ok = await add(['stone_aries', 'open_bracket', 'fire', 'close_bracket']);
     expect((await p.call('spell:craft', { characterId: id, draftId: ok.id })).ok).toBe(true);
+  });
+
+  it('Fine Tuning is optional: a draft without runes is crafted, and a locked broken row does not stop it', async () => {
+    const { g, p, id } = await setup();
+    for (const [sign, n] of Object.entries({ virgo: 6, libra: 2, taurus: 2, aries: 2 })) await g.call('sheet:set', { characterId: id, path: `stones.${sign}`, value: n });
+    const add = async (runes) => (await p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'add', draft: { name: 'D', scheme: good(), runes } })).sheet.spellDrafts.at(-1);
+    const bare = await add([]);
+    const broken = await add(['fire', 'and']);
+    expect((await p.call('spell:craft', { characterId: id, draftId: bare.id })).ok).toBe(true);
+    expect(castImbalance((await sheetOf(g, id)).spells[0])).toBe(0);
+    expect(await p.call('spell:craft', { characterId: id, draftId: broken.id })).toMatchObject({ ok: false, code: 'unbalanced' });
+    await g.call('lock:toggle', { key: 'fine_tuning' });
+    expect((await p.call('spell:craft', { characterId: id, draftId: broken.id })).ok).toBe(true);
+    expect((await sheetOf(g, id)).spells[1].runes).toEqual([['fire', 'and']]);
+    // The player's screen has no runes to send: the spell keeps its own.
+    await p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'update', id: broken.id, draft: { ...broken, runes: [[]] } });
+    expect((await sheetOf(g, id)).spells[1].runes).toEqual([['fire', 'and']]);
+    await g.call('lock:toggle', { key: 'fine_tuning' });
   });
 
   it('an Enhancement spell adds its effect to a weapon attack', async () => {
@@ -605,8 +623,6 @@ describe('Stone Balancing (Ether)', () => {
     expect(etherLeft(over, 1)).toBe(0);
     const two = normalizeScheme({ circles: 2, stones: [{ ...st('a', 'virgo'), ether: 100 }, { ...st('b', 'leo'), circle: 2, ether: 70 }], arrows: [] });
     expect([etherLeft(two, 1), etherLeft(two, 2)]).toEqual([0, 30]);
-    expect(etherMissing(two)).toEqual({ circle: 2, left: 30 });
-    expect(etherMissing(two, 1)).toBe(null);
   });
 
   it('every full 20% moves the rune of a stone 1 away from zero; twins add up, Libra stays 0', () => {
@@ -631,27 +647,27 @@ describe('Stone Balancing (Ether)', () => {
     own.close();
   });
 
-  it('unlocked, a spell is crafted only at 100%, and keeps following its draft while that is balanced', async () => {
+  it('is optional: a spell is crafted with any part of it, and keeps following its draft', async () => {
     const { g, p, id } = await setup();
     await stock(g, id);
     await g.call('lock:toggle', { key: 'ether' });
-    const draft = (await addDraft(p, id, poured({ ...FULL, r: 10 }))).sheet.spellDrafts[0];
-    expect(draft.scheme.stones.find((x) => x.id === 'm').ether).toBe(40);
-    expect(await p.call('spell:craft', { characterId: id, draftId: draft.id })).toMatchObject({ ok: false, code: 'unbalanced' });
+    const draft = (await addDraft(p, id, poured({ m: 40 }))).sheet.spellDrafts[0];
+    expect(etherLeft(draft.scheme, 1)).toBe(60);
     const change = (shares) => p.call('sheet:list', { characterId: id, list: 'spellDrafts', action: 'update', id: draft.id, draft: { ...draft, scheme: poured(shares) } });
-    await change(FULL);
     expect((await p.call('spell:craft', { characterId: id, draftId: draft.id })).ok).toBe(true);
+    expect((await sheetOf(g, id)).spells[0].ether).toEqual([{ taurus: 40 }]);
+    await change(FULL);
     const spell = async () => (await sheetOf(g, id)).spells[0];
     expect(await spell()).toMatchObject({ ether: [{ virgo: 40, taurus: 40, aries: 20 }] });
     expect(castImbalance(await spell())).toBe(3); // Aries 2 + 1
     await change({ m: 40, r: 60 });
     expect(castImbalance(await spell())).toBe(5);
     expect((await spell()).scheme.stones.find((x) => x.id === 'r').ether).toBe(60);
-    await change({ m: 40 }); // not balanced: the spell stays
-    expect(castImbalance(await spell())).toBe(5);
+    await change({ m: 40 }); // half empty again: the spell follows
+    expect(castImbalance(await spell())).toBe(2);
     // Nobody types a spell's Ether in.
     await g.call('spell:update', { characterId: id, id: (await spell()).id, patch: { ether: [{ aries: 100 }] } });
-    expect(castImbalance(await spell())).toBe(5);
+    expect(castImbalance(await spell())).toBe(2);
   });
 
   it('locked, a player neither sees nor needs nor changes it, and what was poured still counts', async () => {

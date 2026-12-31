@@ -4,6 +4,6 @@ import { T } from '../../../shared/localization.js';
 // package.json files and their lockfiles carry the same) and rewrites `note`: one sentence on what that push changed, with its Russian row
 // in LOCALIZATION.md. server/test/patchNotes.test.js checks that the versions match.
 export const PATCH = {
-  version: '0.2.63',
-  note: T('Manifestations are cast over whole Turns and then released, runes can go anywhere in a row, phones have the zodiac wheel, and there is an Automatic Critical Hit.'),
+  version: '0.2.64',
+  note: T('Spells can be crafted without Fine Tuning and without Stone Balancing, also while they are locked for the players.'),
 };

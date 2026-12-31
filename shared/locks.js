@@ -18,7 +18,7 @@ const has = (locks, key) => locks.includes(key);
 export const magicLocked = (locks) => has(locks, 'tab:magic');
 export const stonesLocked = (locks) => magicLocked(locks) || has(locks, 'stones');
 export const combinationsLocked = (locks) => magicLocked(locks) || has(locks, 'combinations');
-// Stone Balancing: the orb, the liquid in the stones and the need for 100% before crafting.
+// Stone Balancing: the orb and the liquid in the stones.
 export const etherLocked = (locks) => combinationsLocked(locks) || has(locks, 'ether');
 export const fineTuningLocked = (locks) => combinationsLocked(locks) || has(locks, 'fine_tuning');
 export const stancesLocked = (locks, sign) => has(locks, 'tab:stances') || (sign != null && has(locks, `stances:${sign}`));

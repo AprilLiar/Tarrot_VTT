@@ -1875,9 +1875,11 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
       Light to Psychic, Metal to Slashing, Wood to Piercing, Life to Poison, Darkness to Soul, Death to Decay; Bludgeoning when the spell
       has no Element rune. The caster's **resistances** to that type apply, as to any damage (0.2.20; the card shows the steps).
   - **Cannot be crafted:** a row that does not read (a [ without its ], an operator with nothing on a side, Then or Else without an If,
-    Recognition with nothing before it, an empty part between Separations, a Separation inside brackets) or a row that **names no Spell
-    Stone** (every Circle must mention the Stone that recorded the effect it tunes; an empty row has none). The draft is still saved; the
-    Craft button says why and is disabled, and the server refuses it.
+    Recognition with nothing before it, an empty part between Separations, a Separation inside brackets) or a row of runes that **names no
+    Spell Stone** (it must mention the Stone that recorded the effect it tunes). The draft is still saved; the Craft button says why and is
+    disabled, and the server refuses it.
+  - **Optional (0.2.64, decided):** a Circle **without runes** can always be crafted, with no Imbalance, so a spell needs no Fine Tuning at all. While
+    Fine Tuning is **locked** for the players, a broken row does not stop crafting either (they can neither see nor mend it) and counts as 0.
   - **Editor:** Logic and Modifiers are the **first two rune tabs**. Runes keep their plain look (no tints since 0.2.22: every rune acts
     on the balance); every plain rune shows its value in the picker. The brackets **[ ]** are not drawn as runes but as thin plain
     marks, narrower than a rune and without its tile. Under every rune of
@@ -1893,7 +1895,7 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
     and the Craft dialog show it too; a crafted spell shows "Imbalance N".
   - **A spell granted by the GM (0.2.21, the user's decision):** the Grant dialog has the same rune editor: a number of **Circles**
     (1 to 9, chosen when granting), one row per Circle with its meter, and the Spell Imbalance; Grant stays disabled, and the server
-    refuses it, until every row reads and names a Spell Stone. The GM can retype the runes of a granted spell later (Edit). A spell
+    refuses it, while a row with runes does not read or names no Spell Stone (rows may be empty). The GM can retype the runes of a granted spell later (Edit). A spell
     crafted from a draft keeps following its draft: its runes cannot be edited on the spell. Only the GM can send runes in a spell edit.
   - **Old spells cleared (the user's decision):** every Spell Draft and Created Spell made before 0.2.19 was deleted once, at the first
     start after the update (`clearPreBalanceSpells`, remembered in `meta` as `fine_tuning_v1_cleared`). Learned Spells, Spell Stones and
@@ -1909,13 +1911,13 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
   - **The stones** are glass: they fill from below with purple liquid to their share, with the **%** beside them (none without Ether). This
     shows in every scheme picture (the Editor, the large view, a crafted spell's tree); the small snapshots only fill. The liquid
     moves in the large ones and stands still with animations Off.
-  - **Crafting needs exactly 100%** in every Circle. A draft with less is saved, and the Craft dialog says which Circle and how much.
+  - **Optional (0.2.64, decided; it was exactly 100% in every Circle):** a spell is crafted with any amount from 0 to 100% per Circle. What was poured
+    counts in Fine Tuning; what is still in the orb does nothing.
   - **Fine Tuning:** in its Circle's row the rune of a stone moves **1 away from zero for every full 20%**: at 40% Aries goes from +2 to +4 and
     Taurus from -2 to -4. **Libra stays 0**. The Ether of identical stones in a Circle is **added together** first.
-  - **Crafted spells follow their draft's Ether** like its runes (as long as every Circle the spell has is at 100%); a spell crafted without
-    any stays as it was until its draft is balanced. A spell granted by the GM has no scheme, so no Ether.
+  - **Crafted spells follow their draft's Ether** like its runes (as long as the draft still has every Circle the spell has). A spell granted by the GM has no scheme, so no Ether.
   - **Its own lock, "Stone Balancing"** (`ether`), **on when the update first starts** (once, `ether_locked_v1` in `meta`). While locked, players see
-    no orb and no Ether, cannot change it, and **nobody needs it to craft**; Ether already poured stays and still counts (their numbers include
+    no orb and no Ether and cannot change it; Ether already poured stays and still counts (their numbers include
     it). The GM uses it all the same, with a small lock on the orb.
 - **Compendium drawer:** all saved spells (drafts) with name, description and a visual snapshot of the
   scheme; filters: any number of stones of chosen Zodiacs used, and a search over names and
@@ -2833,6 +2835,7 @@ What was built, in order. All of it is live; unit tests are in `server/test/`, e
 | 0.2.61 | A sweep of the whole system: AP only in fights, fights that wait with their scene and survive a restart, distance from the nearest squares, "Someone unseen", Escape from a grapple, Rewind of the fight only, faster actions, and 18 fixes. |
 | 0.2.62 | The skills Concealment and Emotional Stability; negative Mastery in skills. |
 | 0.2.63 | Manifestations cast in Turns and released; the Automatic Critical Hit; Saves against a status and Immunity to it; the line, rules and swapping of Fine Tuning; the zodiac wheel on phones and its red opposites. |
+| 0.2.64 | Fine Tuning and Stone Balancing are optional when crafting a spell. |
 
 Not built, by decision: sound effects, a phone app, backups or export of characters. At 0 HP nothing happens on its own (the GM decides),
 and the GM has no "play as" choice (they open any sheet instead).

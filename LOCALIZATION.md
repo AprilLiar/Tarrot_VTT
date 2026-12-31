@@ -339,13 +339,15 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Remove stone | Убрать камень |
 | Legal scheme | Схема допустима |
 | Illegal | Недопустимо |
+| Optional: a spell can be crafted without Ether. | Необязательно: заклинание можно создать и без эфира. |
 | Circle {n}: {left}% of its Ether is still in the orb. | Круг {n}: в сфере ещё {left}% эфира. |
 | {left}% of the Ether is still in the orb. | В сфере ещё {left}% эфира. |
 | All Ether is placed. | Весь эфир распределён. |
-| Stone Balancing is locked for the players: a spell can be crafted without it. | Балансировка камней закрыта для игроков: заклинание можно создать и без неё. |
+| Stone Balancing is locked for the players. | Балансировка камней закрыта для игроков. |
 | One row of runes for each Circle. Tap a row to type its runes, drag it onto another one to swap their runes. The next rune goes to the blinking line. | Один ряд рун на каждый Круг. Нажмите на ряд, чтобы набирать его руны; перетащите его на другой, чтобы поменять их руны местами. Следующая руна встанет на место мигающей черты. |
 | Type the runes of the spell, left to right. The next rune goes to the blinking line: tap between two runes to move it. | Набирайте руны заклинания слева направо. Следующая руна встанет на место мигающей черты: нажмите между двумя рунами, чтобы передвинуть её. |
 | Typing the runes of Circle {n} | Набираются руны Круга {n} |
+| Optional: a spell can be crafted without runes. | Необязательно: заклинание можно создать и без рун. |
 | Save changes | Сохранить изменения |
 | Save to Spell Drafts | Сохранить в черновики |
 | An illegal scheme is still saved as a draft, marked Illegal, but it cannot be crafted. | Недопустимая схема всё равно сохраняется как черновик с пометкой «Недопустимо», но создать по ней заклинание нельзя. |
@@ -363,7 +365,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Delete draft | Удалить черновик |
 | Craft {name} | Создать: {name} |
 | This scheme is illegal, so it cannot be crafted. | Эта схема недопустима, поэтому заклинание создать нельзя. |
-| Circle {n} cannot be crafted: {left}% of its Ether is still in the orb. | Круг {n} нельзя создать: в сфере ещё {left}% его эфира. |
 | {name}: needs {need}, you have {have} | {name}: нужно {need}, у вас {have} |
 | Notes | Заметки |
 | Crafting spends these stones of all {n} Circles at once and makes a Magic roll for each Circle, in order, in the chat (only for the GM to see how skilled you are). | Создание тратит эти камни всех {n} Кругов сразу и делает бросок Магии для каждого Круга по порядку в чате (только чтобы ГМ видел, насколько вы искусны). |
@@ -766,7 +767,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | failure | неудача |
 | Failed | Провал |
 | {n} more | ещё {n} |
-| Manifestations are cast over whole Turns and then released, runes can go anywhere in a row, phones have the zodiac wheel, and there is an Automatic Critical Hit. | Проявления сотворяются целыми Ходами и потом высвобождаются, руны можно вставлять в любое место ряда, на телефоне появилось колесо зодиака, и есть Автоматическое критическое попадание. |
+| Spells can be crafted without Fine Tuning and without Stone Balancing, also while they are locked for the players. | Заклинания можно создавать без тонкой настройки и без балансировки камней, в том числе пока они закрыты для игроков. |
 | Manifestation not released | Проявление не высвобождено |
 | {name} is ready and will be lost when this turn ends. End it anyway? | Проявление «{name}» готово и пропадёт с концом этого хода. Всё равно закончить ход? |
 
@@ -2180,7 +2181,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Recognition needs a unit before it to repeat. | «Распознавание» повторяет предыдущее, а перед ним ничего нет. |
 | An empty part between Separations. | Пустая часть между Разделениями. |
 | Separation cannot be inside [ ]. | Разделение не может стоять внутри [ ]. |
-| Every Circle must name a Spell Stone. | В каждом Круге должен быть назван Камень заклинания. |
+| A row of runes must name a Spell Stone. | В ряду рун должен быть назван Камень заклинания. |
 | Best Fit | Целиком |
 | Fill | Заполнить |
 | Stretch | Растянуть |

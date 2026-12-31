@@ -140,7 +140,7 @@ test('Magic: stones, a scheme with an arrow table and a note, drafts, crafting, 
   await p.getByTestId('rune-category-elements_essences').click();
   await p.getByTestId('rune-pick-fire').click();
   await expect(p.getByTestId('balance-meter')).toHaveAttribute('data-ok', 'false');
-  await expect(p.getByTestId('balance-meter')).toHaveText('Every Circle must name a Spell Stone.');
+  await expect(p.getByTestId('balance-meter')).toHaveText('A row of runes must name a Spell Stone.');
   await p.getByTestId('rune-category-logic').click();
   await p.getByTestId('rune-pick-and').click();
   await expect(p.getByTestId('balance-meter')).toHaveText('And needs something after it.');
@@ -267,13 +267,16 @@ test('the GM types the Fine Tuning of a granted spell: a Spell Stone in every Ci
   const dialog = gm.getByRole('dialog');
   await dialog.getByTestId('spell-edit-name').fill('Gift');
   const grantBtn = dialog.getByRole('button', { name: 'Grant', exact: true });
-  await expect(dialog.getByTestId('grant-balance')).toHaveAttribute('data-ok', 'false'); // no Spell Stone yet
-  await expect(grantBtn).toBeDisabled();
+  await expect(grantBtn).toBeEnabled(); // Fine Tuning is optional
   await dialog.getByTestId('grant-circles').selectOption('2');
   await dialog.getByTestId('rune-category-spell_stones').click();
   await dialog.getByTestId('rune-pick-stone_aries').click(); // Circle 1: +2
-  await expect(grantBtn).toBeDisabled(); // Circle 2 still names no Stone
   await dialog.getByTestId('grant-circle').nth(1).click();
+  await dialog.getByTestId('rune-category-elements_essences').click();
+  await dialog.getByTestId('rune-pick-fire').click();
+  await expect(dialog.getByTestId('grant-balance')).toHaveAttribute('data-ok', 'false'); // a row with runes must name a Stone
+  await expect(grantBtn).toBeDisabled();
+  await dialog.getByTestId('rune-backspace').click();
   await dialog.getByTestId('rune-category-spell_stones').click();
   await dialog.getByTestId('rune-pick-stone_taurus').click(); // Circle 2: -2
   await expect(dialog.getByTestId('grant-balance')).toHaveAttribute('data-imbalance', '4');
