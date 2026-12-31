@@ -352,6 +352,14 @@
 .zodiac-sign[data-across='strong'] .zodiac-medal { background: radial-gradient(circle at 35% 30%, #7f1d1d, #2a0a0e); box-shadow: inset 0 0 0 3px #ef4444, 0 0 26px 2px rgba(239, 68, 68, 0.85); }
 .zodiac-sign[data-across='strong'] .zodiac-label { color: #f87171; }
 .zodiac-sign[data-across='near'] .zodiac-medal { background: radial-gradient(circle at 35% 30%, #3b1a24, #190c14); box-shadow: inset 0 0 0 1.5px rgba(239, 68, 68, 0.6), 0 0 12px -2px rgba(239, 68, 68, 0.5); }
+/* The character's own sign while no other is shown: a gold ring of dashes turning round it, without the colour and size of a chosen one. */
+.zodiac-sign[data-own] .zodiac-medal { position: relative; box-shadow: inset 0 0 0 2px #f1d78a, inset 0 0 0 5px #120e18, inset 0 0 0 6px color-mix(in srgb, var(--sign) 70%, transparent), 0 0 20px -2px rgba(241, 215, 138, 0.65); }
+.zodiac-sign[data-own] .zodiac-medal::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px dashed #f1d78a; animation: zodiac-own 40s linear infinite; }
+.zodiac-sign[data-own] .zodiac-label { position: relative; color: #fff3d0; }
+.zodiac-own-note { font-family: var(--caps); font-weight: 700; font-size: 0.8rem; letter-spacing: 0.06em; color: #f1d78a; }
+@keyframes zodiac-own { to { rotate: 360deg; } }
+[data-motion='off'] .zodiac-sign[data-own] .zodiac-medal::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .zodiac-sign[data-own] .zodiac-medal::after { animation: none; } }
 .zodiac-sign.locking .zodiac-medal { outline: 1px dashed #fbbf24; outline-offset: 3px; }
 .zodiac-label { font-family: var(--caps); font-weight: 700; font-size: 0.85rem; line-height: 1.1; letter-spacing: 0.02em; color: var(--ink-gold); text-shadow: 0 0 4px #120e18, 0 0 4px #120e18, 0 0 8px #120e18; }
 .zodiac-lock { position: absolute; top: -0.2rem; right: 1.1rem; color: #fcd34d; }
@@ -361,11 +369,38 @@
   .zodiac-medal { width: 2.9rem; height: 2.9rem; font-size: 1.45rem; }
   .zodiac-label { font-size: 0.66rem; }
   .zodiac-lock { right: 0.4rem; }
+  .zodiac-sign[data-own] .zodiac-medal::after { inset: -4px; border-width: 1.5px; }
   .zodiac-centre { inset: 27%; gap: 0.1rem; padding: 0; }
   .zodiac-centre-glyph { font-size: 2rem; }
   .zodiac-centre .grim-name { font-size: 1.15rem !important; }
   .zodiac-centre .text-sm { font-size: 0.75rem; line-height: 1.2; }
 }
+
+/* ---- A character's own sign: the crest beside its name, and the signs to choose from ---- */
+.zodiac-crest {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  align-self: center;
+  gap: 0.45rem;
+  margin-left: 0.25rem;
+  padding: 0.15rem 0.8rem 0.15rem 0.15rem;
+  border-radius: 999px;
+  border: 1px solid var(--orn-soft);
+  background: linear-gradient(90deg, rgba(217, 184, 102, 0.2), rgba(217, 184, 102, 0.04));
+  color: #f1d78a;
+}
+.zodiac-crest:hover { border-color: var(--orn); }
+.zodiac-crest-medal { position: relative; display: grid; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #33273f, #120e18); font-size: 1.3rem; line-height: 1; text-shadow: 0 0 10px rgba(241, 215, 138, 0.7); }
+.zodiac-crest-medal svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--orn); }
+.zodiac-crest-medal .zodiac-crest-mark { fill: #fff3d0; stroke: #120e18; stroke-width: 0.6; }
+.zodiac-crest-name { font-family: var(--caps); font-weight: 700; font-size: 1rem; letter-spacing: 0.04em; }
+.zodiac-crest.empty { background: none; border-style: dashed; color: rgba(241, 215, 138, 0.6); }
+.zodiac-crest.empty .zodiac-crest-medal { text-shadow: none; opacity: 0.7; }
+.zodiac-crest.needed { border-color: #fbbf24; color: #fbbf24; }
+.zodiac-choice { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; padding: 0.5rem 0.2rem; border-radius: 10px; border: 1px solid transparent; }
+.zodiac-choice:hover { background: rgba(255, 255, 255, 0.05); }
+.zodiac-choice[aria-checked='true'] { border-color: #f1d78a; background: rgba(217, 184, 102, 0.14); }
 
 /* ---- Fine Tuning: the place the next rune goes to ---- */
 .rune-gap { flex: none; align-self: stretch; display: grid; place-items: center; width: 0.75rem; min-height: 2.5rem; }
@@ -488,6 +523,57 @@
 .tarot-name { font-family: var(--serif); font-weight: 700; font-size: 1.1rem; line-height: 1.15; color: #fff7dc; overflow-wrap: anywhere; }
 .tarot-hidden { position: absolute; top: 0.6rem; right: 0.7rem; font-size: 0.65rem; padding: 0 0.35rem; border-radius: 4px; background: rgba(255, 255, 255, 0.12); }
 @media (prefers-reduced-motion: reduce) { .tarot-face { transition: none; } }
+
+/* ---- Manifestations: stained-glass windows in the colour of the damage type (StainedGlass.jsx; --glass) ---- */
+.glass-card {
+  position: relative;
+  overflow: hidden;
+  border: 2px solid #d9b866;
+  border-radius: 14px;
+  background: radial-gradient(120% 70% at 50% 0, color-mix(in srgb, var(--glass, #d9b866) 20%, transparent), transparent 75%), #120d17;
+  box-shadow: 0 0 0 3px #08060c, 0 0 0 4px rgba(217, 184, 102, 0.4), 0 10px 26px -12px #000;
+}
+.glass-card.chosen { box-shadow: 0 0 0 3px #08060c, 0 0 0 5px var(--glass), 0 0 26px 2px color-mix(in srgb, var(--glass) 60%, transparent); }
+.glass-window { position: relative; display: block; width: 100%; overflow: hidden; }
+.glass-window svg { display: block; width: 100%; height: 100%; }
+.glass-window::after {
+  /* daylight moving slowly over the glass */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 246, 214, 0.3) 48%, rgba(255, 246, 214, 0.1) 56%, transparent 66%) 50% 0 / 250% 100% no-repeat;
+  mix-blend-mode: screen;
+  animation: glass-light 14s ease-in-out infinite alternate;
+}
+@keyframes glass-light { from { background-position: 100% 0; } to { background-position: 0 0; } }
+[data-motion='off'] .glass-window::after { animation: none; }
+@media (prefers-reduced-motion: reduce) { .glass-window::after { animation: none; } }
+.glass-window.glass-behind {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 55%;
+  opacity: 0.45;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 60%, #000 78%, transparent);
+  mask: linear-gradient(90deg, transparent, #000 60%, #000 78%, transparent);
+}
+.glass-plaque {
+  position: relative;
+  padding: 0.35rem 0.75rem;
+  border-block: 1px solid #d9b866;
+  background: linear-gradient(#3a2a10, #1d1407);
+  text-align: center;
+  font-family: var(--caps);
+  font-weight: 700;
+  font-size: 1.35rem;
+  line-height: 1.1;
+  letter-spacing: 0.03em;
+  color: #fff3d0;
+  overflow-wrap: anywhere;
+}
+.glass-turns { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; font-size: 0.8rem; font-weight: 600; color: color-mix(in srgb, var(--glass) 70%, #fff); }
+.glass-turns i { width: 0.55rem; height: 0.55rem; rotate: 45deg; background: var(--glass); box-shadow: 0 0 6px var(--glass); }
+.glass-chip { border: 1px solid var(--orn-soft); border-radius: 3px; padding: 0.1rem 0.45rem; font-size: 0.75rem; background: rgba(0, 0, 0, 0.3); }
 
 /* The band table of a Stance: engraved column names, gold hairlines. */
 .grim-table th { font-family: var(--caps); font-weight: 700; font-size: 0.95rem; letter-spacing: 0.06em; text-transform: none; color: var(--orn); opacity: 1; }

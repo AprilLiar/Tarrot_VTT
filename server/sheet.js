@@ -213,9 +213,9 @@ export function normalizeSheet(raw) {
       mental: clampInt(r.defence?.mental, 0, 99, 0),
     },
     experience: clampInt(r.experience, D.EXPERIENCE_MIN, D.EXPERIENCE_MAX, D.EXPERIENCE_MIN),
-    // An NPC's race, and the Zodiac of an Iarch (shared/races.js).
+    // The character's own Zodiac sign (an Iarch's was `iarchSign` before 0.2.65), and an NPC's race (shared/races.js).
     race: RACES.includes(r.race) ? r.race : 'human',
-    iarchSign: SIGNS.includes(r.iarchSign) ? r.iarchSign : null,
+    zodiac: [r.zodiac === undefined ? r.iarchSign : r.zodiac].find((x) => SIGNS.includes(x)) ?? null,
     // Squares this character can move for 1 AP, and the size of its token (N x N squares).
     movement: clampInt(r.movement, 0, D.MOVEMENT_MAX, D.MOVEMENT_DEFAULT),
     size: clampInt(r.size, 1, D.SIZE_MAX, 1),
@@ -362,10 +362,9 @@ export function applySet(sheet, path, value, character) {
       if (!RACES.includes(value)) throw bad('Unknown race.');
       next.race = value;
       break;
-    case 'iarchSign':
-      if (character?.type !== 'npc') throw bad('Only NPCs have a race.', 'npc_only');
+    case 'zodiac':
       if (value !== null && !SIGNS.includes(value)) throw bad('Unknown sign.');
-      next.iarchSign = value;
+      next.zodiac = value;
       break;
     case 'hp':
       if (b === 'current') next.hp.current = intIn(value, -99, 9999, T('HP'));

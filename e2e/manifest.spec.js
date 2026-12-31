@@ -37,6 +37,7 @@ test('Manifest: the GM makes Tarot Cards and a Manifestation; the player swaps t
   await gm.getByTestId('manifestation-name').fill(gift);
   await gm.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
   await expect(gm.getByTestId('manifestation').filter({ hasText: gift })).toBeVisible();
+  await expect(gm.getByTestId('manifestation').filter({ hasText: gift }).getByTestId('stained-glass')).toBeVisible();
 
   // The player: nothing is selected at first; a tap selects a card (golden), a tap on another one does nothing, a tap on the selected one unselects it.
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

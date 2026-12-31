@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { call, useApp } from '../../AppContext.jsx';
-import { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
+import { btn, btnDanger, input } from '../Dialog.jsx';
 import { IntInput } from '../sheet/fields.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { WeaponFields, formToWeapon, isNum, weaponToForm, weaponValid } from './editors.jsx';
 import { Lockable } from './Locks.jsx';
-import { weaponSummary } from './summaries.js';
+import { weaponParts } from './summaries.js';
+import { StainedGlass, glassTint } from './StainedGlass.jsx';
 import { defaultWeapon } from '../../../../shared/arcane.js';
 import { CastBox } from './Casting.jsx';
 import { MAX_TURNS } from '../../../../shared/manifest.js';
@@ -16,7 +17,6 @@ import { roman } from '../../lib/roman.js';
 // The Manifest tab: Tarot Cards and Manifestations. Players can only read and make a few choices; the GM makes
 // everything. It has the gold background of the Manifest Mastery.
 
-const card = 'group-card p-3';
 const label = 'flex flex-col gap-1 text-sm';
 const heading = 'grim-heading mb-2 text-sm';
 
@@ -182,35 +182,50 @@ function Manifestations({ s, draft, setDraft }) {
   const send = (event, payload) => call(event, { characterId: s.characterId, ...payload });
 
   return (
-    <section aria-label={t('Manifestations')} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-      <h3 className={`${heading} col-span-full`}>{t('Manifestations')}</h3>
+    <section aria-label={t('Manifestations')} className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <h3 className={`${heading} col-span-full !mb-0`}>{t('Manifestations')}</h3>
       <CastBox s={s} />
       {s.sheet.manifestations.length === 0 && <p className="col-span-full text-sm opacity-60">{t('No Manifestations yet.')}</p>}
       {s.sheet.manifestations.map((m) => {
         const key = `manifest:${m.id}`;
         const chosen = draft.weapon === key;
         return (
-          <div key={m.id} className={`${card} ${chosen ? 'grim-chosen' : ''}`} data-testid="manifestation" data-name={m.name}>
-            <div className="grim-name">{m.name}</div>
-            {m.description && <p className="whitespace-pre-wrap text-sm opacity-80">{m.description}</p>}
-            <p className="mt-1 text-xs opacity-70">{weaponSummary(m.effect.weapon, t, { ap: false })}</p>
-            <p className="mt-0.5 text-xs text-amber-300" data-testid="manifestation-turns">{t('{n} Turn(s) to cast', { n: m.turns })}</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <button className={chosen ? btnPrimary : btn} data-testid="manifestation-use" aria-pressed={chosen} onClick={() => setDraft({ ...draft, weapon: key })}>
-                {chosen ? t('Chosen') : t('Choose')}
-              </button>
-              {gm && (
-                <>
-                  <button className={btn} data-testid="manifestation-edit" onClick={() => setDialog({ edit: m })}>
-                    {t('Edit')}
-                  </button>
-                  <button className={btnDanger} onClick={() => setDialog({ remove: m })}>
-                    {t('Delete')}
-                  </button>
-                </>
-              )}
+          // A stained-glass window in the colour of its damage type, its name on a plaque under it, a lozenge for each Turn.
+          <article key={m.id} className={`glass-card ${chosen ? 'chosen' : ''}`} style={glassTint(m.effect.weapon.kind)} data-testid="manifestation" data-name={m.name}>
+            <StainedGlass kind={m.effect.weapon.kind} seed={m.id} className="h-36" />
+            <div className="glass-plaque">{m.name}</div>
+            <div className="p-3 pt-2.5">
+              <p className="glass-turns" data-testid="manifestation-turns">
+                <span className="flex gap-1.5" aria-hidden="true">
+                  {Array.from({ length: m.turns }, (_, i) => (
+                    <i key={i} />
+                  ))}
+                </span>
+                {t('{n} Turn(s) to cast', { n: m.turns })}
+              </p>
+              {m.description && <p className="mt-1.5 whitespace-pre-wrap text-sm opacity-85">{m.description}</p>}
+              <ul className="mt-2 flex flex-wrap gap-1.5">
+                {weaponParts(m.effect.weapon, t, { ap: false }).map((part, i) => (
+                  <li key={i} className="glass-chip">{part}</li>
+                ))}
+              </ul>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button className={`${btn} ${chosen ? 'grim-btn-main' : 'grim-btn'}`} data-testid="manifestation-use" aria-pressed={chosen} onClick={() => setDraft({ ...draft, weapon: key })}>
+                  {chosen ? t('Chosen') : t('Choose')}
+                </button>
+                {gm && (
+                  <>
+                    <button className={`${btn} grim-btn`} data-testid="manifestation-edit" onClick={() => setDialog({ edit: m })}>
+                      {t('Edit')}
+                    </button>
+                    <button className={btnDanger} onClick={() => setDialog({ remove: m })}>
+                      {t('Delete')}
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
+          </article>
         );
       })}
       {gm && (

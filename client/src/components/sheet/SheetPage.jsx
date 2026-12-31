@@ -28,6 +28,7 @@ import { useSheet } from './useSheet.js';
 import { Relations } from './Relations.jsx';
 import { Progress } from './Progress.jsx';
 import { RacePicker } from './RacePicker.jsx';
+import { ZodiacCrest } from './ZodiacCrest.jsx';
 import { OxBar } from './OxBar.jsx';
 import { BodySection } from '../body/BodySection.jsx';
 import { RestBar } from './RestBar.jsx';
@@ -122,11 +123,12 @@ export default function SheetPage({ characterId }) {
             {t('Back to roster')}
           </Link>
         )}
-        <div className="flex w-full min-w-0 items-baseline gap-2 lg:w-auto">
+        <div className="flex w-full min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 lg:w-auto">
           <h1 className="grim-title min-w-0 truncate text-[34px] leading-tight lg:text-3xl" data-testid="sheet-name">
             {character.name}
           </h1>
-          <span className="shrink-0 rounded-md bg-slate-700/80 px-2 py-0.5 text-xs">{character.type === 'pc' ? t('PC') : t('NPC')}</span>
+          <span className="shrink-0 self-center rounded-md bg-slate-700/80 px-2 py-0.5 text-xs">{character.type === 'pc' ? t('PC') : t('NPC')}</span>
+          <ZodiacCrest s={s} />
         </div>
         {character.type === 'npc' && <RacePicker s={s} />}
         {wide && viewSwitch}

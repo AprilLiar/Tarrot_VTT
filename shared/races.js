@@ -12,7 +12,7 @@ export const isElf = (sheet) => sheet?.race === 'elf';
 export const isIarch = (sheet) => sheet?.race === 'iarch';
 
 // Whether a character may use a Stance (the whole Stance, with its list of who learned it).
-export const canUseStance = (stance, characterId, sheet) => (isIarch(sheet) ? sheet.iarchSign === stance.sign : stance.learned.includes(characterId));
+export const canUseStance = (stance, characterId, sheet) => (isIarch(sheet) ? sheet.zodiac === stance.sign : stance.learned.includes(characterId));
 
 // The Stance total a character reaches without rolling, or null when it rolls.
 export const fixedStanceTotal = (sheet) => (isIarch(sheet) ? BANDS.at(-1).min : null);

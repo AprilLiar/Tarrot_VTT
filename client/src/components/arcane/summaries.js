@@ -5,7 +5,8 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const signed = (n) => (n > 0 ? `+${n}` : String(n));
 
 // `ap`: false for a Manifestation, which has no AP cost of its own.
-export function weaponSummary(cfg, t, { ap = true } = {}) {
+export const weaponSummary = (cfg, t, opts) => weaponParts(cfg, t, opts).join('; ');
+export function weaponParts(cfg, t, { ap = true } = {}) {
   const parts = [
     `${t('{base} {kind}, {defence}', { base: cfg.base, kind: { t: cap(cfg.kind) }, defence: { t: `${cap(cfg.defence)} Defence` } })}${ap ? `, ${t('{n} AP', { n: cfg.ap })}` : ''}`,
   ];
@@ -15,7 +16,7 @@ export function weaponSummary(cfg, t, { ap = true } = {}) {
   for (const d of cfg.dice) parts.push(`${d.sign < 0 ? '-' : '+'}d${d.sides}`);
   for (const u of cfg.unique) parts.push(u.name);
   for (const r of cfg.restores ?? []) parts.push(restoreText(r, t));
-  return parts.join('; ');
+  return parts;
 }
 
 function statusNames(list, t) {

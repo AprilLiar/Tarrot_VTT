@@ -20,6 +20,7 @@ import { isHeld } from '../../../../shared/body.js';
 import { castImbalance, extraOxidization } from '../../../../shared/fineTuning.js';
 import { MAX_MANUAL_LEVELS } from '../../../../shared/roll-plan.js';
 import { presetFromDraft, presetKey, normalizePreset } from '../../../../shared/presets.js';
+import { StainedGlass } from './StainedGlass.jsx';
 import { useT } from '../../i18n.jsx';
 import { useOnce } from '../../lib/useOnce.js';
 import { useEscape } from '../../lib/useEscape.js';
@@ -119,18 +120,19 @@ export function CostIcons({ cost, ox = 0, items = [], testId = 'cost-icons' }) {
 const spellOx = (sp) => (sp?.learned ? sp.circles + extraOxidization(castImbalance(sp)) : 0);
 
 // A card: the name and what it does on the left, the cost on the right; `more` (the full text) folds out from the small chevron.
-function Card({ group, name, sub, detail, more, cost, ox, items, selected, disabled, onPick, testId, children }) {
+function Card({ group, name, sub, detail, more, cost, ox, items, selected, disabled, onPick, testId, art, children }) {
   const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <div
-      className={`builder-card rounded-lg border px-3 py-2 ${TINTS[group]} ${selected ? `ring-2 ${RINGS[group]}` : ''} ${disabled ? 'opacity-50' : ''}`}
+      className={`builder-card ${art ? 'relative overflow-hidden' : ''} rounded-lg border px-3 py-2 ${TINTS[group]} ${selected ? `ring-2 ${RINGS[group]}` : ''} ${disabled ? 'opacity-50' : ''}`}
       data-testid={testId}
       data-name={name}
       data-group={group}
       data-selected={selected ? 'true' : 'false'}
     >
-      <div className="flex items-center gap-2">
+      {art}
+      <div className="relative flex items-center gap-2">
         <button type="button" className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left disabled:cursor-not-allowed" disabled={disabled} aria-pressed={selected} onClick={onPick}>
           <span className="min-w-0 flex-1">
             <span className="grim-name block truncate !text-[1.05rem]">{name}</span>
@@ -336,7 +338,7 @@ export default function ActionBuilder({ s, onClose, reaction = null, release = n
           </Group>
           <Group title={t('Manifestations')}>
             {manifests.map((m) => (
-              <Card key={m.id} group="manifestation" testId="builder-action" name={m.name} sub={t('{n} Turn(s) to cast', { n: m.turns })} detail={weaponSummary(m.effect.weapon, t, { ap: false })} more={m.description || null} selected={action === `manifest:${m.id}`} onPick={() => pickAction(`manifest:${m.id}`)} />
+              <Card key={m.id} group="manifestation" art={<StainedGlass kind={m.effect.weapon.kind} seed={m.id} className="glass-behind" />} testId="builder-action" name={m.name} sub={t('{n} Turn(s) to cast', { n: m.turns })} detail={weaponSummary(m.effect.weapon, t, { ap: false })} more={m.description || null} selected={action === `manifest:${m.id}`} onPick={() => pickAction(`manifest:${m.id}`)} />
             ))}
           </Group>
         </Part>

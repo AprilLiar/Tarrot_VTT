@@ -3,6 +3,7 @@ import { attackMenu } from './attackKit.js';
 import { io as connect } from 'socket.io-client';
 import { createDb, initSchema } from '../db.js';
 import { createServer } from '../app.js';
+import { normalizeSheet } from '../sheet.js';
 import { BARS, fillBar, normalizeProgress, progressView } from '../../shared/progress.js';
 import { canUseStance, fixedStanceTotal } from '../../shared/races.js';
 import { defaultBase } from '../../shared/stances.js';
@@ -114,15 +115,15 @@ describe('races of NPCs', () => {
   it('an Iarch uses every Stance of its Zodiac and no other, at the last band, without a roll', async () => {
     const leo = { ...defaultBase('leo'), learned: [5] };
     expect(canUseStance(leo, 5, { race: 'human' })).toBe(true);
-    expect(canUseStance(leo, 5, { race: 'iarch', iarchSign: 'aries' })).toBe(false);
-    expect(canUseStance(leo, 9, { race: 'iarch', iarchSign: 'leo' })).toBe(true);
-    expect(canUseStance(leo, 5, { race: 'iarch', iarchSign: null })).toBe(false);
+    expect(canUseStance(leo, 5, { race: 'iarch', zodiac: 'aries' })).toBe(false);
+    expect(canUseStance(leo, 9, { race: 'iarch', zodiac: 'leo' })).toBe(true);
+    expect(canUseStance(leo, 5, { race: 'iarch', zodiac: null })).toBe(false);
     expect(fixedStanceTotal({ race: 'iarch' })).toBe(30);
     expect(fixedStanceTotal({ race: 'elf' })).toBeNull();
 
     const { g, a, o } = await setup();
     await g.call('sheet:set', { characterId: o.id, path: 'race', value: 'iarch' });
-    await g.call('sheet:set', { characterId: o.id, path: 'iarchSign', value: 'leo' });
+    await g.call('sheet:set', { characterId: o.id, path: 'zodiac', value: 'leo' });
     // A variation made later, learned by nobody.
     const made = (await g.call('stance:save', { sign: 'leo', parentId: 'base:leo', stance: { name: 'Roar' } })).stance;
     await g.call('battle:target', { characterId: o.id, tokenId: a.token });
@@ -136,10 +137,22 @@ describe('races of NPCs', () => {
     expect(await attack('base:aries')).toMatchObject({ ok: false, code: 'forbidden' });
   });
 
+  it('every character can have a Zodiac sign of its own, picked by its player or the GM; an Iarch from before keeps its sign', async () => {
+    const { g, p, a, o } = await setup();
+    const set = (s, id, value) => s.call('sheet:set', { characterId: id, path: 'zodiac', value });
+    expect((await set(p, a.id, 'leo')).sheet.zodiac).toBe('leo');
+    expect((await set(p, a.id, null)).sheet.zodiac).toBeNull();
+    expect((await set(g, o.id, 'pisces')).sheet.zodiac).toBe('pisces');
+    expect((await set(p, a.id, 'ophiuchus')).ok).toBe(false);
+    expect((await set(p, o.id, 'leo')).ok).toBe(false);
+    expect(normalizeSheet({ race: 'iarch', iarchSign: 'virgo' }).zodiac).toBe('virgo');
+    expect(normalizeSheet({ race: 'iarch', iarchSign: 'virgo', zodiac: null }).zodiac).toBeNull();
+  });
+
   it('an action Stance of an Iarch has no roll either', async () => {
     const { g, o } = await setup();
     await g.call('sheet:set', { characterId: o.id, path: 'race', value: 'iarch' });
-    await g.call('sheet:set', { characterId: o.id, path: 'iarchSign', value: 'leo' });
+    await g.call('sheet:set', { characterId: o.id, path: 'zodiac', value: 'leo' });
     const made = (await g.call('stance:save', { sign: 'leo', parentId: 'base:leo', stance: { name: 'Mane', kind: 'action' } })).stance;
     expect(await g.call('stance:act', { characterId: o.id, stanceId: made.id })).toMatchObject({ ok: true, band: 5, total: null });
     expect(server.shared.chat.history().some((m) => m.type === 'roll')).toBe(false);

@@ -309,12 +309,20 @@ Oxidization** (`Ox / limit`, red when over the limit, with a line saying what it
 for its button: Rest Points opens the **rest menu** (Short or Long, how many RP to spend, what it heals); Blood Oxidization's is **Let
 blood** (shown only from 1 Ox; its tooltip says what it does and for how much); HP has none yet.
 
+### Zodiac sign (0.2.65, decided)
+Every character, PC or NPC, can have **one Zodiac sign of its own**, or none. A gilded **crest** beside the name on the sheet shows its glyph and name, with a
+light at its place on a small ring of the zodiac; tapping it opens the twelve signs and **No sign**. The **player picks and changes it** for their own
+character, the GM for anyone. Other players see it nowhere. (`ZodiacCrest.jsx`; sheet field `zodiac`, set with `sheet:set`.)
+- On that character's **wheel of Stances** the sign is marked **while no other sign is hovered or tapped**, and the centre tells about it ("Own sign").
+  It looks different from a chosen sign: a turning ring of gold dashes, no growth, no colour glow, and **no red opposites**.
+- It has no rule of its own, except for an **Iarch** (below).
+
 ### Races (0.2.54, decided)
 Only **NPCs** have a race, picked by the GM on the NPC's sheet beside its name; players never see it. **Human** (the default), **Dwarf** and
-**Other** do nothing for now. (`shared/races.js`; sheet fields `race`, `iarchSign`.)
+**Other** do nothing for now. (`shared/races.js`; sheet field `race`.)
 - **Elf:** beside Let blood it has a second, teal button: **1 Rest Point removes 1 Blood Oxidization**, without AP, also in combat. The usual
   way (3 HP, 1 AP in combat) stays.
-- **Iarch:** the GM picks its one **Zodiac**. It can use the base Stance and **every variation** of it, also ones made later, and **no other
+- **Iarch:** its one **Zodiac** is its **own sign** (below; one field since 0.2.65, decided; the crest is amber until the GM picks it). It can use the base Stance and **every variation** of it, also ones made later, and **no other
   Zodiac's Stances** (Learned marks do not count for it). It makes **no Stance roll**: the last band (30 or more) always applies, and the
   chat and the attack card say "always band 30 or more". It still pays the Stance's Cost, and the attack roll is made as usual.
 
@@ -1725,7 +1733,10 @@ flourish of its own in the card corners: General a dot, Magic a star, Stances a 
   **red** and its two neighbours lightly (only a look, no rule). A sign's tree
   and band table use the engraved lettering.
 - **Manifest:** its two sections are ribbons; **Tarot Cards are tall cards** with an arched gold frame, a Roman numeral on top, a star in
-  the middle, the text below it and the name on a banner (the selected card glows); Manifestations are gilded cards.
+  the middle, the text below it and the name on a banner (the selected card glows). **Manifestations are stained-glass windows (0.2.65, decided from three drawn looks; `StainedGlass.jsx`):** a rose
+  window in the colour of the damage type with its icon in the middle, the name on a plaque, a lozenge for each Turn, and what it does as small plates. The
+  number of panes, the pattern (roundels, petals or points) and the gold panes come from its id, so each has a window of its own. Light moves slowly over the
+  glass (still with animations Off). The same window stands on the casting box and, faded, behind a Manifestation in the Action Builder.
 - The attack footer has a gold rule on top and the sub-tab's colour faintly behind it.
 - **The whole app (0.2.36, decided):** the same look spreads everywhere, in **deep plum and gold** (the app's violet accent is remapped to
   plum in `grimoire.css`, so every violet button, ring and highlight follows). The top bar has a gold rule and engraved navigation
@@ -2836,6 +2847,7 @@ What was built, in order. All of it is live; unit tests are in `server/test/`, e
 | 0.2.62 | The skills Concealment and Emotional Stability; negative Mastery in skills. |
 | 0.2.63 | Manifestations cast in Turns and released; the Automatic Critical Hit; Saves against a status and Immunity to it; the line, rules and swapping of Fine Tuning; the zodiac wheel on phones and its red opposites. |
 | 0.2.64 | Fine Tuning and Stone Balancing are optional when crafting a spell. |
+| 0.2.65 | Manifestations as stained-glass windows; a Zodiac sign of its own for every character, on the sheet and the wheel of Stances. |
 
 Not built, by decision: sound effects, a phone app, backups or export of characters. At 0 HP nothing happens on its own (the GM decides),
 and the GM has no "play as" choice (they open any sheet instead).

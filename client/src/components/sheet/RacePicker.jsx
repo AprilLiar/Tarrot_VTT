@@ -1,11 +1,9 @@
 import { useT } from '../../i18n.jsx';
-import { stoneInfo } from '../../../../shared/spells.js';
-import { RACES, RACE_LABELS, isIarch } from '../../../../shared/races.js';
-import { ZODIAC } from '../../../../shared/stances.js';
+import { RACES, RACE_LABELS } from '../../../../shared/races.js';
 
 const select = 'g-input min-h-9 rounded-lg border border-white/20 bg-black/30 px-2 py-1 text-sm';
 
-// An NPC's race, and the Zodiac of an Iarch (see the README, "Races"). Only the GM opens an NPC's sheet, so players never see it.
+// An NPC's race (see the README, "Races"; the Zodiac of an Iarch is its own sign, ZodiacCrest.jsx). Only the GM opens an NPC's sheet, so players never see it.
 export function RacePicker({ s }) {
   const t = useT();
   const { sheet, set } = s;
@@ -18,16 +16,6 @@ export function RacePicker({ s }) {
           </option>
         ))}
       </select>
-      {isIarch(sheet) && (
-        <select className={`${select} ${sheet.iarchSign ? '' : 'border-amber-400'}`} aria-label={t('Zodiac')} data-testid="race-sign" value={sheet.iarchSign ?? ''} onChange={(e) => set('iarchSign', e.target.value || null)}>
-          <option value="">{t('Choose a Zodiac')}</option>
-          {ZODIAC.map((sign) => (
-            <option key={sign} value={sign}>
-              {t(stoneInfo(sign).name)}
-            </option>
-          ))}
-        </select>
-      )}
     </div>
   );
 }

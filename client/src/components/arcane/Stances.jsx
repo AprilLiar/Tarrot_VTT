@@ -70,16 +70,17 @@ export default function Stances({ s, draft, setDraft }) {
     return { color: base?.color ?? '#ffffff', count: stances.filter((st) => st.sign === x.sign && st.parentId).length, vibe: vibes[x.sign] ?? t(SIGN_VIBES[x.sign]) };
   };
   const pick = (sign) => (locking ? toggle(`stances:${sign}`) : setOpen(sign));
-  return <ZodiacWheel info={info} pick={pick} has={has} locking={locking} phone={phone} />;
+  return <ZodiacWheel info={info} pick={pick} has={has} locking={locking} phone={phone} own={s?.sheet.zodiac ?? null} />;
 }
 
 // The twelve signs around a gilded wheel: a medallion for each in the order of the zodiac, starting with Aries at the top. The centre
 // tells the sign under the pointer (or the keyboard focus): its glyph, name, vibe and how many variations it has. The sign opposite to it is marked
 // red, its two neighbours lightly. On a phone (0.2.63) the first tap shows a sign and a second tap on it opens it.
-function ZodiacWheel({ info, pick, has, locking, phone }) {
+function ZodiacWheel({ info, pick, has, locking, phone, own }) {
   const t = useT();
   const [hover, setHover] = useState(null);
-  const shown = hover ? signOf(hover) : null;
+  const resting = hover ? null : own; // the character's own sign is marked while no other is, in a look of its own
+  const shown = hover || resting ? signOf(hover ?? resting) : null;
   const about = shown ? info(shown) : null;
   const at = ZODIAC.indexOf(hover);
   const across = (i) => (at < 0 ? undefined : { 6: 'strong', 5: 'near', 7: 'near' }[(i - at + 12) % 12]);
@@ -109,11 +110,12 @@ function ZodiacWheel({ info, pick, has, locking, phone }) {
       <div className="zodiac-centre" aria-live="polite">
         {shown ? (
           <>
-            <span className="zodiac-centre-glyph" style={{ color: about.color }}>{shown.glyph}</span>
+            <span className="zodiac-centre-glyph" style={{ color: resting ? '#f1d78a' : about.color }}>{shown.glyph}</span>
             <span className="grim-name !text-2xl">{t(shown.name)}</span>
             <span className="text-sm opacity-75">{about.vibe}</span>
             {about.count > 0 && <span className="text-xs opacity-60">{t('Variations: {n}', { n: about.count })}</span>}
-            {phone && !locking && <span className="text-[11px] font-semibold text-amber-200" data-testid="zodiac-again">{t('Tap again to open')}</span>}
+            {resting && <span className="zodiac-own-note" data-testid="zodiac-own">{t('Own sign')}</span>}
+            {phone && !locking && !resting && <span className="text-[11px] font-semibold text-amber-200" data-testid="zodiac-again">{t('Tap again to open')}</span>}
           </>
         ) : (
           <>
@@ -134,6 +136,7 @@ function ZodiacWheel({ info, pick, has, locking, phone }) {
             data-locked={has(`stances:${x.sign}`) ? 'true' : 'false'}
             data-shown={hover === x.sign ? 'true' : undefined}
             data-across={across(i)}
+            data-own={resting === x.sign ? 'true' : undefined}
             aria-label={t(x.name)}
             {...(phone ? {} : { onPointerEnter: () => setHover(x.sign), onPointerLeave: () => setHover(null), onFocus: () => setHover(x.sign), onBlur: () => setHover(null) })}
             onClick={() => tap(x.sign)}

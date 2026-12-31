@@ -493,6 +493,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | When? (the trigger) | Когда? (условие) |
 | Not enough AP: this attack costs {cost} and you have {have}. | Не хватает ОД: атака стоит {cost}, а у вас {have}. |
 | Variations: {n} | Вариаций: {n} |
+| Own sign | Собственный знак |
 | Tap again to open | Нажмите ещё раз, чтобы открыть |
 | Choose a sign to see its Stances. | Выберите знак, чтобы увидеть его Стойки. |
 | Edit vibe | Изменить описание знака |
@@ -767,7 +768,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | failure | неудача |
 | Failed | Провал |
 | {n} more | ещё {n} |
-| Spells can be crafted without Fine Tuning and without Stone Balancing, also while they are locked for the players. | Заклинания можно создавать без тонкой настройки и без балансировки камней, в том числе пока они закрыты для игроков. |
+| Manifestations have stained-glass cards, and every character can have a Zodiac sign of its own, shown on the sheet and the wheel of Stances. | У Проявлений теперь карты-витражи, а у каждого персонажа может быть свой знак зодиака: он виден на листе и на круге Стоек. |
 | Manifestation not released | Проявление не высвобождено |
 | {name} is ready and will be lost when this turn ends. End it anyway? | Проявление «{name}» готово и пропадёт с концом этого хода. Всё равно закончить ход? |
 
@@ -912,8 +913,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | There are no player characters yet. | Персонажей игроков пока нет. |
 | Points in all: {n} | Всего очков: {n} |
 | Race | Раса |
-| Zodiac | Зодиак |
-| Choose a Zodiac | Выберите зодиак |
 | Relationships | Отношения |
 | Add a card | Добавить карточку |
 | Connect | Связать |
@@ -1052,6 +1051,13 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | There are no areas on the map. Draw one with the Area tool. | На карте нет областей. Нарисуйте её инструментом «Область». |
 | Nobody inside | Внутри никого |
 | Clear targets | Снять все цели |
+| Zodiac sign: {name} | Знак зодиака: {name} |
+| Choose a Zodiac | Выберите зодиак |
+| Zodiac sign | Знак зодиака |
+| Zodiac | Зодиак |
+| The sign of this Iarch: it can use only the Stances of this Zodiac, all of them. | Знак этого Иарха: он может использовать только стойки этого зодиака, зато все. |
+| It is shown on the sheet and marked on the wheel of Stances. | Он показан на листе и отмечен на круге стоек. |
+| No sign | Без знака |
 | Normal | Обычный |
 | Roll: {title} | Бросок: {title} |
 | {n}d20, keep the {which}: {mode} ({sources}) | {n}d20, берём {which}: {mode} ({sources}) |

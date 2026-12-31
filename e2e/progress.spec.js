@@ -99,7 +99,9 @@ test('Races: an Elf NPC pays for letting blood with Rest Points; an Iarch has it
   await expect(gm.getByTestId('ox-block')).toHaveAttribute('data-ox', '0');
 
   await gm.getByTestId('race-pick').selectOption('iarch');
-  await gm.getByTestId('race-sign').selectOption('leo');
+  await gm.getByTestId('zodiac-crest').click();
+  await gm.getByTestId('zodiac-choice-leo').click();
+  await expect(gm.getByTestId('zodiac-crest')).toHaveAttribute('data-sign', 'leo');
   await gm.getByTestId('view-arcane').click();
   await gm.getByTestId('arcane-tab-stances').click();
   await gm.getByTestId('stance-sign-leo').click();

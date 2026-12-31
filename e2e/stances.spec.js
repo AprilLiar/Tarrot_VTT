@@ -124,17 +124,26 @@ test('the Stances: a zodiac wheel on a PC and on a phone, with the opposite sign
   await expect(across(gm, 'capricorn')).toHaveAttribute('data-across', 'near');
   await expect(across(gm, 'pisces')).toHaveAttribute('data-across', 'near');
   await expect(gm.locator('[data-across]')).toHaveCount(3);
+  await expect(gm.locator('[data-own]')).toHaveCount(0); // no sign of its own yet
 
   // On a phone it is the same wheel, inside the screen: the first tap shows a sign, a second tap on it opens it.
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const p = await ctx.newPage();
   await p.goto('/');
   await p.getByTestId('pick-pc').filter({ hasText: name }).click();
+  // The player picks the character's own sign: a crest beside the name, and on the wheel it is marked while no other sign is shown.
+  await p.getByTestId('zodiac-crest').tap();
+  await p.getByTestId('zodiac-choice-scorpio').tap();
+  await expect(p.getByTestId('zodiac-crest')).toContainText('Scorpio');
   await p.getByTestId('view-arcane').click();
   await p.getByTestId('arcane-tab-stances').click();
   await expect(p.locator('[data-testid^="stance-sign-"]')).toHaveCount(12);
   expect(await p.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await expect(across(p, 'scorpio')).toHaveAttribute('data-own', 'true');
+  await expect(p.getByTestId('zodiac-own')).toBeVisible();
+  await expect(p.locator('[data-across]')).toHaveCount(0);
   await across(p, 'aries').tap();
+  await expect(p.locator('[data-own]')).toHaveCount(0);
   await expect(p.getByTestId('zodiac-again')).toBeVisible();
   await expect(across(p, 'libra')).toHaveAttribute('data-across', 'strong');
   await across(p, 'leo').tap(); // another sign: only shown
