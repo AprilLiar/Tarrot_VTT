@@ -70,7 +70,7 @@ function SaveDialog({ ask, gm, others, onPick, onClose, toast }) {
   const wound = ask.kind === 'wound';
   const info = wound ? null : D.STATUSES.find((x) => x.key === ask.apply.key);
   const net = Math.max(-10, Math.min(10, ask.net + ap));
-  const saveName = `${ask.save === 'mental' ? 'Mental' : 'Physical'} Save`;
+  const saveName = `${D.GROUP_SAVES[ask.save]?.label ?? D.STAT_LABELS[ask.save]} Save`;
 
   async function answer() {
     setBusy(true);
@@ -97,6 +97,7 @@ function SaveDialog({ ask, gm, others, onPick, onClose, toast }) {
           {ask.source ? <span className="opacity-70"> - {ask.source.replace(UNSEEN, t(UNSEEN))}</span> : null}
         </div>
         {wound && <p className="text-xs opacity-70">{t('Fail it and the hit opens a wound; pass it and the damage stays plain damage.')}</p>}
+        {ask.focus && <p className="text-xs opacity-70" data-testid="save-focus">{t('Hit on the Head while casting: fail it and the Manifestation is broken.')}</p>}
         <div className="flex items-baseline gap-3">
           <div>
             <div className="text-xs uppercase tracking-wide opacity-60">{t('Save')}</div>

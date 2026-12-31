@@ -42,6 +42,32 @@ export function runeValue(id, ether = null) {
 }
 const nameOf = (id) => runeInfo(id)?.name ?? id;
 
+// What each Logic and Modifier rune does, in one line (the picker and the selected rune of the editor).
+export const RUNE_RULES = {
+  if: T('Checks the next one: above 0, the Then side counts, otherwise the Else side.'),
+  then: T('Starts what counts when the If is above 0.'),
+  else: T('Starts what counts when the If is not above 0. Without it: 0.'),
+  or: T('Takes the smaller of its two sides, whatever the sign.'),
+  and: T('Adds its two sides.'),
+  equal_to: T('0 when its two sides are equal, otherwise minus their difference.'),
+  greater_than: T('The left side minus the right side.'),
+  less_than: T('The right side minus the left side.'),
+  not: T('Turns the sign of the next one around.'),
+  where: T('Keeps the left side when the right side is not 0, otherwise 0.'),
+  open_bracket: T('Starts a group that counts as one.'),
+  close_bracket: T('Ends the group.'),
+  separation: T('Splits the row: each part is balanced on its own.'),
+  positive: T('Makes the next one positive.'),
+  negative: T('Makes the next one negative.'),
+  increase: T('Doubles the next one.'),
+  decrease: T('Halves the next one, toward 0.'),
+  ignoring: T('The next one counts as 0.'),
+  recognition: T('Repeats the one before it.'),
+  unification: T('Makes the next one 1, with its sign.'),
+  duration: T('Makes the next one bigger by 1, away from 0.'),
+  filling: T('Raises the next one to the next even number, away from 0.'),
+};
+
 // Why a row cannot be read. `at` is the index of the rune at fault.
 export const FT_ERRORS = {
   noClose: T('This [ has no ].'),
@@ -65,20 +91,24 @@ class Unreadable extends Error {
   }
 }
 
-function evalPart(row, from, to, ann, ether) {
+// `acts[i]`: the pieces of the row ([from, to] pairs, `to` not included) the Logic or Modifier rune at i works on, for the editor to show.
+function evalPart(row, from, to, ann, ether, acts) {
   let p = from;
   let last = null;
+  let lastAt = null; // where that unit is
   const peek = () => (p < to ? row[p] : null);
   const startsUnit = (id) => id != null && (runeKind(id) === 'plain' || id === 'open_bracket' || id === 'not' || id === 'if' || (runeKind(id) === 'modifier' && id !== 'separation'));
   const need = (at) => {
     if (!startsUnit(peek())) throw new Unreadable('needAfter', at, row[at]);
   };
   function where() {
+    const s = p;
     let a = iff();
     while (peek() === 'where') {
       const i = p++;
       need(i);
       const c = iff();
+      acts[i] = [[s, i], [i + 1, p]];
       a = c !== 0 ? a : 0;
       ann[i] = a;
     }
@@ -89,15 +119,18 @@ function evalPart(row, from, to, ann, ether) {
     const i = p++;
     need(i);
     const c = or();
+    acts[i] = [[i + 1, p]];
     if (peek() !== 'then') throw new Unreadable('noThen', i, 'if');
     const j = p++;
     need(j);
     const a = or();
+    acts[j] = [[j + 1, p]];
     let b = 0;
     if (peek() === 'else') {
       const k = p++;
       need(k);
       b = or();
+      acts[k] = [[k + 1, p]];
       ann[k] = b;
     }
     ann[i] = c;
@@ -105,23 +138,27 @@ function evalPart(row, from, to, ann, ether) {
     return c > 0 ? a : b;
   }
   function or() {
+    const s = p;
     let a = and();
     while (peek() === 'or') {
       const i = p++;
       need(i);
       const b = and();
+      acts[i] = [[s, i], [i + 1, p]];
       a = Math.abs(b) < Math.abs(a) ? b : a;
       ann[i] = a;
     }
     return a;
   }
   function and() {
+    const s = p;
     let a = cmp();
     for (;;) {
       if (peek() === 'and') {
         const i = p++;
         need(i);
         a += cmp();
+        acts[i] = [[s, i], [i + 1, p]];
         ann[i] = a;
       } else if (startsUnit(peek())) a += cmp();
       else break;
@@ -129,12 +166,14 @@ function evalPart(row, from, to, ann, ether) {
     return a;
   }
   function cmp() {
+    const s = p;
     let a = unary();
     while (['greater_than', 'less_than', 'equal_to'].includes(peek())) {
       const id = row[p];
       const i = p++;
       need(i);
       const b = unary();
+      acts[i] = [[s, i], [i + 1, p]];
       a = id === 'greater_than' ? a - b : id === 'less_than' ? b - a : a === b ? 0 : -Math.abs(a - b);
       ann[i] = a;
     }
@@ -147,6 +186,7 @@ function evalPart(row, from, to, ann, ether) {
       p++;
       need(i);
       const v = -unary();
+      acts[i] = [[i + 1, p]];
       ann[i] = v;
       return v;
     }
@@ -154,17 +194,20 @@ function evalPart(row, from, to, ann, ether) {
       p++;
       if (last == null) throw new Unreadable('noPrevious', i, id);
       ann[i] = last;
+      acts[i] = [lastAt];
       return last;
     }
     if (runeKind(id) === 'modifier' && id !== 'separation') {
       p++;
       need(i);
       const n = unary();
+      acts[i] = [[i + 1, p]];
       const sg = Math.sign(n);
       const m = Math.abs(n);
       const v = { increase: n * 2, decrease: Math.trunc(n / 2), positive: m, negative: -m, ignoring: 0, unification: sg, duration: n === 0 ? 1 : sg * (m + 1), filling: sg * (m % 2 ? m + 1 : m) }[id];
       ann[i] = v;
       last = v;
+      lastAt = [i, p];
       return v;
     }
     if (id === 'if') return iff(); // an If right after an operator (e.g. "Not If ... Then ...")
@@ -178,13 +221,17 @@ function evalPart(row, from, to, ann, ether) {
       if (peek() !== 'close_bracket') throw new Unreadable('noClose', i, id);
       const j = p++;
       ann[j] = v;
+      acts[i] = acts[j] = [[i + 1, j]];
       last = v;
+      lastAt = [i, p];
       return v;
     }
     if (id != null && runeKind(id) === 'plain') {
       let n = 0;
+      const s = p;
       while (peek() != null && runeKind(peek()) === 'plain') n += runeValue(row[p++], ether);
       last = n;
+      lastAt = [s, p];
       return n;
     }
     if (id === 'close_bracket') throw new Unreadable('noOpen', p, id);
@@ -201,10 +248,11 @@ function evalPart(row, from, to, ann, ether) {
 }
 
 // One Circle's row -> { ok: true, value, imbalance, ann } or { ok: false, error: { key, params }, at, ann }. `ann[i]` is the number the
-// Logic or Modifier rune at i gave (shown under it in the editor). `ether`: the Circle's Ether by sign, or null.
+// Logic or Modifier rune at i gave (shown under it in the editor), `acts[i]` what it works on. `ether`: the Circle's Ether by sign, or null.
 export function circleBalance(row, ether = null) {
   const ann = {};
-  const unread = (code, at, rune) => ({ ok: false, code, error: { key: FT_ERRORS[code], params: rune ? { rune: { t: nameOf(rune) } } : {} }, at, ann });
+  const acts = {};
+  const unread = (code, at, rune) => ({ ok: false, code, error: { key: FT_ERRORS[code], params: rune ? { rune: { t: nameOf(rune) } } : {} }, at, ann, acts });
   if (!row.length) return unread('empty', null, null);
   const parts = [];
   let depth = 0;
@@ -219,11 +267,14 @@ export function circleBalance(row, ether = null) {
     }
   }
   parts.push([start, row.length]);
+  parts.slice(1).forEach((part, i) => {
+    acts[part[0] - 1] = [parts[i], part];
+  });
   try {
-    const values = parts.map(([a, b]) => evalPart(row, a, b, ann, ether));
+    const values = parts.map(([a, b]) => evalPart(row, a, b, ann, ether, acts));
     const imbalance = values.reduce((n, v) => n + Math.abs(v), 0);
     if (!row.some(isStone)) return unread('noStone', null, null);
-    return { ok: true, value: values.length === 1 ? values[0] : imbalance, imbalance, ann, parts: values.length };
+    return { ok: true, value: values.length === 1 ? values[0] : imbalance, imbalance, ann, acts, parts: values.length };
   } catch (e) {
     if (e instanceof Unreadable) return unread(e.code, e.at, e.rune);
     throw e;

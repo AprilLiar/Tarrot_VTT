@@ -18,6 +18,7 @@ import { apCost, oneAtATime } from './fights.js';
 // The AP an action costs, as it would be paid when done now.
 async function costOf(db, sheet, kind, request) {
   if (kind === 'attack') {
+    if (request.weapon?.kind === 'manifestation') throw new AppError('bad_value', 'A Manifestation is cast, not stored.');
     const stance = request.stance == null ? null : await stances.getStance(db, request.stance);
     const carry = sheet.nextAttack ? [{ name: sheet.nextAttack.name, effect: { ...blankEffect(), ...sheet.nextAttack.effect } }] : [];
     const plan = planAttack(sheet, enhancementCatalog(await arcane.listGlobal(db), sheet), { weapon: request.weapon, enhancements: request.enhancements }, [...(stance ? [{ name: stance.name, effect: blankEffect(), cost: stance.cost }] : []), ...carry]);

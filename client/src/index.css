@@ -502,3 +502,11 @@ body {
   .battle-token:hover .token-name-text .script-written { max-height: none; }
   .battle-token:hover .token-name-text .script-real { display: inline; }
 }
+
+/* The circle under the token of somebody who casts a Manifestation (0.2.63). */
+.cast-circle { inset: -34%; width: 168%; height: 168%; max-width: none; color: #fbbf24; filter: drop-shadow(0 0 3px rgba(251, 191, 36, 0.9)); animation: cast-turn 24s linear infinite; }
+.cast-circle .cast-glow { fill: rgba(251, 191, 36, 0.16); }
+.cast-circle[data-ready='true'] .cast-glow { fill: rgba(251, 191, 36, 0.36); }
+@keyframes cast-turn { to { transform: rotate(360deg); } }
+[data-motion='off'] .cast-circle { animation: none; }
+@media (prefers-reduced-motion: reduce) { .cast-circle { animation: none; } }

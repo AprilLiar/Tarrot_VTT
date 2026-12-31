@@ -27,6 +27,7 @@ export function fxSnapshot(sheet) {
   return {
     hp: { ...sheet.hp },
     statuses: { ...sheet.statuses },
+    casting: !!sheet.cast,
     body: sheet.body ? structuredClone(sheet.body) : null,
     armored: sheet.body ? PARTS.filter((p) => armorOn(sheet, p).length > 0) : [],
     max: sheet.body ? effectiveMaxHp(sheet) : 0,

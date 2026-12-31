@@ -94,6 +94,22 @@ test('Spell Circles: a second Circle built on the Release of the first, a row of
   const rowRunes = (n) => p.getByTestId('rune-row').and(p.locator(`[data-circle="${n}"]`)).getByTestId('rune');
   await expect(rowRunes(1)).toHaveCount(2);
   await expect(rowRunes(2)).toHaveCount(1);
+  // A row dragged onto another one swaps their runes, and back.
+  const handle = (n) => p.getByTestId('rune-row-handle').nth(n - 1);
+  await handle(1).scrollIntoViewIfNeeded();
+  const drag = async (from, to) => {
+    const [a, b] = [await handle(from).boundingBox(), await handle(to).boundingBox()];
+    await p.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+    await p.mouse.down();
+    await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 5 });
+    await p.mouse.up();
+  };
+  await drag(1, 2);
+  await expect(rowRunes(1)).toHaveCount(1);
+  await expect(rowRunes(2)).toHaveCount(2);
+  await handle(2).press('ArrowUp'); // the same from the keyboard
+  await expect(rowRunes(1)).toHaveCount(2);
+  await expect(rowRunes(2)).toHaveCount(1);
   await p.getByTestId('spell-save').click();
 
   // The draft says it is Circle 2, and its picture has a magnifying glass: half as big as the picture is tall, half transparent.

@@ -257,30 +257,21 @@ describe('Manifestations', () => {
     expect(await p.call('manifestation:add', { characterId: id, manifestation: { name: 'X' } })).toMatchObject({ ok: false, code: 'forbidden' });
     const m = (await add(g, id)).sheet.manifestations[0];
     expect(m).toMatchObject({ name: 'Sunbrand', effect: { kind: 'weapon', weapon: { base: 5, kind: 'fire' } } });
-    await g.call('manifestation:update', { characterId: id, id: m.id, manifestation: { name: 'Moonbrand', effect: { kind: 'enhancement', enhancement: { effect: { damage: 2 } } } } });
-    expect((await sheetOf(p, id)).manifestations[0]).toMatchObject({ name: 'Moonbrand', effect: { kind: 'enhancement' } });
+    await g.call('manifestation:update', { characterId: id, id: m.id, manifestation: { name: 'Moonbrand', turns: 3, effect: { kind: 'weapon', weapon: { base: 2 } } } });
+    expect((await sheetOf(p, id)).manifestations[0]).toMatchObject({ name: 'Moonbrand', turns: 3, effect: { kind: 'weapon', weapon: { base: 2, ap: 0 } } });
     await g.call('manifestation:remove', { characterId: id, id: m.id });
     expect((await sheetOf(g, id)).manifestations).toEqual([]);
   });
 
-  it('a Manifestation weapon rolls the Manifest Mastery; an Enhancement one joins the attack', async () => {
+  it('a Manifestation rolls the Manifest Mastery and has no AP cost (casting: casting.test.js)', async () => {
     const { g, p, id } = await fight();
-    await beginFight(g);
     const weapon = (await add(g, id)).sheet.manifestations[0];
-    let seen = seenPending(g);
+    const seen = seenPending(g);
     expect((await p.call('attack:roll', { characterId: id, weapon: { kind: 'manifestation', manifestationId: weapon.id }, enhancements: [] })).ok).toBe(true);
-    let pending = await seen;
-    expect(pending).toMatchObject({ weaponName: 'Sunbrand', base: 5, kind: 'fire', ap: 2 });
+    const pending = await seen;
+    expect(pending).toMatchObject({ weaponName: 'Sunbrand', base: 5, kind: 'fire', ap: 0 });
     expect(pending.roll.title).toBe('Manifest attack');
     expect(pending.roll.terms.some((t) => t.label === 'Mastery: Manifest')).toBe(true);
-    await g.call('effects:revert', { messageId: pending.card });
-
-    const boon = (await add(g, id, { name: 'Boon', effect: { kind: 'enhancement', enhancement: { cost: { ap: 1 }, effect: { damage: 3 } } } })).sheet.manifestations[1];
-    seen = seenPending(g);
-    await p.call('attack:roll', { characterId: id, weapon: { kind: 'unarmed' }, enhancements: [{ id: `manifest:${boon.id}`, count: 1 }] });
-    pending = await seen;
-    expect(pending).toMatchObject({ weaponName: 'Unarmed Attack', ap: 2, base: 3 });
-    expect(pending.enhancements).toEqual([{ name: 'Boon', count: 1 }]);
   });
 
   it('a locked Manifest tab stops a player from using them; the GM is not held back', async () => {

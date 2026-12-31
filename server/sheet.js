@@ -5,14 +5,14 @@ import * as D from '../shared/rules-data.js';
 import { T } from '../shared/localization.js';
 import { AppError } from './errors.js';
 import { normalizeWeapon, normalizeEnhancement, normalizeEffectRefs, defaultUnarmed, MAX_ENHANCEMENTS } from '../shared/arcane.js';
-import { normalizeTarot, normalizeManifestation, MAX_MANIFESTATIONS } from '../shared/manifest.js';
+import { normalizeTarot, normalizeManifestations, normalizeCast } from '../shared/manifest.js';
 import { normalizeHelp, HELP_SIDES, MAX_HELP } from '../shared/help.js';
 import { oxStatuses } from '../shared/oxidization.js';
 import { normalizeEquip, normalizeEquipped, normalizeArmor, normalizeEquipEffects, planEquip, cleanEquipment, normalizeBody, woundEffect, recordUnplaced, settleHealing, PARTS } from '../shared/body.js';
 import { restMax } from '../shared/rest.js';
 import { RACES } from '../shared/races.js';
-import { reconcileGroups, DURATIONS, MINUTE_ROUNDS, statusInfo } from '../shared/statuses.js';
-import { normalizeInstances, normalizeDefinition, effectiveMaxAp, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
+import { reconcileGroups, totalsOf, DURATIONS, MINUTE_ROUNDS, statusInfo } from '../shared/statuses.js';
+import { normalizeInstances, normalizeDefinition, effectiveMaxAp, statusImmunity, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
 import { apPenalty, doomedOf } from '../shared/status-rules.js';
 import { SIGNS, MAX_STONE_COUNT, MAX_SPELLS, normalizeDraft, normalizeSpell } from '../shared/spells.js';
 import { MAX_PRESETS, MAX_PRESET_NAME, normalizePreset, normalizePresets, presetKey } from '../shared/presets.js';
@@ -238,7 +238,7 @@ export function normalizeSheet(raw) {
     stored: normalizeStored(r.stored),
     // Manifest: Tarot Cards (one is active) and Manifestations, both made by the GM.
     tarot: normalizeTarot(r.tarot, randomUUID),
-    manifestations: (Array.isArray(r.manifestations) ? r.manifestations : []).slice(0, MAX_MANIFESTATIONS).map((m) => normalizeManifestation(m, randomUUID())),
+    manifestations: normalizeManifestations(r.manifestations, randomUUID),
     resistances: {},
     statuses: {},
     statusGroups: [],
@@ -294,6 +294,16 @@ export function normalizeSheet(raw) {
     (e) => !e.wound && (!e.item || sheet.items.some((it) => it.id === e.item.id && it.equipped && it.equipEffects.some((x) => x.id === e.defId && x.trigger === e.item.trigger))),
   );
   sheet.effects.push(...sheet.body.wounds.map(woundEffect));
+  // An Effect's Immunity to a status: the status goes, whatever put it on; only what the GM sets by hand (`forced`) stays.
+  const forced = (Array.isArray(r.forced) ? r.forced : []).filter((k, i, a) => a.indexOf(k) === i && sheet.statuses[k] && statusImmunity(sheet, k));
+  if (forced.length) sheet.forced = forced;
+  const barred = Object.keys(sheet.statuses).filter((k) => !forced.includes(k) && statusImmunity(sheet, k));
+  if (barred.length) {
+    sheet.statusGroups = sheet.statusGroups.filter((g) => !barred.includes(g.key));
+    sheet.statuses = totalsOf(sheet.statusGroups);
+  }
+  // The Manifestation being cast (server/casting.js); a status that breaks it takes it off here, whatever put it on.
+  sheet.cast = normalizeCast(r.cast, sheet.manifestations, sheet.statuses);
   settleAp(sheet, r);
   settleDoom(sheet, r);
   return sheet;
@@ -421,6 +431,7 @@ export function applySet(sheet, path, value, character) {
       intIn(value, 0, 99, T('Stacks'));
       if (value === 0) delete next.statuses[b];
       else next.statuses[b] = st.stackable ? value : 1;
+      if (value > 0 && statusImmunity(next, b)) next.forced = [...(next.forced ?? []), b]; // set by hand over an Immunity
       break;
     }
     default:

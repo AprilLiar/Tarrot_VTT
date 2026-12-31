@@ -97,9 +97,11 @@ test('Manifest: the GM makes Tarot Cards and a Manifestation; the player swaps t
   await p.getByTestId('manifest-manifestations').click();
   await expect(p.getByTestId('manifestation').filter({ hasText: gift })).toBeVisible();
   await p.getByTestId('arcane-tab-stances').click();
-  await p.getByTestId('stance-sign-aries').click();
+  await p.getByTestId('stance-sign-aries').click(); // shows it
+  await p.getByTestId('stance-sign-aries').click(); // opens it
   await expect(p.getByTestId('locked')).toBeVisible();
   await p.getByTestId('stance-back').click();
+  await p.getByTestId('stance-sign-leo').click();
   await p.getByTestId('stance-sign-leo').click();
   await expect(p.getByTestId('stance-name')).toHaveText('Leo');
 

@@ -49,6 +49,12 @@ export function useAttackRunner(s) {
       }
     });
   async function prepare(request, onSent) {
+    // In a fight a Manifestation is cast first and released later (server/casting.js); outside one it is used now.
+    if (request.weapon?.kind === 'manifestation' && !request.release) {
+      const r = await call('manifest:cast', { characterId: s.characterId, manifestationId: request.weapon.manifestationId });
+      if (!r.ok) return toast(r.error);
+      if (!r.now) return onSent?.();
+    }
     const help = await helpPrompt.ask();
     if (help === null) return; // cancelled: no attack
     // One target with a body: where to strike it (a called shot) or a generic attack.

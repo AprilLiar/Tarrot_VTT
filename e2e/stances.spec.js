@@ -67,6 +67,7 @@ test('Stances: the GM edits the tree and the table, teaches a Stance; the player
   await p.getByTestId('arcane-tab-stances').click();
   await expect(p.locator('[data-testid^="stance-sign-"]')).toHaveCount(12);
   await p.getByTestId('stance-sign-aries').click();
+  await p.getByTestId('stance-sign-aries').click();
   await expect(p.getByTestId('stance-vibe')).toHaveText('Run at it.');
   await expect(p.getByTestId('stance-node').and(p.locator('[data-name="Aries"]'))).toHaveAttribute('data-dim', 'false');
   await expect(p.getByTestId('stance-node').and(p.locator(`[data-name="${variation}"]`))).toHaveAttribute('data-dim', 'true');
@@ -81,6 +82,7 @@ test('Stances: the GM edits the tree and the table, teaches a Stance; the player
   // Another sign the player has not learned: its base is known, so it is listed, but it cannot be used.
   await p.getByTestId('stance-back').click();
   await p.getByTestId('stance-sign-leo').click();
+  await p.getByTestId('stance-sign-leo').click();
   await expect(p.getByTestId('stance-state')).toHaveText('Known, not learned');
   await expect(p.getByTestId('stance-use')).toHaveCount(0);
 
@@ -88,7 +90,7 @@ test('Stances: the GM edits the tree and the table, teaches a Stance; the player
   await gmCtx.close();
 });
 
-test('the Stances: a zodiac wheel on a PC, one card per row on a phone; the sheet has three columns', async ({ browser }) => {
+test('the Stances: a zodiac wheel on a PC and on a phone, with the opposite signs in red; the sheet has three columns', async ({ browser }) => {
   const name = `Wide-${uid()}`;
   const gmCtx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const gm = await gmCtx.newPage();
@@ -115,7 +117,15 @@ test('the Stances: a zodiac wheel on a PC, one card per row on a phone; the shee
   expect(capricorn.x).toBeLessThan(aries.x);
   expect(Math.abs(aries.x - libra.x)).toBeLessThan(3);
 
-  // On a phone the signs are a list, one per row.
+  // The sign opposite to the one under the mouse is strong red, the two beside it light red.
+  const across = (page, sign) => page.getByTestId(`stance-sign-${sign}`);
+  await across(gm, 'leo').hover();
+  await expect(across(gm, 'aquarius')).toHaveAttribute('data-across', 'strong');
+  await expect(across(gm, 'capricorn')).toHaveAttribute('data-across', 'near');
+  await expect(across(gm, 'pisces')).toHaveAttribute('data-across', 'near');
+  await expect(gm.locator('[data-across]')).toHaveCount(3);
+
+  // On a phone it is the same wheel, inside the screen: the first tap shows a sign, a second tap on it opens it.
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const p = await ctx.newPage();
   await p.goto('/');
@@ -123,8 +133,15 @@ test('the Stances: a zodiac wheel on a PC, one card per row on a phone; the shee
   await p.getByTestId('view-arcane').click();
   await p.getByTestId('arcane-tab-stances').click();
   await expect(p.locator('[data-testid^="stance-sign-"]')).toHaveCount(12);
-  const lefts = await p.locator('[data-testid^="stance-sign-"]').evaluateAll((els) => els.slice(0, 2).map((e) => Math.round(e.getBoundingClientRect().left)));
-  expect(lefts[0]).toBe(lefts[1]);
+  expect(await p.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await across(p, 'aries').tap();
+  await expect(p.getByTestId('zodiac-again')).toBeVisible();
+  await expect(across(p, 'libra')).toHaveAttribute('data-across', 'strong');
+  await across(p, 'leo').tap(); // another sign: only shown
+  await expect(across(p, 'aquarius')).toHaveAttribute('data-across', 'strong');
+  await expect(p.getByTestId('stance-tree')).toHaveCount(0);
+  await across(p, 'leo').tap();
+  await expect(p.getByTestId('stance-tree')).toBeVisible();
   await ctx.close();
   await gmCtx.close();
 });
@@ -170,6 +187,7 @@ test('an action Stance: the GM makes it one in the editor, and a player who lear
   await p.getByTestId('pick-pc').filter({ hasText: name }).click();
   await p.getByTestId('view-arcane').click();
   await p.getByTestId('arcane-tab-stances').click();
+  await p.getByTestId('stance-sign-leo').click();
   await p.getByTestId('stance-sign-leo').click();
   await expect(p.getByTestId('stance-use')).toHaveCount(0); // not for an attack
   await p.getByTestId('stance-act').click();

@@ -13,7 +13,7 @@ import { usedUp } from './effectRuntime.js';
 import { healAfterDoom, healEndsBleeding } from '../shared/status-rules.js';
 import { tokenDistance } from '../shared/arcane.js';
 import { castImbalance, backlashDamage, extraOxidization, spellBalance } from '../shared/fineTuning.js';
-import { putStatus, statusMsg } from './saves.js';
+import { immuneRow, putStatus, statusMsg } from './saves.js';
 import { randomUUID } from 'node:crypto';
 import * as effectRuntime from './effectRuntime.js';
 import * as battle from './battle.js';
@@ -94,7 +94,8 @@ export function cleanApply(pending, input, targets, hits = []) {
   return {
     total: int(i.total ?? pending.roll.total, -999, 999, 'Attack total'),
     natural,
-    critThreshold: pending.critThreshold ?? DEFAULT_CRIT,
+    // An Automatic Critical Hit is one whatever the attacker's Effects make of the threshold.
+    critThreshold: Math.min(pending.critThreshold ?? DEFAULT_CRIT, pending.roll.auto ? DEFAULT_CRIT : Infinity),
     base: int(i.base, 0, 999, 'Base damage'),
     kind: i.kind,
     ap: int(i.ap ?? pending.ap, 0, 20, 'AP cost'),
@@ -200,6 +201,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
             for (const p of e.parts.filter((x) => x.type === 'grant')) {
               for (const g of p.statuses) {
                 const apply = { key: g.key, stacks: g.stacks, duration: grantDuration(e) };
+                if (immuneRow(next, g.key)) continue;
                 next = putStatus(next, apply, 10);
                 granted.push(statusMsg(apply));
               }
@@ -251,6 +253,11 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       // The Save against a wound: a non-player character rolls now, a player is asked (see server/saves.js).
       if (wound) {
         const out = await under(`hit:${t.tokenId}`, () => saves.beginWound(journal, { characterId: token.ownerId, name: token.name, part: t.part, kind: clean.kind, damage: wound.damage, result: { severity: result.severity, critical: result.critical, hit: true }, source: sourceName }));
+        rows.push(...out.rows);
+        for (const r of out.rolls) rolls.push({ ...r, characterId: token.ownerId });
+      }
+      if (isChar && t.part === 'head' && lost > 0) {
+        const out = await under(`hit:${t.tokenId}`, () => saves.focus(journal, { characterId: token.ownerId, name: token.name, lost, source: sourceName }));
         rows.push(...out.rows);
         for (const r of out.rolls) rolls.push({ ...r, characterId: token.ownerId });
       }
@@ -323,7 +330,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       const next = structuredClone(s);
       next.ap.current = Math.max(0, next.ap.current - clean.ap);
       // A natural 1 exposes the attacker: one stack of Exposed that ends after the first attack roll against them (`once`).
-      if (clean.exposed) {
+      if (clean.exposed && !immuneRow(next, 'exposed')) {
         next.statuses = { ...next.statuses, exposed: (next.statuses?.exposed ?? 0) + 1 };
         next.statusGroups = [...(next.statusGroups ?? []), { id: randomUUID(), key: 'exposed', stacks: 1, duration: 'long', once: true }];
       }
@@ -338,6 +345,11 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
       for (const st of costs.statuses) {
         const info = D.STATUSES.find((x) => x.key === st.key);
         if (!info) continue;
+        const immune = immuneRow(next, st.key);
+        if (immune) {
+          own.rows.push(immune);
+          continue;
+        }
         const have = next.statuses?.[st.key] ?? 0;
         next.statuses = { ...next.statuses, [st.key]: info.stackable ? have + st.stacks : 1 };
         own.rows.push({ key: '{label} {status} as a cost.', params: { label: { t: 'Gains', c: 'status' }, status: kw(info.stackable ? `${info.name} ${st.stacks}` : info.name, 'status') } });
@@ -352,7 +364,7 @@ export async function applyAttack(db, pending, clean, { emitSheet, journal, save
     });
     emitSheet(pending.characterId, sheet, { kind: costs.damage.at(-1)?.kind });
     if (clean.ap > 0) own.rows.unshift({ key: '{label} {n}.', params: { label: { t: 'AP spent', c: 'ap' }, n: num(clean.ap, 'ap') } });
-    if (clean.exposed) own.rows.push({ key: '{label} 1 (natural 1).', params: { label: { t: 'Gains Exposed', c: 'status' } } });
+    if (clean.exposed) own.rows.push(immuneRow(sheet, 'exposed') ?? { key: '{label} 1 (natural 1).', params: { label: { t: 'Gains Exposed', c: 'status' } } });
   }
   // Every Created Spell used loses a little durability: a Magic roll against its Stabilization, raised by the spell's Fine Tuning
   // Imbalance (shared/fineTuning.js). The spell itself worked either way.

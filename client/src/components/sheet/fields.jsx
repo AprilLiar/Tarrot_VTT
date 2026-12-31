@@ -182,8 +182,9 @@ export function RollOptionsDialog({ title, sheet, kind, rkey, onClose, onRoll })
         {plan.ok && (
           <div className="rounded-lg bg-white/5 p-3" data-testid="roll-preview">
             <div className="text-base font-medium" data-testid="preview-expression">
-              {formatExpression(plan.terms.map((x) => ({ ...x, label: t(x.label) })))}
+              {formatExpression(plan.terms.map((x) => ({ ...x, label: t(x.label) })), plan.auto)}
             </div>
+            {plan.auto && <div className="mt-1 text-xs text-green-300" data-testid="preview-auto">{t('Automatic Critical Hit ({source})', { source: { t: plan.auto } })}</div>}
             {plan.diceCount > 1 && (
               <div className="mt-1 text-xs opacity-70" data-testid="net-mode">
                 {t('{n}d20, keep the {which}: {mode} ({sources})', {

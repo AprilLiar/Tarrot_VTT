@@ -5,7 +5,7 @@ import { AppError } from './errors.js';
 import { buildRoll } from './rolls.js';
 import { planRoll } from '../shared/roll-plan.js';
 import { createJournal } from './journal.js';
-import { putStatus, statusMsg } from './saves.js';
+import { immuneRow, putStatus, statusMsg } from './saves.js';
 import { fivesOver } from '../shared/basicActions.js';
 import { totalsOf } from '../shared/statuses.js';
 import { gainTemp } from '../shared/hp.js';
@@ -60,6 +60,11 @@ export async function applyOutcome(db, journal, emitSheet, { user, who, outcome,
   for (const st of statuses) {
     const { to, ...apply } = st;
     const id = to === 'self' ? user.id : who.id;
+    const immune = immuneRow(await sheets.getSheet(db, id), apply.key);
+    if (immune) {
+      (to === 'self' ? own : rows).push(immune);
+      continue;
+    }
     const out = await journal.update(db, id, (s) => sheets.normalizeSheet(putStatus(s, { ...apply, by: user.id }, apply.dc === 'auto' ? 10 : apply.dc)));
     emitSheet(id, out);
     (to === 'self' ? own : rows).push({ key: '{label} {list}.', params: { label: { t: 'Adds', c: 'status' }, list: statusMsg(apply) } });

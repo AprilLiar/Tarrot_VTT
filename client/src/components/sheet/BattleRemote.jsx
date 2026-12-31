@@ -13,6 +13,8 @@ import { HeightControl } from '../scene/HeightControl.jsx';
 import { useT } from '../../i18n.jsx';
 import { personName } from '../../lib/outcome.js';
 import { StoredBox } from '../arcane/Stored.jsx';
+import { CastBox } from '../arcane/Casting.jsx';
+import { useEndTurn } from '../../lib/useEndTurn.jsx';
 
 const card = 'group-card p-3';
 const heading = 'grim-h mb-2 text-sm uppercase tracking-wide opacity-60';
@@ -83,14 +85,17 @@ export function BattleRemote({ s, onAttack }) {
     if (!r.ok) toast(r.error);
   }
 
-  async function endTurn() {
-    const r = await call('combat:next', { tokenId: mine.tokenId });
-    if (!r.ok) toast(r.error);
-  }
+  const ending = useEndTurn();
 
   return (
     <section aria-label={t('Battle controls')} data-testid="battle-remote">
       <SectionHeading as="h2" icon={Swords}>{t('Battle')}</SectionHeading>
+      {ending.dialog}
+      {s.sheet.cast && (
+        <div className="mb-2">
+          <CastBox s={s} />
+        </div>
+      )}
       {s.sheet.stored && (
         <div className="mb-2">
           <StoredBox s={s} />
@@ -119,7 +124,7 @@ export function BattleRemote({ s, onAttack }) {
                     : t('(round {round})', { round: combat.round })}
                 </div>
                 {myTurn && (
-                  <button className={`${btnPrimary} mt-2 w-full`} data-testid="end-turn" onClick={endTurn}>
+                  <button className={`${btnPrimary} mt-2 w-full`} data-testid="end-turn" onClick={() => ending.endTurn(mine.tokenId)}>
                     {t('End turn')}
                   </button>
                 )}

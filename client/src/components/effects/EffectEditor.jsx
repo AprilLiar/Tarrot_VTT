@@ -3,7 +3,7 @@ import { btn, input } from '../Dialog.jsx';
 import { IntInput } from '../sheet/fields.jsx';
 import { statusesValid } from '../StatusSetup.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
-import { DiceList, StatusList, isNum, label, select, box } from '../arcane/editors.jsx';
+import { AutoCrit, DiceList, StatusList, isNum, label, select, box } from '../arcane/editors.jsx';
 import * as D from '../../../../shared/rules-data.js';
 import { DURATIONS, DURATION_LABELS, PART_TYPES, PART_LABELS, MAX_PARTS, MAX_USES, allScopes } from '../../../../shared/effects.js';
 import { EFFECT_ICONS } from '../scene/effectIconData.js';
@@ -26,12 +26,13 @@ export const blankPart = (type) => {
     case 'stats': return { type, movement: n0, maxAp: n0, maxHp: n0 };
     case 'combat': return { type, damageDealt: n0, damageTaken: n0, crit: n0, dc: n0 };
     case 'resist': return { type, kind: D.DAMAGE_TYPES[0], mode: 'flat', flat: '1' };
+    case 'saves': return { type, status: 'dazed', adv: n0, bonus: n0, immune: false };
     case 'grant': return { type, statuses: [], temp: n0 };
     default: return { type: 'text', text: '' };
   }
 };
 
-const numFields = { roll: [['adv', -10, 10], ['bonus', -99, 99]], against: [['adv', -10, 10], ['bonus', -99, 99]], defence: [['physical', -99, 99], ['mental', -99, 99]], stats: [['movement', -99, 99], ['maxAp', -10, 10], ['maxHp', -999, 999]], combat: [['damageDealt', -99, 99], ['damageTaken', -99, 99], ['crit', -19, 19], ['dc', -99, 99]], resist: [], grant: [['temp', 0, 999]], text: [] };
+const numFields = { roll: [['adv', -10, 10], ['bonus', -99, 99]], against: [['adv', -10, 10], ['bonus', -99, 99]], defence: [['physical', -99, 99], ['mental', -99, 99]], stats: [['movement', -99, 99], ['maxAp', -10, 10], ['maxHp', -999, 999]], combat: [['damageDealt', -99, 99], ['damageTaken', -99, 99], ['crit', -19, 19], ['dc', -99, 99]], resist: [], saves: [['adv', -10, 10], ['bonus', -99, 99]], grant: [['temp', 0, 999]], text: [] };
 
 export const partToForm = (p) => {
   const f = { ...p };
@@ -106,6 +107,7 @@ export function PartEditor({ part, setPart, onRemove }) {
             <Num f={part} k="bonus" up={up} text="Bonus" />
           </div>
           <DiceList value={part.dice} onChange={(v) => up({ dice: v })} title={t('Dice Roll Bonuses')} />
+          <AutoCrit on={part.autoCrit} onChange={(v) => up({ autoCrit: v })} text={t('These rolls count as a 20 and roll no d20 (never the roll of a Stance).')} testId="part-auto-crit" />
         </>
       )}
       {part.type === 'against' && (
@@ -161,6 +163,31 @@ export function PartEditor({ part, setPart, onRemove }) {
           </label>
           {part.mode === 'flat' && <Num f={part} k="flat" up={up} text="X (positive takes less)" />}
         </div>
+      )}
+      {part.type === 'saves' && (
+        <>
+          <label className={label}>
+            {t('Status')}
+            <select className={select} aria-label={t('Status')} data-testid="part-status" value={part.status} onChange={(e) => up({ status: e.target.value })}>
+              {D.STATUSES.map((s) => (
+                <option key={s.key} value={s.key}>
+                  {t(s.name)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <Num f={part} k="adv" up={up} text="Advantage (negative: Disadvantage)" />
+            <Num f={part} k="bonus" up={up} text="Bonus" />
+          </div>
+          <label className="flex min-h-10 items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" data-testid="part-immune" checked={part.immune} onChange={(e) => up({ immune: e.target.checked })} />
+            <span>
+              {t('Immune to it')}
+              <span className="block text-xs opacity-60">{t('Nothing can put the status on, and it goes when the Effect starts. The GM can still set it by hand on the sheet.')}</span>
+            </span>
+          </label>
+        </>
       )}
       {part.type === 'grant' && (
         <>

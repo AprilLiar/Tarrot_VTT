@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { circleBalance, spellBalance, castImbalance, backlashDamage, extraOxidization, runeKind } from '../../shared/fineTuning.js';
+import { circleBalance, spellBalance, castImbalance, backlashDamage, extraOxidization, runeKind, LOGIC_RUNES, MODIFIER_RUNES, RUNE_RULES } from '../../shared/fineTuning.js';
 import { RUNE_CATEGORIES } from '../../shared/runes.js';
 import { redactMessage } from '../../shared/locks.js';
 import { createDb, initSchema } from '../db.js';
@@ -132,5 +132,23 @@ describe('hiding from the players (shared/locks.js redactMessage)', () => {
     const roll = { type: 'roll', secret: ['spells'], roll: { title: 'Magic Roll', total: 17, natural: 12, dice: [12, 4], flags: [], terms: [{ label: 'Magic', value: 5 }], against: { label: 'Stabilization', targets: [{ name: 'Fire Lance', value: 14 }], secretNames: true } } };
     const out = redactMessage(roll, ['hide:spells']);
     expect(out.roll).toMatchObject({ title: '', total: 17, terms: [], dice: [12], against: { label: 'Stabilization', targets: [{ name: '', value: 14 }] } });
+  });
+});
+
+describe('what a Logic or Modifier rune works on (the tint in the editor)', () => {
+  const acts = (...row) => circleBalance(row).acts;
+  it('a Modifier: the next unit, a whole group too', () => {
+    expect(acts('increase', 'stone_leo', 'fire', 'not', 'open_bracket', 'water', 'earth', 'close_bracket')).toEqual({ 0: [[1, 3]], 3: [[4, 8]], 4: [[5, 7]], 7: [[5, 7]] });
+  });
+  it('an operator: its two sides; If, Then and Else: what follows each', () => {
+    expect(acts('stone_leo', 'greater_than', 'fire')[1]).toEqual([[0, 1], [2, 3]]);
+    expect(acts('if', 'fire', 'then', 'increase', 'stone_aries', 'else', 'water')).toEqual({ 0: [[1, 2]], 2: [[3, 5]], 3: [[4, 5]], 5: [[6, 7]] });
+  });
+  it('Recognition: the unit it repeats; Separation: the parts on its sides', () => {
+    expect(acts('stone_leo', 'and', 'recognition')[2]).toEqual([[0, 1]]);
+    expect(acts('stone_leo', 'separation', 'fire', 'water')[1]).toEqual([[0, 1], [2, 4]]);
+  });
+  it('every Logic and Modifier rune has its line', () => {
+    expect(Object.keys(RUNE_RULES).sort()).toEqual([...LOGIC_RUNES, ...MODIFIER_RUNES].sort());
   });
 });

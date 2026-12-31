@@ -28,7 +28,7 @@ import { isOffTurn } from './reactions.js';
 import { clearStored, releasing } from './stored.js';
 import * as effectRuntime from './effectRuntime.js';
 import * as rewind from './rewind.js';
-import { apCost, oneAtATime } from './fights.js';
+import { apCost, fighting, oneAtATime } from './fights.js';
 import { nameFor } from './unseen.js';
 import { AppError } from './errors.js';
 import { requireCanAct } from './statusGate.js';
@@ -251,7 +251,7 @@ export function registerAttackHandlers(ctx) {
   });
 
   // ---- The attack drafted in the Arcane tab ----------------------------------------------------------
-  // p: { characterId, weapon, enhancements: [{ id, count }], advantage, modifier, confirmRange }
+  // p: { characterId, weapon, enhancements: [{ id, count }], advantage, modifier, confirmRange, release }
   // Rolls it, posts the roll in the chat and applies it at once (0.2.60, decided: the GM changes or reverts it on its card instead of
   // confirming it). When a target is out of range the first call only answers { needsConfirm } (the range is a suggestion).
   // After a Revert, the same weapon used next by the same character rolls the same dice (`replay`).
@@ -261,6 +261,11 @@ export function registerAttackHandlers(ctx) {
     requireCanAct(c.name, sheet);
     // The release of a stored attack (server/stored.js): its AP was paid when it was stored.
     const fromStore = releasing(sheet, 'attack', p);
+    // A Manifestation is cast first, and released here when it is ready (server/casting.js); outside a fight it is used at once.
+    const release = p.release === true ? sheet.cast : null;
+    if (p.release === true && !(release?.ready && p.weapon?.manifestationId === release.id)) throw new AppError('bad_value', 'No Manifestation is ready to be released.');
+    if (release && saves.focusWaits(c.id)) throw new AppError('save_waits', 'Answer the Save against Dazed first.');
+    if (!release && p.weapon?.kind === 'manifestation' && fighting(shared, c.id)) throw new AppError('bad_value', 'In a fight a Manifestation is cast first, then released.');
     const catalog = enhancementCatalog(await arcane.listGlobal(db), sheet);
     const choice = { weapon: p.weapon, enhancements: p.enhancements };
     // A Stance must be learned by this character (a base Stance too); its Cost is part of the attack from the start.
@@ -290,6 +295,7 @@ export function registerAttackHandlers(ctx) {
     const sourceLevels = [...sourcedLevels(c, sheet, infos), ...(melee ? await flankLevels(c, sheet, infos) : [])];
     // An Opportunity Attack (p.reaction: the offer it answers; server/reactions.js): a Disengaged target gives it Disadvantage.
     const offer = reactions?.forAttack(p.reaction ?? null, c.id) ?? null;
+    if (release?.short) sourceLevels.push({ label: T('Cast with less AP'), levels: -release.short });
     if (offer?.disengage) sourceLevels.push({ label: T('Disengage'), levels: -1 });
 
     if (stance && stancesLocked(locks, stance.sign)) throw lockedError();
@@ -322,11 +328,11 @@ export function registerAttackHandlers(ctx) {
         // An Iarch reaches the last band without rolling (shared/races.js).
         const fixed = fixedStanceTotal(sheet);
         if (fixed == null) {
-          stanceRoll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
+          stanceRoll = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances', stance: true }));
           stanceRoll.title = T('Stance roll');
         }
         const hit = resolveBand(stance.table, fixed ?? stanceRoll.total);
-        made = planAttack(sheet, catalog, choice, [{ name: stance.name, effect: hit.effect, cost: stance.cost }, ...carry]);
+        made = planAttack(sheet, catalog, choice, [{ name: stance.name, effect: hit.effect, cost: stance.cost, rolled: true }, ...carry]);
         if (!made.ok) throw new AppError('bad_value', made.error, made.params);
         stanceEntry = { name: stance.name, band: BANDS[hit.band].label, total: stanceRoll?.total ?? null };
       }
@@ -338,6 +344,7 @@ export function registerAttackHandlers(ctx) {
           kind: made.weapon.mastery ? 'mastery' : 'weapon',
           key: made.weapon.mastery ?? 'prime',
           attack: made.weapon.mastery ?? 'weapon',
+          auto: made.autoCrit,
           against,
           advantage: Math.max(-MAX_MANUAL_LEVELS, Math.min(MAX_MANUAL_LEVELS, (p.advantage ?? 0) + made.advantage)),
           modifier: p.modifier ?? 0,
@@ -364,7 +371,7 @@ export function registerAttackHandlers(ctx) {
     const { stanceEntry, stanceRoll, roll } = dice.result;
     return attackStep(c, async () => {
       await spendHelp(db, c.id, p.help, emitSheet);
-      if (carry.length) emitSheet(c.id, await sheets.updateSheet(db, c.id, (s) => sheets.normalizeSheet({ ...s, nextAttack: null })));
+      if (carry.length || release) emitSheet(c.id, await sheets.updateSheet(db, c.id, (s) => sheets.normalizeSheet({ ...s, nextAttack: null, cast: release ? null : s.cast })));
       // The attacker's own Effects: flat damage and the Critical Hit threshold.
       const mine = combatMods(sheet);
       // What the attack is, from its plan (worked out again when a Help Die changes the Stance band).
@@ -421,7 +428,7 @@ export function registerAttackHandlers(ctx) {
     const message = shared.chat.add({ type: 'roll', author, characterId: c.id, characterName: c.name, roll, ...tag(secretOf(entry)) });
     shared.chat.send(message);
     const tape = dice.tape;
-    const spent = { characterId: c.id, help: helpDiceFor(sheet, p.help).map((d) => d.sides), nextAttack: sheet.nextAttack ?? null, stored: fromStore ? sheet.stored : null };
+    const spent = { characterId: c.id, help: helpDiceFor(sheet, p.help).map((d) => d.sides), nextAttack: sheet.nextAttack ?? null, stored: fromStore ? sheet.stored : null, cast: release };
     const applied = await applyAtOnce(entry, message, { key: replayKey, seed: replay, rollTape: tape, spent });
     // The attack answers the Opportunity Attack offer: the move waiting for it may go on once everyone answered.
     if (offer) reactions.answer(offer.id, c.id);
@@ -446,7 +453,7 @@ export function registerAttackHandlers(ctx) {
 
   // ---- Improvised Action (one time, stored nowhere) ----------------------------------------------
   // p: { characterId, ap: 1|2, roll: 'weapon'|'magic'|'stances'|'manifestation',
-  //      defence: 'physical'|'mental', help?: [indices], effects: { damage?: { amount, kind }, help?: { sides },
+  //      defence: 'physical'|'mental', autoCrit?: true (an Automatic Critical Hit), help?: [indices], effects: { damage?: { amount, kind }, help?: { sides },
   //      status?: { key, stacks }, temp?: { value } } }
   // Any combination of the four effects. Damage and Status need a roll (the picked Combat roll against the Defence)
   // and make an attack's card, so they need a target; a Help Die, Heal, Temp HP and an Effect alone are given at once, to the selected
@@ -559,7 +566,7 @@ export function registerAttackHandlers(ctx) {
     const dice = helpDiceFor(sheet, p.help);
     const against = againstOf(infos);
     const levels = sourcedLevels(c, sheet, infos);
-    const { result: roll, tape: rollTape } = await onTape(aim.tape, async () => under('attack', () => buildRoll(sheet, { kind: mastery ? 'mastery' : 'weapon', key: mastery ?? 'prime', attack: mastery === 'stances' ? undefined : (mastery ?? 'weapon'), against, dice, levels })));
+    const { result: roll, tape: rollTape } = await onTape(aim.tape, async () => under('attack', () => buildRoll(sheet, { kind: mastery ? 'mastery' : 'weapon', key: mastery ?? 'prime', attack: mastery === 'stances' ? undefined : (mastery ?? 'weapon'), auto: p.autoCrit === true ? title : null, against, dice, levels })));
     return attackStep(c, async () => {
       await spendHelp(db, c.id, p.help, emitSheet);
       const mine = combatMods(sheet);

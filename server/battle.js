@@ -89,6 +89,15 @@ export function tokenEffects(json) {
   }
 }
 
+// The Manifestation a character is casting, or null.
+export function tokenCast(json) {
+  try {
+    return JSON.parse(json ?? '{}').cast ?? null;
+  } catch {
+    return null;
+  }
+}
+
 // A token's picture: a character's custom token (`ctoken`) when it has one; otherwise the default token is made (in the browser) from the
 // picture the character shows on this scene's stage, or from its first picture when it is not on the stage.
 const OWNS = (a) => `((t.character_id IS NOT NULL AND ${a}.character_id = t.character_id) OR (t.temp_npc_id IS NOT NULL AND ${a}.temp_npc_id = t.temp_npc_id))`;
@@ -141,6 +150,8 @@ function toToken(r, targets) {
     height: Number(r.height ?? 0),
     statuses: isChar ? tokenStatuses(r.csheet) : [],
     effects: isChar ? tokenEffects(r.csheet) : [],
+    // The Manifestation it is casting (shared/manifest.js), as buildBattle shows it.
+    cast: isChar ? tokenCast(r.csheet) : null,
     // A selected Tarot Card: a gold star beside the name (what the card says is asked for with `tarot:peek`).
     tarot: isChar ? hasSelectedCard(r.csheet) : false,
     // Characters that currently have this token targeted (set from the remote).
@@ -643,6 +654,9 @@ export async function buildBattle(db, { forGm, targets, combat = null }) {
   const { cols, rows } = scenes.gridSize(scene);
   const [tokens, rawMarks] = await Promise.all([listTokens(db, sceneId, { forGm, targets }), listMarks(db, sceneId)]);
   const marks = rawMarks;
+  // The gold circle under whoever casts a Manifestation in the running fight; the players do not read what a non-player character casts.
+  const fights = (tk) => combat?.phase === 'active' && combat.order.some((e) => e.tokenId === tk.id);
+  for (const tk of tokens) tk.cast = tk.cast && fights(tk) ? { turns: tk.cast.turns, done: tk.cast.done, ready: tk.cast.ready, name: forGm || tk.kind === 'pc' ? tk.cast.name : null } : null;
   return {
     imageId: scene.battleImageId,
     aspect: scene.battleAspect,

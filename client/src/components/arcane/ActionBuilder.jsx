@@ -183,7 +183,8 @@ function Part({ title, open, onToggle, testId, children }) {
 }
 
 // `reaction`: the Opportunity Attack offer this attack answers (server/reactions.js), sent with the attack.
-export default function ActionBuilder({ s, onClose, reaction = null }) {
+// `release`: the Manifestation (sheet.cast) that is ready: it is the Action, and Enhancements, a Stance and the targets are chosen now.
+export default function ActionBuilder({ s, onClose, reaction = null, release = null }) {
   const t = useT();
   const { toast, colors } = useApp();
   const { sheet, characterId } = s;
@@ -191,12 +192,12 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
   const info = useTargets(characterId);
   const runner = useAttackRunner(s);
   const storer = useStore(s.characterId);
-  const [action, setAction] = useState(null); // 'unarmed' | itemId | 'spell:<id>' | 'manifest:<id>' | 'stance:<id>'
+  const [action, setAction] = useState(release ? `manifest:${release.id}` : null); // 'unarmed' | itemId | 'spell:<id>' | 'manifest:<id>' | 'stance:<id>'
   const [counts, setCounts] = useState({});
   const [stance, setStance] = useState(null); // the attack Stance
   const [advantage, setAdvantage] = useState(0);
   const [modifier, setModifier] = useState('0');
-  const [open, setOpen] = useState({ actions: true, enhancements: false });
+  const [open, setOpen] = useState({ actions: !release, enhancements: !!release });
   const [aiming, setAiming] = useState(false);
   const [busy, setBusy] = useState(false);
   const once = useOnce(); // a double click acts once
@@ -217,11 +218,10 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
   const weapons = [{ id: 'unarmed', name: t('Unarmed Attack'), cfg: sheet.unarmed }, ...sheet.items.filter((i) => i.weapon).map((i) => ({ id: i.id, name: i.name, cfg: i.weapon, item: i }))];
   const weaponSpells = sheet.spells.filter((sp) => sp.effect.kind === 'weapon' && spellUsable(sp));
   const actionStances = ctx.stances.filter((st) => st.kind === 'action' && usable(st));
-  const weaponManifests = sheet.manifestations.filter((m) => m.effect.kind === 'weapon');
+  const manifests = reaction != null ? [] : sheet.manifestations.filter((m) => !release || m.id === release.id); // never a Reaction
   const enh = ctx.catalog.filter((e) => e.origin === 'default' || e.origin === 'global' || e.origin === 'character');
   const enhSpells = ctx.catalog.filter((e) => e.origin === 'spell');
   const attackStances = ctx.stances.filter((st) => st.kind !== 'action' && usable(st));
-  const enhManifests = ctx.catalog.filter((e) => e.origin === 'manifestation');
 
   const pickAction = (id) => {
     setAction(id);
@@ -232,8 +232,9 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
 
   // ---- The plan ------------------------------------------------------------------------------------
   const draft = { weapon: action && !actionStance ? action : 'unarmed', counts, stance, advantage, modifier };
-  const planned = draftPlan({ sheet, draft, ctx, info, t });
-  const totalCost = !action
+  const planned = draftPlan({ sheet, draft, ctx, info, t, release });
+  const casting = !!action && !actionStance && planned.casting;
+  const totalCost = !action || casting
     ? null
     : actionStance
     ? actionStance.cost
@@ -292,8 +293,8 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
   const plainName = usePlainName();
   const aimColor = (info && colors?.[info.key]) || '#f59e0b';
   const targets = info?.targets ?? [];
-  const actionName = !action ? null : actionStance ? actionStance.name : planned.plan.ok ? planned.plan.weapon.name : (weapons.find((w) => w.id === action)?.name ?? weaponSpells.find((x) => `spell:${x.id}` === action)?.name ?? weaponManifests.find((m) => `manifest:${m.id}` === action)?.name ?? null);
-  const noEnh = !!actionStance;
+  const actionName = !action ? null : actionStance ? actionStance.name : planned.plan.ok ? planned.plan.weapon.name : (weapons.find((w) => w.id === action)?.name ?? weaponSpells.find((x) => `spell:${x.id}` === action)?.name ?? manifests.find((m) => `manifest:${m.id}` === action)?.name ?? null);
+  const noEnh = !!actionStance || !!casting;
 
   return createPortal(
     <div className="grim-dialog fixed inset-0 z-[70] flex flex-col" role="dialog" aria-label={t('Action Builder')} data-testid="action-builder">
@@ -307,7 +308,7 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
       <div className="min-h-0 flex-1 overflow-y-auto px-3 lg:grid lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-4 lg:overflow-hidden lg:py-2">
         <Part title={t('Actions')} open={open.actions} onToggle={() => setOpen({ ...open, actions: !open.actions })} testId="builder-actions">
           <Group title={t('Weapons')}>
-            {weapons.map((w) => (
+            {(release ? [] : weapons).map((w) => (
               <Card
                 key={w.id}
                 group="weapon"
@@ -324,18 +325,18 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
             ))}
           </Group>
           <Group title={t('Spells')}>
-            {weaponSpells.map((sp) => (
+            {(release ? [] : weaponSpells).map((sp) => (
               <Card key={sp.id} group="spell" testId="builder-action" name={sp.name} detail={weaponSummary(sp.effect.weapon, t)} more={sp.description || null} cost={{ ap: sp.effect.weapon.ap }} ox={spellOx(sp)} selected={action === `spell:${sp.id}`} onPick={() => pickAction(`spell:${sp.id}`)} />
             ))}
           </Group>
           <Group title={t('Stances')}>
-            {actionStances.map((st) => (
+            {(release ? [] : actionStances).map((st) => (
               <Card key={st.id} group="stance" testId="builder-action" name={st.name} sub={t('Used on its own')} detail={st.description || t('The Stance roll picks a band.')} more={bandsText(st, true)} cost={st.cost} items={sheet.items} selected={action === `stance:${st.id}`} onPick={() => pickAction(`stance:${st.id}`)} />
             ))}
           </Group>
           <Group title={t('Manifestations')}>
-            {weaponManifests.map((m) => (
-              <Card key={m.id} group="manifestation" testId="builder-action" name={m.name} detail={weaponSummary(m.effect.weapon, t)} more={m.description || null} cost={{ ap: m.effect.weapon.ap }} selected={action === `manifest:${m.id}`} onPick={() => pickAction(`manifest:${m.id}`)} />
+            {manifests.map((m) => (
+              <Card key={m.id} group="manifestation" testId="builder-action" name={m.name} sub={t('{n} Turn(s) to cast', { n: m.turns })} detail={weaponSummary(m.effect.weapon, t, { ap: false })} more={m.description || null} selected={action === `manifest:${m.id}`} onPick={() => pickAction(`manifest:${m.id}`)} />
             ))}
           </Group>
         </Part>
@@ -343,7 +344,7 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
         <Part title={t('Enhancements')} open={open.enhancements} onToggle={() => setOpen({ ...open, enhancements: !open.enhancements })} testId="builder-enhancements">
           {noEnh && (
             <p className="text-sm opacity-70" data-testid="builder-no-enhancements">
-              {t('An action Stance is used on its own: it takes no Enhancements.')}
+              {casting ? t('Enhancements, a Stance and the targets are chosen when the Manifestation is released.') : t('An action Stance is used on its own: it takes no Enhancements.')}
             </p>
           )}
           {[
@@ -380,18 +381,12 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
               <Card key={st.id} group="stance" testId="builder-enhancement" name={st.name} sub={t('One Stance per attack')} detail={st.description || t('The Stance roll picks a band.')} more={bandsText(st, false)} cost={st.cost} items={sheet.items} selected={stance === st.id} disabled={noEnh} onPick={() => setStance(stance === st.id ? null : st.id)} />
             ))}
           </Group>
-          <Group title={t('Manifestations')}>
-            {enhManifests.map((e) => {
-              const n = counts[e.id] ?? 0;
-              return <Card key={e.id} group="manifestation" testId="builder-enhancement" name={e.name} detail={enhancementEffect(e, t)} more={e.description || null} cost={e.cost} items={sheet.items} selected={n > 0} disabled={noEnh} onPick={() => setCount(e.id, n > 0 ? 0 : 1)} />;
-            })}
-          </Group>
         </Part>
       </div>
 
       {/* The bar: what it all costs, the roll, Advantage and a modifier, the targets, and the two ways out. */}
       <div className="grim-footer border-t px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-testid="builder-bar">
-        {info && !actionStance && (
+        {info && !noEnh && (
           <div className="mb-2 overflow-hidden rounded-xl border" style={{ borderColor: `${aimColor}66`, background: `color-mix(in srgb, ${aimColor} 14%, #14111d)` }}>
             <button type="button" className="flex min-h-10 w-full items-center gap-2 px-3 text-left text-sm" aria-expanded={aiming} data-testid="builder-targets-toggle" onClick={() => setAiming(!aiming)}>
               <Crosshair className="h-4 w-4 shrink-0" style={{ color: aimColor }} aria-hidden="true" />
@@ -415,10 +410,15 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
             )}
             <div className="flex items-center gap-2 text-sm">
               <span className="opacity-70">{t('Total')}</span>
-              {totalCost || totalOx ? <CostIcons cost={totalCost} ox={totalOx} items={sheet.items} testId="builder-total" /> : <span className="opacity-50">-</span>}
+              {casting ? <span>{t('all AP')}</span> : totalCost || totalOx ? <CostIcons cost={totalCost} ox={totalOx} items={sheet.items} testId="builder-total" /> : <span className="opacity-50">-</span>}
             </div>
             {/* The attack roll and the damage of a regular hit, each with its own label and a little larger, so they read apart. */}
-            {!actionStance && action && planned.plan.ok && (
+            {casting && (
+              <div className="mt-0.5 text-sm" data-testid="builder-cast">
+                {rollLine(planned, t)}
+              </div>
+            )}
+            {!noEnh && action && planned.plan.ok && (
               <div className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-0.5">
                 <span className="text-sm" data-testid="builder-roll">
                   <span className="text-xs uppercase tracking-wide opacity-60">{t('Attack')} </span>
@@ -434,7 +434,7 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
               </div>
             )}
           </div>
-          {!actionStance && (
+          {!noEnh && (
             <div className="flex items-center gap-1 text-xs">
               <span className="opacity-70">{t('Advantage')}</span>
               <button type="button" className={`${btn} min-h-9 !px-2.5 py-0`} aria-label={t('Fewer levels')} data-testid="builder-adv-minus" onClick={() => setAdvantage(Math.max(-MAX_MANUAL_LEVELS, advantage - 1))}>
@@ -451,19 +451,19 @@ export default function ActionBuilder({ s, onClose, reaction = null }) {
             </div>
           )}
           <div className="ml-auto flex items-center gap-2">
-            <button type="button" className={`${btn} !px-3 text-yellow-400`} data-testid="builder-save" data-saved={saved ? 'true' : 'false'} disabled={!preset || busy} aria-label={saved ? t('Saved as a preset') : t('Save as a preset')} title={saved ? t('Saved as a preset') : t('Save as a preset')} onClick={save}>
+            {!release && <button type="button" className={`${btn} !px-3 text-yellow-400`} data-testid="builder-save" data-saved={saved ? 'true' : 'false'} disabled={!preset || busy} aria-label={saved ? t('Saved as a preset') : t('Save as a preset')} title={saved ? t('Saved as a preset') : t('Save as a preset')} onClick={save}>
               <svg viewBox="0 0 24 24" width="20" height="20" fill={saved ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
                 <path d="M12 2.8l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.6l-5.8 3.1 1.1-6.5L2.6 9.6l6.5-.9z" />
               </svg>
-            </button>
+            </button>}
             {/* Store it for later (server/stored.js): its AP is paid now, it is released later at whoever is targeted then. */}
-            {reaction == null && (
+            {reaction == null && !release && !action?.startsWith('manifest:') && (
               <button type="button" className={btn} data-testid="builder-store" disabled={!action || busy || (!actionStance && !planned.plan.ok)} onClick={storeIt}>
                 {t('Store')}
               </button>
             )}
             <button type="button" className={btnPrimary} data-testid="builder-go" disabled={!!blocked || busy || runner.busy || (!actionStance && !planned.rp.ok)} onClick={go}>
-              {actionStance ? t('Use') : t('Attack')}
+              {actionStance ? t('Use') : release ? t('Release it') : casting ? t('Cast it') : t('Attack')}
             </button>
           </div>
         </div>

@@ -12,7 +12,7 @@ import { weaponSummary, enhancementSummary } from './summaries.js';
 import { KINDS, KIND_COLORS, MAX_CIRCLES, MAX_NOTE, MAX_STONE_COUNT, MAX_STONES_IN_SCHEME, STONES, circleOf, normalizeRows, normalizeScheme, stoneInfo, stonesNeeded, validateScheme, totalCoverage } from '../../../../shared/spells.js';
 import * as D from '../../../../shared/rules-data.js';
 import { LockIcon, Lockable, useLocks } from './Locks.jsx';
-import { BalanceMeter, RuneChain, RuneEditor, RuneRows, SpellBalance } from './Runes.jsx';
+import { RuneEditor, RuneRowList, RuneRows, SpellBalance, swapRows } from './Runes.jsx';
 import { BACKLASH_FROM, castImbalance, extraOxidization, spellBalance } from '../../../../shared/fineTuning.js';
 import { draftEther, etherLeft, etherMissing } from '../../../../shared/ether.js';
 import { EtherLeft, EtherOrb, EtherStream, useEtherPour } from './Ether.jsx';
@@ -130,6 +130,7 @@ function Editor({ s, work, setWork }) {
   const justClosed = useRef(false); // the click that closed a note must not open another one
   const [busy, setBusy] = useState(false);
   const [removingCircle, setRemovingCircle] = useState(false);
+  const [swaps, setSwaps] = useState(0); // two rows of runes swapped: the rune editor starts over
   const scheme = work.scheme;
   const circles = scheme.circles;
   const active = Math.min(Math.max(work.circle ?? 1, 1), circles); // the Circle being worked on
@@ -345,22 +346,10 @@ function Editor({ s, work, setWork }) {
 
       <Lockable id="fine_tuning">
       <section aria-label={t('Spell Fine Tuning')} className={card}>
-        <SectionHeading icon={SlidersHorizontal} as="h3" hint={circles > 1 ? t('One row of runes for each Circle. Tap a row to type its runes, one after another, left to right.') : t('Type the runes of the spell one after another, left to right.')}>{t('Spell Fine Tuning')}</SectionHeading>
-        {circles > 1 && (
-          <div className="mb-2 flex flex-col gap-1" data-testid="rune-rows">
-            {rows.map((row, i) => (
-              <button key={i} type="button" data-testid="rune-row" data-circle={i + 1} aria-pressed={active === i + 1} className={`flex items-center gap-2 rounded-xl bg-black/30 px-2 py-1 text-left ${active === i + 1 ? 'ring-2 ring-violet-400' : ''}`} onClick={() => setWork({ ...work, circle: i + 1 })}>
-                <span className="w-16 shrink-0 text-xs opacity-60">{t('Circle {n}', { n: i + 1 })}</span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  {row.length ? <RuneChain runes={row} size={28} testId="rune-row-chain" sentence={false} /> : <span className="text-xs opacity-40">{t('No runes yet.')}</span>}
-                  <BalanceMeter row={row} ether={ether[i]} compact />
-                </span>
-              </button>
-            ))}
-          </div>
-        )}
+        <SectionHeading icon={SlidersHorizontal} as="h3" hint={circles > 1 ? t('One row of runes for each Circle. Tap a row to type its runes, drag it onto another one to swap their runes. The next rune goes to the blinking line.') : t('Type the runes of the spell, left to right. The next rune goes to the blinking line: tap between two runes to move it.')}>{t('Spell Fine Tuning')}</SectionHeading>
+        {circles > 1 && <RuneRowList rows={rows} ether={ether} active={active} onActive={(n) => setWork({ ...work, circle: n })} onSwap={(a, b) => { setSwaps(swaps + 1); setWork({ ...work, runes: swapRows(rows, a, b) }); }} />}
         {circles > 1 && <p className="mb-1 text-xs">{t('Typing the runes of Circle {n}', { n: active })}</p>}
-        <RuneEditor key={active} ether={ether[active - 1]} runes={rows[active - 1]} onChange={(next) => setWork({ ...work, runes: rows.map((r, i) => (i === active - 1 ? next : r)) })} />
+        <RuneEditor key={`${active}:${swaps}`} ether={ether[active - 1]} runes={rows[active - 1]} onChange={(next) => setWork({ ...work, runes: rows.map((r, i) => (i === active - 1 ? next : r)) })} />
         <div className="mt-3 border-t border-white/10 pt-2">
           <SpellBalance rows={rows} ether={ether} />
         </div>
@@ -694,6 +683,7 @@ function SpellDialog({ s, spell, gm, onClose }) {
   const [circles, setCircles] = useState(spell?.circles ?? 1);
   const [rows, setRows] = useState(() => normalizeRows(spell?.runes ?? [[]], spell?.circles ?? 1));
   const [active, setActive] = useState(1);
+  const [swaps, setSwaps] = useState(0); // two rows swapped: the rune editor starts over
   const setCircleCount = (n) => {
     setCircles(n);
     setRows(normalizeRows(rows, n));
@@ -772,16 +762,8 @@ function SpellDialog({ s, spell, gm, onClose }) {
               </select>
             </label>
           )}
-          {circles > 1 && (
-            <div className="flex flex-wrap gap-1" role="tablist" aria-label={t('Circles')}>
-              {rows.map((row, i) => (
-                <button key={i} type="button" role="tab" aria-selected={active === i + 1} data-testid="grant-circle" className={`${btn} min-h-9 px-3 text-xs ${active === i + 1 ? 'ring-2 ring-violet-400' : ''}`} onClick={() => setActive(i + 1)}>
-                  {t('Circle {n}', { n: i + 1 })}
-                </button>
-              ))}
-            </div>
-          )}
-          <RuneEditor key={active} runes={rows[active - 1] ?? []} onChange={(next) => setRows(rows.map((r, i) => (i === active - 1 ? next : r)))} />
+          {circles > 1 && <RuneRowList rows={rows} active={active} onActive={setActive} testId="grant-circle" onSwap={(a, b) => { setSwaps(swaps + 1); setRows(swapRows(rows, a, b)); }} />}
+          <RuneEditor key={`${active}:${swaps}`} runes={rows[active - 1] ?? []} onChange={(next) => setRows(rows.map((r, i) => (i === active - 1 ? next : r)))} />
           <SpellBalance rows={rows} testId="grant-balance" />
         </div>
       )}

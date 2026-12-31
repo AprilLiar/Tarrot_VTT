@@ -62,7 +62,7 @@ Repository layout:
 | `server/audio.js`, `server/audioHandlers.js` | Playlists, the anchored player state, YouTube link parsing, socket events. |
 | `shared/rules-data.js` | Rules data used by server and client: stats, skills, damage types, statuses. |
 | `shared/locks.js`, `server/locks.js`, `server/lockHandlers.js` | The locks of the Arcane tab: keys, what each covers, emptying a sheet for players, the table and the socket events. |
-| `shared/manifest.js`, `server/manifestHandlers.js` | Tarot Cards and Manifestations of a character, and the events that change them. |
+| `shared/manifest.js`, `server/manifestHandlers.js`, `server/casting.js` | Tarot Cards and Manifestations of a character, the events that change them, and casting a Manifestation over Turns. |
 | `shared/races.js` | Races of NPCs: Elf and Iarch. |
 | `shared/progress.js`, `server/progress.js`, `server/progressHandlers.js` | Progress of player characters: the bars, granting points, custom bars, socket events. |
 | `shared/stances.js`, `server/stances.js`, `server/stanceHandlers.js` | Stances: bands and tables, the tree in the database, visibility per viewer, socket events. |
@@ -188,7 +188,13 @@ number. (decided)
 - Natural 1: automatic Critical Failure. On an **attack roll, and only there** (decided, for good), the roller also gains **Exposed**
   (Advantage on the first Attack roll made against them, then it disappears), and the attack **always misses** (0.2.61, decided), whatever
   its total; the GM can still change the roll on its card.
-- Natural 20 (threshold can be changed by effects): Critical Hit, +2 damage by default.
+- Natural 20 (threshold can be changed by effects): Critical Hit, +2 damage by default. **The roll of a Stance has no critical** (0.2.63, decided): a
+  20 there is just a 20, and only the total picks the band.
+- **Automatic Critical Hit (0.2.63, decided):** a switch on a **Weapon** (an item, the Unarmed Attack, a spell, a Manifestation), an **Enhancement**, a
+  **Stance band**, a **Basic Action**, an **Improvised Action** and the Rolls part of an **Effect**. The action rolls no d20: it **is a 20** (a Critical Hit).
+  Bonuses and dice still add; Advantage and Disadvantage do nothing (the chat names the source instead of the dice), and AP cannot be spent on an
+  Advantage that would change nothing (an Enhancement that gives nothing else is refused). In a Stance band it counts for the attack, never for the
+  Stance's own roll, which is always rolled.
 
 ### Distance
 1 Space = 1 square on the battle map. Rule text saying "Space" (for example within 1 Space) uses
@@ -604,7 +610,7 @@ An **Effect** is a named bundle of modifiers a character has for a while (a Dodg
 of **parts** that the GM and the players compose freely (the "monolith" system, `shared/effects.js`; the levers follow the DC20
 Foundry system's effect keys). **Definition:** name, description, an **icon** for the token, a **Duration**, optional **Uses**
 and up to 20 parts. A part that changes nothing is dropped. **Parts (levers):**
-- **Rolls:** Advantage levels, a flat bonus and Dice Roll Bonuses on a **scope**: all rolls; all Attribute rolls, all Saves,
+- **Rolls:** Advantage levels, a flat bonus, Dice Roll Bonuses and the Automatic Critical Hit on a **scope**: all rolls; all Attribute rolls, all Saves,
   all Skill rolls, all Combat Mastery rolls, all attacks, Weapon / Magic / Manifest attacks, Initiative; or one stat, one Save
   (a stat or Physical / Mental), one skill, one Combat Mastery. They show as terms and sources in the roll breakdown. An Effect on one
   stat's Saves also counts on a Physical or Mental Save made with that stat (0.2.61, decided).
@@ -619,6 +625,9 @@ and up to 20 parts. A part that changes nothing is dropped. **Parts (levers):**
 - **Resistance:** a temporary flat X, Half, Double or Immunity to a damage type, laid over the sheet's resistances.
 - **Starts with:** statuses put on the bearer when the Effect starts (no Save, lasting as the Effect does: Until end of turn and
   Until start of next turn count as 1 Round) and Temp HP.
+- **Saves against a status (0.2.63, decided):** Advantage levels and a bonus on the Saves against **one chosen status**, or **Immunity** to it. Immune, the
+  status is kept off whatever puts it on (an attack, a wound, an Effect, a player's tap), the chat says "Immune to ...", and one that is there goes when the
+  Effect starts. The GM can still set it by hand on the sheet, and then it stays (`sheet.forced`).
 - **Note:** free text for the table, never automated.
 
 **Duration:** *Until end of turn* (ends when the bearer ends their turn), *Until start of next turn* (ends when the bearer's next
@@ -1599,6 +1608,26 @@ Decided:
     (`attack:roll` with `reaction: id`) answers the prompt and is marked "Opportunity Attack". **Disengage** on the mover gives those
     attacks Disadvantage; **Full Disengage**: nobody is asked. The questions go away with the turn or the fight they belong to. Events: `reaction:offer`, `reaction:done`, `reaction:answer { id,
     characterId }` (Pass), `reaction:list`.
+- **Casting a Manifestation (0.2.63, decided; `shared/manifest.js`, `server/casting.js`, `client/src/components/arcane/Casting.jsx`):** in a fight a
+  Manifestation takes whole **Turns** (1 to 10, set by the GM), not AP.
+  - **Start (Cast it):** on one's own turn, not while Dazed. It takes **all AP**: 4 (a Minion 2). With 1 AP less, for whatever reason, the roll at the release has
+    Disadvantage 1, with 2 less Disadvantage 2; never with less than 1 AP. The targets, Enhancements and a Stance are not chosen yet.
+  - **A cast of several Turns** takes all AP again at the start of each of the next turns; what is missing adds up, and a turn with too little AP breaks it.
+  - **Release:** it is **ready at the start of the turn after its last Turn**. **Release it** opens the Action Builder with the Manifestation chosen: the targets are
+    picked and the attack rolled then, for no AP; that turn's AP is there for everything else (Advantage, a Stance, Enhancements, other actions). Not released by
+    the end of that turn, it is **lost**; End turn asks first.
+  - **While casting:** no action, no Reaction (Opportunity Attacks and stored actions included). Movement already banked still works; for anything else the GM
+    drags the token. Being pushed does not break it. **Stop casting** ends it. The AP refills at the end of the turn as always, and none is given back.
+  - **It breaks** when its caster becomes **Dazed**, **Unconscious** or gets any status that keeps from acting.
+  - **Hurt on the Head:** when the caster really loses HP on the Head, from anything, a **Spirit Save against 10 + twice the HP lost** follows, treated as a Save
+    against Dazed (its Advantage, bonus and Immunity count). Failed: Dazed for 1 round, so the cast breaks. An NPC rolls at once, a player is asked, and a release
+    waits for the answer. The Save against a wound is separate.
+  - **What is seen:** a **gold magic circle turning slowly under the token** for the whole cast (it stands still with animations off), "Casting 1/2" or "Manifestation
+    ready" in the turn order, and lines in the chat. Of an NPC, players see that it casts and for how many Turns, **not what** (the GM does); of a hidden one nothing.
+  - **Outside a fight** a Manifestation is used at once. End combat ends a cast; a fight that waits with its scene keeps it.
+  - Events: `manifest:cast { characterId, manifestationId }` -> `{ sheet }`, or `{ now: true }` outside a fight (then `attack:roll`); `manifest:stop { characterId }`; the
+    release is `attack:roll` with `release: true`; `combat:next` answers `{ needsConfirm: { manifestation } }` until it is sent with `confirmLost: true`.
+    `sheet.cast = { id, name, turns, done, short, ready } | null`.
 - **Stored actions (0.2.40, decided; `server/stored.js`, `client/src/components/arcane/Stored.jsx`):** a character prepares an
   attack, an Improvised Action, a Basic Action or an action Stance with a **trigger text** and **Store**s it: a Store button beside
   Done in the Arcane footer and beside Attack/Use in the Action Builder, a Store button on each Basic Action and action Stance, and
@@ -1607,7 +1636,7 @@ Decided:
   whoever is targeted at that moment**, with no AP to pay again; other costs such as a Stance's damage are paid then) and **Cancel**
   (the AP stays spent). Unused, it **ends at the start of the character's next turn** (a line on the turn card). The released roll is
   marked "Stored action" in the chat. `sheet.stored = { kind, request, name, trigger, ap } | null`; events `stored:set { characterId,
-  kind, request, name, trigger }`, `stored:cancel`, and each action's own event with `fromStore: true`.
+  kind, request, name, trigger }`, `stored:cancel`, and each action's own event with `fromStore: true`. A Manifestation cannot be stored (0.2.63).
 
 ### Mobile remote
 Phones do not render the Scene. On the character sheet a **Battle remote** shows when the character
@@ -1690,8 +1719,10 @@ flourish of its own in the card corners: General a dot, Magic a star, Stances a 
   engraved names inside a faint rune ring, and every stone is a gem in a gold ring (the same everywhere the scheme is drawn: editor,
   drafts, chat, zoom); Spell Stones are gems; drafts and spells are scrolls with a rolled edge and a red wax seal with their number of
   Circles in Roman numerals.
-- **Stances:** on a computer the twelve signs stand around a **gilded zodiac wheel** (Aries at the top, in zodiac order clockwise); the
-  centre shows the sign under the pointer or keyboard focus (glyph, name, vibe, variations). On a phone they stay a list. A sign's tree
+- **Stances:** the twelve signs stand around a **gilded zodiac wheel** (Aries at the top, in zodiac order clockwise); the
+  centre shows the sign under the pointer or keyboard focus (glyph, name, vibe, variations). **On a phone too (0.2.63, decided; it was a list):** the first tap
+  shows a sign, a second tap on the same one opens it; in the GM's locking mode one tap toggles the lock. The sign **opposite** to the shown one is marked strong
+  **red** and its two neighbours lightly (only a look, no rule). A sign's tree
   and band table use the engraved lettering.
 - **Manifest:** its two sections are ribbons; **Tarot Cards are tall cards** with an arched gold frame, a Roman numeral on top, a star in
   the middle, the text below it and the name on a banner (the selected card glows); Manifestations are gilded cards.
@@ -1711,7 +1742,7 @@ character, PCs and NPCs alike; the same actions inside a character's sheet affec
 
 **Overall attack (footer).** An attack is built from all four parts: exactly one **Weapon** (a physical
 weapon from General, a crafted spell from Magic, or a Manifestation) plus any number of Enhancements
-from any tab (an Enhancement spell, one Stance, a Manifestation Enhancement). The footer of the
+from any tab (an Enhancement spell, one Stance). The footer of the
 Arcane tab lists the names of everything chosen and has a small **Done** button at the right edge.
 Done makes one attack roll against all selected targets with all modifiers and applies it at once. Targets are selected here too (mirrored with the Battle
 remote's targets, so no switching tabs). Only crafted spells can be used; drafts cannot.
@@ -1719,7 +1750,7 @@ remote's targets, so no switching tabs). Only crafted spells can be used; drafts
 **Attack Presets (decided).** A **hollow star** appears in the footer, beside Options and Done, as soon as the attack being drafted is
 valid (a valid setup: targets and AP are not needed). Tapping it saves the **whole attack across all tabs** as a **preset** of that character: the
 weapon (the Unarmed Attack, an item, a spell or a Manifestation), every Enhancement with how many times (a default, global or own
-Enhancement, an Enhancement spell or Manifestation), the Stance, the extra Advantage levels and the custom modifier of Options. **Targets are never saved.**
+Enhancement or an Enhancement spell), the Stance, the extra Advantage levels and the custom modifier of Options. **Targets are never saved.**
 Once a preset holds exactly this setup the star is **filled**; a filled star does nothing (a preset is removed only from the list).
 - **Saved by names, not ids.** A preset stores the **names** of its parts (`shared/presets.js`), and finds them again by name when it is used
   (ignoring case and the spaces around the name). So a spell stone being destroyed, a Stance being edited, or an Enhancement being deleted and made again
@@ -1804,12 +1835,13 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
   categories are **Logic** (10, plus the brackets **[** and **]** added in 0.2.19), **Modifiers** (10), **Properties** (15), **Targeting & Geometry** (9), **Actions** (6)
   and **Elements & Essences** (11), plus a last special category **Spell Stones**: the twelve stones' symbols as
   additional runes (symbols only, not the physical stones). In the editor the player opens a category (one at a time,
-  all closed at first) and sees its runes with their names; **tapping a rune appends it to the end of the chain**. The
+  all closed at first) and sees its runes with their names; **tapping a rune puts it at the blinking line** (0.2.63, decided). The
   same rune can be used any number of times. The chain holds **at most 99** runes, runs **left to right on one line**
   and scrolls sideways only when it is wider than the screen (inside its box: the page never grows sideways; on a phone the
-  editor draws the runes smaller, 0.2.24). **Backspace** removes the last rune, tapping a rune in the
-  chain selects it and **Remove selected** takes it out, **Clear** empties the chain after a confirmation; runes cannot
-  be reordered. The chain is saved with the draft, shown (small) on the draft's card in the compendium, and **shown large
+  editor draws the runes smaller, 0.2.24). The **line** starts at the end, moves
+  along with what is typed, and is put anywhere (the start, the middle) by a tap between two runes or with the left and right arrows. **Backspace** removes the rune
+  before the line, tapping a rune in the
+  chain selects it and **Remove selected** takes it out, **Clear** empties the chain after a confirmation. The chain is saved with the draft, shown (small) on the draft's card in the compendium, and **shown large
   in a panel under the description of a crafted spell**. A crafted spell **always follows the chain of its draft**
   (it keeps a link to the draft; an edit of the draft updates the spell; if the draft is deleted the spell keeps the
   last chain, and a draft edited into rows that cannot be crafted leaves its spells as they were; the GM types the runes of a spell the GM grants). Since 0.2.19 the chain is **balanced**: see **Fine Tuning balance** below. The old
@@ -1851,7 +1883,13 @@ spells. A spell has: name, description, **Scheme**, **Spell Fine Tuning**.
     marks, narrower than a rune and without its tile. Under every rune of
     the row being typed is the number it adds (a plain rune its value, a Logic or Modifier rune what it produced); the rune where a row
     breaks is ringed red. A meter under the row shows Balance and Imbalance (green at 0, amber, red at 8+) or why it cannot be crafted;
-    with several Circles each row in the list has its own meter. Under the editor the **Spell Imbalance** lists its penalties. Draft cards
+    with several Circles each row in the list has its own meter.
+  - **What a rune does (0.2.63, decided):** in the picker every Logic and Modifier rune says it in one line ("Increase: Doubles the next one."). A selected rune shows
+    that line and the number it gave here, and **the runes it works on are tinted blue** in the row (`acts` in `circleBalance`). The GM sees all this always; players
+    do not while the Fine Tuning values are hidden.
+  - **Swapping Circles (0.2.63, decided):** a Circle's row **dragged onto another one swaps their runes** (by the handle at its left; with a mouse anywhere on the row; with
+    the up and down keys on the handle). Only the runes move: the stones, Links and Ether stay. The same list is in the GM's Grant dialog.
+  - Under the editor the **Spell Imbalance** lists its penalties. Draft cards
     and the Craft dialog show it too; a crafted spell shows "Imbalance N".
   - **A spell granted by the GM (0.2.21, the user's decision):** the Grant dialog has the same rune editor: a number of **Circles**
     (1 to 9, chosen when granting), one row per Circle with its meter, and the Spell Imbalance; Grant stays disabled, and the server
@@ -1926,8 +1964,8 @@ its Release in a Release row. The editor's drawing is never scaled up more than 
 - **A crafted spell** keeps following the rows of its draft, **only for the Circles the spell has**: a draft that is upgraded to more Circles later does not change a
   spell crafted before (it stays what it was). A locked Spell Fine Tuning keeps the rows of every Circle where they were and shows none to players.
 
-**Stances tab.** A scrollable list of the 12 Zodiac signs (big sign image, name, a short vibe text).
-Tapping one opens a skill-tree-like screen with the Zodiac's **base Stance** in the centre (globally
+**Stances tab.** The 12 Zodiac signs around a wheel (see Look).
+Opening one shows a skill-tree-like screen with the Zodiac's **base Stance** in the centre (globally
 configurable by the GM). A Stance is a special Enhancement: only one per attack, and using it needs a
 **Stance roll** (d20 + Stances Mastery + Experience Modifier). It is rolled automatically as its own chat
 roll when Done is pressed, before the attack; its band's effects then apply to the attack.
@@ -1969,7 +2007,7 @@ roll when Done is pressed, before the attack; its band's effects then apply to t
   Cards are created inside a character only by the GM; only the GM sees **Transfer** (moves a card to
   another character) and the **hide** toggle (see Tarot star).
 - **Manifestations:** granted by gods, created only by the GM (text and description). A Manifestation
-  is configured as a Weapon or as an Enhancement with all the rules above.
+  is a Weapon with all the rules above that takes Turns instead of AP (see Casting a Manifestation).
 
 **Locked content.** The GM's general Arcane tab has a small lock button at the top right; it enters a
 locking mode where clicking an already open tab (or an already visible part) locks it. Locks are
@@ -2129,15 +2167,15 @@ Stones, Spell Combinations, Spell Fine Tuning.
   character (a "Hidden" badge shows for the GM). A hidden selected card is shown only to the GM and the owner (the
   player of that character); everyone else, the Display included, who taps the star sees "This character has an
   unknown Tarot Card". A locked Tarot Cards tile also shows as unknown to everyone but the GM.
-- **Manifestations:** a name, a description and an effect that is a **Weapon or an Enhancement**, set up exactly like a
-  spell's. A Manifestation weapon rolls the **Manifest Mastery** (d20 + Manifest + Experience Modifier); a Manifestation
-  Enhancement joins any attack. They have no uses or durability of their own (decided): only what their Weapon or
-  Enhancement costs. They are chosen with **Use as weapon** or **Add to attack**.
+- **Manifestations:** a name, a description, the **Turns to cast** (1 to 10) and a **Weapon** set up like a
+  spell's, without an AP cost. It rolls the **Manifest Mastery** (d20 + Manifest + Experience Modifier). They have no uses or durability of their own
+  (decided). They are chosen with **Choose** and used as in **Casting a Manifestation**. Since 0.2.63 (decided) a Manifestation is never an Enhancement:
+  the ones that were are deleted, and the others take 1 Turn until the GM changes it.
 
 **How the Locks are built:**
 - **Locking mode:** in the GM's general Arcane tab (no character) a lock button at the top right turns locking mode
   on. Then a tap on the **tab that is already open** locks or unlocks it (General cannot be locked), and a tap on a
-  **part** toggles its lock: in the Stances list a tap on a sign (instead of opening it), and in the general Magic and
+  **part** toggles its lock: on the zodiac wheel a tap on a sign (instead of opening it), and in the general Magic and
   Manifest tabs the tiles Spell Stones, Spell Combinations, Stone Balancing, Spell Fine Tuning, Tarot Cards and Manifestations.
 - **What each covers:** a locked tab covers everything in it. Spell Stones = the Stones sub-tab; Spell Combinations =
   the Editor and Spell Drafts (crafting too); Spell Fine Tuning = the rune chain (a locked one keeps the chain where it was and shows none); Tarot
@@ -2203,7 +2241,7 @@ sender's permission is checked. Images nothing points to any more (no scene, Pic
   (`id, name, description, scheme { circles (1 to 9), stones: [{ id, sign, note, circle }], arrows: [{ from, to }] }, runes` (a stone may have `ether`, its whole percents; one row per Circle: `[[Circle 1's rune ids], [Circle 2's], ...]`, each at most 99 ids, see `shared/runes.js`; Spell Stone runes are `stone_<sign>`; a flat chain stored before Circles is the row of Circle 1)), `spells`
   (`id, name, description, draftId, circles, runes` (a row per Circle the spell has)`, ether` (the Ether of each Circle by sign, `[{ aries: 40 }]`)`, icon, effect { kind: 'weapon' | 'enhancement', ... }, uses {current, max}, stabilization,
   learned, coverage, authorId, authorName, authorHidden, scheme, destroyed`, see Spell items), `tarot` (`{ cards: [{ id, name, description, hidden }], active }`, `active` = the selected card's id or null), `manifestations` (`id, name,
-  description, effect` like a spell's), `resistances`
+  description, turns, effect` a spell's weapon with 0 AP), `cast` (the one being cast, see Casting a Manifestation), `forced` (statuses the GM set against an Immunity), `resistances`
   (per damage type), `statuses` (key to stacks), `effects` (running Effects: `id, defId, name, description, icon, duration, rounds?, uses { current, max } | null, parts, source`) and
   `effectDefs` (the character's own Effect library: `id, name, description, icon, duration, uses, parts`). Every read and write passes through
   `normalizeSheet`, which fills defaults and clamps, so new fields never need a migration.
@@ -2534,10 +2572,9 @@ players alike.
   collapsible sections, one under the other: Actions open first; picking an Action folds Actions and opens Enhancements. On a
   **computer** (1024 px and wider) they sit side by side, **Actions 2/5 and Enhancements 3/5** of the width, each scrolling on its own.
 - **Actions**, in groups in this order: **Weapons** (Unarmed and weapon items; one not held is shown greyed), **Spells** set up as a
-  weapon, **Stances** that are **action Stances**, **Manifestations** set up as a weapon. Nothing else (decided).
+  weapon, **Stances** that are **action Stances**, **Manifestations** (with their Turns; the button then says Cast it, and the Enhancements wait for the release). Nothing else (decided).
 - **Enhancements**, in groups: **Enhancements** (the default ones, everyone's and the character's own), **Spells** set up as an
-  Enhancement, **Stances** that are **attack Stances** (at most one; another tap replaces it), **Manifestations** set up as an
-  Enhancement. A repeatable Enhancement: the first tap picks it once, then a small **- / +** counter shows on its card. Picking an
+  Enhancement, **Stances** that are **attack Stances** (at most one; another tap replaces it). A repeatable Enhancement: the first tap picks it once, then a small **- / +** counter shows on its card. Picking an
   **action Stance** leaves the Enhancements unavailable (it is used on its own).
 - **Cards** are tinted by group in the Arcane tab colours: Weapons grey, Spells blue, Stances red, Manifestations yellow, plain
   Enhancements violet. The name is on the left; the **cost** on the right as **icons with numbers**: AP (a cube), HP taken (a heart,
@@ -2795,6 +2832,7 @@ What was built, in order. All of it is live; unit tests are in `server/test/`, e
 | 0.2.50 to 0.2.60 | Stone Balancing, the damage figure, the interface pass, Races and Progress, token names, damage type icons, actions applied at once with Revert and Change, reading a token. |
 | 0.2.61 | A sweep of the whole system: AP only in fights, fights that wait with their scene and survive a restart, distance from the nearest squares, "Someone unseen", Escape from a grapple, Rewind of the fight only, faster actions, and 18 fixes. |
 | 0.2.62 | The skills Concealment and Emotional Stability; negative Mastery in skills. |
+| 0.2.63 | Manifestations cast in Turns and released; the Automatic Critical Hit; Saves against a status and Immunity to it; the line, rules and swapping of Fine Tuning; the zodiac wheel on phones and its red opposites. |
 
 Not built, by decision: sound effects, a phone app, backups or export of characters. At 0 HP nothing happens on its own (the GM decides),
 and the GM has no "play as" choice (they open any sheet instead).

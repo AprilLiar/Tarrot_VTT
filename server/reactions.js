@@ -64,7 +64,7 @@ export function createReactions({ io, db, shared, rooms }) {
         if (!c || c.type === side) continue;
         if (tokenDistance(tk, token, gridOff) > REACH || tokenDistance(tk, dest, gridOff) <= REACH) continue;
         const sheet = await sheets.getSheet(db, c.id);
-        if (incapacitatedBy(sheet.statuses) || (fighting(shared, c.id) && sheet.ap.current < 1)) continue;
+        if (incapacitatedBy(sheet.statuses) || sheet.cast || (fighting(shared, c.id) && sheet.ap.current < 1)) continue;
         waiting.set(c.id, c.name);
       }
       if (!waiting.size) return null;

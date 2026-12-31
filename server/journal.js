@@ -10,6 +10,7 @@ import { normalizeBody, planEquip } from '../shared/body.js';
 //   delta = { hp, temp, ap, groups: { id: { key, duration, rounds?, dc?, stacks: n } }, stones: { sign: n }, items: { id: n },
 //             dropped: { id: equipped }, (what a disabled hand let go of)
 //             spells: { id: { stab, uses, destroyed } }, spellsAdded: [id], helpAdded: [sides], helpRemoved: [sides],
+//             cast: { was }, nextAttack: { was },   (as they were before)
 //             fxAdded: [instance], fxRemoved: [instance], fxUses: { id: n },   (running Effects, see shared/effects.js)
 //             body: { damage: { part: n }, woundsAdded: [wound], woundsRemoved: [wound], healed: { id: n }, heldHp: n, heal: n } }
 //                                                                                  (part damage and wounds, see shared/body.js)
@@ -54,6 +55,8 @@ export function sheetDelta(before, after) {
   num('ap', after.ap.current + (after.apHeld?.n ?? 0) - before.ap.current - (before.apHeld?.n ?? 0));
   // An action Stance's numbers kept for the next attack: a revert puts back what was there before.
   if (JSON.stringify(after.nextAttack ?? null) !== JSON.stringify(before.nextAttack ?? null)) delta.nextAttack = { was: before.nextAttack ?? null };
+  // A Manifestation being cast that the card broke (or moved on).
+  if (JSON.stringify(after.cast ?? null) !== JSON.stringify(before.cast ?? null)) delta.cast = { was: before.cast ?? null };
   // Statuses are followed as the groups they are kept in (shared/statuses.js), so a revert takes back exactly the stacks of
   // the Duration the card gave, whatever happened to the others.
   const groups = {};
@@ -153,6 +156,7 @@ export function mergeDelta(a = {}, b = {}) {
   const out = { ...a };
   for (const k of ['hp', 'temp', 'ap']) if (b[k]) out[k] = (out[k] ?? 0) + b[k];
   if (b.nextAttack && !a.nextAttack) out.nextAttack = b.nextAttack; // the earliest state is the one to go back to
+  if (b.cast && !a.cast) out.cast = b.cast;
   for (const k of ['stones', 'items']) if (b[k]) out[k] = sumMap(a[k], b[k]);
   if (b.groups) {
     out.groups = { ...a.groups };
@@ -197,6 +201,7 @@ export function revertDelta(sheet, delta) {
   if (delta.temp) next.hp.temp = Math.max(0, (next.hp.temp ?? 0) - delta.temp);
   if (delta.ap) next.ap.current = Math.max(0, next.ap.current - delta.ap);
   if (delta.nextAttack) next.nextAttack = delta.nextAttack.was;
+  if (delta.cast) next.cast = delta.cast.was;
   if (delta.groups) {
     let groups = (next.statusGroups ?? []).map((g) => ({ ...g }));
     for (const [id, d] of Object.entries(delta.groups)) {

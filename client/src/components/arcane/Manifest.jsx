@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import { call, useApp } from '../../AppContext.jsx';
 import { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
+import { IntInput } from '../sheet/fields.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
-import { EffectEditor, enhancementToForm, enhancementValid, formToEnhancement, formToWeapon, weaponToForm, weaponValid } from './editors.jsx';
+import { WeaponFields, formToWeapon, isNum, weaponToForm, weaponValid } from './editors.jsx';
 import { Lockable } from './Locks.jsx';
-import { weaponSummary, enhancementSummary } from './summaries.js';
+import { weaponSummary } from './summaries.js';
 import { defaultWeapon } from '../../../../shared/arcane.js';
+import { CastBox } from './Casting.jsx';
+import { MAX_TURNS } from '../../../../shared/manifest.js';
 import * as D from '../../../../shared/rules-data.js';
 import { useT } from '../../i18n.jsx';
 import { roman } from '../../lib/roman.js';
@@ -181,26 +184,21 @@ function Manifestations({ s, draft, setDraft }) {
   return (
     <section aria-label={t('Manifestations')} className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       <h3 className={`${heading} col-span-full`}>{t('Manifestations')}</h3>
+      <CastBox s={s} />
       {s.sheet.manifestations.length === 0 && <p className="col-span-full text-sm opacity-60">{t('No Manifestations yet.')}</p>}
       {s.sheet.manifestations.map((m) => {
-        const isWeapon = m.effect.kind === 'weapon';
         const key = `manifest:${m.id}`;
-        const chosen = isWeapon ? draft.weapon === key : (draft.counts[key] ?? 0) > 0;
+        const chosen = draft.weapon === key;
         return (
           <div key={m.id} className={`${card} ${chosen ? 'grim-chosen' : ''}`} data-testid="manifestation" data-name={m.name}>
             <div className="grim-name">{m.name}</div>
             {m.description && <p className="whitespace-pre-wrap text-sm opacity-80">{m.description}</p>}
-            <p className="mt-1 text-xs opacity-70">{isWeapon ? `${t('Weapon')}: ${weaponSummary(m.effect.weapon, t)}` : `${t('Enhancement')}: ${enhancementSummary(m.effect.enhancement, s.sheet.items, t)}`}</p>
+            <p className="mt-1 text-xs opacity-70">{weaponSummary(m.effect.weapon, t, { ap: false })}</p>
+            <p className="mt-0.5 text-xs text-amber-300" data-testid="manifestation-turns">{t('{n} Turn(s) to cast', { n: m.turns })}</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              {isWeapon ? (
-                <button className={chosen ? btnPrimary : btn} data-testid="manifestation-use" aria-pressed={chosen} onClick={() => setDraft({ ...draft, weapon: key })}>
-                  {chosen ? t('Chosen as weapon') : t('Use as weapon')}
-                </button>
-              ) : (
-                <button className={chosen ? btnPrimary : btn} data-testid="manifestation-use" aria-pressed={chosen} onClick={() => setDraft({ ...draft, counts: { ...draft.counts, [key]: chosen ? 0 : 1 } })}>
-                  {chosen ? t('Chosen') : t('Add to attack')}
-                </button>
-              )}
+              <button className={chosen ? btnPrimary : btn} data-testid="manifestation-use" aria-pressed={chosen} onClick={() => setDraft({ ...draft, weapon: key })}>
+                {chosen ? t('Chosen') : t('Choose')}
+              </button>
               {gm && (
                 <>
                   <button className={btn} data-testid="manifestation-edit" onClick={() => setDialog({ edit: m })}>
@@ -220,7 +218,7 @@ function Manifestations({ s, draft, setDraft }) {
           {t('Add Manifestation')}
         </button>
       )}
-      {dialog && 'edit' in dialog && <ManifestationDialog s={s} m={dialog.edit} onClose={() => setDialog(null)} onSave={(body) => (dialog.edit ? send('manifestation:update', { id: dialog.edit.id, manifestation: body }) : send('manifestation:add', { manifestation: body }))} />}
+      {dialog && 'edit' in dialog && <ManifestationDialog m={dialog.edit} onClose={() => setDialog(null)} onSave={(body) => (dialog.edit ? send('manifestation:update', { id: dialog.edit.id, manifestation: body }) : send('manifestation:add', { manifestation: body }))} />}
       {dialog?.remove && (
         <FormDialog title={t('Delete Manifestation')} submitLabel={t('Delete')} danger onClose={() => setDialog(null)} run={() => send('manifestation:remove', { id: dialog.remove.id })}>
           <p className="text-sm">{t('Delete {name}? This cannot be undone.', { name: dialog.remove.name })}</p>
@@ -230,20 +228,14 @@ function Manifestations({ s, draft, setDraft }) {
   );
 }
 
-function ManifestationDialog({ s, m, onClose, onSave }) {
+function ManifestationDialog({ m, onClose, onSave }) {
   const t = useT();
-  const items = s.sheet.items;
   const [name, setName] = useState(m?.name ?? '');
   const [description, setDescription] = useState(m?.description ?? '');
-  const [kind, setKind] = useState(m?.effect.kind ?? 'weapon');
+  const [turns, setTurns] = useState(String(m?.turns ?? 1));
   const [weapon, setWeapon] = useState(() => weaponToForm(m?.effect.weapon ?? defaultWeapon()));
-  const [enh, setEnh] = useState(() => enhancementToForm(m?.effect.kind === 'enhancement' ? m.effect.enhancement : null, items));
-  const valid = name.trim() && (kind === 'weapon' ? weaponValid(weapon) : enhancementValid({ ...enh, name: name.trim() }));
-
-  function run() {
-    const effect = kind === 'weapon' ? { kind, weapon: formToWeapon(weapon) } : { kind, enhancement: formToEnhancement({ ...enh, name: name.trim() }) };
-    return onSave({ name: name.trim(), description, effect });
-  }
+  const valid = name.trim() && weaponValid(weapon) && isNum(turns, 1, MAX_TURNS);
+  const run = () => onSave({ name: name.trim(), description, turns: Number(turns), effect: { kind: 'weapon', weapon: formToWeapon(weapon) } });
 
   return (
     <FormDialog title={m ? t('Edit Manifestation') : t('Add Manifestation')} submitLabel={m ? t('Save') : t('Add')} onClose={onClose} canSubmit={!!valid} run={run}>
@@ -255,7 +247,12 @@ function ManifestationDialog({ s, m, onClose, onSave }) {
         {t('Description')}
         <textarea className={`${input} min-h-16`} value={description} maxLength={D.TEXT_MAX} onChange={(e) => setDescription(e.target.value)} />
       </label>
-      <EffectEditor kind={kind} setKind={setKind} weapon={weapon} setWeapon={setWeapon} enh={enh} setEnh={setEnh} items={items} />
+      <label className={label}>
+        {t('Turns to cast')}
+        <IntInput label={t('Turns to cast')} value={turns} onChange={setTurns} />
+        <span className="text-xs opacity-60">{t('Each Turn takes all AP. It is ready at the start of the turn after the last one.')}</span>
+      </label>
+      <WeaponFields form={weapon} setForm={setWeapon} ap={false} />
     </FormDialog>
   );
 }

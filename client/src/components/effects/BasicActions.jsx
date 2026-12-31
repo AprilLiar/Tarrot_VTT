@@ -6,7 +6,7 @@ import Dialog, { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { IntInput } from '../sheet/fields.jsx';
 import { statusesValid } from '../StatusSetup.jsx';
-import { StatusList, isNum, label, select } from '../arcane/editors.jsx';
+import { AutoCrit, StatusList, isNum, label, select } from '../arcane/editors.jsx';
 import { EffectRefs } from './EffectRefs.jsx';
 import { useEffectLibrary } from './useEffectLibrary.js';
 import * as D from '../../../../shared/rules-data.js';
@@ -66,6 +66,7 @@ function ActionDialog({ action, onClose }) {
   const [judge, setJudge] = useState(action?.contest ? 'contest' : action?.dc != null ? 'dc' : 'none');
   const [against, setAgainst] = useState(action?.contest?.against ?? []);
   const [dc, setDc] = useState(String(action?.dc ?? 10));
+  const [autoCrit, setAutoCrit] = useState(action?.autoCrit === true);
   const keys = rollKeys[kind]?.() ?? [];
   const rollKey = keys.some(([k]) => k === key) ? key : keys[0]?.[0];
   const valid = name.trim() && isNum(ap, 0, MAX_AP_COST) && (judge !== 'contest' || against.length > 0) && (judge !== 'dc' || isNum(dc, 1, 99)) && statusesValid(selfStatuses) && statusesValid(targetStatuses);
@@ -80,6 +81,7 @@ function ActionDialog({ action, onClose }) {
         // Kept as they are (the shipped Shove, Medicine...): not edited here.
         options: action?.options ?? [],
         success: action?.success ?? null,
+        autoCrit: kind !== 'none' && autoCrit,
       },
     });
   return (
@@ -136,6 +138,7 @@ function ActionDialog({ action, onClose }) {
       </div>
       {kind !== 'none' && (
         <div className="flex flex-col gap-2" data-testid="action-judge">
+          <AutoCrit on={autoCrit} onChange={setAutoCrit} text={t('No d20 is rolled: the roll counts as a 20. Advantage and Disadvantage do nothing; bonuses still add.')} testId="action-auto-crit" />
           <label className={label}>
             {t('The roll is judged')}
             <select className={select} aria-label={t('The roll is judged')} data-testid="action-judge-kind" value={judge} onChange={(e) => setJudge(e.target.value)}>
@@ -218,6 +221,7 @@ export function BasicActions({ s = null, panel = false, open: shownFromOutside }
   };
   const use = (a) => start(a, 'use');
   const gives = (a) => [
+    ...(a.roll && a.autoCrit ? [t('Automatic Critical Hit')] : []),
     ...a.effects.map((r) => `${nameOf(r.id)} (${to(r.to)})`),
     ...a.statuses.map((st) => `${t(D.STATUSES.find((x) => x.key === st.key)?.name)} (${to(st.to)})`),
     ...(a.help ? [t('Help Die d{n}', { n: a.help.sides })] : []),

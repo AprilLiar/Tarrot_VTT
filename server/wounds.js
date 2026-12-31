@@ -4,6 +4,7 @@ import { WOUND_SLOTS, WOUND_DEFAULTS, normalizeWoundDef, woundIndex, woundSlot }
 import { openWound, PART_LABELS } from '../shared/body.js';
 import { addToGroups, totalsOf } from '../shared/statuses.js';
 import { joinMsgs } from '../shared/localization.js';
+import { statusImmunity } from '../shared/effects.js';
 
 // The Wounds library (see shared/wounds.js): 80 fixed slots. The defaults live in the code; a slot the GM edits is stored here and wins
 // over its default. Reset drops the stored one.
@@ -66,10 +67,11 @@ export function openHitWound(sheet, defs, { part, kind, damage, result }) {
   const def = defs[woundSlot(part, kind, roll.index)];
   const wound = openWound(sheet, def, { id: randomUUID(), part, kind, index: roll.index, damage: take });
   let groups = sheet.statusGroups ?? [];
-  for (const st of def.starts) groups = addToGroups(groups, { ...st, part }, 10, randomUUID).groups;
+  const starts = def.starts.filter((st) => !statusImmunity(sheet, st.key));
+  for (const st of starts) groups = addToGroups(groups, { ...st, part }, 10, randomUUID).groups;
   sheet.statusGroups = groups;
   sheet.statuses = totalsOf(groups);
-  return { roll, wound, starts: def.starts };
+  return { roll, wound, starts };
 }
 
 // The chat rows of an opened wound: the wound roll, the wound and the statuses it starts with.

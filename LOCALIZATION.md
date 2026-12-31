@@ -147,6 +147,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Save against a wound | Спасбросок против раны |
 | Save against a status | Спасбросок против статуса |
 | Fail it and the hit opens a wound; pass it and the damage stays plain damage. | Провал — удар открывает рану; успех — урон остаётся обычным уроном. |
+| Hit on the Head while casting: fail it and the Manifestation is broken. | Удар в Голову во время сотворения: при провале Проявление прерывается. |
 | DC | Сл |
 | Modifiers | Модификаторы |
 | Advantage {n} | Преимущество {n} |
@@ -234,11 +235,14 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Used on its own | Используется отдельно |
 | The Stance roll picks a band. | Бросок Стойки выбирает диапазон. |
 | Manifestations | Проявления |
+| {n} Turn(s) to cast | Ходов на сотворение: {n} |
 | Enhancements | Усиления |
+| Enhancements, a Stance and the targets are chosen when the Manifestation is released. | Усиления, Стойка и цели выбираются, когда Проявление высвобождается. |
 | An action Stance is used on its own: it takes no Enhancements. | Стойка-действие используется отдельно: Усиления к ней не добавляются. |
 | Fewer | Меньше |
 | One Stance per attack | Одна Стойка на атаку |
 | Targets | Цели |
+| all AP | все ОД |
 | Damage | Урон |
 | True | Чистый |
 | Fewer levels | Меньше уровней |
@@ -249,6 +253,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Save as a preset | Сохранить как пресет |
 | Store | Отложить |
 | Use | Использовать |
+| Release it | Высвободить |
+| Cast it | Сотворить |
 | General | Общее |
 | Locking mode | Режим блокировки |
 | Locking mode: tap an open tab again to lock it, and tap a part to lock it. Players see a blur where something is locked; you see everything. | Режим блокировки: коснитесь открытой вкладки ещё раз, чтобы заблокировать её, и коснитесь части, чтобы заблокировать её. Игроки видят размытие на месте заблокированного; вы видите всё. |
@@ -293,6 +299,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Load into the footer | Загрузить в нижнюю панель |
 | Edit Preset | Изменить пресет |
 | Delete Preset | Удалить пресет |
+| Manifestation ready | Проявление готово |
+| Casting a Manifestation | Сотворение Проявления |
+| Release it before this turn ends, or it is lost. | Высвободите его до конца этого хода, иначе оно пропадёт. |
+| Turn {n} of {turns}. No actions and no Reactions until it is ready. | Ход {n} из {turns}. Никаких действий и Реакций, пока оно не готово. |
+| Cast with {n} AP less: Disadvantage {n} on its roll. | Не хватило ОД: {n}. Помеха {n} на его бросок. |
+| Stop casting | Прервать сотворение |
 | Ether Dispersion: {n}% in the orb | Рассеивание эфира: в сфере {n}% |
 | Ether Dispersion | Рассеивание эфира |
 | {n}% in the orb | {n}% в сфере |
@@ -331,9 +343,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {left}% of the Ether is still in the orb. | В сфере ещё {left}% эфира. |
 | All Ether is placed. | Весь эфир распределён. |
 | Stone Balancing is locked for the players: a spell can be crafted without it. | Балансировка камней закрыта для игроков: заклинание можно создать и без неё. |
-| One row of runes for each Circle. Tap a row to type its runes, one after another, left to right. | Один ряд рун на каждый Круг. Нажмите на ряд, чтобы набрать его руны одну за другой, слева направо. |
-| Type the runes of the spell one after another, left to right. | Набирайте руны заклинания одну за другой, слева направо. |
-| No runes yet. | Рун пока нет. |
+| One row of runes for each Circle. Tap a row to type its runes, drag it onto another one to swap their runes. The next rune goes to the blinking line. | Один ряд рун на каждый Круг. Нажмите на ряд, чтобы набирать его руны; перетащите его на другой, чтобы поменять их руны местами. Следующая руна встанет на место мигающей черты. |
+| Type the runes of the spell, left to right. The next rune goes to the blinking line: tap between two runes to move it. | Набирайте руны заклинания слева направо. Следующая руна встанет на место мигающей черты: нажмите между двумя рунами, чтобы передвинуть её. |
 | Typing the runes of Circle {n} | Набираются руны Круга {n} |
 | Save changes | Сохранить изменения |
 | Save to Spell Drafts | Сохранить в черновики |
@@ -404,6 +415,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Add Manifestation | Добавить Проявление |
 | Delete Manifestation | Удалить Проявление |
 | Edit Manifestation | Изменить Проявление |
+| Turns to cast | Ходы на сотворение |
+| Each Turn takes all AP. It is ready at the start of the turn after the last one. | Каждый Ход забирает все ОД. Оно готово в начале хода, следующего за последним. |
 | Melee or ranged? | Ближний или дальний бой? |
 | A target is Prone, Paralyzed or Unconscious, and this attack has no Range. Is it a melee or a ranged attack? | Цель сбита с ног, парализована или без сознания, а у этой атаки нет дальности. Это атака ближнего или дальнего боя? |
 | Melee | Ближний бой |
@@ -429,11 +442,18 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | targets | цели |
 | {what} {n} ({who}) | {what} {n} ({who}) |
 | {what} {fail}/{pass} +{per5} per 5 (DC {dc}, {who}) | {what} {fail}/{pass} +{per5} за 5 (Сл {dc}, {who}) |
+| Add the next rune here ({n}) | Вставить следующую руну сюда ({n}) |
+| Here: {n} | Здесь: {n} |
 | No runes yet. Open a category and tap a rune to add it. | Рун пока нет. Откройте категорию и нажмите на руну, чтобы добавить её. |
-| Backspace | Стереть последнюю |
+| Move the line left | Сдвинуть черту влево |
+| Move the line right | Сдвинуть черту вправо |
+| Backspace | Стереть |
 | Remove selected | Убрать выбранную |
 | Clear the runes | Очистить руны |
 | Remove every rune from the chain? | Убрать все руны из цепочки? |
+| Circle {n}: drag onto another Circle to swap their runes | Круг {n}: перетащите на другой Круг, чтобы поменять их руны местами |
+| Drag onto another Circle to swap their runes | Перетащите на другой Круг, чтобы поменять их руны местами |
+| No runes yet. | Рун пока нет. |
 | Balance | Баланс |
 | Imbalance | Дисбаланс |
 | Circle {n} cannot be crafted: {reason} | Круг {n} нельзя создать: {reason} |
@@ -472,6 +492,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | When? (the trigger) | Когда? (условие) |
 | Not enough AP: this attack costs {cost} and you have {have}. | Не хватает ОД: атака стоит {cost}, а у вас {have}. |
 | Variations: {n} | Вариаций: {n} |
+| Tap again to open | Нажмите ещё раз, чтобы открыть |
 | Choose a sign to see its Stances. | Выберите знак, чтобы увидеть его Стойки. |
 | Edit vibe | Изменить описание знака |
 | You have not seen this Stance yet. | Вы ещё не видели эту Стойку. |
@@ -517,6 +538,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Paid when the Stance is used. | Оплачивается при использовании Стойки. |
 | This Stance's Cost is paid with the attack, like an Enhancement's (not for the whole Zodiac). | Цена этой стойки оплачивается вместе с атакой, как цена усиления (задаётся для каждой стойки, а не для всего знака зодиака). |
 | What each Stance roll does | Что делает каждый бросок Стойки |
+| A natural 20 on it is just a 20: only the total picks the band. | Натуральная 20 на нём - просто 20: полосу определяет только сумма. |
 | Same as the band above (-) | Как в диапазоне выше (-) |
 | Copy from | Скопировать из |
 | The effect of the band above continues here. | Здесь продолжается эффект полосы выше. |
@@ -525,6 +547,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Roll bonus | Бонус к броску |
 | Range | Дальность |
 | Dice Roll Bonuses | Бонусы кубиков |
+| The attack counts as a 20 and rolls no d20. The Stance roll itself is always rolled. | Атака считается за 20, d20 не бросается. Бросок самой Стойки делается всегда. |
 | Statuses on the targets | Состояния на целях |
 | Adds these statuses to targets that are hit | Накладывает эти статусы на поражённые цели |
 | Statuses on the user | Состояния на пользователе |
@@ -541,9 +564,11 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | When: {trigger} | Когда: {trigger} |
 | {n} AP already paid. Release it at whoever is targeted now. | {n} ОД уже потрачено. Выпустите его по тем, кто сейчас выбран целью. |
 | Release now | Выпустить сейчас |
+| Casting a Manifestation: nothing else can be done until it is ready. | Идёт сотворение Проявления: пока оно не готово, больше ничего делать нельзя. |
 | Attacks need a Battle map. | Для атаки нужна карта боя. |
 | Select a target first (Targets, above Done). | Сначала выберите цель («Цели», над «Готово»). |
 | The custom modifier must be a whole number from -99 to 99. | Свой модификатор должен быть целым числом от -99 до 99. |
+| Automatic Critical Hit | Автоматическое критическое попадание |
 | Remove die | Убрать кость |
 | Add or subtract | Прибавить или вычесть |
 | Die size | Размер кости |
@@ -552,6 +577,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | What it does (shown in the chat) | Что он делает (показывается в чате) |
 | Remove effect | Убрать эффект |
 | Add Unique Effect | Добавить уникальный эффект |
+| No d20 is rolled: the attack counts as a 20. Advantage and Disadvantage do nothing; bonuses still add. | d20 не бросается: атака считается за 20. Преимущество и Помеха ничего не дают, бонусы прибавляются. |
 | Attacks | Атакует |
 | Range in Spaces (empty for no range check) | Дальность в клетках (пусто — без проверки дальности) |
 | Effects it puts on (whether or not it hits) | Накладываемые эффекты (независимо от попадания) |
@@ -571,7 +597,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Repeatable (can be used several times in one attack) | Повторяемое (можно использовать несколько раз за атаку) |
 | Damage is added to the weapon's damage of its own type. Advantage counts levels (negative is Disadvantage). | Урон добавляется к урону оружия его собственного типа. Преимущество считается в уровнях (отрицательное — помеха). |
 | Edit Enhancement | Изменить усиление |
-| {base} {kind}, {defence}, {ap} AP | {base} ({kind}), {defence}, {ap} ОД |
+| {base} {kind}, {defence} | {base} ({kind}), {defence} |
 | Range {n} | Дальность {n} |
 | Damage {n} | Урон {n} |
 | Effect: {list} | Эффект: {list} |
@@ -658,6 +684,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Edit Basic Action | Изменить базовое действие |
 | New Basic Action | Новое базовое действие |
 | No roll | Без броска |
+| No d20 is rolled: the roll counts as a 20. Advantage and Disadvantage do nothing; bonuses still add. | d20 не бросается: бросок считается за 20. Преимущество и Помеха ничего не дают, бонусы прибавляются. |
 | The roll is judged | Как оценивается бросок |
 | By the GM | Мастером |
 | In a contest: each target defends | В состязании: каждая цель защищается |
@@ -674,12 +701,15 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Delete Basic Action | Удалить базовое действие |
 | Remove part | Убрать часть |
 | Which rolls | Какие броски |
+| These rolls count as a 20 and roll no d20 (never the roll of a Stance). | Эти броски считаются за 20, d20 не бросается (кроме броска Стойки). |
 | Changes the attack rolls made AGAINST the one who has the Effect. | Меняет броски атаки, сделанные ПРОТИВ того, у кого есть эффект. |
 | Kind | Вид |
 | Flat (X) | Постоянное (X) |
 | Half | Половина |
 | Double | Двойной |
 | Immunity | Иммунитет |
+| Immune to it | Иммунитет к нему |
+| Nothing can put the status on, and it goes when the Effect starts. The GM can still set it by hand on the sheet. | Ничто не может наложить этот статус, и он снимается, когда Эффект начинается. Ведущий всё ещё может поставить его вручную на листе. |
 | Statuses put on when it starts (they last as the Effect does) | Состояния, накладываемые в начале (длятся столько же, сколько эффект) |
 | A note for the table (not automated) | Заметка для стола (не автоматизируется) |
 | Edit Effect | Изменить эффект |
@@ -716,6 +746,8 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Resistance (Half) to {kind} | Сопротивление (половина): {kind} |
 | Resistance (Double) to {kind} | Сопротивление (двойной): {kind} |
 | Immunity to {kind} | Иммунитет: {kind} |
+| Saves against {status}: {what} | Спасброски против «{status}»: {what} |
+| Immune to {status} | Иммунитет: {status} |
 | Starts with {status} | В начале накладывает {status} |
 | Starts with {n} Temp HP | В начале даёт {n} врем. ОЗ |
 | {n} uses | использований: {n} |
@@ -724,6 +756,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Arc | Дуга |
 | Line | Линия |
 | Square | Квадрат |
+| End turn | Закончить ход |
 | That file is not an image this browser can read. | Этот файл не является изображением, которое может прочитать браузер. |
 | Choose an image file. | Выберите файл изображения. |
 | That image is too large even after resizing. Try a smaller one. | Изображение слишком большое даже после уменьшения. Попробуйте меньшее. |
@@ -733,7 +766,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | failure | неудача |
 | Failed | Провал |
 | {n} more | ещё {n} |
-| Two new skills, Concealment and Emotional Stability, Hide rolls Concealment, and a Mastery in a skill can be negative. | Два новых навыка, Скрытность и Эмоциональная устойчивость, действие «Скрыть» использует Скрытность, а мастерство навыка может быть отрицательным. |
+| Manifestations are cast over whole Turns and then released, runes can go anywhere in a row, phones have the zodiac wheel, and there is an Automatic Critical Hit. | Проявления сотворяются целыми Ходами и потом высвобождаются, руны можно вставлять в любое место ряда, на телефоне появилось колесо зодиака, и есть Автоматическое критическое попадание. |
+| Manifestation not released | Проявление не высвобождено |
+| {name} is ready and will be lost when this turn ends. End it anyway? | Проявление «{name}» готово и пропадёт с концом этого хода. Всё равно закончить ход? |
 
 ## Characters and roster (GM)
 
@@ -775,6 +810,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 
 | English | Russian |
 | --- | --- |
+| Automatic Critical Hit ({source}) | Автоматическое критическое попадание ({source}) |
 | Disadvantage | Помеха |
 | Send | Отправить |
 | Area | Область |
@@ -802,7 +838,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Someone | Кто-то |
 | (round {round}, you are {place} of {total}) | (раунд {round}, вы {place}-й из {total}) |
 | (round {round}) | (раунд {round}) |
-| End turn | Закончить ход |
 | This character is not on the map right now. | Этого персонажа сейчас нет на карте. |
 | Movement per AP | Движение за 1 ОД |
 | Banked | Накоплено |
@@ -1124,6 +1159,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Start combat | Начать бой |
 | Round {n} | Раунд {n} |
 | Rolling Initiative | Бросок инициативы |
+| Casting {n}/{turns} | Сотворяет {n}/{turns} |
 | Edit initiative of {name} | Изменить инициативу: {name} |
 | Move {name} up | Поднять выше: {name} |
 | Move {name} down | Опустить ниже: {name} |
@@ -1292,6 +1328,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Partially Concealed | Частично скрыт |
 | Fire | Огонь |
 | Exhaustion | Истощение |
+| Dazed | Ошеломлён |
 | Incapacitated | Недееспособен |
 | Paralyzed | Парализован |
 | Unconscious | Без сознания |
@@ -1399,7 +1436,6 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Burning | Горение |
 | X Fire damage at the start of your turn. Ends when doused; a creature within 1 Space can spend 1 AP to remove 1 stack. | X урона огнём в начале вашего хода. Кончается, если потушить; существо в пределах 1 клетки может потратить 1 ОД, чтобы снять 1 стак. |
 | The charmer has Advantage on Spirit checks against you. You cannot target the charmer with harmful attacks, Effects or Basic Actions. | Очаровавший имеет преимущество на проверки Духа против вас. Вы не можете выбирать очаровавшего целью вредных атак, Эффектов или Базовых действий. |
-| Dazed | Ошеломлён |
 | Disadvantage X on mental checks (Intelligence, Spirit). | Помеха X на ментальные проверки (Интеллект, Дух). |
 | Deafened | Оглох |
 | Cannot hear. Auto-fail Awareness by hearing. Melee attackers who flank you have Advantage. | Не слышит. Проверки внимательности по слуху автоматически проваливаются. Атакующие в ближнем бою, которые вас окружают, имеют преимущество. |
@@ -1612,8 +1648,12 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Generic attack: lands on the {part}. | Обычная атака, попадание: {part}. |
 | Flanked and Deafened | Окружён и оглох |
 | Unheard while flanking | Бесшумен при окружении |
+| Cast with less AP | Сотворено с нехваткой ОД |
 | Disengage | Отход |
 | {name} is Charmed and cannot attack the one who charmed them. | {name} очарован и не может атаковать того, кто его очаровал. |
+| No Manifestation is ready to be released. | Нет Проявления, готового к высвобождению. |
+| Answer the Save against Dazed first. | Сначала сделайте спасбросок против статуса «Ошеломлён». |
+| In a fight a Manifestation is cast first, then released. | В бою Проявление сначала сотворяется, а потом высвобождается. |
 | Select at least one target first. | Сначала выберите хотя бы одну цель. |
 | That Stance is not learned by this character. | Эта Стойка не изучена этим персонажем. |
 | That Stance is an action on its own, not part of an attack. | Эта Стойка — самостоятельное действие, а не часть атаки. |
@@ -1681,6 +1721,15 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Size must be 1 to 60 squares. | Размер должен быть от 1 до 60 клеток. |
 | Invalid direction. | Неверное направление. |
 | Unknown kind of mark. | Неизвестный вид отметки. |
+| Manifestation | Проявление |
+| {name} begins to cast {manifestation} ({n} Turn(s)). | {name} начинает сотворять Проявление «{manifestation}» (Ходов: {n}). |
+| {name} begins to cast a Manifestation ({n} Turn(s)). | {name} начинает сотворять Проявление (Ходов: {n}). |
+| {name} stops casting the Manifestation. | {name} прерывает сотворение Проявления. |
+| {name} is {status}: the Manifestation is broken. | {name}: {status}. Проявление прервано. |
+| That Manifestation no longer exists. | Этого Проявления больше нет. |
+| A Manifestation is started on your own turn. | Сотворение Проявления начинают в свой ход. |
+| No Manifestation is being cast. | Проявление сейчас не сотворяется. |
+| Manifestation of {name} | Проявление: {name} |
 | Type a message first. | Сначала введите сообщение. |
 | Messages can be at most {max} characters. | Сообщение может содержать не более {max} символов. |
 | Choose from 1 to {max} dice. | Выберите от 1 до {max} кубиков. |
@@ -1701,6 +1750,9 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {name} takes no damage from {source} ({detail}). | {name} не получает урона от источника: {source} ({detail}). |
 | {name}'s stored action ({action}) goes unused. | Отложенное действие {name} ({action}) пропадает. |
 | {name} starts with {ap} AP instead of {max} ({reasons}). | {name} начинает ход с {ap} ОД вместо {max} ({reasons}). |
+| {name}'s Manifestation is ready to be released this turn. | {name}: Проявление готово, его можно высвободить в этот ход. |
+| {name} keeps casting the Manifestation: Turn {n} of {turns}. | {name} продолжает сотворять Проявление: Ход {n} из {turns}. |
+| {name}'s Manifestation is broken: not enough AP to keep casting. | {name}: Проявление прервано, не хватает ОД, чтобы продолжать. |
 | That token is left out of combat. | Этот жетон не участвует в бою. |
 | Props cannot fight. | Объекты не могут сражаться. |
 | That contest is no longer waiting. | Это состязание больше не ждёт. |
@@ -1763,6 +1815,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | You cannot change that character. | Вы не можете изменять этого персонажа. |
 | That character is not available. | Этот персонаж недоступен. |
 | Only a player or the GM has a colour. | Цвет есть только у игрока или мастера. |
+| {name} is immune to {status} ({effect}). | {name}: иммунитет к статусу «{status}» ({effect}). |
 | Only the GM can change that. | Это может менять только ГМ. |
 | Choose a different character. | Выберите другого персонажа. |
 | The GM transfers items directly. | Мастер передаёт предметы напрямую. |
@@ -1795,6 +1848,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Choose a Short Rest or a Long Rest. | Выберите короткий или долгий отдых. |
 | You can spend from 0 to {n} Rest Points now. | Сейчас можно потратить от 0 до {n} очков отдыха. |
 | Choose a picture to crop. | Выберите картинку для кадрирования. |
+| {name}: {status} | {name}: {status} |
 | {helper} adds a Help Die (d{sides}: {n}) to the roll of {name}: now {total}. | {helper} добавляет кубик помощи (d{sides}: {n}) к броску {name}: теперь {total}. |
 | No image was sent. | Изображение не было отправлено. |
 | Images can be at most {mb} MB after resizing. | После уменьшения изображение может занимать не более {mb} МБ. |
@@ -1840,6 +1894,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Type the exact name to confirm deletion. | Введите точное имя для подтверждения удаления. |
 | Resisted | Устоял |
 | {status} ({duration}) | {status} ({duration}) |
+| Immune to {status} ({effect}). | Иммунитет к статусу «{status}» ({effect}). |
 | a wound on the {part} | рана ({part}) |
 | {save} against {status}: fails on its own ({by}). | {save} против {status}: автоматический провал ({by}). |
 | {save} against {status}: {total} vs DC {dc}, {result}. | {save} против {status}: {total} против Сл {dc}, {result}. |
@@ -1847,7 +1902,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | {status}: {save} against DC {dc}, the answer of {name} counts again. | {status}: {save} против Сл {dc}, ответ {name} засчитан снова. |
 | {status}: {save} against DC {dc}, waiting for {name}. | {status}: {save} против Сл {dc}, ждём {name}. |
 | {name} is Petrified and takes no new statuses ({status}). | {name} окаменел и не получает новых статусов ({status}). |
-| {name}: {status} | {name}: {status} |
+| dazed | Ошеломлён |
 | {name} (copy) | {name} (копия) |
 | GM only. | Только для мастера. |
 | That token is not on the map. | Этой фишки нет на карте. |
@@ -1886,8 +1941,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Move of {name} | Перемещение: {name} |
 | Round {round}: {name}'s turn. | Раунд {round}: ход — {name}. |
 | {status} ends. | {status} заканчивается. |
+| The Manifestation was not released in time and is lost. | Проявление не высвободили вовремя, и оно пропало. |
 | With the Help Die the Save is made: {status} ends. | С кубиком помощи спасбросок пройден: {status} заканчивается. |
 | End of turn | Конец хода |
+| The Manifestation is no longer cast: the fight is over. | Проявление больше не сотворяется: бой окончен. |
 | Combat ends after {n} round(s). | Бой окончен (раундов: {n}). |
 | Combat cancelled. | Бой отменён. |
 | {name} rolls Initiative: {n}. | {name} бросает инициативу: {n}. |
@@ -1978,8 +2035,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Too many Stances. | Слишком много Стоек. |
 | A base Stance cannot be deleted. | Базовую Стойку нельзя удалить. |
 | {name} is {status} and cannot act. | {name}: {status}, не может действовать. |
+| {name} is casting a Manifestation and can do nothing else until it is ready. | {name} сотворяет Проявление и ничего другого делать не может, пока оно не готово. |
 | {name} is Terrified: it can only Move away or Dodge. | {name} охвачен ужасом: может только отступать или уклоняться. |
 | {name} stores {action} ({ap} AP): {trigger} | {name} откладывает {action} ({ap} ОД): {trigger} |
+| A Manifestation is cast, not stored. | Проявление сотворяют, его нельзя отложить. |
 | Nothing to store. | Нечего откладывать. |
 | There is no stored action to release. | Нет отложенного действия, которое можно выпустить. |
 | Wound roll for a Critical Hit, 7 + d3: {index}. | Бросок раны при критическом попадании, 7 + d3: {index}. |
@@ -1991,6 +2050,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | That Enhancement no longer exists. | Этого усиления больше нет. |
 | Each Enhancement is listed once; set how many times to use it. | Каждое усиление указывается один раз; задайте, сколько раз его использовать. |
 | {name} can be used at most {max} times per attack. | {name} можно использовать не более {max} раз за атаку. |
+| It is already an Automatic Critical Hit ({source}): {name} would change nothing. | Это уже Автоматическое критическое попадание ({source}): «{name}» ничего не изменит. |
 | An item this Enhancement needs is no longer on the sheet. | Предмета, который нужен этому усилению, больше нет на листе. |
 | {name} has {have} uses left and this attack needs {need}. | У предмета {name} осталось {have} исп., а атаке нужно {need}. |
 | That is too much AP for one attack. | Это слишком много ОД для одной атаки. |
@@ -2077,6 +2137,7 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Against the bearer | Против носителя |
 | Movement, AP and HP | Движение, ОД и ОЗ |
 | Damage, Crit and DC | Урон, крит и сложность |
+| Saves against a status | Спасброски против статуса |
 | Starts with | В начале |
 | All rolls | Все броски |
 | All Attribute rolls | Все проверки характеристик |
@@ -2088,6 +2149,28 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Magic attacks | Магические атаки |
 | Manifest attacks | Атаки проявления |
 | Initiative | Инициатива |
+| Checks the next one: above 0, the Then side counts, otherwise the Else side. | Проверяет следующее: больше 0 - считается часть после То, иначе часть после Иначе. |
+| Starts what counts when the If is above 0. | Начинает то, что считается, когда Если больше 0. |
+| Starts what counts when the If is not above 0. Without it: 0. | Начинает то, что считается, когда Если не больше 0. Без неё: 0. |
+| Takes the smaller of its two sides, whatever the sign. | Берёт меньшую из двух сторон, знак не важен. |
+| Adds its two sides. | Складывает две стороны. |
+| 0 when its two sides are equal, otherwise minus their difference. | 0, когда две стороны равны, иначе их разница со знаком минус. |
+| The left side minus the right side. | Левая сторона минус правая. |
+| The right side minus the left side. | Правая сторона минус левая. |
+| Turns the sign of the next one around. | Меняет знак следующего. |
+| Keeps the left side when the right side is not 0, otherwise 0. | Оставляет левую сторону, когда правая не 0, иначе 0. |
+| Starts a group that counts as one. | Начинает группу, которая считается как одно целое. |
+| Ends the group. | Закрывает группу. |
+| Splits the row: each part is balanced on its own. | Делит ряд: каждая часть уравновешивается отдельно. |
+| Makes the next one positive. | Делает следующее положительным. |
+| Makes the next one negative. | Делает следующее отрицательным. |
+| Doubles the next one. | Удваивает следующее. |
+| Halves the next one, toward 0. | Делит следующее пополам, в сторону 0. |
+| The next one counts as 0. | Следующее считается за 0. |
+| Repeats the one before it. | Повторяет предыдущее. |
+| Makes the next one 1, with its sign. | Делает следующее единицей с его знаком. |
+| Makes the next one bigger by 1, away from 0. | Увеличивает следующее на 1, в сторону от 0. |
+| Raises the next one to the next even number, away from 0. | Доводит следующее до ближайшего чётного числа, в сторону от 0. |
 | This [ has no ]. | У этой [ нет ]. |
 | This ] has no [. | У этой ] нет [. |
 | {rune} needs something after it. | После «{rune}» должно что-то быть. |
@@ -2101,6 +2184,10 @@ built with it, and the server reads it when it starts, so a fix made here goes l
 | Best Fit | Целиком |
 | Fill | Заполнить |
 | Stretch | Растянуть |
+| Not enough AP: casting takes {need} AP, at least {least}, and you have {have}. | Не хватает ОД: сотворение забирает {need} ОД, не меньше {least}, а у вас {have}. |
+| Release the Manifestation that is ready first. | Сначала высвободите готовое Проявление. |
+| A Manifestation is already being cast. | Проявление уже сотворяется. |
+| A Dazed character cannot cast a Manifestation. | Персонаж со статусом «Ошеломлён» не может сотворять Проявление. |
 | Someone unseen | Кто-то невидимый |
 | Human [race] | Человек |
 | Elf | Эльф |

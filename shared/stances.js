@@ -1,4 +1,4 @@
-import { normalizeStatuses, normalizeDice, normalizeUnique, normalizeCost, normalizeEffectRefs } from './arcane.js';
+import { autoFlag, normalizeStatuses, normalizeDice, normalizeUnique, normalizeCost, normalizeEffectRefs } from './arcane.js';
 import { normalizeRestores } from './restore.js';
 import { normalizeDefinition } from './effects.js';
 import { SIGNS, stoneInfo } from './spells.js';
@@ -61,7 +61,7 @@ export function normalizeInline(raw) {
   });
 }
 // The attack numbers of a band, when there are any (what an action Stance carries over to the next attack).
-export const attackPart = (e) => (e && (e.bonus || e.advantage || e.range || e.damage || e.dice?.length) ? { bonus: e.bonus, advantage: e.advantage, range: e.range, damage: e.damage, dice: e.dice } : null);
+export const attackPart = (e) => (e && (e.bonus || e.advantage || e.range || e.damage || e.dice?.length || e.autoCrit) ? { bonus: e.bonus, advantage: e.advantage, range: e.range, damage: e.damage, dice: e.dice, ...autoFlag(e) } : null);
 
 export function normalizeBandEffect(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
@@ -77,6 +77,7 @@ export function normalizeBandEffect(raw) {
     effects: normalizeEffectRefs(r.effects),
     inline: normalizeInline(r.inline),
     restores: normalizeRestores(r.restores), // Heal and Temp HP (shared/restore.js)
+    ...autoFlag(r), // the attack counts as a natural 20 (never the Stance roll itself)
   };
 }
 
@@ -113,6 +114,7 @@ export function normalizeStance(raw, fallback) {
 // What a base Stance is until the GM changes it.
 export const defaultBase = (sign) => ({ id: baseId(sign), sign, parentId: null, name: stoneInfo(sign).name, description: '', color: '#ffffff', kind: 'attack', known: true, learned: [], cost: normalizeCost(null), table: defaultTable() });
 
+// Only the total counts: a natural 20 on a Stance roll is 20 plus its bonuses and nothing more (0.2.63, decided).
 // The band a Stance roll total falls in, and the row whose effect applies (a "-" row follows the one above).
 // -> { band: index, source: index, effect }
 export function resolveBand(table, total) {

@@ -50,3 +50,42 @@ test('a long rune row stays inside a phone screen, and the GM hides the Fine Tun
   await gm.getByTestId('lock-tile-fine_tuning_values').click();
   await expect(p.getByTestId('balance-meter')).toBeVisible();
 });
+
+test('a rune goes to the line, which is put anywhere in the row; a Modifier says what it does and marks what it works on', async ({ browser }) => {
+  const name = `Line-${Math.random().toString(36).slice(2, 7)}`;
+  const gm = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
+  await gm.goto('/');
+  await gm.getByTestId('pick-gm').click();
+  await gm.getByTestId('new-character').click();
+  await gm.getByLabel('Name').fill(name);
+  await gm.getByRole('radio', { name: 'PC', exact: true }).click();
+  await gm.getByRole('button', { name: 'Create' }).click();
+  await expect(gm.getByRole('dialog')).toBeHidden();
+  const p = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })).newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: name }).click();
+  await p.getByTestId('view-arcane').click();
+  await p.getByTestId('arcane-tab-magic').click();
+  await p.getByTestId('magic-editor').click();
+  const row = () => p.getByTestId('runes').getByTestId('rune').evaluateAll((els) => els.map((e) => e.dataset.rune));
+  const pick = (id) => p.getByTestId(`rune-pick-${id}`).click();
+  await p.getByTestId('rune-category-elements_essences').click();
+  await pick('fire');
+  await pick('water');
+  await p.locator('[data-testid="rune-gap"][data-at="0"]').click(); // to the start
+  await pick('earth');
+  await pick('air'); // the line moves along
+  expect(await row()).toEqual(['earth', 'air', 'fire', 'water']);
+  await p.getByTestId('rune-right').click();
+  await p.getByTestId('rune-category-modifiers').click();
+  await expect(p.getByTestId('rune-pick-increase').getByTestId('rune-rule')).toHaveText('Doubles the next one.');
+  await pick('increase');
+  expect(await row()).toEqual(['earth', 'air', 'fire', 'increase', 'water']);
+  await p.getByTestId('runes').getByTestId('rune').nth(3).click();
+  await expect(p.getByTestId('rune-about')).toContainText('Here: -4');
+  await expect(p.locator('[data-testid="rune"][data-acted="true"]')).toHaveCount(1);
+  await expect(p.locator('[data-testid="rune"][data-acted="true"]')).toHaveAttribute('data-rune', 'water');
+  await p.getByTestId('rune-left').click();
+  await p.getByTestId('rune-backspace').click(); // the rune before the line
+  expect(await row()).toEqual(['earth', 'air', 'increase', 'water']);
+});

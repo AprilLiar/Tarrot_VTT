@@ -6,7 +6,7 @@ import { btn, btnDanger, btnPrimary, input } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { IntInput } from '../sheet/fields.jsx';
 import { statusesValid } from '../StatusSetup.jsx';
-import { CostFields, DiceList, StatusList, UniqueList, costToForm, costValid, formToCost, isNum } from './editors.jsx';
+import { AutoCrit, CostFields, DiceList, StatusList, UniqueList, costToForm, costValid, formToCost, isNum } from './editors.jsx';
 import { bandParts, costParts } from './summaries.js';
 import { EffectRefs, ToWhom } from '../effects/EffectRefs.jsx';
 import { EffectDialog, effectSummary } from '../effects/EffectEditor.jsx';
@@ -70,41 +70,24 @@ export default function Stances({ s, draft, setDraft }) {
     return { color: base?.color ?? '#ffffff', count: stances.filter((st) => st.sign === x.sign && st.parentId).length, vibe: vibes[x.sign] ?? t(SIGN_VIBES[x.sign]) };
   };
   const pick = (sign) => (locking ? toggle(`stances:${sign}`) : setOpen(sign));
-  // On a computer the twelve signs stand around a gilded zodiac wheel; on a phone they are a list (0.2.35, decided).
-  if (!phone) return <ZodiacWheel info={info} pick={pick} has={has} locking={locking} />;
-
-  return (
-    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="stances-list">
-      {ZODIAC.map(signOf).map((x) => {
-        const base = stances.find((st) => st.id === `base:${x.sign}`);
-        const count = stances.filter((st) => st.sign === x.sign && st.parentId).length;
-        return (
-          <button key={x.sign} className={`${card} flex items-center gap-3 text-left ${locking ? 'border-dashed border-amber-400/60' : ''}`} data-testid={`stance-sign-${x.sign}`} data-locked={has(`stances:${x.sign}`) ? 'true' : 'false'} onClick={() => (locking ? toggle(`stances:${x.sign}`) : setOpen(x.sign))}>
-            <Glyph sign={x.sign} color={base?.color ?? '#ffffff'} size={64} />
-            <span className="min-w-0 flex-1">
-              <span className="grim-name block">{t(x.name)}</span>
-              <span className="block text-sm opacity-70">{vibes[x.sign] ?? t(SIGN_VIBES[x.sign])}</span>
-              {count > 0 && <span className="block text-xs opacity-50">{t('Variations: {n}', { n: count })}</span>}
-            </span>
-            {has(`stances:${x.sign}`) && (
-              <span className="text-amber-300">
-                <LockIcon size={20} />
-              </span>
-            )}
-          </button>
-        );
-      })}
-    </div>
-  );
+  return <ZodiacWheel info={info} pick={pick} has={has} locking={locking} phone={phone} />;
 }
 
 // The twelve signs around a gilded wheel: a medallion for each in the order of the zodiac, starting with Aries at the top. The centre
-// tells the sign under the pointer (or the keyboard focus): its glyph, name, vibe and how many variations it has.
-function ZodiacWheel({ info, pick, has, locking }) {
+// tells the sign under the pointer (or the keyboard focus): its glyph, name, vibe and how many variations it has. The sign opposite to it is marked
+// red, its two neighbours lightly. On a phone (0.2.63) the first tap shows a sign and a second tap on it opens it.
+function ZodiacWheel({ info, pick, has, locking, phone }) {
   const t = useT();
   const [hover, setHover] = useState(null);
   const shown = hover ? signOf(hover) : null;
   const about = shown ? info(shown) : null;
+  const at = ZODIAC.indexOf(hover);
+  const across = (i) => (at < 0 ? undefined : { 6: 'strong', 5: 'near', 7: 'near' }[(i - at + 12) % 12]);
+  const tap = (sign) => {
+    if (phone && !locking && hover !== sign) return setHover(sign);
+    if (phone) setHover(sign);
+    pick(sign);
+  };
   return (
     <div className="zodiac-wheel" data-testid="stances-list">
       <svg className="zodiac-rings" viewBox="0 0 200 200" aria-hidden="true">
@@ -130,6 +113,7 @@ function ZodiacWheel({ info, pick, has, locking }) {
             <span className="grim-name !text-2xl">{t(shown.name)}</span>
             <span className="text-sm opacity-75">{about.vibe}</span>
             {about.count > 0 && <span className="text-xs opacity-60">{t('Variations: {n}', { n: about.count })}</span>}
+            {phone && !locking && <span className="text-[11px] font-semibold text-amber-200" data-testid="zodiac-again">{t('Tap again to open')}</span>}
           </>
         ) : (
           <>
@@ -148,12 +132,11 @@ function ZodiacWheel({ info, pick, has, locking }) {
             style={{ left: `${50 + Math.cos(a) * 38.5}%`, top: `${50 + Math.sin(a) * 38.5}%`, '--sign': color }}
             data-testid={`stance-sign-${x.sign}`}
             data-locked={has(`stances:${x.sign}`) ? 'true' : 'false'}
+            data-shown={hover === x.sign ? 'true' : undefined}
+            data-across={across(i)}
             aria-label={t(x.name)}
-            onPointerEnter={() => setHover(x.sign)}
-            onPointerLeave={() => setHover(null)}
-            onFocus={() => setHover(x.sign)}
-            onBlur={() => setHover(null)}
-            onClick={() => pick(x.sign)}
+            {...(phone ? {} : { onPointerEnter: () => setHover(x.sign), onPointerLeave: () => setHover(null), onFocus: () => setHover(x.sign), onBlur: () => setHover(null) })}
+            onClick={() => tap(x.sign)}
           >
             <span className="zodiac-medal">{x.glyph}</span>
             <span className="zodiac-label">{t(x.name)}</span>
@@ -418,12 +401,13 @@ const rowToForm = (r) => ({
   effects: r.effect?.effects ?? [],
   inline: r.effect?.inline ?? [],
   restores: (r.effect?.restores ?? []).map(restoreToForm),
+  autoCrit: r.effect?.autoCrit === true,
 });
 const rowValid = (r) => r.same || (isNum(r.bonus, -99, 99) && isNum(r.advantage, -10, 10) && isNum(r.range, -99, 99) && isNum(r.damage, -99, 99) && (r.restores ?? []).every(restoreValid) && statusesValid(r.statuses) && statusesValid(r.selfStatuses));
 const formToRow = (r) =>
   r.same
     ? { same: true }
-    : { same: false, effect: { bonus: Number(r.bonus), advantage: Number(r.advantage), range: Number(r.range), damage: Number(r.damage), statuses: r.statuses, selfStatuses: r.selfStatuses, dice: r.dice, unique: r.unique.filter((u) => u.name.trim()), effects: r.effects, inline: r.inline, restores: (r.restores ?? []).map(formToRestore) } };
+    : { same: false, effect: { bonus: Number(r.bonus), advantage: Number(r.advantage), range: Number(r.range), damage: Number(r.damage), statuses: r.statuses, selfStatuses: r.selfStatuses, dice: r.dice, unique: r.unique.filter((u) => u.name.trim()), effects: r.effects, inline: r.inline, restores: (r.restores ?? []).map(formToRestore), autoCrit: r.autoCrit } };
 
 const STEPS = [
   ['basics', T('Basics')],
@@ -540,7 +524,7 @@ function StanceDialog({ sign, stance, parent, onClose, onDone }) {
 
       {step === 'bands' && (
         <div className="flex flex-col gap-3">
-          <p className="text-sm opacity-70">{t('What each Stance roll does')}</p>
+          <p className="text-sm opacity-70">{t('What each Stance roll does')}. {t('A natural 20 on it is just a 20: only the total picks the band.')}</p>
           <div className="flex flex-wrap gap-1.5" role="tablist" aria-label={t('Bands')}>
             {BANDS.map((b, i) => (
               <button key={b.id} type="button" role="tab" aria-selected={band === i} data-testid="band-chip" data-band={b.id} className={`min-h-10 rounded-full px-3 text-sm ${band === i ? 'bg-violet-700' : 'bg-white/10 active:bg-white/20'}`} onClick={() => setBand(i)}>
@@ -596,6 +580,7 @@ function StanceDialog({ sign, stance, parent, onClose, onDone }) {
                     ))}
                   </div>
                   <DiceList value={r.dice} onChange={(v) => setRow(band, { dice: v })} title={t('Dice Roll Bonuses')} />
+                  <AutoCrit on={r.autoCrit} onChange={(v) => setRow(band, { autoCrit: v })} text={t('The attack counts as a 20 and rolls no d20. The Stance roll itself is always rolled.')} testId="band-auto-crit" />
                 </div>
                 <div className="grid gap-4 lg:grid-cols-2">
                   <StatusList value={r.statuses} onChange={(v) => setRow(band, { statuses: v })} title={action ? t('Statuses on the targets') : t('Adds these statuses to targets that are hit')} />

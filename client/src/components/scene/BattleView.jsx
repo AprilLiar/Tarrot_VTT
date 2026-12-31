@@ -15,6 +15,7 @@ import { BattleMapDialog } from './SceneDrawers.jsx';
 import { TokenMenu } from './TokenMenu.jsx';
 import { HeightControl } from './HeightControl.jsx';
 import { TokenFace } from './TokenFace.jsx';
+import { CastCircle } from './CastCircle.jsx';
 import { MAP_MARGIN } from '../../../../shared/board.js';
 import { setPlacing, usePlacing } from '../../lib/placing.js';
 import { CombatBar } from './CombatBar.jsx';
@@ -971,6 +972,7 @@ export default function BattleView() {
                   else if (canOpenMenu(tk)) setMenu({ id: tk.id, anchor: e.currentTarget });
                 }}
               >
+                {tk.cast && <CastCircle cast={tk.cast} />}
                 <div
                   className="absolute inset-[6%] overflow-hidden rounded-full bg-black/35"
                   style={{ boxShadow: `0 0 0 ${Math.max(2, ppu * unit * 0.06)}px ${RING[tk.kind]}` }}

@@ -87,17 +87,19 @@ const dieTint = (v) => (v === 20 ? 'text-green-400' : v === 1 ? 'text-red-400' :
 // The die that counts comes first and is prominent; the others follow, greyed out.
 // Example: 12 | 1 | 20
 function DiceLine({ roll }) {
+  // A natural 20 on the roll of a Stance is just a 20.
+  const tint = (v) => (roll.stance && v === 20 ? '' : dieTint(v));
   const others = [...roll.dice];
   others.splice(others.indexOf(roll.natural), 1);
   return (
     <div className="flex flex-wrap items-baseline gap-x-2" data-testid="roll-dice">
-      <span className={`text-lg font-bold ${dieTint(roll.natural)}`} data-testid="roll-kept">
+      <span className={`text-lg font-bold ${tint(roll.natural)}`} data-testid="roll-kept">
         {roll.natural}
       </span>
       {others.map((d, i) => (
         <span key={i} className="flex items-baseline gap-2">
           <span className="opacity-40">|</span>
-          <span className={`text-sm opacity-50 ${dieTint(d) || 'text-slate-400'}`} data-testid="roll-other">
+          <span className={`text-sm opacity-50 ${tint(d) || 'text-slate-400'}`} data-testid="roll-other">
             {d}
           </span>
         </span>
@@ -190,12 +192,12 @@ function RollCard({ m, canHelp = false }) {
       )}
       {(crit || fail) && (
         <div className={`text-sm font-semibold ${crit ? 'text-green-400' : 'text-red-400'}`}>
-          {crit ? t('Critical') : t('Critical Failure')}
+          {roll.auto && !m.redacted ? t('Automatic Critical Hit ({source})', { source: { t: roll.auto } }) : crit ? t('Critical') : t('Critical Failure')}
         </div>
       )}
       {!m.redacted && (
         <div className="mt-1 text-sm opacity-90" data-testid="roll-expression">
-          {formatExpression(roll.terms.map((x) => ({ ...x, label: t(x.label) })))}
+          {formatExpression(roll.terms.map((x) => ({ ...x, label: t(x.label) })), roll.auto)}
         </div>
       )}
       {roll.dice.length > 1 && (

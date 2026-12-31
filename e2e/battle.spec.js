@@ -2149,3 +2149,58 @@ test('an attack on a hidden creature: the players read "Someone unseen", the GM 
   await ctx.close();
   await gmCtx.close();
 });
+
+test('a Manifestation is cast over a Turn, turns a gold circle under its caster, and is released at the start of the next one', async ({ browser }) => {
+  const pc = `Seer-${uid()}`;
+  const npc = `Troll-${uid()}`;
+  const gmCtx = await desktop(browser);
+  const gm = await open(gmCtx, 'pick-gm');
+  await createCharacter(gm, pc, 'PC');
+  await createCharacter(gm, npc, 'NPC');
+  await gm.getByTestId('character-row').filter({ hasText: pc }).click();
+  await gm.getByTestId('view-arcane').click();
+  await gm.getByTestId('arcane-tab-manifest').click();
+  await gm.getByTestId('manifest-manifestations').click();
+  await gm.getByTestId('manifestation-add').click();
+  await gm.getByTestId('manifestation-name').fill('Sunbrand');
+  await gm.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(gm.getByTestId('manifestation-turns')).toHaveText('1 Turn(s) to cast');
+  await battleScene(gm, `Rite-${uid()}`);
+  await placeToken(gm, pc);
+  await placeToken(gm, npc);
+  await beginCombat(gm);
+
+  const pCtx = await phone(browser);
+  const p = await pCtx.newPage();
+  await p.goto('/');
+  await p.getByTestId('pick-pc').filter({ hasText: pc }).click();
+  await p.getByTestId('view-arcane').click();
+  await p.getByTestId('arcane-tab-manifest').click();
+  await p.getByTestId('manifest-manifestations').click();
+  await p.getByTestId('manifestation-use').click();
+  await expect(p.getByTestId('arcane-done')).toHaveText('Cast it'); // no target is needed yet
+  await p.getByTestId('arcane-done').click();
+  await expect(p.getByTestId('cast-box')).toHaveAttribute('data-ready', 'false');
+  await expect(token(gm, pc).getByTestId('cast-circle')).toBeVisible();
+  await expect(gm.getByTestId('combat-casting')).toHaveText('Casting 1/1');
+  await p.getByTestId('footer-targets-toggle').click();
+  await p.getByTestId('target-option').filter({ hasText: npc }).click();
+
+  await gm.getByTestId('combat-next').click();
+  await expect(gm.getByTestId('combat-casting')).toHaveText('Casting 1/1'); // the Troll's turn
+  await gm.getByTestId('combat-next').click();
+  await expect(p.getByTestId('cast-box')).toHaveAttribute('data-ready', 'true');
+  // Ending the turn now would lose it: that is asked first.
+  await gm.getByTestId('combat-next').click();
+  await expect(gm.getByRole('dialog')).toContainText('Sunbrand is ready and will be lost');
+  await gm.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+
+  await p.getByTestId('cast-release').click();
+  await expect(p.getByTestId('builder-targets')).toContainText(npc);
+  await p.getByTestId('builder-go').click();
+  await p.getByTestId('called-shot-generic').click();
+  await expect(p.getByTestId('cast-box')).toHaveCount(0);
+  await expect(token(gm, pc).getByTestId('cast-circle')).toHaveCount(0);
+  await pCtx.close();
+  await gmCtx.close();
+});

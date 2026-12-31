@@ -15,7 +15,9 @@ import { T } from './localization.js';
 //     `by`: the character who put it on somebody else
 //
 // Parts (the levers):
-//   roll     { scope, adv, bonus, dice }   Advantage levels, a flat bonus and Dice Roll Bonuses on the rolls of a scope
+//   roll     { scope, adv, bonus, dice, autoCrit? }
+//                                          Advantage levels, a flat bonus and Dice Roll Bonuses on the rolls of a scope; `autoCrit`: they
+//                                          count as a natural 20, no d20 is rolled (Automatic Critical Hit)
 //   against  { adv, bonus }                the same on attacks made AGAINST the one who has the Effect
 //   defence  { physical, mental }          flat change of Physical / Mental Defence
 //   stats    { movement, maxAp, maxHp }    flat change of Movement (squares per AP), maximum AP and maximum HP
@@ -24,6 +26,8 @@ import { T } from './localization.js';
 //                                          Critical Hit (negative lowers it) and the DC of the Saves the bearer's statuses ask for
 //   resist   { kind, mode, flat }          a temporary Resistance to a damage type (flat X, Half, Double, Immunity)
 //   grant    { statuses, temp }            statuses put on the bearer, and Temp HP gained, when the Effect starts
+//   saves    { status, adv, bonus, immune }  the bearer's Saves against one status: Advantage levels and a flat bonus; `immune`: the status
+//                                          cannot be put on it (and goes when the Effect starts), except by the GM's hand on the sheet
 //   text     { text }                      a note for the table, never automated
 
 export const MAX_PARTS = 20;
@@ -43,7 +47,7 @@ export const DURATION_LABELS = { turn_end: T('Until end of turn'), next_turn: T(
 export const DEFAULT_DURATION = 'long';
 export const EFFECT_ROUNDS = 5;
 
-export const PART_TYPES = ['roll', 'against', 'defence', 'stats', 'combat', 'resist', 'grant', 'text'];
+export const PART_TYPES = ['roll', 'against', 'defence', 'stats', 'combat', 'resist', 'saves', 'grant', 'text'];
 export const PART_LABELS = {
   roll: T('Rolls'),
   against: T('Against the bearer'),
@@ -51,6 +55,7 @@ export const PART_LABELS = {
   stats: T('Movement, AP and HP'),
   combat: T('Damage, Crit and DC'),
   resist: T('Resistance'),
+  saves: T('Saves against a status'),
   grant: T('Starts with'),
   text: T('Note'),
 };
@@ -128,7 +133,7 @@ export function normalizePart(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   switch (r.type) {
     case 'roll':
-      return { type: 'roll', scope: isScope(r.scope) ? r.scope : 'all', adv: clampInt(r.adv, -10, 10), bonus: clampInt(r.bonus, -99, 99), dice: normalizeDice(r.dice) };
+      return { type: 'roll', scope: isScope(r.scope) ? r.scope : 'all', adv: clampInt(r.adv, -10, 10), bonus: clampInt(r.bonus, -99, 99), dice: normalizeDice(r.dice), ...(r.autoCrit === true ? { autoCrit: true } : {}) };
     case 'against':
       return { type: 'against', adv: clampInt(r.adv, -10, 10), bonus: clampInt(r.bonus, -99, 99) };
     case 'defence':
@@ -147,6 +152,8 @@ export function normalizePart(raw) {
       const mode = ['flat', 'half', 'double', 'immunity'].includes(r.mode) ? r.mode : 'flat';
       return { type: 'resist', kind: D.DAMAGE_TYPES.includes(r.kind) ? r.kind : D.DAMAGE_TYPES[0], mode, flat: mode === 'flat' ? clampInt(r.flat, -99, 99, 1) : 0 };
     }
+    case 'saves':
+      return { type: 'saves', status: D.STATUSES.some((x) => x.key === r.status) ? r.status : D.STATUSES[0].key, adv: clampInt(r.adv, -10, 10), bonus: clampInt(r.bonus, -99, 99), immune: r.immune === true };
     case 'grant':
       return { type: 'grant', statuses: normalizeGrantStatuses(r.statuses), temp: clampInt(r.temp, 0, 999) };
     case 'text':
@@ -159,12 +166,13 @@ export function normalizePart(raw) {
 // A part that changes nothing is left out, so a definition only holds what it does.
 export function partIsEmpty(p) {
   switch (p.type) {
-    case 'roll': return !p.adv && !p.bonus && !p.dice.length;
+    case 'roll': return !p.adv && !p.bonus && !p.dice.length && !p.autoCrit;
     case 'against': return !p.adv && !p.bonus;
     case 'defence': return !p.physical && !p.mental;
     case 'stats': return !p.movement && !p.maxAp && !p.maxHp;
     case 'combat': return !p.damageDealt && !p.damageTaken && !p.crit && !p.dc;
     case 'resist': return p.mode === 'flat' && !p.flat;
+    case 'saves': return !p.adv && !p.bonus && !p.immune;
     case 'grant': return !p.statuses.length && !p.temp;
     case 'text': return !p.text.trim();
     default: return true;
@@ -319,14 +327,23 @@ export function onAttack(sheet, part = null) {
 export const grantDuration = (effect) => (effect.duration === 'minute' ? 'minute' : effect.duration === 'long' ? 'long' : 'round');
 
 // Rolls made BY the bearer. -> { levels: [{ label, levels, id }], terms: [{ label, value }], dice: [{ sides, sign, source }], used: [id] }
-// `used` are the Effects with Uses that touched the roll (the caller spends one use of each).
+// `used` are the Effects with Uses that touched the roll (the caller spends one use of each). `auto`: the name of the Effect that makes
+// it an Automatic Critical Hit, or null (never the roll of a Stance, `req.stance`).
 export function rollMods(sheet, req) {
-  const out = { levels: [], terms: [], dice: [], used: [] };
+  const out = { levels: [], terms: [], dice: [], used: [], auto: null };
   for (const e of list(sheet)) {
     let touched = false;
     for (const p of e.parts) {
+      // A Save against one status (`req.status`, see server/saves.js).
+      if (p.type === 'saves' && req.kind === 'save' && req.status === p.status && (p.adv || p.bonus)) {
+        touched = true;
+        if (p.adv) out.levels.push({ label: e.name, levels: p.adv, id: e.id });
+        if (p.bonus) out.terms.push({ label: e.name, value: p.bonus });
+      }
       if (p.type !== 'roll' || !scopeMatches(p.scope, req)) continue;
+      if (req.stance && p.autoCrit && !p.adv && !p.bonus && !p.dice.length) continue;
       touched = true;
+      if (p.autoCrit && !req.stance) out.auto ??= e.name;
       if (p.adv) out.levels.push({ label: e.name, levels: p.adv, id: e.id });
       if (p.bonus) out.terms.push({ label: e.name, value: p.bonus });
       for (const d of p.dice) out.dice.push({ sides: d.sides, sign: d.sign, source: e.name });
@@ -335,6 +352,9 @@ export function rollMods(sheet, req) {
   }
   return out;
 }
+
+// The name of the running Effect that makes the bearer immune to a status, or null.
+export const statusImmunity = (sheet, key) => list(sheet).find((e) => e.parts.some((p) => p.type === 'saves' && p.immune && p.status === key))?.name ?? null;
 
 // Attacks made against the bearer: what its Effects add to the ATTACKER's roll.
 // -> { levels: [{ label, levels, id }], terms: [{ label, value }], used: [id] }

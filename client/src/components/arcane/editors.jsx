@@ -151,9 +151,23 @@ export function UniqueList({ value, onChange, title }) {
   );
 }
 
+// The Automatic Critical Hit switch (0.2.63): the roll counts as a natural 20, no d20 is rolled.
+export function AutoCrit({ on, onChange, text = null, testId = 'auto-crit' }) {
+  const t = useT();
+  return (
+    <label className="flex min-h-10 items-start gap-2 text-sm">
+      <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" data-testid={testId} checked={!!on} onChange={(e) => onChange(e.target.checked)} />
+      <span>
+        {t('Automatic Critical Hit')}
+        <span className="block text-xs opacity-60">{text ?? t('No d20 is rolled: the attack counts as a 20. Advantage and Disadvantage do nothing; bonuses still add.')}</span>
+      </span>
+    </label>
+  );
+}
+
 // ---- Weapon --------------------------------------------------------------------------------------------
 
-export const weaponToForm = (w) => ({ base: String(w.base), kind: w.kind, defence: w.defence, ap: String(w.ap), range: w.range == null ? '' : String(w.range), statuses: w.statuses, dice: w.dice, unique: w.unique, effects: w.effects ?? [], restores: (w.restores ?? []).map(restoreToForm) });
+export const weaponToForm = (w) => ({ base: String(w.base), kind: w.kind, defence: w.defence, ap: String(w.ap), range: w.range == null ? '' : String(w.range), statuses: w.statuses, dice: w.dice, unique: w.unique, effects: w.effects ?? [], restores: (w.restores ?? []).map(restoreToForm), autoCrit: w.autoCrit === true });
 export const weaponValid = (f) => isNum(f.base, 0, 999) && isNum(f.ap, 0, MAX_AP_COST) && (f.range.trim() === '' || isNum(f.range, 0, 999)) && (f.restores ?? []).every(restoreValid) && statusesValid(f.statuses);
 export const formToWeapon = (f) => ({
   base: Number(f.base),
@@ -166,10 +180,12 @@ export const formToWeapon = (f) => ({
   unique: f.unique.filter((u) => u.name.trim()),
   effects: f.effects,
   restores: (f.restores ?? []).map(formToRestore),
+  autoCrit: f.autoCrit,
 });
 
 // The fields of a weapon: damage, type, Defence, AP, Range and what it adds on top.
-export function WeaponFields({ form, setForm }) {
+// `ap`: false for a Manifestation, which takes Turns instead (shared/manifest.js).
+export function WeaponFields({ form, setForm, ap = true }) {
   const t = useT();
   const up = (patch) => setForm({ ...form, ...patch });
   return (
@@ -190,15 +206,18 @@ export function WeaponFields({ form, setForm }) {
             <option value="mental">{t('vs Mental Defence')}</option>
           </select>
         </label>
-        <label className={label}>
-          {t('AP cost')}
-          <IntInput label={t('AP cost')} value={form.ap} onChange={(v) => up({ ap: v })} />
-        </label>
-        <label className={`${label} col-span-2`}>
+        {ap && (
+          <label className={label}>
+            {t('AP cost')}
+            <IntInput label={t('AP cost')} value={form.ap} onChange={(v) => up({ ap: v })} />
+          </label>
+        )}
+        <label className={`${label} ${ap ? 'col-span-2' : ''}`}>
           {t('Range in Spaces (empty for no range check)')}
           <IntInput label={t('Range')} value={form.range} onChange={(v) => up({ range: v })} />
         </label>
       </div>
+      <AutoCrit on={form.autoCrit} onChange={(v) => up({ autoCrit: v })} testId="weapon-auto-crit" />
       <StatusList value={form.statuses} onChange={(v) => up({ statuses: v })} title={t('Adds these statuses to targets that are hit')} />
       <DiceList value={form.dice} onChange={(v) => up({ dice: v })} title={t('Dice Roll Bonuses')} />
       <UniqueList value={form.unique} onChange={(v) => up({ unique: v })} title={t('Unique Effects')} />
@@ -257,6 +276,7 @@ export const enhancementToForm = (e, items) => ({
   unique: e?.effect.unique ?? [],
   effects: e?.effect.effects ?? [],
   restores: (e?.effect.restores ?? []).map(restoreToForm),
+  autoCrit: e?.effect.autoCrit === true,
 });
 
 export const formToEnhancement = (f) => ({
@@ -273,6 +293,7 @@ export const formToEnhancement = (f) => ({
     unique: f.unique.filter((u) => u.name.trim()),
     effects: f.effects,
     restores: (f.restores ?? []).map(formToRestore),
+    autoCrit: f.autoCrit,
   },
 });
 
@@ -401,6 +422,7 @@ export function EnhancementFields({ f, setF, items, withName = true }) {
           </label>
         </div>
         <p className="text-xs opacity-50">{t('Damage is added to the weapon\'s damage of its own type. Advantage counts levels (negative is Disadvantage).')}</p>
+        <AutoCrit on={f.autoCrit} onChange={(v) => up({ autoCrit: v })} testId="enh-auto-crit" />
         <StatusList value={f.statuses} onChange={(v) => up({ statuses: v })} title={t('Adds these statuses to targets that are hit')} />
         <DiceList value={f.dice} onChange={(v) => up({ dice: v })} title={t('Dice Roll Bonuses')} />
         <UniqueList value={f.unique} onChange={(v) => up({ unique: v })} title={t('Unique Effects')} />

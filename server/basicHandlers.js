@@ -120,7 +120,7 @@ export function registerBasicHandlers({ io, db, on, isGm, requireControl, emitSh
       // against a Partially Concealed target has Disadvantage; a Charmed character cannot use it on its charmer.
       const aimed = targets.length ? targets : await targetsOf(c.id);
       const levels = againstWhom(c, sheet, action, aimed);
-      const made = await onTape({ saved: seed ?? {} }, async () => under('roll', () => buildRoll(sheet, { kind: action.roll.kind, key: action.roll.key, levels, ...(action.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) })));
+      const made = await onTape({ saved: seed ?? {} }, async () => under('roll', () => buildRoll(sheet, { kind: action.roll.kind, key: action.roll.key, levels, auto: action.autoCrit ? action.name : null, ...(action.roll.kind === 'weapon' ? { attack: 'weapon' } : {}) })));
       rollTape = made.tape;
       const roll = (state.roll = made.result);
       roll.title = `${action.name}${option ? ` (${option.name})` : ''}: ${roll.title}`;

@@ -73,7 +73,7 @@ export function fightBack(now, then) {
   next.hp = { ...next.hp, current: old.hp.current, temp: old.hp.temp };
   next.ap = { ...next.ap, current: old.ap.current };
   next.rest = old.rest;
-  for (const k of ['apHeld', 'doomTaken', 'statuses', 'statusGroups', 'oxApplied', 'nextAttack', 'stored', 'helpDice', 'body']) next[k] = old[k];
+  for (const k of ['apHeld', 'doomTaken', 'statuses', 'statusGroups', 'oxApplied', 'nextAttack', 'cast', 'stored', 'helpDice', 'body']) next[k] = old[k];
   const itemThen = new Map(old.items.map((it) => [it.id, it]));
   for (const it of next.items) {
     const was = itemThen.get(it.id);

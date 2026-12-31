@@ -24,6 +24,7 @@ export function partParts(p, t) {
   switch (p.type) {
     case 'roll': {
       const what = [];
+      if (p.autoCrit) what.push(t('Automatic Critical Hit'));
       if (p.adv) what.push(advText(p.adv, t));
       if (p.bonus) what.push(signed(p.bonus));
       for (const d of p.dice) what.push(dieText(d));
@@ -58,6 +59,15 @@ export function partParts(p, t) {
       else if (p.mode === 'half') out.push(t('Resistance (Half) to {kind}', { kind }));
       else if (p.mode === 'double') out.push(t('Resistance (Double) to {kind}', { kind }));
       else out.push(t('Immunity to {kind}', { kind }));
+      break;
+    }
+    case 'saves': {
+      const status = { t: D.STATUSES.find((x) => x.key === p.status)?.name };
+      const what = [];
+      if (p.adv) what.push(advText(p.adv, t));
+      if (p.bonus) what.push(signed(p.bonus));
+      if (what.length) out.push(t('Saves against {status}: {what}', { status, what: what.join(', ') }));
+      if (p.immune) out.push(t('Immune to {status}', { status }));
       break;
     }
     case 'grant':

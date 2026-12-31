@@ -3,6 +3,7 @@ import { isHeld } from './body.js';
 import { normalizeApply } from './statuses.js';
 import { T } from './localization.js';
 import { normalizeRestores } from './restore.js';
+import { rollMods } from './effects.js';
 
 // Weapons, Enhancements and the attack drafted from them (the Arcane tab). Pure functions shared by the
 // server (which makes and applies the attack) and the client (which previews it in the footer), so what
@@ -67,6 +68,9 @@ export function normalizeUnique(raw) {
     .map((u) => ({ name: text(u.name, D.NAME_MAX).trim(), text: text(u.text, D.TEXT_MAX) }));
 }
 
+// Automatic Critical Hit (0.2.63): the roll of the action counts as a natural 20, no d20 is rolled. The flag is only there when it is on.
+export const autoFlag = (raw) => (raw?.autoCrit === true ? { autoCrit: true } : {});
+
 export const defaultWeapon = () => ({ base: 1, kind: 'slashing', defence: 'physical', ap: 1, range: null, statuses: [], dice: [], unique: [], effects: [] });
 export const defaultUnarmed = () => ({ ...defaultWeapon(), base: 0, kind: 'bludgeoning' });
 
@@ -83,6 +87,7 @@ export function normalizeWeapon(raw, fallback = defaultWeapon()) {
     unique: normalizeUnique(r.unique),
     effects: normalizeEffectRefs(r.effects),
     restores: normalizeRestores(r.restores),
+    ...autoFlag(r),
   };
 }
 
@@ -136,6 +141,7 @@ export function normalizeEnhancement(raw, id) {
       unique: normalizeUnique(eff.unique),
       effects: normalizeEffectRefs(eff.effects),
       restores: normalizeRestores(eff.restores),
+      ...autoFlag(eff),
     },
   };
 }
@@ -167,9 +173,6 @@ export function enhancementCatalog(globals, sheet) {
     ...(sheet?.spells ?? [])
       .filter((sp) => sp.effect.kind === 'enhancement' && spellUsable(sp))
       .map((sp) => ({ ...sp.effect.enhancement, id: `${SPELL_PREFIX}${sp.id}`, name: sp.name, description: sp.description, repeatable: false, origin: 'spell', spellId: sp.id })),
-    ...(sheet?.manifestations ?? [])
-      .filter((m) => m.effect.kind === 'enhancement')
-      .map((m) => ({ ...m.effect.enhancement, id: `${MANIFEST_PREFIX}${m.id}`, name: m.name, description: m.description, repeatable: false, origin: 'manifestation', manifestationId: m.id })),
   ];
 }
 
@@ -199,6 +202,13 @@ export function tokenDistance(a, b, free = false) {
   return up === 0 ? flat : Math.round(Math.hypot(flat, up));
 }
 
+// The roll an attack with this weapon makes, as the Effects see it (shared/effects.js scopeMatches).
+export const weaponRequest = (w) => ({ kind: w.mastery ? 'mastery' : 'weapon', key: w.mastery ?? 'prime', attack: w.mastery ?? 'weapon' });
+// An Enhancement that costs AP and gives nothing but Advantage (Precise Attack).
+export function onlyAdvantage({ cost, effect: x }) {
+  return cost.ap > 0 && x.advantage > 0 && !x.damage && !x.range && !x.autoCrit && ['statuses', 'dice', 'unique', 'effects', 'restores'].every((k) => !x[k]?.length);
+}
+
 // ---- Planning an attack ------------------------------------------------------------------------
 
 // The weapon a choice points at: { name, cfg, ... } or null. A spell rolls the Magic Mastery (`mastery`),
@@ -206,7 +216,7 @@ export function tokenDistance(a, b, free = false) {
 export function findWeapon(sheet, weapon) {
   if (weapon?.kind === 'manifestation') {
     const m = (sheet.manifestations ?? []).find((x) => x.id === weapon.manifestationId);
-    if (m && m.effect.kind === 'weapon') return { name: m.name, cfg: m.effect.weapon, manifestationId: m.id, mastery: 'manifestation' };
+    if (m) return { name: m.name, cfg: m.effect.weapon, manifestationId: m.id, mastery: 'manifestation' };
     return null;
   }
   if (weapon?.kind === 'spell') {
@@ -226,7 +236,9 @@ export function findWeapon(sheet, weapon) {
 // -> { ok: true, weapon, ap, base, kind, defence, range, advantage, statuses, dice, unique, costs, chosen }
 //  | { ok: false, error, params }
 // `extras` are effects that join the attack without being chosen from the list: [{ name, effect, cost? }], such as the
-// band a Stance roll landed in (its effect may also carry a roll `bonus`) and the Stance's own Cost.
+// band a Stance roll landed in (its effect may also carry a roll `bonus`; `rolled: true`, as it is only known after the AP is paid) and
+// the Stance's own Cost.
+// `autoCrit` in the result: the name of what makes the attack an Automatic Critical Hit, or null.
 export function planAttack(sheet, catalog, choice, extras = []) {
   const fail = (error, params) => ({ ok: false, error, params });
   const w = findWeapon(sheet, choice?.weapon);
@@ -247,6 +259,17 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     }
     picked.push({ e, count });
   }
+
+  // An Automatic Critical Hit known before the roll: Advantage would do nothing, so no AP is taken for it.
+  const known =
+    (w.cfg.autoCrit && w.name) ||
+    picked.find(({ e }) => e.effect.autoCrit)?.e.name ||
+    extras.find((x) => x.effect.autoCrit && !x.rolled)?.name ||
+    rollMods(sheet, weaponRequest(w)).auto ||
+    null;
+  const wasted = known && picked.find(({ e }) => onlyAdvantage(e));
+  if (wasted) return fail('It is already an Automatic Critical Hit ({source}): {name} would change nothing.', { source: known, name: wasted.e.name });
+  const autoCrit = known ?? extras.find((x) => x.effect.autoCrit)?.name ?? null;
 
   let ap = w.cfg.ap;
   let base = w.cfg.base;
@@ -338,6 +361,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     defence: w.cfg.defence,
     range: range == null ? null : Math.max(0, range),
     advantage,
+    autoCrit,
     levels,
     statuses: merged,
     dice,
@@ -349,7 +373,7 @@ export function planAttack(sheet, catalog, choice, extras = []) {
     costs,
     chosen: picked.map(({ e, count }) => ({ id: e.id, name: e.name, count })),
     // The spells this attack uses up a little of (durability is checked when the attack is applied).
-    manifestationIds: [...(w.manifestationId ? [w.manifestationId] : []), ...picked.filter(({ e }) => e.manifestationId).map(({ e }) => e.manifestationId)],
+    manifestationIds: w.manifestationId ? [w.manifestationId] : [],
     spellIds: [...(w.spellId ? [w.spellId] : []), ...picked.filter(({ e }) => e.spellId).map(({ e }) => e.spellId)],
   };
 }

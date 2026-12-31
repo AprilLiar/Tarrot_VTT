@@ -436,13 +436,13 @@ function AttackFooter({ s, draft, setDraft }) {
           </button>
           {plan.ok && rp.ok && modifierOk && <PresetStar s={s} draft={draft} ctx={presetCtx} />}
           {/* Store it for later (server/stored.js): AP paid now, released later at whoever is targeted then. */}
-          {plan.ok && modifierOk && (
+          {plan.ok && modifierOk && request.weapon.kind !== 'manifestation' && (
             <button className={`${btn} grim-btn max-sm:!px-2 max-sm:[&:lang(ru)]:!text-[13px]`} data-testid="arcane-store" onClick={async () => (await storer.store('attack', request, chosenNames.join(' + '))) && setDraft({ ...draft, counts: {}, stance: null })}>
               {t('Store')}
             </button>
           )}
           <button className={`${btn} grim-btn-main min-w-0 flex-1 max-sm:!px-1 max-sm:[&:lang(ru)]:!text-[15px] disabled:opacity-50 sm:min-w-24 sm:flex-none`} data-testid="arcane-done" disabled={!!blocked || busy || !rp.ok} onClick={done}>
-            {t('Done')}
+            {planned.casting ? t('Cast it') : t('Done')}
           </button>
           <div ref={setChatSlot} className="contents" data-testid="footer-chat-slot" />
         </div>

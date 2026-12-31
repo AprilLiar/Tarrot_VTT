@@ -28,6 +28,8 @@ import { createReactions } from './reactions.js';
 import { registerEffectHandlers } from './effectHandlers.js';
 import { registerBasicHandlers } from './basicHandlers.js';
 import { registerStoredHandlers } from './stored.js';
+import { createCastTalk, headLoss, registerCastHandlers } from './casting.js';
+import { createJournal } from './journal.js';
 import { spendRollUses } from './effectRuntime.js';
 import * as fxRuntime from './effectRuntime.js';
 import { registerLockHandlers } from './lockHandlers.js';
@@ -51,7 +53,8 @@ import { createRetro } from './retro.js';
 import { createUndo } from './undo.js';
 import { fighting } from './fights.js';
 import { passItem, usedItem } from './itemUse.js';
-import { normalizeApply } from '../shared/statuses.js';
+import { normalizeApply, statusInfo } from '../shared/statuses.js';
+import { statusImmunity } from '../shared/effects.js';
 import { cleanSetting } from '../shared/settings.js';
 import { registerAudioHandlers, AUDIO_ROOM } from './audioHandlers.js';
 
@@ -136,6 +139,7 @@ export function registerHandlers(io, socket, db, shared) {
     const message = chat.add({ type: 'text', author: { role: 'gm', name: T('Exhaustion') }, ...chatLine({ key: T('{name} dies of Exhaustion ({n} stacks).'), params: { name: c.name, n: sheet.statuses.exhaustion } }) });
     shared.chat.send(message);
   }
+  const castTalk = createCastTalk({ db, shared });
   // `how`: what a loss of HP was (its body parts, damage types and severity; see dollFx in fx.js).
   const emitSheet = async (characterId, sheet, how) => {
     // Board animations: what changed on the sheet since it was last sent (HP lost or healed, statuses gained or lost).
@@ -149,14 +153,15 @@ export function registerHandlers(io, socket, db, shared) {
     if (doll) (shared.visibleChars?.has(characterId) ? fx.send : fx.sendGm)(doll);
     await oxChanged(characterId, sheet);
     await exhaustionChanged(characterId, sheet);
+    if (before?.casting && !sheet.cast) await castTalk.broken(characterId, sheet);
     io.to(GM_ROOM).emit('sheet:updated', { characterId, sheet });
     io.to(charRoom(characterId)).emit('sheet:updated', { characterId, sheet: redactSheet(sheet, await lockStore.listLocks(db), characterId) });
     // The statuses are shown on the character's token (and a character at 0 HP is drawn down), so the stage is sent again when they change.
     const seen = (shared.statusSeen ??= new Map());
     const json = JSON.stringify(sheet);
     const down = (sheet.hp?.max ?? 0) > 0 && (sheet.hp?.current ?? 0) <= 0;
-    const sig = JSON.stringify([tokenStatuses(json), tokenEffects(json), hasSelectedCard(json), down]);
-    const was = seen.get(characterId) ?? '[[],[],false,false]';
+    const sig = JSON.stringify([tokenStatuses(json), tokenEffects(json), hasSelectedCard(json), down, sheet.cast]);
+    const was = seen.get(characterId) ?? '[[],[],false,false,null]';
     seen.set(characterId, sig);
     if (sig !== was) await stage.broadcast();
     // New healing to place on the body: the healing popup opens on the player's devices (a PC) or the GM's screen (an NPC).
@@ -320,12 +325,28 @@ export function registerHandlers(io, socket, db, shared) {
     return { character: c, sheet: await sheets.getSheet(db, c.id) };
   });
 
+  // A status an Effect makes the character immune to: only the GM sets it by hand.
+  const refuseImmune = (name, sheet, key) => {
+    const by = statusImmunity(sheet, key);
+    if (by) throw new AppError('immune', '{name} is immune to {status} ({effect}).', { name, status: { t: statusInfo(key).name }, effect: { t: by } });
+  };
+
   on('sheet:set', { needsIdentity: true }, async ({ characterId, path, value }) => {
     const c = await requireControl(characterId);
     if (isPlayer() && String(path).startsWith('stones.') && stonesLocked(await lockStore.listLocks(db))) throw lockedError();
     if (!isGm() && String(path).startsWith('body.')) throw new AppError('forbidden', 'Only the GM can change that.');
-    const sheet = await sheets.updateSheet(db, c.id, (s) => sheets.applySet(s, path, value, c));
+    if (!isGm() && value !== 0 && String(path).startsWith('statuses.')) refuseImmune(c.name, await sheets.getSheet(db, c.id), String(path).slice('statuses.'.length));
+    let was = null;
+    const sheet = await sheets.updateSheet(db, c.id, (s) => sheets.applySet((was = s), path, value, c));
     emitSheet(c.id, sheet);
+    // HP taken by hand that landed on the Head of somebody who casts a Manifestation: the Save against Dazed (server/casting.js).
+    const lost = sheet.cast ? headLoss(was, sheet) : 0;
+    if (lost > 0) {
+      const journal = createJournal();
+      const { rows, rolls } = await saves.focus(journal, { characterId: c.id, name: c.name, lost, source: '' });
+      for (const r of rolls) shared.chat.send(chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: c.id, characterName: r.name, roll: r.roll }));
+      effects.post({ kind: 'save', title: { key: '{name}: {status}', params: { name: c.name, status: { t: 'Dazed', c: 'status' } } }, blocks: [{ name: c.name, rows }], journal });
+    }
     // A token's footprint follows the sheet's Size.
     if (path === 'size') await stage.broadcast();
     return { sheet };
@@ -575,6 +596,7 @@ export function registerHandlers(io, socket, db, shared) {
     const apply = normalizeApply({ key, stacks, duration, dc });
     if (!apply) throw new AppError('bad_value', 'Unknown status.');
     if (apply.key !== 'petrified' && (await sheets.getSheet(db, c.id)).statuses?.petrified) throw new AppError('petrified', '{name} is Petrified and takes no new statuses.', { name: c.name });
+    if (!isGm()) refuseImmune(c.name, await sheets.getSheet(db, c.id), apply.key);
     if (by != null) {
       if (!SOURCED_STATUSES.includes(apply.key) || !Number.isInteger(by) || by === c.id) throw new AppError('bad_value', 'Pick who put this status on.');
       if (!(await roster.getCharacter(db, by))) throw new AppError('not_found', 'That character no longer exists.');
@@ -594,7 +616,7 @@ export function registerHandlers(io, socket, db, shared) {
     }
     if (duration === 'repeated' && apply.duration !== 'repeated') throw new AppError('bad_value', 'This status has no Save, so it cannot be Repeated.');
     if (apply.duration === 'repeated' && apply.dc === 'auto') throw new AppError('bad_value', 'A Repeated status needs a DC for its Save.');
-    const sheet = await sheets.updateSheet(db, c.id, (s) => sheets.normalizeSheet(putStatus(s, apply, apply.dc)));
+    const sheet = await sheets.updateSheet(db, c.id, (s) => sheets.normalizeSheet(putStatus(s, apply, apply.dc, { force: isGm() })));
     emitSheet(c.id, sheet);
     return { sheet };
   });
@@ -940,6 +962,7 @@ export function registerHandlers(io, socket, db, shared) {
   registerProgressHandlers({ io, db, on, isGm, requireControl, emitSheet, shared, rooms: { GM_ROOM, charRoom } });
   registerBasicHandlers({ io, db, on, isGm, requireControl, emitSheet, effects, saves, contests, retro, authorName, shared, rooms: { GM_ROOM, CHAT_ROOM } });
   registerStoredHandlers({ db, on, requireControl, emitSheet, shared });
+  registerCastHandlers({ db, on, requireControl, emitSheet, shared, isGm, talk: castTalk });
 
   // ---- Music -----------------------------------------------------------------
 

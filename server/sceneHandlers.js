@@ -14,6 +14,7 @@ import { statusInfo, tickGroups, totalsOf } from '../shared/statuses.js';
 import { endShort, tickEnd, tickMaker } from '../shared/effects.js';
 import { fighting, followScene, nextApTurn, saveFights } from './fights.js';
 import { lookAround, nameFor } from './unseen.js';
+import { dropCast } from './casting.js';
 import { spendRollUses } from './effectRuntime.js';
 import { storeImage, deleteImageIfUnused } from './images.js';
 import { AppError } from './errors.js';
@@ -605,6 +606,11 @@ export function registerSceneHandlers(ctx) {
       return out.sheet;
     });
     emitSheet(entry.ownerId, sheet, { hits });
+    // Burning or Bleeding on the Head of somebody who casts: the Save against Dazed (server/casting.js).
+    const onHead = hits.reduce((n, h) => n + (h.part === 'head' ? h.amount : 0), 0);
+    const held = await saves.focus(journal, { characterId: entry.ownerId, name: token.name, lost: onHead, source: '' });
+    lines.push(...held.rows);
+    for (const r of held.rolls) shared.chat.send(shared.chat.add({ type: 'roll', author: { role: 'player', name: r.name }, characterId: entry.ownerId, characterName: r.name, roll: r.roll, ...(token.hidden ? { gmOnly: true } : {}) }));
     const blocks = [{ name: token.name, rows: lines, tokenId: token.id, gmOnly: token.hidden }];
     // What this one put on others until the start of its next turn ends now (shared/effects.js).
     for (const tk of await battle.listTokens(db, c.sceneId, { forGm: true })) {
@@ -636,6 +642,7 @@ export function registerSceneHandlers(ctx) {
     const rows = [];
     const out = await journal.update(db, entry.ownerId, (s) => {
       const next = structuredClone(combat.endOfTurn(s));
+      if (s.cast?.ready) rows.push({ key: 'The Manifestation was not released in time and is lost.' });
       const { groups, ended } = tickGroups(next.statusGroups ?? []);
       rows.push(...ended.map(statusEnds));
       next.statusGroups = groups;
@@ -685,6 +692,7 @@ export function registerSceneHandlers(ctx) {
     if (entry.ownerKind !== 'character') return;
     const out = await sheets.updateSheet(db, entry.ownerId, (s) => {
       const next = structuredClone(s);
+      next.cast = null; // left from another fight
       sheets.refillAp(next);
       return sheets.normalizeSheet(next);
     });
@@ -708,8 +716,8 @@ export function registerSceneHandlers(ctx) {
         const short = (g) => g.duration === 'round' || g.duration === 'minute';
         const groups = (s.statusGroups ?? []).filter((g) => !short(g));
         const fxs = endShort(s.effects ?? []);
-        rows.push(...(s.statusGroups ?? []).filter(short).map(statusEnds), ...fxs.ended.map(effectEnds));
-        return rows.length ? sheets.normalizeSheet({ ...s, statusGroups: groups, statuses: totalsOf(groups), effects: fxs.effects }) : s;
+        rows.push(...(s.statusGroups ?? []).filter(short).map(statusEnds), ...fxs.ended.map(effectEnds), ...(s.cast ? [{ key: 'The Manifestation is no longer cast: the fight is over.' }] : []));
+        return rows.length ? sheets.normalizeSheet({ ...s, statusGroups: groups, statuses: totalsOf(groups), effects: fxs.effects, cast: null }) : s;
       });
       if (!rows.length) continue;
       emitSheet(entry.ownerId, out);
@@ -732,7 +740,9 @@ export function registerSceneHandlers(ctx) {
     const c = shared.combat;
     if (c) {
       const tokens = await battle.listTokens(db, c.sceneId, { forGm: true });
+      const before = [...c.order];
       const { activeRemoved } = combat.reconcile(c, tokens);
+      for (const e of before) if (e.ownerKind === 'character' && !c.order.includes(e)) await dropCast(db, e.ownerId, emitSheet).catch(() => {});
       if (!c.order.length) {
         shared.combat = null;
         shared.fights.delete(c.sceneId);
@@ -846,6 +856,11 @@ export function registerSceneHandlers(ctx) {
         throw new AppError('forbidden', 'Only the GM or the player whose turn it is can end it.');
       }
       if (p?.tokenId != null && p.tokenId !== entry.tokenId) throw new AppError('stale', 'That turn is already over.');
+      // A Manifestation ready and not released is lost with the turn: asked first.
+      if (p?.confirmLost !== true && entry.ownerKind === 'character') {
+        const { cast } = await sheets.getSheet(db, entry.ownerId);
+        if (cast?.ready) return { needsConfirm: { manifestation: cast.name } };
+      }
       await rewind.record(db, shared, { key: 'Next turn' });
       await finishTurn(entry);
       combat.advance(c);
@@ -880,7 +895,9 @@ export function registerSceneHandlers(ctx) {
     const wasActive = combat.activeEntry(c)?.tokenId === p.tokenId;
     if (!combat.findEntry(c, p.tokenId)) throw new AppError('not_found', 'That character is not in the combat.');
     await battle.clearBank(db, p.tokenId).catch(() => {});
+    const leaves = combat.findEntry(c, p.tokenId);
     combat.removeCombatant(c, p.tokenId);
+    if (leaves.ownerKind === 'character') await dropCast(db, leaves.ownerId, emitSheet);
     if (!c.order.length) shared.combat = null;
     else if (wasActive) await beginTurn(c);
   });

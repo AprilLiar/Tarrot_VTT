@@ -2,8 +2,9 @@ import { randomUUID } from 'node:crypto';
 import * as sheets from './sheet.js';
 import { AppError } from './errors.js';
 import { ensureDefaults } from './defaults.js';
-import { putStatus, statusMsg } from './saves.js';
+import { immuneRow, putStatus, statusMsg } from './saves.js';
 import { gainTemp } from '../shared/hp.js';
+import * as D from '../shared/rules-data.js';
 import { endOnce, instantiate, normalizeDefinition, putEffect, grantDuration, MAX_EFFECTS_LIBRARY } from '../shared/effects.js';
 
 // Effects at run time (the data and the numbers are in shared/effects.js): the GM's global library in the database, putting an
@@ -71,8 +72,15 @@ export function putOn(sheet, def, source, by = null) {
       : { key: '{label} {effect}.', params: { label: { t: 'Gains', c: 'effect' }, effect: keyword(inst.name) } },
   ];
   for (const p of inst.parts) {
+    // An Immunity takes the status away when it starts (normalizeSheet does it).
+    if (p.type === 'saves' && p.immune && sheet.statuses?.[p.status]) rows.push({ key: '{label} {list}.', params: { label: { t: 'Ends', c: 'status' }, list: { t: D.STATUSES.find((x) => x.key === p.status).name, c: 'status' } } });
     if (p.type !== 'grant') continue;
     for (const st of p.statuses) {
+      const immune = immuneRow(next, st.key);
+      if (immune) {
+        rows.push(immune);
+        continue;
+      }
       next = putStatus(next, { key: st.key, stacks: st.stacks, duration: grantDuration(inst) }, 10);
       rows.push({ key: '{label} {list}.', params: { label: { t: 'Adds', c: 'status' }, list: statusMsg({ key: st.key, stacks: st.stacks, duration: grantDuration(inst) }) } });
     }

@@ -6,6 +6,7 @@ import { RewindButton } from './Rewind.jsx';
 import { call, useApp } from '../../AppContext.jsx';
 import { imageUrl } from '../../lib/image.js';
 import { btn, btnPrimary } from '../Dialog.jsx';
+import { useEndTurn } from '../../lib/useEndTurn.jsx';
 import { useT } from '../../i18n.jsx';
 import { Glyph } from '../Glyph.jsx';
 import { ScriptName } from '../names/ScriptName.jsx';
@@ -22,6 +23,7 @@ export function CombatBar({ battle }) {
   const combat = battle.combat;
   const [editing, setEditing] = useState(null); // tokenId whose initiative is being typed
   const [motion] = useSetting('motion');
+  const ending = useEndTurn();
   const listRef = useRef(null);
   const tops = useRef(new Map()); // tokenId -> where its entry stood at the last render
   const lastActive = useRef(null);
@@ -82,6 +84,7 @@ export function CombatBar({ battle }) {
       data-testid="combat-bar"
       data-phase={combat.phase}
     >
+      {ending.dialog}
       <div className="flex items-center justify-between">
         <span className="font-semibold" data-testid="combat-round">
           {combat.phase === 'active' ? t('Round {n}', { n: combat.round }) : t('Rolling Initiative')}
@@ -107,6 +110,11 @@ export function CombatBar({ battle }) {
               </span>
               <span className="line-clamp-2 min-w-0 flex-1 leading-tight [overflow-wrap:anywhere]">
                 <ScriptName name={e.name} script={e.script} />
+                {e.cast && (
+                  <span className="block text-[11px] text-amber-300" data-testid="combat-casting" title={e.cast.name ?? undefined}>
+                    {e.cast.ready ? t('Manifestation ready') : t('Casting {n}/{turns}', { n: e.cast.done, turns: e.cast.turns })}
+                  </span>
+                )}
               </span>
               {isGm && editing === e.tokenId ? (
                 <input
@@ -183,7 +191,7 @@ export function CombatBar({ battle }) {
             </>
           ) : (
             <div className="flex gap-1">
-              <button className={`${btnPrimary} min-h-9 flex-1 text-sm`} data-testid="combat-next" onClick={() => run('combat:next', { tokenId: combat.activeTokenId ?? undefined })}>
+              <button className={`${btnPrimary} min-h-9 flex-1 text-sm`} data-testid="combat-next" onClick={() => ending.endTurn(combat.activeTokenId ?? undefined)}>
                 {t('Next turn')}
               </button>
               <RewindButton />

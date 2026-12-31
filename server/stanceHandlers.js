@@ -14,6 +14,7 @@ import { blankTune, rollGm, tuned } from './tune.js';
 import { under } from './tape.js';
 import { giveRestores } from './restore.js';
 import { AppError } from './errors.js';
+import { immuneRow } from './saves.js';
 import { requireCanAct } from './statusGate.js';
 import { isOffTurn } from './reactions.js';
 import { releasing } from './stored.js';
@@ -130,6 +131,11 @@ export function registerStanceHandlers(ctx) {
         for (const st of cost.statuses) {
           const info = D.STATUSES.find((x) => x.key === st.key);
           if (!info) continue;
+          const immune = immuneRow(next, st.key);
+          if (immune) {
+            own.rows.push(immune);
+            continue;
+          }
           const have = next.statuses?.[st.key] ?? 0;
           next.statuses = { ...next.statuses, [st.key]: info.stackable ? have + st.stacks : 1 };
           own.rows.push({ key: '{label} {status} as a cost.', params: { label: { t: 'Gains', c: 'status' }, status: { t: info.name, c: 'status' } } });
@@ -151,7 +157,7 @@ export function registerStanceHandlers(ctx) {
       const posts = [];
       let total = fixed;
       if (fixed == null) {
-        const rolled = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances' }));
+        const rolled = under('stance', () => buildRoll(sheet, { kind: 'mastery', key: 'stances', stance: true }));
         rolled.title = T('Stance roll');
         state.roll = rolled;
         const roll = tuned(state, rolled);
@@ -194,7 +200,7 @@ export function registerStanceHandlers(ctx) {
       const carry = attackPart(band);
       if (carry) {
         emitSheet(c.id, await journal.update(db, c.id, (s) => sheets.normalizeSheet({ ...s, nextAttack: { name: stance.name, effect: carry } })));
-        own.rows.push({ key: 'Kept for the next attack this turn: {list}.', params: { list: { v: [carry.bonus && `Roll ${carry.bonus > 0 ? '+' : ''}${carry.bonus}`, carry.advantage && `Advantage ${carry.advantage}`, carry.range && `Range ${carry.range > 0 ? '+' : ''}${carry.range}`, carry.damage && `Damage ${carry.damage > 0 ? '+' : ''}${carry.damage}`, ...(carry.dice ?? []).map((d) => `${d.sign < 0 ? '-' : '+'}d${d.sides}`)].filter(Boolean).join(', '), c: 'effect' } } });
+        own.rows.push({ key: 'Kept for the next attack this turn: {list}.', params: { list: { v: [carry.autoCrit && 'Automatic Critical Hit', carry.bonus && `Roll ${carry.bonus > 0 ? '+' : ''}${carry.bonus}`, carry.advantage && `Advantage ${carry.advantage}`, carry.range && `Range ${carry.range > 0 ? '+' : ''}${carry.range}`, carry.damage && `Damage ${carry.damage > 0 ? '+' : ''}${carry.damage}`, ...(carry.dice ?? []).map((d) => `${d.sign < 0 ? '-' : '+'}d${d.sides}`)].filter(Boolean).join(', '), c: 'effect' } } });
       }
       const rolls = [];
       const put = async (apply, who, block) => {

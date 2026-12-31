@@ -1,6 +1,6 @@
 import * as D from './rules-data.js';
 import { T } from './localization.js';
-import { normalizeEffectRefs, MAX_AP_COST } from './arcane.js';
+import { autoFlag, normalizeEffectRefs, MAX_AP_COST } from './arcane.js';
 import { normalizeDefinition } from './effects.js';
 import { HELP_SIDES } from './help.js';
 import { normalizeApply } from './statuses.js';
@@ -108,6 +108,7 @@ export function normalizeAction(raw, id) {
     dc: isInt(r.dc) && r.dc >= 1 && r.dc <= 99 ? r.dc : null,
     options: normalizeOptions(r.options),
     success: normalizeSuccess(r.success),
+    ...autoFlag(r), // its own roll counts as a natural 20
   };
 }
 

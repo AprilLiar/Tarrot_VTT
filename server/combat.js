@@ -7,6 +7,7 @@ import { effectiveResistances, hpOf, tickEnd, tickStart } from '../shared/effect
 import { joinMsgs } from '../shared/localization.js';
 import { recordDamage, randomPart } from '../shared/body.js';
 import { AppError } from './errors.js';
+import { castTurn } from '../shared/manifest.js';
 
 // The combat tracker. The fight of the open scene is `shared.combat`; each scene keeps its own, also over a
 // restart (server/fights.js). Pure functions only, so the rules can be tested without a database; the socket
@@ -185,6 +186,24 @@ export function startOfTurn(sheet, name, makers = []) {
       params: { name, ap: { v: next.ap.current, c: 'ap' }, max, reasons: joinMsgs(reasons) },
     });
   }
+  // A Manifestation being cast (server/casting.js): this turn is one more Turn of it, or it is ready to be released.
+  if (next.cast) {
+    if (next.cast.done >= next.cast.turns) {
+      next.cast.ready = true;
+      lines.push({ key: "{name}'s Manifestation is ready to be released this turn.", params: { name } });
+    } else {
+      const turn = castTurn(next);
+      if (turn.ok) {
+        next.cast.done += 1;
+        next.cast.short += turn.short;
+        next.ap.current = 0;
+        lines.push({ key: '{name} keeps casting the Manifestation: Turn {n} of {turns}.', params: { name, n: next.cast.done, turns: next.cast.turns } });
+      } else {
+        next.cast = null;
+        lines.push({ key: "{name}'s Manifestation is broken: not enough AP to keep casting.", params: { name } });
+      }
+    }
+  }
   return { sheet: normalizeSheet(next), lines, hits };
 }
 
@@ -194,6 +213,7 @@ export function endOfTurn(sheet) {
   if (next.statuses) delete next.statuses.surprised;
   refillAp(next);
   next.nextAttack = null;
+  if (next.cast?.ready) next.cast = null; // not released in time: lost
   return normalizeSheet(next);
 }
 
@@ -208,7 +228,7 @@ export function combatView(combat, tokens) {
     .filter((e) => byId.has(e.tokenId))
     .map((e) => {
       const t = byId.get(e.tokenId);
-      return { tokenId: e.tokenId, ownerKind: e.ownerKind, ownerId: e.ownerId, name: t.name, script: t.script, imageId: t.portraitImageId ?? t.imageId, crop: t.portraitImageId ? t.portraitCrop : null, portrait: !!t.portraitImageId, kind: t.kind, initiative: e.initiative };
+      return { tokenId: e.tokenId, ownerKind: e.ownerKind, ownerId: e.ownerId, name: t.name, script: t.script, imageId: t.portraitImageId ?? t.imageId, crop: t.portraitImageId ? t.portraitCrop : null, portrait: !!t.portraitImageId, kind: t.kind, initiative: e.initiative, cast: t.cast ?? null };
     });
   const active = activeEntry(combat);
   return {

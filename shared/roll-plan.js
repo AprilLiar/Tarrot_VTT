@@ -14,13 +14,17 @@ export const MAX_MANUAL_LEVELS = 10;
 export const MAX_NET_LEVELS = 10;
 
 // "1d20 + 3(Dexterity) - 1(Custom)"
-export function formatExpression(terms) {
-  return ['1d20', ...terms.map((t) => `${t.value < 0 ? '-' : '+'} ${Math.abs(t.value)}(${t.label})`)].join(' ');
+// `auto`: an Automatic Critical Hit, "20 + 3(Dexterity)".
+export function formatExpression(terms, auto = null) {
+  return [auto ? '20' : '1d20', ...terms.map((t) => `${t.value < 0 ? '-' : '+'} ${Math.abs(t.value)}(${t.label})`)].join(' ');
 }
 
 // request: { kind: 'attribute'|'save'|'skill'|'mastery'|'weapon', key, advantage?, modifier?, dice? }
 // `bonuses` are extra flat terms [{ label, value }]. `dice` are Dice Roll Bonuses [{ sides, sign, source }]: each is rolled next to the d20 and added
 // (sign 1) or subtracted (sign -1). Their values are only known when the server rolls them.
+// `auto`: the name of what makes it an Automatic Critical Hit: the d20 counts as a 20 and is not rolled, so Advantage and Disadvantage do
+// nothing. `stance`: the roll of a Stance; it is never automatic, and a natural 20 on it is just a 20 (0.2.63, decided).
+// `status`: the status a Save is made against (Effects can help against one status).
 // `advantage` is the roller's own extra Advantage levels (negative = Disadvantage)
 // on top of whatever the character's statuses apply automatically.
 // -> { ok: true, title, terms, sources, net, mode, diceCount, expression } | { ok: false, error }
@@ -99,6 +103,7 @@ export function planRoll(sheet, request) {
 
   // Extra Advantage levels from elsewhere (a wound on the hand that holds the weapon): [{ label, levels }].
   const extra = (Array.isArray(request.levels) ? request.levels : []).filter((l) => Number.isInteger(l?.levels) && l.levels !== 0).map((l) => ({ label: String(l.label), levels: l.levels }));
+  const auto = request.stance ? null : (request.auto ?? em.auto);
   const sources = [...fx.levels, ...em.levels.map(({ label, levels }) => ({ label, levels })), ...(request.against?.levels ?? []), ...extra];
   // Blood Oxidization weighs on Checks and Attacks (shared/oxidization.js), Magic rolls included.
   const ox = oxLevels(sheet, request);
@@ -106,6 +111,7 @@ export function planRoll(sheet, request) {
   // The attacker's own statuses on an attack roll (Blinded, Prone, Hidden...; shared/status-effects.js).
   if (request.attack) sources.push(...attackerStatusLevels(sheet.statuses));
   if (manual !== 0) sources.push({ label: T('Manual'), levels: manual });
+  if (auto) sources.length = 0;
   const net = Math.max(-MAX_NET_LEVELS, Math.min(MAX_NET_LEVELS, sources.reduce((sum, s) => sum + s.levels, 0)));
   const mode = net > 0 ? 'advantage' : net < 0 ? 'disadvantage' : 'normal';
 
@@ -116,9 +122,10 @@ export function planRoll(sheet, request) {
     sources,
     net,
     mode,
-    diceCount: 1 + Math.abs(net),
+    diceCount: auto ? 0 : 1 + Math.abs(net),
+    auto,
     bonusDice,
     used: em.used, // the Effects with Uses that touched this roll
-    expression: [formatExpression(terms), ...bonusDice.map((d) => `${d.sign < 0 ? '-' : '+'} 1d${d.sides}(${d.source})`)].join(' '),
+    expression: [formatExpression(terms, auto), ...bonusDice.map((d) => `${d.sign < 0 ? '-' : '+'} 1d${d.sides}(${d.source})`)].join(' '),
   };
 }

@@ -18,14 +18,15 @@ export function buildRoll(sheet, request, rng = rollD20) {
   if (!plan.ok) throw new AppError('bad_roll', plan.error, plan.params);
 
   const { key, extra } = nextRoll(); // on a tape: this roll's key, and the Help Dice added to it afterwards
-  const dice = Array.from({ length: plan.diceCount }, () => rng());
+  // An Automatic Critical Hit rolls no d20: it is a 20.
+  const dice = plan.auto ? [20] : Array.from({ length: plan.diceCount }, () => rng());
   const natural = plan.net < 0 ? Math.min(...dice) : Math.max(...dice);
   // Dice Roll Bonuses are rolled with the d20 and added or subtracted like any other bonus. Each size of die is written on the tape under a
   // label of its own, so dice that come back after a Revert fit even when the number of d20s has changed.
   const terms = [...plan.terms, ...plan.bonusDice.map((d) => ({ label: `${d.source} (d${d.sides})`, value: d.sign * under(`d${d.sides}`, () => draw(() => randomInt(1, d.sides + 1))) })), ...extra];
   const total = natural + terms.reduce((sum, t) => sum + t.value, 0);
   const flags = [];
-  if (natural === 20) flags.push('critical');
+  if (natural === 20 && !request.stance) flags.push('critical'); // a natural 20 on a Stance roll is just a 20
   if (natural === 1) flags.push('critical_failure');
 
   return {
@@ -40,6 +41,8 @@ export function buildRoll(sheet, request, rng = rollD20) {
     flags,
     // The Effects with Uses this roll took one use from (the caller spends them, see effectRuntime.js).
     effectsUsed: plan.used,
+    ...(plan.auto ? { auto: plan.auto } : {}),
+    ...(request.stance ? { stance: true } : {}),
     ...(key ? { tapeKey: key } : {}),
   };
 }
@@ -54,10 +57,12 @@ export function adjustLevels(roll, levels, rng = rollD20) {
   const dice = [roll.natural, ...Array.from({ length: Math.abs(levels) }, () => rng())];
   const natural = levels < 0 ? Math.min(...dice) : Math.max(...dice);
   const flags = roll.flags.filter((f) => f !== 'critical' && f !== 'critical_failure');
-  if (natural === 20) flags.push('critical');
+  if (natural === 20 && !roll.stance) flags.push('critical');
   if (natural === 1) flags.push('critical_failure');
+  const { auto, ...rest } = roll;
   return {
-    ...roll,
+    ...rest,
+    ...(auto && natural === 20 ? { auto } : {}),
     mode: levels > 0 ? 'advantage' : 'disadvantage',
     advantage: { net: levels, sources: [{ label: T('Set by the GM'), levels }] },
     dice,

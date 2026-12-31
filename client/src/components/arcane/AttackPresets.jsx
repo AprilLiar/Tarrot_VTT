@@ -17,6 +17,7 @@ import { useOnce } from '../../lib/useOnce.js';
 import ActionBuilder from './ActionBuilder.jsx';
 import Spontaneous from './Spontaneous.jsx';
 import { costParts } from './summaries.js';
+import { castCheck } from '../../../../shared/manifest.js';
 
 // Attack Presets (see the README): saved attack setups, found again by the NAMES of their parts. The star in the Arcane footer
 // saves the attack being drafted; the list below lives in the General tab and on the sheet under the Battle remote.
@@ -152,12 +153,16 @@ export function AttackPresets({ s, onLoad, compact = false, builder = false, imp
           <div ref={listRef} onScroll={checkMore} className={`preset-list overflow-y-auto ${compact ? 'compact grid grid-cols-2 gap-1' : 'flex flex-col gap-1.5'}`} data-testid="preset-list">
             {rows.map(({ preset, draft, missing, request, plan, valid, stance }) => {
               const isStance = preset.weapon.kind === 'stance';
-              const canAttack = isStance ? valid && hasAp(stance.cost?.ap ?? 0) : valid && !!info && targets.length > 0 && hasAp(plan.ap) && !runner.busy && Number.isFinite(request.modifier);
+              // In a fight a Manifestation is cast first: no targets yet (its Enhancements are chosen at the release).
+              const cast = valid && info?.fighting && request?.weapon.kind === 'manifestation' ? sheet.manifestations.find((m) => m.id === request.weapon.manifestationId) : null;
+              const canAttack = cast ? castCheck(sheet).ok && !runner.busy : isStance ? valid && hasAp(stance.cost?.ap ?? 0) : valid && !!info && targets.length > 0 && hasAp(plan.ap) && !runner.busy && Number.isFinite(request.modifier);
               const line = !valid
                 ? t('Missing: {list}', { list: missing.map((m) => m.name || t('Weapon')).join(', ') || t('Weapon') })
                 : isStance
                   ? [t('Stance'), ...costParts(stance.cost, t, sheet.items)].join(', ')
-                  : t('{base} {kind}, {ap} AP', { base: plan.base, kind: { t: cap(plan.kind) }, ap: plan.ap });
+                  : cast
+                    ? t('{n} Turn(s) to cast', { n: cast.turns })
+                    : t('{base} {kind}, {ap} AP', { base: plan.base, kind: { t: cap(plan.kind) }, ap: plan.ap });
               const use = isStance
                 ? () =>
                     once(async () => {
@@ -183,7 +188,7 @@ export function AttackPresets({ s, onLoad, compact = false, builder = false, imp
                     </div>
                   </div>
                   <button className={compact ? 'h-8 shrink-0 rounded-md bg-violet-600 px-2 text-xs font-medium active:bg-violet-500 disabled:opacity-50' : `${btnPrimary} min-w-16 !px-3`} data-testid="preset-attack" disabled={!canAttack} onClick={use}>
-                    {isStance ? t('Use') : t('Attack')}
+                    {isStance ? t('Use') : cast ? t('Cast it') : t('Attack')}
                   </button>
                   {!compact && (
                   <>

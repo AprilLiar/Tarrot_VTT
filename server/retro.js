@@ -170,20 +170,21 @@ export function createRetro({ shared, cards, db = null, emitSheet = () => {} }) 
     return saved;
   }
 
-  // What making the roll used up, beside what the card's journal follows: `spent` = { characterId, help: [sides], nextAttack, stored }.
+  // What making the roll used up, beside what the card's journal follows: `spent` = { characterId, help: [sides], nextAttack, stored, cast }.
+  const spentAny = (x) => !!(x && (x.help?.length || x.nextAttack || x.stored || x.cast));
   async function giveBack(spent) {
-    if (!spent || !(spent.help?.length || spent.nextAttack || spent.stored)) return;
+    if (!spentAny(spent)) return;
     const sheet = await sheets.updateSheet(db, spent.characterId, (s) =>
-      sheets.normalizeSheet({ ...s, helpDice: [...s.helpDice, ...(spent.help ?? [])].slice(0, MAX_HELP), nextAttack: s.nextAttack ?? spent.nextAttack ?? null, stored: s.stored ?? spent.stored ?? null }),
+      sheets.normalizeSheet({ ...s, helpDice: [...s.helpDice, ...(spent.help ?? [])].slice(0, MAX_HELP), nextAttack: s.nextAttack ?? spent.nextAttack ?? null, stored: s.stored ?? spent.stored ?? null, cast: s.cast ?? spent.cast ?? null }),
     );
     emitSheet(spent.characterId, sheet);
   }
   async function spendAgain(spent) {
-    if (!spent || !(spent.help?.length || spent.nextAttack || spent.stored)) return;
+    if (!spentAny(spent)) return;
     const sheet = await sheets.updateSheet(db, spent.characterId, (s) => {
       const helpDice = [...s.helpDice];
       for (const d of spent.help ?? []) if (helpDice.includes(d)) helpDice.splice(helpDice.lastIndexOf(d), 1);
-      return sheets.normalizeSheet({ ...s, helpDice, nextAttack: spent.nextAttack ? null : s.nextAttack, stored: spent.stored ? null : s.stored });
+      return sheets.normalizeSheet({ ...s, helpDice, nextAttack: spent.nextAttack ? null : s.nextAttack, stored: spent.stored ? null : s.stored, cast: spent.cast ? null : s.cast });
     });
     emitSheet(spent.characterId, sheet);
   }

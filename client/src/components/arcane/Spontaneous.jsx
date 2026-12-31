@@ -3,7 +3,7 @@ import { call } from '../../AppContext.jsx';
 import { btn, input } from '../Dialog.jsx';
 import { FormDialog } from '../sheet/SheetLists.jsx';
 import { IntInput, NumInput } from '../sheet/fields.jsx';
-import { DamageKindSelect, isNum } from './editors.jsx';
+import { AutoCrit, DamageKindSelect, isNum } from './editors.jsx';
 import { RestoreFields, blankRestore, formToRestore, restoreValid } from './RestoreFields.jsx';
 import { DiceIcon } from '../DiceIcon.jsx';
 import { useHelpPrompt } from '../HelpDice.jsx';
@@ -51,6 +51,7 @@ export default function Spontaneous({ s, onClose }) {
   const [temp, setTemp] = useState(() => blankRestore('temp'));
   const [roll, setRoll] = useState('weapon');
   const [defence, setDefence] = useState('physical');
+  const [autoCrit, setAutoCrit] = useState(false);
   const { ask, dialog } = useHelpPrompt(s.sheet.helpDice);
   const meleePrompt = useMeleePrompt();
   const [storing, setStoring] = useState(false);
@@ -76,7 +77,7 @@ export default function Spontaneous({ s, onClose }) {
     if (on.heal) effects.heal = formToRestore(heal);
     if (on.temp) effects.temp = formToRestore(temp);
     if (on.effect) effects.effect = { id: effectId || library[0]?.id, to: effectTo };
-    const body = { characterId: s.characterId, ap, effects, roll, defence, help };
+    const body = { characterId: s.characterId, ap, effects, roll, defence, help, ...(rolled && autoCrit ? { autoCrit } : {}) };
     // Stored for later (server/stored.js): the AP is paid now; it is released from the stored box.
     if (storing) return call('stored:set', { characterId: s.characterId, kind: 'improvised', request: { ...body, help: [] }, name: t('Improvised Action'), trigger });
     const r = await call('spontaneous:do', body);
@@ -210,6 +211,7 @@ export default function Spontaneous({ s, onClose }) {
                 </button>
               ))}
             </div>
+            <AutoCrit on={autoCrit} onChange={setAutoCrit} testId="spont-auto-crit" />
             {/* What is rolled (above) is set apart from what it is rolled against (below). */}
             <hr className="my-1 border-white/15" data-testid="spont-divider" />
             <div className="text-xs uppercase tracking-wide opacity-60">{t('Against')}</div>
